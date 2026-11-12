@@ -4,11 +4,12 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme,
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
-import type { AppStatus, GuideView } from "../shared/ipc.ts";
+import type { AiView, AppStatus, GuideView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
+import { AiService } from "./ai.ts";
 import { GuideService } from "./guide.ts";
 import { Overlay } from "./overlay.ts";
 import { smokeSetup } from "./setup-smoke.ts";
@@ -26,6 +27,7 @@ let overlay: Overlay;
 let db: GuideDb;
 let ax: AxHelper | null = null;
 let guide: GuideService;
+let ai: AiService;
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
 
@@ -158,9 +160,20 @@ function registerIpc() {
   ipcMain.handle("guide:github-user", (_e, name: string) => guide.setGithubUser(String(name ?? "")));
   ipcMain.handle("guide:reset", () => guide.reset());
   ipcMain.handle("guide:copy", (_e, text: string) => clipboard.writeText(String(text ?? "").slice(0, 4000)));
+  ipcMain.handle("ai:view", () => ai.view());
+  // The key arrives once, goes to the Keychain, and is never sent back to any window.
+  ipcMain.handle("ai:save-key", (_e, key: string) => ai.saveKey(String(key ?? "")));
+  ipcMain.handle("ai:delete-key", () => ai.deleteKey());
+  ipcMain.handle("ai:set-provider", (_e, p: string) => ai.setProvider(p === "ollama" ? "ollama" : "gemini"));
+  ipcMain.handle("ai:set-ollama-model", (_e, name: string) => ai.setOllamaModel(String(name ?? "")));
+  ipcMain.handle("ai:speed-test", () => ai.runSpeedTest());
   ipcMain.handle("guide:accessibility-settings", () =>
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
   );
+}
+
+function sendAiView(view: AiView) {
+  if (popover && !popover.isDestroyed()) popover.webContents.send("ai:view", view);
 }
 
 function sendGuideView(view: GuideView) {
@@ -177,6 +190,11 @@ async function smoke(dir: string) {
   await new Promise((r) => setTimeout(r, 1500));
   const png = (await popover!.webContents.capturePage()).toPNG();
   writeFileSync(join(dir, "popover.png"), png);
+  // Settings → AI (the popover opened at #/popover/settings).
+  load(popover!, "popover/settings");
+  await new Promise((r) => setTimeout(r, 1200));
+  writeFileSync(join(dir, "settings.png"), (await popover!.webContents.capturePage()).toPNG());
+  load(popover!, "popover");
   console.log("SMOKE tray at", JSON.stringify(tray.getBounds()));
   console.log("SMOKE database version", db.version, "app_started events", db.events({ kinds: ["app_started"] }).length);
   console.log("SMOKE popover saved:", join(dir, "popover.png"), png.length, "bytes");
@@ -217,7 +235,7 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
@@ -267,8 +285,19 @@ else {
     overlay = new Overlay(preload, load);
     overlay.create();
     guide = new GuideService(db, overlay, axHelper, sendGuideView);
+    ai = new AiService(db, sendAiView);
+    void ai.init();
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
     if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
+    // PX_SMOKE_SPEED=ollama: the in-app speed test with the local model (no key involved), then quit.
+    if (process.env.PX_SMOKE_SPEED === "ollama" && process.env.PX_DB) {
+      ai.setProvider("ollama");
+      void ai.runSpeedTest().then(() => {
+        console.log("SPEED", JSON.stringify(ai.view().lastSpeed));
+        console.log("SPEED ai_call events", db.events({ kinds: ["ai_call"] }).length);
+        app.quit();
+      });
+    }
     if (process.env.PX_SMOKE_SETUP && !(process.env.PX_DB && process.env.PX_PROJECTS_DIR)) {
       console.log("SETUP refused: set PX_DB and PX_PROJECTS_DIR to throwaway paths");
       app.quit();

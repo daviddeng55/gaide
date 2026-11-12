@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { test } from "node:test";
+import { z } from "zod";
+import { looksLikeApiKey } from "../keychain.ts";
+import { AiClient, parseAnswer, type AiTiming } from "./client.ts";
+import { toGeminiSchema } from "./gemini-schema.ts";
+import { AiError, GeminiProvider, MockProvider, OllamaProvider, type ChatRequest } from "./provider.ts";
+import { redact } from "./redact.ts";
+
+type Handler = (req: IncomingMessage & { body: string }, res: ServerResponse) => void;
+
+/** A local stand-in for Gemini or Ollama. */
+async function fakeServer(handler: Handler) {
+  const seen: { url: string; headers: IncomingMessage["headers"]; body: string }[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      seen.push({ url: req.url ?? "", headers: req.headers, body });
+      handler(Object.assign(req, { body }), res);
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  return { url, seen, close: () => server.close() };
+}
+
+/** Gemini's streaming format: Server-Sent Events, one JSON per `data:` line. */
+const sse = (res: ServerResponse, pieces: string[], finish = "STOP") => {
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  pieces.forEach((text, i) =>
+    res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(i === pieces.length - 1 ? { finishReason: finish } : {}) }] })}\n\n`),
+  );
+  res.end();
+};
+
+const KEY = "AIzaTEST_key_1234567890abcdef";
+const req = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
+  model: "gemini-3.5-flash-lite",
+  messages: [
+    { role: "system", content: "Be brief." },
+    { role: "user", content: "My card is 4111 1111 1111 1111. What is git?" },
+  ],
+  ...extra,
+});
+
+test("Gemini: key in the header (never the URL), least thinking, system prompt, redacted text, JSON schema", async () => {
+  const s = await fakeServer((_r, res) => sse(res, ["Git ", "saves ", "history."]));
+  try {
+    const pieces: string[] = [];
+    const text = await new GeminiProvider(KEY, s.url).stream(req({ schema: { type: "object" } }), (p) => void pieces.push(p));
+    assert.equal(text, "Git saves history.");
+    assert.deepEqual(pieces, ["Git ", "saves ", "history."]);
+    const sent = s.seen[0];
+    assert.match(sent.url, /\/models\/gemini-3\.5-flash-lite:streamGenerateContent\?alt=sse$/);
+    assert.ok(!sent.url.includes(KEY));
+    assert.equal(sent.headers["x-goog-api-key"], KEY);
+    const body = JSON.parse(sent.body);
+    assert.deepEqual(body.systemInstruction, { parts: [{ text: "Be brief." }] });
+    assert.ok(!sent.body.includes("4111 1111"), "card number redacted before leaving the Mac");
+    assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
+    assert.deepEqual(body.generationConfig.responseJsonSchema, { type: "object" });
+  } finally {
+    s.close();
+  }
+});
+
+test("Gemini: errors become clear AiErrors and never contain the key", async () => {
+  const reply: { status: number; body: object } = { status: 401, body: { error: { message: `API key ${KEY} not valid` } } };
+  const s = await fakeServer((_r, res) => {
+    res.writeHead(reply.status, { "content-type": "application/json" });
+    res.end(JSON.stringify(reply.body));
+  });
+  const g = new GeminiProvider(KEY, s.url);
+  const fail = async () => {
+    try {
+      await g.chat(req());
+    } catch (e) {
+      return e as AiError;
+    }
+    throw new Error("expected a failure");
+  };
+  try {
+    const bad = await fail();
+    assert.equal(bad.code, "bad-key");
+    assert.ok(!bad.message.includes(KEY));
+    Object.assign(reply, { status: 429, body: { error: { message: "quota", details: [{ retryDelay: "17s" }] } } });
+    const limited = await fail();
+    assert.equal(limited.code, "rate-limited");
+    assert.equal(limited.retryAfterMs, 17_000);
+    Object.assign(reply, { status: 503, body: { error: { message: "high demand" } } });
+    assert.equal((await fail()).code, "busy");
+    Object.assign(reply, { status: 404, body: { error: { message: "no such model" } } });
+    assert.equal((await fail()).code, "model-missing");
+  } finally {
+    s.close();
+  }
+  const offline = (await new GeminiProvider(KEY, "http://127.0.0.1:1").chat(req()).catch((e) => e)) as AiError;
+  assert.equal(offline.code, "offline");
+});
+
+test("Ollama: streams pieces and can stop early", async () => {
+  const s = await fakeServer((_r, res) => {
+    res.writeHead(200, { "content-type": "application/x-ndjson" });
+    for (const t of ["one ", "two ", "three"]) res.write(JSON.stringify({ message: { content: t } }) + "\n");
+    res.end(JSON.stringify({ done: true }) + "\n");
+  });
+  try {
+    const o = new OllamaProvider(s.url);
+    assert.equal(await o.stream(req({ model: "qwen3.5:4b" }), () => {}), "one two three");
+    const got: string[] = [];
+    await o.stream(req({ model: "qwen3.5:4b" }), (p) => (got.push(p), got.length < 2));
+    assert.deepEqual(got, ["one ", "two "]);
+  } finally {
+    s.close();
+  }
+  assert.equal(((await new OllamaProvider("http://127.0.0.1:1").chat(req()).catch((e) => e)) as AiError).code, "not-running");
+});
+
+test("client.stream times the first piece and the whole reply", async () => {
+  const s = await fakeServer((_r, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Hi" }] } }] })}\n\n`);
+    setTimeout(() => {
+      res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: " there" }] }, finishReason: "STOP" }] })}\n\n`);
+      res.end();
+    }, 120);
+  });
+  const timings: AiTiming[] = [];
+  try {
+    const ai = new AiClient({ provider: () => new GeminiProvider(KEY, s.url), model: () => "m", onTiming: (_l, t) => void timings.push(t) });
+    const r = await ai.stream({ label: "test", system: "s", messages: [{ role: "user", content: "hi" }] });
+    assert.equal(r.text, "Hi there");
+    assert.ok(r.timing.firstPieceMs! < r.timing.totalMs);
+    assert.ok(r.timing.totalMs >= 110);
+    assert.deepEqual(timings, [r.timing]);
+  } finally {
+    s.close();
+  }
+});
+
+test("client.stream retries an overloaded model, but only before anything was shown", async () => {
+  let calls = 0;
+  const p = new MockProvider();
+  p.stream = async () => {
+    calls++;
+    if (calls < 3) throw new AiError("busy", "overloaded");
+    return "ok";
+  };
+  const waits: number[] = [];
+  const ai = new AiClient({ provider: () => p, model: () => "m", sleep: async (ms) => void waits.push(ms) });
+  assert.equal((await ai.stream({ label: "t", system: "s", messages: [] })).text, "ok");
+  assert.deepEqual(waits, [2000, 5000]);
+  calls = 0;
+  p.stream = async (_r, onText) => {
+    onText("half an ans");
+    throw new AiError("busy", "overloaded");
+  };
+  await assert.rejects(ai.stream({ label: "t", system: "s", messages: [] }), /overloaded/);
+});
+
+test("client.json validates, retries once saying what was wrong, then gives a clear error", async () => {
+  const Schema = z.object({ title: z.string().min(1), minutes: z.number() });
+  const answers = ['```json\n{"title": "", "minutes": 5}\n```', '{"title": "Make a page", "minutes": 5}'];
+  const p = new MockProvider(() => answers.shift() ?? "nope");
+  const ai = new AiClient({ provider: () => p, model: () => "m" });
+  assert.deepEqual(await ai.json({ label: "t", system: "s", prompt: "Plan it", schema: Schema }), { title: "Make a page", minutes: 5 });
+  assert.match(p.calls[1].messages[1].content, /rejected because title: /);
+  assert.ok(p.calls[0].schema, "the schema is sent to the model");
+  await assert.rejects(ai.json({ label: "t", system: "s", prompt: "x", schema: Schema }), (e: AiError) => e.code === "bad-output");
+  await assert.rejects(new AiClient({ provider: () => null, model: () => "m" }).json({ label: "t", system: "s", prompt: "x", schema: Schema }), /Settings/);
+});
+
+test("parseAnswer explains what's wrong", () => {
+  const S = z.object({ a: z.array(z.number()) });
+  assert.deepEqual(parseAnswer('{"a":[1]}', S), { data: { a: [1] } });
+  assert.deepEqual(parseAnswer("not json", S), { problem: "the reply was not valid JSON" });
+  assert.match((parseAnswer('{"a":["x"]}', S) as { problem: string }).problem, /^a\.0:/);
+});
+
+test("the Gemini schema keeps list limits only at the top level (Gemini rejects nested ones)", () => {
+  const S = z.object({ milestones: z.array(z.object({ steps: z.array(z.string().min(3)).min(3).max(8) })).min(4).max(8) });
+  const g = toGeminiSchema(S) as { properties: { milestones: { minItems: number; items: { properties: { steps: Record<string, unknown> } } } } };
+  assert.equal(g.properties.milestones.minItems, 4);
+  const steps = g.properties.milestones.items.properties.steps;
+  assert.equal(steps.minItems, undefined);
+  assert.equal((steps.items as Record<string, unknown>).minLength, undefined);
+});
+
+test("redaction hides card numbers and what follows 'password', and leaves code alone", () => {
+  assert.ok(!redact("card 4111 1111 1111 1111").text.includes("4111"));
+  const pw = redact("password: hunter2").text;
+  assert.ok(pw.includes("[redacted]") && !pw.includes("hunter2"));
+  const code = "const total = items.reduce((a, b) => a + b, 0);";
+  assert.equal(redact(code).text, code);
+});
+
+test("API key shape check (keys are entered by the developer, never stored in files)", () => {
+  assert.ok(looksLikeApiKey("AIzaSyA1234567890abcdefghijklmnopqrstu"));
+  assert.ok(!looksLikeApiKey('abc"; rm -rf ~'));
+  assert.ok(!looksLikeApiKey("short"));
+});

@@ -1,7 +1,7 @@
 // The only bridge between the windows and the main process. Windows get `window.api` and nothing else:
 // no file system or Node access.
 import { contextBridge, ipcRenderer } from "electron";
-import type { Api, GuideView, OverlayEvent } from "../shared/ipc.ts";
+import type { AiView, Api, GuideView, OverlayEvent } from "../shared/ipc.ts";
 
 const api: Api = {
   getStatus: () => ipcRenderer.invoke("status:get"),
@@ -27,6 +27,19 @@ const api: Api = {
       const listener = (_e: unknown, v: GuideView) => callback(v);
       ipcRenderer.on("guide:view", listener);
       return () => ipcRenderer.removeListener("guide:view", listener);
+    },
+  },
+  ai: {
+    view: () => ipcRenderer.invoke("ai:view"),
+    saveKey: (key) => ipcRenderer.invoke("ai:save-key", key),
+    deleteKey: () => ipcRenderer.invoke("ai:delete-key"),
+    setProvider: (p) => ipcRenderer.invoke("ai:set-provider", p),
+    setOllamaModel: (name) => ipcRenderer.invoke("ai:set-ollama-model", name),
+    speedTest: () => ipcRenderer.invoke("ai:speed-test"),
+    onView: (callback) => {
+      const listener = (_e: unknown, v: AiView) => callback(v);
+      ipcRenderer.on("ai:view", listener);
+      return () => ipcRenderer.removeListener("ai:view", listener);
     },
   },
 };

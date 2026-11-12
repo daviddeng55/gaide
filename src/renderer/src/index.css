@@ -144,6 +144,10 @@ body,
   &:hover {
     background: var(--line);
   }
+  &:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
 }
 @utility field {
   border-radius: 7px;

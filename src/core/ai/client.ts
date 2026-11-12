@@ -1,0 +1,141 @@
+// The one place features call the AI. Two kinds of call:
+//  - json(): structured output, checked with zod; if the answer doesn't fit, ask once more saying what was wrong
+//    (Buildpath's rule), then give up with a clear error.
+//  - stream(): text that arrives piece by piece, timed, because PRD §4 wants first words in under 1.5 s.
+// Which model answers (Gemini or Ollama) is the provider's business; this file doesn't care.
+import type { ZodType } from "zod";
+import { toGeminiSchema } from "./gemini-schema.ts";
+import { AiError, type ChatMessage, type ModelProvider } from "./provider.ts";
+
+export type AiTiming = {
+  /** From sending the request to the first piece of text (what the user waits for). */
+  firstPieceMs: number | null;
+  totalMs: number;
+  chars: number;
+};
+
+export type StreamResult = { text: string; timing: AiTiming };
+
+/** Waits before retrying an overloaded model (503). Rate limits (429) aren't retried: the free tier needs a pause. */
+const BUSY_RETRY_MS = [2000, 5000];
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class AiClient {
+  private provider: () => ModelProvider | null;
+  private model: () => string;
+  /** Called after every call, for the event log and the speed numbers. */
+  private onTiming?: (label: string, timing: AiTiming, provider: string) => void;
+  private sleep: (ms: number) => Promise<unknown>;
+
+  constructor(o: {
+    provider: () => ModelProvider | null;
+    model: () => string;
+    onTiming?: (label: string, timing: AiTiming, provider: string) => void;
+    sleep?: (ms: number) => Promise<unknown>;
+  }) {
+    this.provider = o.provider;
+    this.model = o.model;
+    this.onTiming = o.onTiming;
+    this.sleep = o.sleep ?? sleep;
+  }
+
+  private need(): ModelProvider {
+    const p = this.provider();
+    if (!p) throw new AiError("bad-key", "No AI is set up yet. Add a Gemini API key (or turn on Ollama) in Settings.");
+    return p;
+  }
+
+  /** Streams a reply. `onText` gets each piece; return false from it to stop early. */
+  async stream(o: {
+    label: string;
+    system: string;
+    messages: ChatMessage[];
+    onText?: (piece: string) => boolean | void;
+    maxTokens?: number;
+    temperature?: number;
+  }): Promise<StreamResult> {
+    const p = this.need();
+    for (let attempt = 0; ; attempt++) {
+      const t0 = performance.now();
+      let first: number | null = null;
+      try {
+        const text = await p.stream(
+          {
+            model: this.model(),
+            messages: [{ role: "system", content: o.system }, ...o.messages],
+            maxTokens: o.maxTokens,
+            temperature: o.temperature,
+          },
+          (piece) => {
+            first ??= performance.now() - t0;
+            return o.onText?.(piece);
+          },
+        );
+        const timing = { firstPieceMs: first === null ? null : Math.round(first), totalMs: Math.round(performance.now() - t0), chars: text.length };
+        this.onTiming?.(o.label, timing, p.name);
+        return { text, timing };
+      } catch (e) {
+        // Only retry if nothing was shown yet: a half-shown answer can't be restarted invisibly.
+        if (e instanceof AiError && e.code === "busy" && first === null && attempt < BUSY_RETRY_MS.length) {
+          await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[attempt]);
+          continue;
+        }
+        throw e;
+      }
+    }
+  }
+
+  /** Structured output, validated with `schema`. One corrected retry, then a clear error. */
+  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number }): Promise<T> {
+    const p = this.need();
+    const jsonSchema = toGeminiSchema(o.schema) as object;
+    let prompt = o.prompt;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const t0 = performance.now();
+      let text: string;
+      for (let busy = 0; ; busy++) {
+        try {
+          text = await p.chat({
+            model: this.model(),
+            messages: [
+              { role: "system", content: o.system },
+              { role: "user", content: prompt },
+            ],
+            schema: jsonSchema,
+            temperature: o.temperature,
+            maxTokens: o.maxTokens,
+          });
+          break;
+        } catch (e) {
+          if (e instanceof AiError && e.code === "busy" && busy < BUSY_RETRY_MS.length) {
+            await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[busy]);
+            continue;
+          }
+          throw e;
+        }
+      }
+      this.onTiming?.(o.label, { firstPieceMs: null, totalMs: Math.round(performance.now() - t0), chars: text.length }, p.name);
+      const parsed = parseAnswer(text, o.schema);
+      if ("data" in parsed) return parsed.data;
+      prompt = `${o.prompt}\n\nIMPORTANT: your previous answer was rejected because ${parsed.problem}. Answer again with ONLY valid JSON that follows the required structure exactly.`;
+    }
+    throw new AiError("bad-output", "The AI sent back something we couldn't use. Please try again.");
+  }
+}
+
+/** Reads the model's answer as JSON and checks it against the schema (from Buildpath). */
+export function parseAnswer<T>(text: string, schema: ZodType<T>): { data: T } | { problem: string } {
+  // Models sometimes wrap JSON in ```json fences even when told not to.
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  let json: unknown;
+  try {
+    json = JSON.parse(cleaned);
+  } catch {
+    return { problem: "the reply was not valid JSON" };
+  }
+  const result = schema.safeParse(json);
+  if (result.success) return { data: result.data };
+  const issue = result.error.issues[0];
+  return { problem: `${issue.path.join(".") || "(root)"}: ${issue.message}` };
+}

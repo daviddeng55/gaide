@@ -2,10 +2,12 @@
 // The arrow and bubble on screen do the guiding; this is where the details live.
 import { useEffect, useState, type ReactNode } from "react";
 import type { AppStatus, GuideView, RunnerView } from "../../shared/ipc.ts";
+import Settings from "./Settings.tsx";
 
 export default function Popover() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [view, setView] = useState<GuideView | null>(null);
+  const [tab, setTab] = useState<"guide" | "settings">(location.hash.includes("settings") ? "settings" : "guide");
 
   useEffect(() => {
     void window.api.getStatus().then(setStatus);
@@ -29,10 +31,14 @@ export default function Popover() {
       <header className="flex items-center gap-2 px-4 pt-4 pb-3">
         <span className={`h-2 w-2 rounded-full ${run && view?.started && !run.paused && !run.finished ? "bg-accent" : "bg-good"}`} aria-hidden />
         <span className="text-[13px] font-semibold">{status?.appName ?? "…"}</span>
-        {run && (
-          <span className="ml-auto text-[11px] text-muted tabular-nums">
-            {done} of {run.steps.length} done
-          </span>
+        {tab === "settings" ? (
+          <span className="ml-auto text-[11px] text-muted">Settings</span>
+        ) : (
+          run && (
+            <span className="ml-auto text-[11px] text-muted tabular-nums">
+              {done} of {run.steps.length} done
+            </span>
+          )
         )}
       </header>
 
@@ -45,7 +51,9 @@ export default function Popover() {
             </button>
           </Note>
         )}
-        {!view ? null : !run ? (
+        {tab === "settings" ? (
+          <Settings />
+        ) : !view ? null : !run ? (
           <Start projectsDir={view.projectsDir} />
         ) : run.finished ? (
           <Finished run={run} projectDir={view.projectDir} />
@@ -60,7 +68,10 @@ export default function Popover() {
       <footer className="flex items-center justify-between border-t border-line px-4 py-2 text-[11px] text-muted">
         <span>{status ? `v${status.version} · ${status.model}` : ""}</span>
         <span className="flex gap-1">
-          {run && (
+          <button className="btn-ghost" onClick={() => setTab(tab === "settings" ? "guide" : "settings")}>
+            {tab === "settings" ? "Done" : "Settings"}
+          </button>
+          {run && tab === "guide" && (
             <button className="btn-ghost" onClick={() => void window.api.guide.reset()} title="Forget this setup and start again">
               Start over
             </button>

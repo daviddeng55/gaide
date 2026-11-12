@@ -89,6 +89,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 2 Overlay + pointing | done: AX helper, click-through overlay (arrow + bubble), 27/27 targets on target |
 | 3 Data layer | done: plan format with `check` + `target` (zod), SQLite migrations, editing ops, event log with full-text search |
 | 4 Step checker + milestone 0 | done: plain-code checks, 9-step scripted setup, step runner with prefetch, popover; step-to-arrow median 136 ms, max 252 ms |
+| 5 AI layer | built: Gemini + Ollama providers, JSON with one corrected retry, streaming with timing, Keychain key in Settings, speed test. **Gemini speed not measured yet** (needs David's key) |
 
 ## Pointing accuracy (step 2)
 
@@ -173,4 +174,28 @@ Some things are installed for every account on this Mac, so they'll tick off by 
 line tools, VS Code (in /Applications) and Node (Homebrew's /opt/homebrew/bin, which the guide searches). Git's
 name and email, the GitHub username, Claude Code and its sign-in, and the project folder are per-account and will
 really be tested. For a true "no Node" test, use a Mac (or a macOS virtual machine) without Homebrew.
+
+## AI layer (step 5)
+
+- `src/core/ai/provider.ts` (from Gloss): `GeminiProvider` (streaming SSE, key in the `x-goog-api-key` header,
+  least thinking, structured output via `responseJsonSchema`, every outgoing text redacted), `OllamaProvider`,
+  `MockProvider`. Clear errors for a bad key, rate limit (with Google's retry delay), overload (retried twice
+  before anything is shown), missing model, offline. The key never appears in an error message.
+- `src/core/ai/client.ts`: `json()` validates with zod and retries once saying what was wrong (Buildpath's rule);
+  `stream()` reports time to first words. Every call is logged as an `ai_call` event (timings only, no prompt text).
+- `src/core/ai/gemini-schema.ts` (from Buildpath): zod → Gemini schema, list limits only at the top level.
+- Settings (menu bar → Settings): Gemini or Ollama; the key is typed once, checked with Google (one tiny request),
+  saved to the Keychain, held in memory, and never sent back to a window. Development runs with `PX_DB` never
+  touch the Keychain.
+- **Speed test** (Settings → Test speed, or `node scripts/bench-ai.ts --ollama`): five questions with a ~3.4k-token
+  context (plan + step + diff), asking for a two-sentence explanation.
+
+| Model | First words (median) | Worst | Under 1.5 s |
+|---|---|---|---|
+| Ollama qwen3.5:4b on this MacBook Air | 4.5 s | 22 s (cold start) | 0 / 5 |
+| Gemini 3.5 Flash-Lite | not measured yet: needs the key | | |
+
+Local models can't meet the 1.5 s bar with a full-size context on this Mac; Ollama stays the private, slower
+option and Gemini carries the speed target. The answers themselves were right (e.g. "Claude Code added a form to
+log your climbs with the route name, grade, and date. It also displays a list of all your entries below the form").
 

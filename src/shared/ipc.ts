@@ -48,6 +48,31 @@ export type GuideView = {
   accessibility: boolean;
 };
 
+export type SpeedSummary = {
+  at: string;
+  provider: "gemini" | "ollama";
+  model: string;
+  medianFirstMs?: number | null;
+  worstFirstMs?: number | null;
+  under1500?: number;
+  runs?: number;
+  error?: string | null;
+};
+
+/** Settings → AI. Never contains the key itself. */
+export type AiView = {
+  provider: "gemini" | "ollama";
+  model: string;
+  hasKey: boolean;
+  keyNote: string;
+  /** False in development runs with a throwaway database. */
+  keychainAvailable: boolean;
+  ollamaModel: string;
+  ollamaRunning: boolean | null;
+  testing: boolean;
+  lastSpeed: SpeedSummary | null;
+};
+
 export type Api = {
   getStatus: () => Promise<AppStatus>;
   closeWindow: () => Promise<void>;
@@ -65,5 +90,14 @@ export type Api = {
     copy: (text: string) => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
     onView: (callback: (view: GuideView) => void) => () => void;
+  };
+  ai: {
+    view: () => Promise<AiView>;
+    saveKey: (key: string) => Promise<boolean>;
+    deleteKey: () => Promise<void>;
+    setProvider: (p: "gemini" | "ollama") => Promise<void>;
+    setOllamaModel: (name: string) => Promise<void>;
+    speedTest: () => Promise<void>;
+    onView: (callback: (view: AiView) => void) => () => void;
   };
 };
