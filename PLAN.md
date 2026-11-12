@@ -157,3 +157,19 @@ Known gaps: the guide can only see apps on the current desktop (it shows "Open T
 Git is installed without Apple's tools, the Git steps won't pass (they check `xcode-select -p` first so Apple's
 install dialog never pops up by surprise); the setup project gets a placeholder idea until the picker exists (step 6).
 
+## Packaging (between steps 4 and 5)
+
+`npm run package` builds `release/ProjectX-darwin-arm64/ProjectX.app` (menu bar only, ~306 MB, almost all of it
+Electron). It's ad-hoc signed: it runs on this Mac and on other accounts on it, but a copy downloaded from the
+internet would be blocked until it's signed with an Apple Developer ID and notarized. Every rebuild changes the
+signature, so macOS may ask for Accessibility again.
+
+**Testing setup like a beginner** (the step 4 checkpoint), on this Mac:
+1. `npm run package`, then `cp -R release/ProjectX-darwin-arm64/ProjectX.app /Applications/`
+2. System Settings → Users & Groups → Add User (Standard). Log in as that user.
+3. Open /Applications/ProjectX.app, allow Accessibility when asked (needs an admin password), click Start setup.
+
+Some things are installed for every account on this Mac, so they'll tick off by themselves there: Apple's command
+line tools and VS Code (in /Applications). Node, Git's name and email, Claude Code and its sign-in, and the
+project folder are per-account and will really be tested.
+

@@ -106,7 +106,8 @@ function togglePopover() {
 function axHelper(): AxHelper | null {
   if (ax) return ax;
   try {
-    ax = new AxHelper();
+    // Packaged: the helper sits in Contents/Resources (it can't run from inside the app archive).
+    ax = new AxHelper(app.isPackaged ? { helperPath: join(process.resourcesPath, "ax-helper") } : {});
   } catch (e) {
     console.error((e as Error).message);
   }
