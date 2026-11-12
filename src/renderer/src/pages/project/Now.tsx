@@ -108,13 +108,16 @@ function StepCard({ run, guide, guiding }: { run: RunnerView; guide: GuideView; 
       {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} />}
 
       <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
-        <p className="flex min-w-0 flex-1 items-center gap-2 text-[12.5px] text-muted">
-          {guiding ? <Dot state="live" /> : <Dot state="off" />}
-          <span className="truncate">{guiding ? (cur.detail ? `Waiting: ${cur.detail}` : "Checking…") : "Paused"}</span>
+        <p className="flex min-w-0 flex-1 items-start gap-2 text-[12.5px] leading-snug text-muted">
+          <span className="mt-[5px]">{guiding ? <Dot state="live" /> : <Dot state="off" />}</span>
+          <span className="selectable min-w-0 break-words">{guiding ? (cur.detail ? `Waiting: ${cur.detail}` : "Checking…") : "Paused"}</span>
           {guiding && (
-            <span className="ml-1 flex shrink-0 items-center gap-1 text-faint" title={cur.targetFound ? "The arrow is pointing at it on your screen" : "The bubble is showing by your cursor"}>
-              {cur.targetFound ? <Eye size={12} /> : <EyeOff size={12} />}
-              {cur.targetFound ? "Arrow on screen" : "Bubble by your cursor"}
+            <span
+              className="mt-px shrink-0 text-faint"
+              title={cur.targetFound ? "The arrow is pointing at it on your screen" : "No arrow: the bubble is showing by your cursor"}
+              aria-label={cur.targetFound ? "Arrow on screen" : "Bubble by your cursor"}
+            >
+              {cur.targetFound ? <Eye size={13} /> : <EyeOff size={13} />}
             </span>
           )}
         </p>
