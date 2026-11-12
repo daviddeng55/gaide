@@ -214,8 +214,9 @@ function arrowKeys<T extends string>(e: React.KeyboardEvent<HTMLElement>, items:
   e.preventDefault();
   const i = items.findIndex((x) => x.value === value);
   const next = items[(i + (e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length];
+  const group = e.currentTarget; // cleared once the event is over, so keep it
   onChange(next.value);
-  requestAnimationFrame(() => (e.currentTarget.querySelector('[tabindex="0"]') as HTMLElement | null)?.focus());
+  requestAnimationFrame(() => (group.querySelector('[tabindex="0"]') as HTMLElement | null)?.focus());
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
