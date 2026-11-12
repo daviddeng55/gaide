@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { AiClient } from "../core/ai/client.ts";
+import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
+import { GuideDb } from "../core/db.ts";
+import type { HomeView, PlanView } from "../shared/ipc.ts";
+import { ProjectService } from "./projects.ts";
+
+const idea = (title: string) => ({
+  title,
+  pitch: `${title}: a pitch.`,
+  whyItFits: "You like it.",
+  skillsTaught: ["React state"],
+  estimatedHours: 8,
+  finishedLooksLike: "A page.",
+  mock: { blocks: [{ kind: "header", label: title }, { kind: "list", label: "Items" }] },
+});
+const step = (title: string) => ({
+  title,
+  instructions: title,
+  whyItMatters: "x",
+  doneWhen: "x",
+  estimatedMinutes: 10,
+  searchTerms: [],
+  check: { kind: "file", path: "{project}/x" },
+  target: "none",
+  bubble: title,
+});
+const milestone = (t: string) => ({ title: t, goal: "g", steps: [step(`${t} 1`), step(`${t} 2`), step(`${t} 3`)] });
+
+function setup() {
+  const projectsDir = mkdtempSync(join(tmpdir(), "gaide-proj-"));
+  process.env.GAIDE_PROJECTS_DIR = projectsDir;
+  const db = new GuideDb(":memory:");
+  const reply = (r: ChatRequest) =>
+    /suggest projects/.test(r.messages[0].content)
+      ? JSON.stringify({ ideas: [idea("Send Log"), idea("Roll Counter"), idea("Crag Weather")] })
+      : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });
+  const ai = new AiClient({ provider: () => new MockProvider(reply), model: () => "m" });
+  const changed: string[] = [];
+  const removed: string[] = [];
+  let lastHome: HomeView | null = null;
+  let lastPlan: PlanView | null = null;
+  const svc = new ProjectService({
+    db,
+    ai,
+    aiReady: () => true,
+    sendPlan: (v) => (lastPlan = v),
+    sendHome: (v) => (lastHome = v),
+    changed: (id) => changed.push(id),
+    removed: (id) => removed.push(id),
+    setLiveUrl: () => {},
+  });
+  return { db, svc, projectsDir, changed, removed, home: () => lastHome!, plan: () => lastPlan! };
+}
+
+const profile = { interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 };
+
+test("picking an idea makes a new project (setup first, then the plan) and makes it the active one", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  assert.deepEqual(t.plan().ideas.map((i) => i.title), ["Send Log", "Roll Counter", "Crag Weather"]);
+  const id = await t.svc.pick(0);
+  assert.ok(id);
+  const plan = t.db.getPlan(id!)!;
+  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "build", "build", "build"]);
+  assert.equal(plan.projectDir, join(t.projectsDir, "send-log"));
+  assert.deepEqual(t.changed, [id]);
+  assert.equal(t.plan().ideas.length, 0, "the picker is cleared");
+  assert.equal(t.home().projects[0].active, true);
+  assert.equal(t.home().projects[0].currentStep, "Install Apple's command line tools");
+});
+
+test("a second project with the same name gets its own folder, also when the folder already exists on disk", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  await t.svc.pick(0);
+  mkdirSync(join(t.projectsDir, "send-log-2")); // someone else's folder
+  await t.svc.ideasFor(profile);
+  const id2 = await t.svc.pick(0);
+  assert.equal(t.db.getPlan(id2!)!.projectDir, join(t.projectsDir, "send-log-3"));
+  assert.equal(t.home().projects.length, 2);
+});
+
+test("opening switches the active project; removing the active one lets the guide go; removing never touches folders", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  const a = (await t.svc.pick(0))!;
+  await t.svc.ideasFor(profile);
+  const b = (await t.svc.pick(1))!;
+  t.svc.open(a);
+  assert.equal(t.home().projects.find((p) => p.active)?.id, a);
+  t.svc.open("no-such-project");
+  assert.equal(t.home().projects.find((p) => p.active)?.id, a, "an unknown id changes nothing");
+  t.svc.remove(b); // not active
+  assert.deepEqual(t.removed, []);
+  t.svc.remove(a); // active
+  assert.deepEqual(t.removed, [a]);
+  assert.equal(t.home().projects.length, 0);
+  assert.equal(t.plan().plan, null);
+});
+
+test("the finish line is kept per project (a README draft never shows up in another project)", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  const a = (await t.svc.pick(0))!;
+  assert.equal(await t.svc.setLiveUrl("not a url"), false);
+  assert.match(t.plan().wrapup.liveNote, /isn't a web address/);
+  await t.svc.ideasFor(profile);
+  await t.svc.pick(1);
+  assert.equal(t.plan().wrapup.liveNote, "", "the new project starts clean");
+  t.svc.open(a);
+  assert.match(t.plan().wrapup.liveNote, /isn't a web address/, "and the first one kept its own");
+});
+
+test("bad picker answers become a message, not an error", async () => {
+  const t = setup();
+  await t.svc.ideasFor({ interests: [], dailyApps: [], hoursPerWeek: 5 });
+  assert.match(t.plan().error, /at least one interest/);
+  assert.equal(await t.svc.pick(5), null);
+});
