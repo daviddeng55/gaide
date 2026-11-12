@@ -7,6 +7,7 @@ import type { GuideDb } from "../core/db.ts";
 import { deleteApiKey, looksLikeApiKey, readApiKey, saveApiKey } from "../core/keychain.ts";
 import { MODEL_ID } from "../shared/config.ts";
 import type { AiView } from "../shared/ipc.ts";
+import { mockAi } from "./mock-ai.ts";
 
 const PROVIDER = "ai.provider";
 const OLLAMA_MODEL = "ai.ollamaModel";
@@ -40,6 +41,11 @@ export class AiService {
     this.push();
   }
 
+  /** Something can answer: a Gemini key, or Ollama chosen (whether it's running shows up when it's called). */
+  ready(): boolean {
+    return !!this.mock || this.choice() === "ollama" || !!this.key;
+  }
+
   private choice(): "gemini" | "ollama" {
     return this.db.getState(PROVIDER) === "ollama" ? "ollama" : "gemini";
   }
@@ -52,7 +58,11 @@ export class AiService {
     return this.choice() === "ollama" ? this.ollamaModel() : MODEL_ID;
   }
 
+  /** PX_AI=mock (development runs only, with a throwaway database): canned answers, no network. */
+  private mock = process.env.PX_AI === "mock" && process.env.PX_DB ? mockAi() : null;
+
   private provider(): ModelProvider | null {
+    if (this.mock) return this.mock;
     if (this.choice() === "ollama") return new OllamaProvider();
     return this.key ? new GeminiProvider(this.key) : null;
   }

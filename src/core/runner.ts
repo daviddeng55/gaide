@@ -98,6 +98,15 @@ export class StepRunner {
     await this.advance();
   }
 
+  /** The plan changed (edited, re-planned, a project picked): re-read it and move to the right step. */
+  async refresh() {
+    if (this.running && !this.paused) return this.advance();
+    this.reload();
+    const cur = currentStep(this.plan);
+    this.step = cur?.step ?? null;
+    this.emit();
+  }
+
   /** Skip the current step (the user did it another way, or doesn't need it). */
   async skip() {
     if (!this.step) return;
@@ -133,6 +142,7 @@ export class StepRunner {
         : null,
       paused: this.paused,
       finished: this.running && !this.step,
+      hasBuild: !!this.plan?.milestones.some((m) => m.kind === "build"),
       lastAdvanceMs: this.lastAdvanceMs,
     };
   }

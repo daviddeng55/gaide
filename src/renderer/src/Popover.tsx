@@ -212,6 +212,16 @@ function Mark({ status }: { status: "todo" | "done" | "skipped" | "current" }) {
 
 function Finished({ run, projectDir }: { run: RunnerView; projectDir: string | null }) {
   const skipped = run.steps.filter((s) => s.status === "skipped");
+  if (run.hasBuild)
+    return (
+      <section className="card flex flex-col gap-2">
+        <h2 className="text-[15px] font-semibold">Every step is done</h2>
+        <p className="text-[13px] leading-snug text-muted">{run.title}: the whole plan is ticked off.</p>
+        <button className="btn-secondary self-start" onClick={() => void window.api.plan.open()}>
+          Open the plan
+        </button>
+      </section>
+    );
   return (
     <section className="card flex flex-col gap-2">
       <h2 className="text-[15px] font-semibold">Your Mac is ready</h2>
@@ -219,6 +229,9 @@ function Finished({ run, projectDir }: { run: RunnerView; projectDir: string | n
         Everything is installed{projectDir ? ` and ${projectDir.replace(/^\/Users\/[^/]+/, "~")} is a Git repository` : ""}. Next comes picking
         your project.
       </p>
+      <button className="btn-primary self-start" onClick={() => void window.api.plan.open()}>
+        Pick your project
+      </button>
       {skipped.length > 0 && <p className="text-[12px] text-muted">Skipped: {skipped.map((s) => s.title).join(", ")}</p>}
     </section>
   );

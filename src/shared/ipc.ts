@@ -1,6 +1,6 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
 import type { Point, Rect } from "./pointing.ts";
-import type { Step } from "./plan.ts";
+import type { Check, Plan, Profile, ProjectIdea, Step, TargetRef } from "./plan.ts";
 
 export type AppStatus = {
   appName: string;
@@ -32,6 +32,8 @@ export type RunnerView = {
   };
   paused: boolean;
   finished: boolean;
+  /** A project has been picked (the plan goes past setup). */
+  hasBuild: boolean;
   /** Milliseconds from the last check passing to the next arrow being shown. */
   lastAdvanceMs?: number;
 };
@@ -73,6 +75,51 @@ export type AiView = {
   lastSpeed: SpeedSummary | null;
 };
 
+/** The picker and plan editor window. */
+export type PlanView = {
+  profile: Profile | null;
+  ideas: ProjectIdea[];
+  busy: "ideas" | "plan" | "replan" | null;
+  error: string;
+  /** The active project's plan (setup milestone included). */
+  plan: Plan | null;
+  /** A project has been picked (the plan has build milestones). */
+  picked: boolean;
+  aiReady: boolean;
+};
+
+export type StepPatch = Partial<{
+  title: string;
+  instructions: string;
+  whyItMatters: string;
+  doneWhen: string;
+  estimatedMinutes: number;
+  bubble: string;
+  check: Check;
+  target: TargetRef;
+}>;
+
+export type NewStepInput = {
+  title: string;
+  instructions: string;
+  whyItMatters: string;
+  doneWhen: string;
+  estimatedMinutes: number;
+  searchTerms: string[];
+  check: Check;
+  bubble: string;
+};
+
+export type PlanEdit =
+  | { op: "updateStep"; stepId: string; patch: StepPatch }
+  | { op: "addStep"; milestoneId: string; step: NewStepInput; position?: number }
+  | { op: "deleteStep"; stepId: string }
+  | { op: "moveStep"; stepId: string; milestoneId: string; position: number }
+  | { op: "updateMilestone"; milestoneId: string; patch: { title?: string; goal?: string } }
+  | { op: "addMilestone"; title: string; position?: number }
+  | { op: "deleteMilestone"; milestoneId: string }
+  | { op: "moveMilestone"; milestoneId: string; position: number };
+
 export type Api = {
   getStatus: () => Promise<AppStatus>;
   closeWindow: () => Promise<void>;
@@ -90,6 +137,16 @@ export type Api = {
     copy: (text: string) => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
     onView: (callback: (view: GuideView) => void) => () => void;
+  };
+  plan: {
+    view: () => Promise<PlanView>;
+    ideas: (profile: Profile, tweak?: string) => Promise<void>;
+    pick: (index: number) => Promise<void>;
+    newIdeas: () => Promise<void>;
+    replanAfter: (milestoneId: string, note: string) => Promise<void>;
+    edit: (e: PlanEdit) => Promise<void>;
+    open: () => Promise<void>;
+    onView: (callback: (view: PlanView) => void) => () => void;
   };
   ai: {
     view: () => Promise<AiView>;

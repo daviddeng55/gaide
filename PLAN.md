@@ -90,6 +90,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 3 Data layer | done: plan format with `check` + `target` (zod), SQLite migrations, editing ops, event log with full-text search |
 | 4 Step checker + milestone 0 | done: plain-code checks, 9-step scripted setup, step runner with prefetch, popover; step-to-arrow median 136 ms, max 252 ms |
 | 5 AI layer | built: Gemini + Ollama providers, JSON with one corrected retry, streaming with timing, Keychain key in Settings, speed test. **Gemini speed not measured yet** (needs David's key) |
+| 6 Picker + plan editor | built: 3 inputs → 3 cards with a wireframe, regenerate/tweak, pick → plan after setup; editor (edit, reorder, add, delete, re-plan after a milestone). Tried with a pretend AI and a local model; **not yet with Gemini** |
 
 ## Pointing accuracy (step 2)
 
@@ -198,4 +199,22 @@ really be tested. For a true "no Node" test, use a Mac (or a macOS virtual machi
 Local models can't meet the 1.5 s bar with a full-size context on this Mac; Ollama stays the private, slower
 option and Gemini carries the speed target. The answers themselves were right (e.g. "Claude Code added a form to
 log your climbs with the route name, grade, and date. It also displays a list of all your entries below the form").
+
+## Picker and plan editor (step 6)
+
+- Prompts (`src/core/prompts/`, adapted from Buildpath) know the audience, the one stack (Next.js → GitHub → Vercel)
+  and the scope rules (free, no accounts, no database server, something visible early). Cards come with a
+  wireframe of the main screen (`mock`), drawn by the app.
+- The plan writer must give every step a check (file / http / git / command / app; commands from the allow-list)
+  and an arrow target from a fixed list. `src/core/planner.ts` refuses anything else and asks the AI once more
+  with the reason. Gemini's schema gets `anyOf` and one-value `enum`s (it has no `oneOf` / `const`).
+- Picking an idea replaces the setup project's placeholder idea and adds the plan after setup; the guide
+  continues straight into it. Picking before setup creates the project with setup first.
+- Editor (menu bar → Your Project…): rename milestones, click a step to edit its text and bubble, reorder with
+  ↑/↓, delete, add a step (with a simple "done when": the page shows…, a file exists…, committed, pushed), add a
+  milestone, and "Re-plan everything after this" with an optional note. Finished work is never thrown away.
+  Invalid edits are refused with the reason ("program not allowed in a check").
+- Not done: drag-and-drop (↑/↓ instead), and re-planning is a button rather than automatic after every edit
+  (an AI call per keystroke would be slow and costly).
+- `PX_AI=mock` (development runs only) answers with canned ideas and a plan, for screenshots without a key.
 

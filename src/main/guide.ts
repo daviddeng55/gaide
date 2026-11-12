@@ -164,6 +164,17 @@ export class GuideService {
     this.runner?.pause();
   }
 
+  /** The plan editor changed the active project (or picked one before setup). */
+  async planChanged(projectId: string) {
+    if (!this.runner || this.runner.view().projectId !== projectId) {
+      this.runner?.stop();
+      this.runner = this.makeRunner(projectId);
+      this.started = false;
+    }
+    await this.runner.refresh();
+    this.push();
+  }
+
   async skip() {
     await this.runner?.skip();
   }

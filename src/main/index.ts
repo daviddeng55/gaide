@@ -4,13 +4,15 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme,
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
-import type { AiView, AppStatus, GuideView } from "../shared/ipc.ts";
+import type { AiView, AppStatus, GuideView, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
 import { AiService } from "./ai.ts";
 import { GuideService } from "./guide.ts";
+import { PlanService } from "./plan.ts";
+import { smokePlan } from "./plan-smoke.ts";
 import { Overlay } from "./overlay.ts";
 import { smokeSetup } from "./setup-smoke.ts";
 import { runPointingBench } from "./pointing-bench.ts";
@@ -28,6 +30,8 @@ let db: GuideDb;
 let ax: AxHelper | null = null;
 let guide: GuideService;
 let ai: AiService;
+let planner: PlanService;
+let planWin: BrowserWindow | null = null;
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
 
@@ -141,6 +145,30 @@ async function tryPointing(name: TargetName) {
   hideTimer = setTimeout(() => overlay.hide(), 4000);
 }
 
+// ---------- the plan window (picker + editor) ----------
+
+function openPlanWindow() {
+  if (planWin && !planWin.isDestroyed()) return showHere(planWin);
+  planWin = new BrowserWindow({
+    width: 820,
+    height: 760,
+    minWidth: 640,
+    minHeight: 520,
+    show: false,
+    title: "Your project",
+    titleBarStyle: "hiddenInset",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e1e1e" : "#f6f6f6",
+    webPreferences: { preload, sandbox: true, contextIsolation: true },
+  });
+  planWin.on("closed", () => (planWin = null));
+  planWin.once("ready-to-show", () => planWin && showHere(planWin));
+  load(planWin, "plan");
+}
+
+function sendPlanView(view: PlanView) {
+  if (planWin && !planWin.isDestroyed()) planWin.webContents.send("plan:view", view);
+}
+
 // ---------- IPC ----------
 
 function status(): AppStatus {
@@ -160,6 +188,13 @@ function registerIpc() {
   ipcMain.handle("guide:github-user", (_e, name: string) => guide.setGithubUser(String(name ?? "")));
   ipcMain.handle("guide:reset", () => guide.reset());
   ipcMain.handle("guide:copy", (_e, text: string) => clipboard.writeText(String(text ?? "").slice(0, 4000)));
+  ipcMain.handle("plan:view", () => planner.view());
+  ipcMain.handle("plan:ideas", (_e, profile, tweak) => planner.ideasFor(profile, typeof tweak === "string" ? tweak : undefined));
+  ipcMain.handle("plan:pick", (_e, index: number) => planner.pick(Number(index)));
+  ipcMain.handle("plan:new-ideas", () => planner.newIdeas());
+  ipcMain.handle("plan:replan", (_e, milestoneId: string, note: string) => planner.replanAfter(String(milestoneId), String(note ?? "")));
+  ipcMain.handle("plan:edit", (_e, edit: PlanEdit) => planner.edit(edit));
+  ipcMain.handle("plan:open", () => openPlanWindow());
   ipcMain.handle("ai:view", () => ai.view());
   // The key arrives once, goes to the Keychain, and is never sent back to any window.
   ipcMain.handle("ai:save-key", (_e, key: string) => ai.saveKey(String(key ?? "")));
@@ -235,7 +270,7 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
@@ -265,6 +300,7 @@ else {
     const menu = Menu.buildFromTemplate([
       { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
       { type: "separator" },
+      { label: "Your Project…", click: () => openPlanWindow() },
       {
         label: "Try Pointing",
         submenu: [...byApp].map(([appName, names]) => ({
@@ -285,10 +321,31 @@ else {
     overlay = new Overlay(preload, load);
     overlay.create();
     guide = new GuideService(db, overlay, axHelper, sendGuideView);
-    ai = new AiService(db, sendAiView);
+    ai = new AiService(db, (v) => {
+      sendAiView(v);
+      if (planner) sendPlanView(planner.view()); // "AI ready" shows in the picker too
+    });
     void ai.init();
+    planner = new PlanService({
+      db,
+      ai: ai.client,
+      aiReady: () => ai.ready(),
+      send: sendPlanView,
+      changed: (projectId) => void guide.planChanged(projectId),
+    });
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
     if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
+    if (process.env.PX_SMOKE_PLAN && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
+      void smokePlan({
+        dir: process.env.PX_SMOKE_PLAN,
+        planner,
+        guide,
+        open: () => (openPlanWindow(), planWin!),
+        latestGuide: () => guideViews.latest,
+      })
+        .catch((e) => console.log("PLAN failed:", (e as Error).message))
+        .finally(() => app.quit());
+    }
     // PX_SMOKE_SPEED=ollama: the in-app speed test with the local model (no key involved), then quit.
     if (process.env.PX_SMOKE_SPEED === "ollama" && process.env.PX_DB) {
       ai.setProvider("ollama");

@@ -240,6 +240,16 @@ export class GuideDb {
     ).map((r) => ({ id: r.id, title: r.title, updatedAt: r.updated_at, done: r.done, total: r.total }));
   }
 
+  /** The project picked after setup replaces the placeholder (title, idea, profile). */
+  setIdea(projectId: string, idea: Plan["idea"], profile: Plan["profile"]) {
+    const i = ProjectIdeaSchema.parse(idea);
+    const p = ProfileSchema.parse(profile);
+    this.db
+      .prepare("UPDATE projects SET title = ?, idea = ?, profile = ?, updated_at = ? WHERE id = ?")
+      .run(i.title, JSON.stringify(i), JSON.stringify(p), now(), projectId);
+    this.logEvent({ projectId, kind: "plan_edited", text: `Picked: ${i.title}` });
+  }
+
   setProjectDir(projectId: string, dir: string) {
     this.db.prepare("UPDATE projects SET project_dir = ?, updated_at = ? WHERE id = ?").run(dir, now(), projectId);
   }

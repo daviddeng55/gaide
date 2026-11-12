@@ -145,6 +145,16 @@ export const ProfileSchema = z.object({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
+/** The "picture or mock of the finished thing" on a project card (PRD §5.1): a wireframe, drawn by the app. */
+export const MOCK_BLOCKS = ["header", "text", "input", "button", "list", "card", "image", "chart", "table", "tabs"] as const;
+export const IdeaMockSchema = z.object({
+  blocks: z
+    .array(z.object({ kind: z.enum(MOCK_BLOCKS), label: z.string().max(40) }))
+    .min(2)
+    .max(8),
+});
+export type IdeaMock = z.infer<typeof IdeaMockSchema>;
+
 /** One project card (PRD §5.1), from Buildpath's ProjectIdea. */
 export const ProjectIdeaSchema = z.object({
   title: z.string().min(1).max(120),
@@ -153,6 +163,7 @@ export const ProjectIdeaSchema = z.object({
   skillsTaught: z.array(z.string().min(1).max(60)).max(8),
   estimatedHours: z.number().positive().max(200),
   finishedLooksLike: z.string().max(600),
+  mock: IdeaMockSchema.optional(),
 });
 export type ProjectIdea = z.infer<typeof ProjectIdeaSchema>;
 

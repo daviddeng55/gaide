@@ -52,7 +52,12 @@ function clean(node: unknown, depth = 0): unknown {
     } else if (key === "items" || key === "additionalProperties") {
       out[key] = clean(value, depth + 1);
     } else if (key === "anyOf" || key === "oneOf" || key === "prefixItems") {
-      out[key] = (value as unknown[]).map((sub) => clean(sub, depth + 1));
+      // oneOf (zod's discriminated unions) becomes anyOf, which Gemini supports; for unions told apart by a
+      // fixed "kind" the two mean the same thing.
+      out[key === "oneOf" ? "anyOf" : key] = (value as unknown[]).map((sub) => clean(sub, depth + 1));
+    } else if (key === "const") {
+      // z.literal("file") → {"const": "file"}. Gemini has no "const", but a one-value enum says the same.
+      out.enum = [value];
     }
     // anything else (minLength, exclusiveMinimum, $schema, ...) is dropped
   }
