@@ -1,9 +1,8 @@
-// "Finish": confirm it's live, then an honest README and resume bullet from what you actually did (PRD §5.7),
+// "Finish": confirm it's live, then an honest README and resume line from what you actually did (PRD §5.7),
 // and what Gaide remembers about how you learned (PRD §5.6).
-import { CircleCheck, ExternalLink, FileText, Globe, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PlanView } from "../../../../shared/ipc.ts";
-import { Banner, Button, Card, Confirm, CopyBox, Input, SectionTitle } from "../../ui.tsx";
+import { Button, Confirm, CopyButton, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
 
 export default function Finish({ view }: { view: PlanView }) {
   const w = view.wrapup;
@@ -17,113 +16,105 @@ export default function Finish({ view }: { view: PlanView }) {
 
   if (!build.length)
     return (
-      <Card className="flex items-center gap-5 p-6">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-semibold">Nothing to wrap up yet</h2>
-          <p className="mt-1 text-[13.5px] text-muted">Pick what to build first. The finish line is where it goes live and you get your README and resume line.</p>
-        </div>
-        <Button variant="primary" onClick={() => (location.hash = "#/new")}>
-          Pick a project
-        </Button>
-      </Card>
+      <EmptyState
+        title="Nothing to wrap up yet"
+        actions={
+          <Button variant="primary" onClick={() => (location.hash = "#/new")}>
+            Choose a Project…
+          </Button>
+        }
+      >
+        Choose what to build first. When it’s done, this is where you check it’s live and get a README and a resume line.
+      </EmptyState>
     );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6 max-[1000px]:grid-cols-1">
-      <div className="flex min-w-0 flex-col gap-4">
-        {view.error && (
-          <Banner tone="bad" title="Something needs attention">
-            {view.error}
-          </Banner>
-        )}
-        <Card className="p-6">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Globe size={16} className="text-accent" /> Is it live?
-          </h2>
-          <p className="mt-1 text-[13px] text-muted">Paste the link Vercel gave you. Gaide checks that anyone can open it.</p>
-          <form
-            className="mt-4 flex gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setChecking(true);
-              await window.api.plan.setLiveUrl(url);
-              setChecking(false);
-            }}
-          >
-            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" aria-label="Your live link" />
-            <Button type="submit" busy={checking} disabled={!url.trim()}>
-              Check it
-            </Button>
-          </form>
-          {w.liveNote && (
-            <p className={`mt-2.5 flex items-center gap-1.5 text-[12.5px] ${w.liveOk ? "text-good" : "text-muted"}`}>
-              {w.liveOk && <CircleCheck size={14} />}
+    <div className="flex flex-col gap-7">
+      {view.error && <Notice tone="bad">{view.error}</Notice>}
+
+      <Group
+        title="Live Link"
+        footer={
+          w.liveNote ? (
+            <span className="flex items-center gap-1.5">
+              {w.liveOk !== null && <Dot state={w.liveOk ? "good" : "warn"} />}
               {w.liveNote}
               {w.liveOk && w.liveUrl && (
-                <a href={w.liveUrl} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1 text-accent-ink hover:underline">
-                  Open <ExternalLink size={11} />
+                <a href={w.liveUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                  Open
                 </a>
               )}
-            </p>
-          )}
-        </Card>
+            </span>
+          ) : (
+            "Paste the link Vercel gave you. Gaide checks that anyone can open it."
+          )
+        }
+      >
+        <form
+          className="flex gap-2 px-3 py-2.5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setChecking(true);
+            await window.api.plan.setLiveUrl(url);
+            setChecking(false);
+          }}
+        >
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" aria-label="Your live link" />
+          <Button type="submit" busy={checking} disabled={!url.trim()}>
+            Check
+          </Button>
+        </form>
+      </Group>
 
-        <Card className="p-6">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <FileText size={16} className="text-accent" /> README and resume line
-          </h2>
-          <p className="mt-1 text-[13px] text-muted">
-            Written only from what you actually did here: the steps you finished, the files that changed, what you learned. It says plainly that
-            you built it with Claude Code.
+      <Group
+        title="README and Resume Line"
+        footer="Written only from what you did here: the steps you finished, the files that changed and what you learned. It says plainly that you built it with Claude Code."
+      >
+        <Row>
+          <p className="min-w-0 flex-1 text-[12.5px] text-label-2 tabular-nums">
+            {done === 0 ? "Finish a build step first." : `${done} of ${build.length} build steps done.`}
           </p>
-          <div className="mt-4 flex items-center gap-3">
-            <Button variant="primary" icon={<Sparkles size={14} />} busy={view.busy === "wrapup"} disabled={!view.aiReady || done === 0 || (!!view.busy && view.busy !== "wrapup")} onClick={() => void window.api.plan.draftWrapUp()}>
-              {w.draft ? "Write them again" : "Write them"}
-            </Button>
-            {done === 0 && <span className="text-[12.5px] text-muted">Finish a build step first.</span>}
-          </div>
-          {w.draft && (
-            <div className="mt-5 flex flex-col gap-5 appear">
-              <div>
-                <SectionTitle>Resume line</SectionTitle>
-                <CopyBox text={w.draft.bullet} mono={false} label="the resume line" />
+          <Button
+            variant={w.draft ? "secondary" : "primary"}
+            busy={view.busy === "wrapup"}
+            disabled={!view.aiReady || done === 0 || (!!view.busy && view.busy !== "wrapup")}
+            onClick={() => void window.api.plan.draftWrapUp()}
+          >
+            {w.draft ? "Write Again" : "Write Them"}
+          </Button>
+        </Row>
+        {w.draft && (
+          <>
+            <div className="px-3 py-3">
+              <div className="mb-1.5 flex items-center gap-2">
+                <p className="flex-1 text-[12px] font-semibold text-label-2">Resume line</p>
+                <CopyButton text={w.draft.bullet} label="the resume line" />
               </div>
-              <div>
-                <SectionTitle
-                  action={
-                    <div className="flex items-center gap-2">
-                      {w.saved && <span className="text-[12px] text-good">Saved. Commit and push it to show it on GitHub.</span>}
-                      <Button size="sm" onClick={() => (w.readmeExists && !w.saved ? setReplace(true) : void window.api.plan.saveReadme(false))}>
-                        {w.saved ? "Save again" : "Save to my project"}
-                      </Button>
-                    </div>
-                  }
-                >
-                  README.md
-                </SectionTitle>
-                <pre className="selectable max-h-80 overflow-y-auto rounded-lg bg-well p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">{w.draft.readme}</pre>
-              </div>
-              {w.draft.note && <p className="text-[12.5px] text-muted">{w.draft.note}</p>}
+              <p className="selectable text-[13px] leading-relaxed">{w.draft.bullet}</p>
             </div>
-          )}
-        </Card>
-      </div>
+            <div className="px-3 py-3">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="flex-1 text-[12px] font-semibold text-label-2">README.md</p>
+                {w.saved && <span className="text-[12px] text-label-2">Saved. Commit and push it to show it on GitHub.</span>}
+                <Button size="small" onClick={() => (w.readmeExists && !w.saved ? setReplace(true) : void window.api.plan.saveReadme(false))}>
+                  {w.saved ? "Save Again" : "Save to Project"}
+                </Button>
+              </div>
+              <pre className="selectable max-h-80 overflow-y-auto rounded-[6px] bg-bg px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap shadow-[inset_0_0_0_0.5px_var(--sep)]">
+                {w.draft.readme}
+              </pre>
+            </div>
+            {w.draft.note && <p className="px-3 py-2.5 text-[12px] leading-snug text-label-2">{w.draft.note}</p>}
+          </>
+        )}
+      </Group>
 
-      <aside className="flex flex-col gap-5">
-        <section>
-          <SectionTitle>Progress</SectionTitle>
-          <p className="text-[13px] text-ink-2">
-            <span className="text-[22px] font-semibold tabular-nums">{done}</span>
-            <span className="text-muted"> of {build.length} build steps</span>
-          </p>
-        </section>
-        {view.memory && <Remembered m={view.memory} />}
-      </aside>
+      {view.memory && <Remembered m={view.memory} />}
 
       <Confirm
         open={replace}
         title="Replace your README.md?"
-        confirmLabel="Replace it"
+        confirmLabel="Replace"
         onCancel={() => setReplace(false)}
         onConfirm={() => {
           void window.api.plan.saveReadme(true);
@@ -139,40 +130,31 @@ export default function Finish({ view }: { view: PlanView }) {
 /** What Gaide remembers (PRD §5.6): shown, so it's never a secret. */
 function Remembered({ m }: { m: NonNullable<PlanView["memory"]> }) {
   const hard = [...m.struggled, ...m.hardSteps].slice(0, 6);
+  const empty = !m.understood.length && !hard.length && !m.predictions.total;
   return (
-    <section>
-      <SectionTitle>What Gaide remembers</SectionTitle>
-      {!m.understood.length && !hard.length ? (
-        <p className="text-[12.5px] leading-relaxed text-muted">Nothing yet. As you answer Gaide’s quick questions and ask for help, it learns what clicks for you.</p>
+    <Group title="What Gaide Remembers" footer="Gaide includes this when it asks the AI for hints and explanations, so they fit what you already know.">
+      {empty ? (
+        <p className="px-3 py-2.5 text-[12.5px] leading-snug text-label-2">Nothing yet. As you answer Gaide’s questions and ask for help, it notes what clicks for you.</p>
       ) : (
-        <div className="flex flex-col gap-3 text-[12.5px]">
-          {m.understood.length > 0 && (
-            <div>
-              <p className="mb-1 font-medium text-good">You’ve got</p>
-              <ul className="flex flex-col gap-1 text-ink-2">
-                {m.understood.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {hard.length > 0 && (
-            <div>
-              <p className="mb-1 font-medium text-warn">Worth another look</p>
-              <ul className="flex flex-col gap-1 text-ink-2">
-                {hard.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {m.predictions.total > 0 && (
-            <p className="text-muted">
-              Predictions: {m.predictions.right} of {m.predictions.total} right
-            </p>
-          )}
-        </div>
+        <>
+          {m.understood.length > 0 && <Fact label="You’ve got" items={m.understood} />}
+          {hard.length > 0 && <Fact label="Worth another look" items={hard} />}
+          {m.predictions.total > 0 && <Fact label="Predictions" items={[`${m.predictions.right} of ${m.predictions.total} right`]} />}
+        </>
       )}
-    </section>
+    </Group>
+  );
+}
+
+function Fact({ label, items }: { label: string; items: string[] }) {
+  return (
+    <Row className="items-start py-2.5">
+      <span className="w-[150px] shrink-0 text-[12.5px] text-label-2">{label}</span>
+      <ul className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12.5px] leading-snug">
+        {items.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+    </Row>
   );
 }

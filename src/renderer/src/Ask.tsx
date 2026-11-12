@@ -32,9 +32,9 @@ export default function Ask() {
   const s = view?.screen;
 
   return (
-    <div className="flex h-screen flex-col bg-panel text-ink">
+    <div className="flex h-screen flex-col bg-panel text-label">
       <form
-        className="flex items-center gap-2 border-b border-line px-3 py-2.5"
+        className="flex items-center gap-2.5 border-b border-sep px-3.5 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (!q.trim() || busy) return;
@@ -42,13 +42,13 @@ export default function Ask() {
           setQ("");
         }}
       >
-        <svg width="14" height="14" viewBox="0 0 22 22" aria-hidden>
-          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--accent)" />
+        <svg width="15" height="15" viewBox="0 0 22 22" aria-hidden className="shrink-0">
+          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--brand)" />
         </svg>
         <input
           ref={input}
           autoFocus
-          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none select-text placeholder:text-muted"
+          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none select-text placeholder:text-label-3"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={view?.turns.length ? "Ask a follow-up…" : "Ask about what's on your screen…"}
@@ -56,24 +56,24 @@ export default function Ask() {
         />
         <Kbd>esc</Kbd>
       </form>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        {!view?.aiReady && <p className="text-[12px] text-muted">Set up the AI first: Gaide → Settings (⌘,).</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5">
+        {!view?.aiReady && <p className="text-[12.5px] text-label-2">Connect an AI first, in Gaide → Settings (⌘,).</p>}
         {s && (
-          <p className="mb-2 text-[11px] text-muted">
+          <p className="mb-2 text-[11.5px] text-label-2">
             Looking at {s.app}
-            {s.window ? ` — ${s.window}` : ""}
+            {s.window ? `: ${s.window}` : ""}
             {s.hasText ? "" : " (no text to read here)"}
           </p>
         )}
         {view?.turns.map((t, i) => (
-          <div key={i} className={`flex flex-col gap-1.5 py-2.5 ${i > 0 ? "border-t border-line" : ""}`}>
-            <p className="text-[12.5px] font-semibold text-ink-2">{t.question}</p>
+          <div key={i} className={`flex flex-col gap-1.5 py-2.5 ${i > 0 ? "border-t border-sep" : ""}`}>
+            <p className="text-[12.5px] font-semibold text-label-2">{t.question}</p>
             {t.answer ? (
-              <p className="text-[13px] leading-snug whitespace-pre-wrap select-text">{t.answer}</p>
+              <p className="selectable text-[13px] leading-relaxed whitespace-pre-wrap">{t.answer}</p>
             ) : (
               !t.error && <span className="typing" aria-label="Thinking" />
             )}
-            {t.error && <p className="text-[12px] text-bad">{t.error}</p>}
+            {t.error && <p className="text-[12.5px] text-red">{t.error}</p>}
           </div>
         ))}
         <div ref={end} />

@@ -1,6 +1,6 @@
 // Main process: the app window, the menus, and the services behind them.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
-import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { AxHelper } from "../core/ax.ts";
@@ -225,6 +225,18 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// ---------- the accent colour ----------
+
+/** The accent colour from System Settings → Appearance, as #rrggbb (system blue if it can't be read). */
+function accent(): string {
+  try {
+    const hex = systemPreferences.getAccentColor(); // "rrggbbaa", already right for light or dark mode
+    return /^[0-9a-f]{6}/i.test(hex) ? `#${hex.slice(0, 6)}` : "";
+  } catch {
+    return "";
+  }
+}
+
 // ---------- IPC ----------
 
 function status(): AppStatus {
@@ -235,6 +247,7 @@ function status(): AppStatus {
 function registerIpc() {
   const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
   ipcMain.handle("status:get", () => status());
+  ipcMain.handle("app:accent", () => accent());
 
   ipcMain.handle("projects:home", () => projects.home());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));
@@ -366,6 +379,10 @@ else {
 
     buildMenu();
     createMainWindow();
+    // Follow the person's accent colour (and light/dark mode, which changes its shade) while Gaide is open.
+    const sendAccent = () => broadcast("app:accent", accent());
+    systemPreferences.on("accent-color-changed", sendAccent);
+    nativeTheme.on("updated", sendAccent);
     if (!isDevRun || process.env.GAIDE_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
     if (isDevRun) {
       runDevChecks({

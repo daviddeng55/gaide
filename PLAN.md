@@ -326,10 +326,29 @@ a home page with "continue this project" or start another); and **its own UI**, 
   remembers), and Settings (AI, speed, how much to explain, shortcut, permissions).
 - **Several projects:** picking an idea always makes a new project (its own folder: `send-log`, `send-log-2`…);
   opening a project makes it the one the guide follows; removing one never touches its folder.
-- **Design:** system font, frosted sidebar with a tint, neutral surfaces, one blue accent (the arrow's), light and dark;
-  components in `src/renderer/src/ui.tsx` (buttons, cards, inputs, tag input, segmented control, tabs, banners,
-  confirm dialog, copy box). Kept from Gloss: only non-visual code (AI providers, Keychain, redaction, migrations).
+- **Design:** see "Looks like a Mac app" below (the first version of this UI, with cards and decorative icons, was
+  replaced). Kept from Gloss: only non-visual code (AI providers, Keychain, redaction, migrations).
 - Checked with screenshots in light and dark (home, new project, ideas, Now, Plan with a step open, Finish,
   Settings) and the full flows (setup on this Mac, picker → plan → edit → finish → second project → remove, the
   teaching layer) in development and in the packaged `Gaide.app`.
 
+## Looks like a Mac app (2026-11-12)
+
+David: "make the ui look less ai slop". The first UI had the usual generated look: a card around everything, an icon
+beside every heading, sparkle and wand icons, big marketing-style headings with a subtitle under each, pills and
+skeleton loaders. It's rebuilt to look like it belongs next to Notes, Reminders and System Settings:
+
+- **Rules it follows:** the macOS type scale (13 px body, 15 px toolbar titles, one 22 px title for the current
+  step); text is black or white at three strengths; **controls take the accent colour chosen in System Settings**
+  (sent from the main process, updated live), and Gaide's own blue is only the arrow and the logo; grouped lists
+  with hairlines instead of cards; Title Case on buttons, menus and group titles; icons only where they do a job
+  (close, copy, disclosure, play/pause); no gradients, no badges, no skeletons, no subtitle under every title.
+- **Parts (`src/renderer/src/ui.tsx`):** toolbar (title, a line under it, a centred view switcher), grouped list
+  with rows and form rows, push buttons, segmented control (also used as the Now / Plan / Finish switcher), token
+  field, the "⋯" menu, the alert, progress pies (like Things), step marks (like Reminders), a slider, notices.
+- **Pages:** Home (Continue, All Projects); New Project as a **template chooser** (click a suggestion to select it,
+  double-click or Create Project to make it); Now as plain typography (step N of M, the title, what to do, the
+  command, the prompt, "Waiting until…") with the teaching panels as groups beside it; Plan as one list per
+  milestone, a step opening into label-and-field rows, moves and deletes in the "⋯" menu; Finish and Settings as
+  grouped forms.
+- Checked with screenshots of every page and teaching state in light and dark.

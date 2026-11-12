@@ -1,132 +1,111 @@
 // "Plan": every milestone and step, editable at any time (PRD §5.2). Editing a step changes it in place;
-// "Re-plan after this" asks the AI to rewrite everything after a milestone, keeping finished work.
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleSlash, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+// "Re-plan Everything After This" asks the AI to rewrite everything after a milestone, keeping finished work.
+import { ChevronRight, Plus } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../shared/ipc.ts";
 import { currentStep, type Check, type Milestone, type Step } from "../../../../shared/plan.ts";
-import { Badge, Banner, Button, Card, Confirm, cx, Field, IconButton, Input, Textarea } from "../../ui.tsx";
+import { Button, Confirm, cx, inline, Input, MoreMenu, Notice, Spinner, StepMark, Textarea } from "../../ui.tsx";
 
 const edit = (e: PlanEdit) => void window.api.plan.edit(e);
 
 export default function PlanEditor({ view }: { view: PlanView }) {
   const plan = view.plan!;
   const nowId = currentStep(plan)?.step.id ?? null;
-  const [newMilestone, setNewMilestone] = useState("");
-  const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
-  const minutes = build.reduce((t, s) => t + s.estimatedMinutes, 0);
+  const buildMilestones = plan.milestones.filter((m) => m.kind === "build");
+  const build = buildMilestones.flatMap((m) => m.steps);
+  const hours = Math.max(1, Math.round(build.reduce((t, s) => t + s.estimatedMinutes, 0) / 60));
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <p className="flex-1 text-[13px] text-muted">
-          {plan.milestones.length} milestones · {build.length} build steps · about {Math.max(1, Math.round(minutes / 60))} hours. Change anything: Gaide checks
-          each step the same way.
+    <div className="flex flex-col gap-7">
+      <div>
+        <p className="selectable max-w-[640px] text-[13px] leading-relaxed">{plan.idea.pitch}</p>
+        <p className="mt-1 flex items-center gap-2 text-[12px] text-label-2">
+          {build.length > 0 && (
+            <span>
+              {buildMilestones.length} {buildMilestones.length === 1 ? "milestone" : "milestones"} · {build.length} steps · about {hours}{" "}
+              {hours === 1 ? "hour" : "hours"}
+            </span>
+          )}
+          {view.busy === "replan" && (
+            <span className="flex items-center gap-1.5">
+              <Spinner size={11} /> Re-planning…
+            </span>
+          )}
         </p>
-        {view.busy === "replan" && <p className="text-[12.5px] text-muted">Re-planning…</p>}
       </div>
-      {view.error && (
-        <Banner tone="bad" title="Not saved">
-          {view.error}
-        </Banner>
-      )}
+      {view.error && <Notice tone="bad">{view.error}</Notice>}
       {plan.milestones.map((m, i) => (
-        <MilestoneCard key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} />
+        <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} />
       ))}
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (newMilestone.trim()) edit({ op: "addMilestone", title: newMilestone.trim() });
-          setNewMilestone("");
-        }}
-      >
-        <Input value={newMilestone} onChange={(e) => setNewMilestone(e.target.value)} placeholder="Name a new milestone" />
-        <Button type="submit" icon={<Plus size={14} />} disabled={!newMilestone.trim()}>
-          Add milestone
-        </Button>
-      </form>
+      <AddMilestone />
     </div>
   );
 }
 
-function MilestoneCard({ m, index, count, busy, nowId }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null }) {
+/** A grouped list's box (the same look as Group, for lists with their own header). */
+const BOX = "overflow-hidden rounded-[9px] bg-fill [&>*+*]:border-t [&>*+*]:border-sep";
+
+function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null }) {
   const setup = m.kind === "setup";
   const done = m.steps.filter((s) => s.status !== "todo").length;
+  const finished = m.steps.length > 0 && done === m.steps.length;
   const hasNow = m.steps.some((s) => s.id === nowId);
-  const [open, setOpen] = useState(hasNow || (!setup && done < m.steps.length));
+  const [open, setOpen] = useState(hasNow || !finished);
   const [replanning, setReplanning] = useState(false);
-  const [note, setNote] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const last = index >= count - 1;
   return (
-    <Card>
-      <div className="flex items-center gap-2 px-4 py-3">
-        <IconButton label={open ? "Collapse" : "Expand"} onClick={() => setOpen(!open)}>
-          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-        </IconButton>
-        <span className="w-5 shrink-0 text-center text-[12px] font-semibold text-muted tabular-nums">{setup ? "0" : index}</span>
+    <section aria-label={m.title}>
+      <header className="mb-1.5 flex min-h-6 items-center gap-1.5 pr-1">
+        <button
+          aria-expanded={open}
+          aria-label={open ? `Hide the steps in ${m.title}` : `Show the steps in ${m.title}`}
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-label-2 hover:bg-fill-2"
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronRight size={12} strokeWidth={2.25} className={cx("transition-transform duration-150", open && "rotate-90")} />
+        </button>
         {setup ? (
-          <h3 className="min-w-0 flex-1 truncate text-[14px] font-semibold">{m.title}</h3>
+          <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{m.title}</h2>
         ) : (
-          <InlineText className="min-w-0 flex-1 text-[14px] font-semibold" value={m.title} onSave={(title) => edit({ op: "updateMilestone", milestoneId: m.id, patch: { title } })} />
+          <InlineText className="min-w-0 flex-1 text-[13px] font-semibold" value={m.title} onSave={(title) => edit({ op: "updateMilestone", milestoneId: m.id, patch: { title } })} />
         )}
-        <span className={cx("shrink-0 text-[12px] tabular-nums", done === m.steps.length && m.steps.length ? "text-good" : "text-muted")}>
-          {done}/{m.steps.length}
+        <span className={cx("shrink-0 text-[12px] tabular-nums", finished ? "text-green" : "text-label-2")}>
+          {done} of {m.steps.length}
         </span>
-        {!setup && (
-          <div className="flex shrink-0 items-center">
-            <IconButton label="Move up" disabled={index <= 1} onClick={() => edit({ op: "moveMilestone", milestoneId: m.id, position: index - 1 })}>
-              <ArrowUp size={14} />
-            </IconButton>
-            <IconButton label="Move down" disabled={index >= count - 1} onClick={() => edit({ op: "moveMilestone", milestoneId: m.id, position: index + 1 })}>
-              <ArrowDown size={14} />
-            </IconButton>
-            <IconButton label="Delete milestone" onClick={() => setDeleting(true)}>
-              <Trash2 size={14} />
-            </IconButton>
-          </div>
+        {setup ? (
+          <span className="w-6 shrink-0" />
+        ) : (
+          <MoreMenu
+            label={`More for ${m.title}`}
+            items={[
+              { label: "Move Up", disabled: index <= 1, onSelect: () => edit({ op: "moveMilestone", milestoneId: m.id, position: index - 1 }) },
+              { label: "Move Down", disabled: last, onSelect: () => edit({ op: "moveMilestone", milestoneId: m.id, position: index + 1 }) },
+              { label: "Re-plan Everything After This…", disabled: last || busy, onSelect: () => setReplanning(true) },
+              { label: "Delete Milestone…", destructive: true, onSelect: () => setDeleting(true) },
+            ]}
+          />
         )}
-      </div>
-      {open && (
-        <div className="border-t border-line px-4 pt-2 pb-3">
-          {m.goal && <p className="py-1.5 pl-[60px] text-[12.5px] text-muted">{m.goal}</p>}
-          <ol>
-            {m.steps.map((s, j) => (
-              <StepRow key={s.id} s={s} m={m} index={j} readOnly={setup} isNow={s.id === nowId} />
-            ))}
-          </ol>
+      </header>
+      {m.goal && open && <p className="-mt-0.5 mb-2 pl-[26px] text-[12px] leading-snug text-label-2">{m.goal}</p>}
+
+      {open ? (
+        <div className={BOX}>
+          {m.steps.map((s, j) => (
+            <StepRow key={s.id} s={s} m={m} index={j} readOnly={setup} isNow={s.id === nowId} />
+          ))}
           {!setup && <AddStep milestoneId={m.id} />}
-          {index < count - 1 && !setup && (
-            <div className="mt-2 pl-[60px]">
-              {replanning ? (
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void window.api.plan.replanAfter(m.id, note);
-                    setReplanning(false);
-                    setNote("");
-                  }}
-                >
-                  <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change after this milestone? (optional)" />
-                  <Button type="submit" variant="primary" disabled={busy}>
-                    Re-plan
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={() => setReplanning(false)}>
-                    Cancel
-                  </Button>
-                </form>
-              ) : (
-                <Button variant="ghost" size="sm" icon={<RefreshCw size={13} />} disabled={busy} onClick={() => setReplanning(true)}>
-                  Re-plan everything after this
-                </Button>
-              )}
-            </div>
-          )}
+          {replanning && <Replan milestone={m} busy={busy} onClose={() => setReplanning(false)} />}
         </div>
+      ) : (
+        <button className="flex h-[34px] w-full items-center rounded-[9px] bg-fill px-3 text-left text-[12.5px] text-label-2 hover:bg-fill-2" onClick={() => setOpen(true)}>
+          {finished ? `All ${m.steps.length} steps done` : `${m.steps.length} steps`}
+        </button>
       )}
+
       <Confirm
         open={deleting}
         title={`Delete “${m.title}”?`}
-        confirmLabel="Delete milestone"
+        confirmLabel="Delete"
         danger
         onCancel={() => setDeleting(false)}
         onConfirm={() => {
@@ -136,64 +115,87 @@ function MilestoneCard({ m, index, count, busy, nowId }: { m: Milestone; index: 
       >
         Its {m.steps.length} {m.steps.length === 1 ? "step goes" : "steps go"} too. Your code isn’t touched.
       </Confirm>
-    </Card>
+    </section>
   );
-}
-
-function StatusIcon({ status }: { status: Step["status"] }) {
-  if (status === "done") return <CircleCheck size={15} className="text-good" aria-label="Done" />;
-  if (status === "skipped") return <CircleSlash size={15} className="text-faint" aria-label="Skipped" />;
-  return <CircleDashed size={15} className="text-faint" aria-label="To do" />;
 }
 
 function StepRow({ s, m, index, readOnly, isNow }: { s: Step; m: Milestone; index: number; readOnly: boolean; isNow: boolean }) {
   const [open, setOpen] = useState(false);
-  const save = (patch: StepPatch) => edit({ op: "updateStep", stepId: s.id, patch });
   return (
-    <li>
-      <div className={cx("group flex items-center gap-2 rounded-lg py-1 pr-1 pl-7", isNow ? "bg-accent-soft" : "hover:bg-hover")} aria-current={isNow ? "step" : undefined}>
-        <span className="flex w-6 justify-center">
-          <StatusIcon status={s.status} />
-        </span>
-        <button className={cx("min-w-0 flex-1 truncate py-1 text-left text-[13.5px]", s.status === "skipped" && "text-muted line-through")} onClick={() => setOpen(!open)}>
+    <div data-step={s.id}>
+      <div className={cx("group flex min-h-[34px] items-center gap-2.5 pr-1.5 pl-3", isNow && "bg-accent-soft")} aria-current={isNow ? "step" : undefined}>
+        <StepMark status={s.status} now={isNow} />
+        <button
+          aria-expanded={open}
+          className={cx("min-w-0 flex-1 truncate py-2 text-left text-[13px]", s.status === "skipped" && "text-label-2 line-through", isNow && "font-medium")}
+          onClick={() => setOpen(!open)}
+        >
           {s.title}
         </button>
-        {isNow && <Badge tone="accent">Now</Badge>}
-        <span className="shrink-0 text-[12px] text-faint tabular-nums">{s.estimatedMinutes} min</span>
-        {!readOnly && (
-          <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <IconButton label="Move up" disabled={index === 0} onClick={() => edit({ op: "moveStep", stepId: s.id, milestoneId: m.id, position: index - 1 })}>
-              <ArrowUp size={13} />
-            </IconButton>
-            <IconButton label="Move down" disabled={index === m.steps.length - 1} onClick={() => edit({ op: "moveStep", stepId: s.id, milestoneId: m.id, position: index + 1 })}>
-              <ArrowDown size={13} />
-            </IconButton>
-            <IconButton label="Delete step" onClick={() => edit({ op: "deleteStep", stepId: s.id })}>
-              <Trash2 size={13} />
-            </IconButton>
+        {isNow && <span className="shrink-0 text-[11.5px] font-semibold text-accent">Now</span>}
+        <span className="w-[52px] shrink-0 text-right text-[12px] text-label-3 tabular-nums">{s.estimatedMinutes} min</span>
+        {readOnly ? (
+          <span className="w-6 shrink-0" />
+        ) : (
+          <div className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+            <MoreMenu
+              label={`More for ${s.title}`}
+              items={[
+                { label: "Move Up", disabled: index === 0, onSelect: () => edit({ op: "moveStep", stepId: s.id, milestoneId: m.id, position: index - 1 }) },
+                { label: "Move Down", disabled: index === m.steps.length - 1, onSelect: () => edit({ op: "moveStep", stepId: s.id, milestoneId: m.id, position: index + 1 }) },
+                { label: "Delete Step", destructive: true, onSelect: () => edit({ op: "deleteStep", stepId: s.id }) },
+              ]}
+            />
           </div>
         )}
       </div>
-      {open && (
-        <div className="my-2 ml-[60px] grid grid-cols-2 gap-3 rounded-lg bg-well p-4 appear">
-          <TextField label="Step" value={s.title} readOnly={readOnly} onSave={(title) => save({ title })} />
-          <TextField label="Bubble next to the arrow" value={s.bubble} readOnly={readOnly} onSave={(bubble) => save({ bubble })} />
-          <TextField className="col-span-2" label="What to do" multiline value={s.instructions} readOnly={readOnly} onSave={(instructions) => save({ instructions })} />
-          <TextField label="Done when" value={s.doneWhen} readOnly={readOnly} onSave={(doneWhen) => save({ doneWhen })} />
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-2">Gaide checks</span>
-            <p className="text-[13px] leading-snug text-muted">
-              {describeCheck(s.check)}
-              {s.target && "name" in s.target ? ` · the arrow points at ${s.target.name}` : ""}
-            </p>
-          </div>
-        </div>
-      )}
-    </li>
+      {open && <StepDetail s={s} readOnly={readOnly} />}
+    </div>
   );
 }
 
-/** Adding a step: a title and how Gaide will know it's done (every step needs a check). */
+/** A step opened up: label on the left, the words on the right; edits save when you leave the field. */
+function StepDetail({ s, readOnly }: { s: Step; readOnly: boolean }) {
+  const save = (patch: StepPatch) => edit({ op: "updateStep", stepId: s.id, patch });
+  return (
+    <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 border-t border-sep py-3 pr-3 pl-[37px]">
+      <Detail label="Step" value={s.title} readOnly={readOnly} onSave={(title) => save({ title })} />
+      <Detail label="What to do" value={s.instructions} readOnly={readOnly} multiline onSave={(instructions) => save({ instructions })} />
+      <Detail label="Bubble text" value={s.bubble} readOnly={readOnly} onSave={(bubble) => save({ bubble })} />
+      <Detail label="Done when" value={s.doneWhen} readOnly={readOnly} onSave={(doneWhen) => save({ doneWhen })} />
+      <span className="pt-px text-[12px] text-label-2">Gaide checks</span>
+      <p className="text-[12.5px] leading-snug text-label-2">
+        {inline(describeCheck(s.check))}
+        {s.target && "name" in s.target ? `. The arrow points at ${s.target.name}.` : "."}
+      </p>
+    </div>
+  );
+}
+
+function Detail({ label, value, onSave, multiline, readOnly }: { label: string; value: string; onSave: (v: string) => void; multiline?: boolean; readOnly: boolean }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => v.trim() && v !== value && onSave(v.trim());
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} className={cx("text-[12px] text-label-2", readOnly ? "pt-px" : "pt-[5px]")}>
+        {label}
+      </label>
+      {readOnly ? (
+        <p id={id} className="selectable text-[12.5px] leading-snug">
+          {value}
+        </p>
+      ) : multiline ? (
+        <Textarea id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} />
+      ) : (
+        <Input id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+      )}
+    </>
+  );
+}
+
+/** The last row of a milestone: add a step, with how Gaide will know it's done (every step needs a check). */
 function AddStep({ milestoneId }: { milestoneId: string }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -202,9 +204,9 @@ function AddStep({ milestoneId }: { milestoneId: string }) {
   const needsValue = kind === "page" || kind === "file";
   if (!open)
     return (
-      <Button variant="ghost" size="sm" className="mt-1 ml-[52px]" icon={<Plus size={13} />} onClick={() => setOpen(true)}>
-        Add step
-      </Button>
+      <button className="flex h-[34px] w-full items-center gap-2.5 pl-3 text-left text-[13px] text-accent hover:bg-fill-2" onClick={() => setOpen(true)}>
+        <Plus size={15} strokeWidth={1.75} /> Add Step
+      </button>
     );
   const check: Check =
     kind === "page"
@@ -224,61 +226,104 @@ function AddStep({ milestoneId }: { milestoneId: string }) {
     check,
     bubble: title.trim().slice(0, 140),
   };
+  const close = () => {
+    setOpen(false);
+    setTitle("");
+    setValue("");
+  };
   return (
     <form
-      className="my-2 ml-[60px] flex flex-col gap-3 rounded-lg bg-well p-4 appear"
+      className="grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 py-3 pr-3 pl-[37px]"
       onSubmit={(e) => {
         e.preventDefault();
         edit({ op: "addStep", milestoneId, step });
-        setOpen(false);
-        setTitle("");
-        setValue("");
+        close();
       }}
     >
-      <Field label="What to do">{(id) => <Input id={id} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a dark mode toggle" />}</Field>
-      <div className="flex items-end gap-2">
-        <Field label="Done when" className="w-60">
-          {(id) => (
-            <select id={id} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="h-9 rounded-lg bg-surface px-2.5 text-[13.5px] shadow-card">
-              <option value="page">the page shows…</option>
-              <option value="file">a file exists…</option>
-              <option value="commit">everything is committed</option>
-              <option value="push">it’s pushed to GitHub</option>
-            </select>
-          )}
-        </Field>
-        {needsValue && <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === "page" ? "Dark mode" : "app/settings/page.tsx"} aria-label={kind === "page" ? "Text on the page" : "File path"} />}
-      </div>
+      <Label htmlFor={`new-${milestoneId}`}>New step</Label>
+      <Input id={`new-${milestoneId}`} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a dark mode switch" />
+      <Label htmlFor={`kind-${milestoneId}`}>Done when</Label>
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={!title.trim() || (needsValue && !value.trim())}>
-          Add step
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <select
+          id={`kind-${milestoneId}`}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as typeof kind)}
+          className="h-7 shrink-0 rounded-[6px] border border-field-border bg-field px-1.5 text-[13px]"
+        >
+          <option value="page">the page shows…</option>
+          <option value="file">a file exists…</option>
+          <option value="commit">everything is committed</option>
+          <option value="push">it’s pushed to GitHub</option>
+        </select>
+        {needsValue && (
+          <Input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={kind === "page" ? "Dark mode" : "app/settings/page.tsx"}
+            aria-label={kind === "page" ? "Text on the page" : "File path"}
+          />
+        )}
+      </div>
+      <div className="col-start-2 flex justify-end gap-2 pt-0.5">
+        <Button type="button" onClick={close}>
           Cancel
+        </Button>
+        <Button type="submit" variant="primary" disabled={!title.trim() || (needsValue && !value.trim())}>
+          Add Step
         </Button>
       </div>
     </form>
   );
 }
 
-function TextField({ label, value, onSave, multiline, readOnly, className }: { label: string; value: string; onSave: (v: string) => void; multiline?: boolean; readOnly?: boolean; className?: string }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  const commit = () => v.trim() && v !== value && onSave(v.trim());
+const Label = ({ htmlFor, children }: { htmlFor: string; children: ReactNode }) => (
+  <label htmlFor={htmlFor} className="text-[12px] text-label-2">
+    {children}
+  </label>
+);
+
+/** Re-plan everything after a milestone, with an optional note on what should change. */
+function Replan({ milestone, busy, onClose }: { milestone: Milestone; busy: boolean; onClose: () => void }) {
+  const [note, setNote] = useState("");
   return (
-    <Field label={label} className={className}>
-      {(id) =>
-        readOnly ? (
-          <p id={id} className="selectable text-[13px] leading-snug text-ink-2">
-            {value}
-          </p>
-        ) : multiline ? (
-          <Textarea id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} className="bg-surface" />
-        ) : (
-          <Input id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} className="bg-surface" />
-        )
-      }
-    </Field>
+    <form
+      className="flex flex-col gap-2 px-3 py-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void window.api.plan.replanAfter(milestone.id, note);
+        onClose();
+      }}
+    >
+      <p className="text-[12px] text-label-2">Gaide rewrites every milestone after “{milestone.title}”. Finished steps stay as they are.</p>
+      <div className="flex gap-2">
+        <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change? (optional)" aria-label="What should change" />
+        <Button type="button" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" disabled={busy}>
+          Re-plan
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function AddMilestone() {
+  const [title, setTitle] = useState("");
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim()) edit({ op: "addMilestone", title: title.trim() });
+        setTitle("");
+      }}
+    >
+      <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name a new milestone" aria-label="New milestone name" />
+      <Button type="submit" disabled={!title.trim()}>
+        Add Milestone
+      </Button>
+    </form>
   );
 }
 
@@ -289,11 +334,17 @@ function InlineText({ value, onSave, className }: { value: string; onSave: (v: s
   return (
     <input
       aria-label="Milestone name"
-      className={cx("-ml-1 rounded-md bg-transparent px-1 py-0.5 outline-none hover:bg-hover focus:bg-well focus:shadow-[inset_0_0_0_1.5px_var(--accent)]", className)}
+      className={cx("-ml-1 rounded-[5px] bg-transparent px-1 py-px hover:bg-fill-2 focus:bg-field", className)}
       value={v}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") {
+          setV(value);
+          requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
+        }
+      }}
     />
   );
 }

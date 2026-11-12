@@ -44,7 +44,7 @@ export async function smokePlan(o: { dir: string; projects: ProjectService; guid
   // A bad edit is refused with a message, nothing saved.
   o.projects.edit({ op: "updateStep", stepId: first.steps[0].id, patch: { check: { kind: "command", argv: ["rm", "-rf", "/"] } as never } });
   log("bad edit refused:", o.projects.view().error.slice(0, 60));
-  await win.webContents.executeJavaScript(`[...document.querySelectorAll("li button")].find(b => b.textContent.includes("commit"))?.click()`);
+  await win.webContents.executeJavaScript(`[...document.querySelectorAll("[data-step] button")].find(b => b.textContent.includes("commit"))?.click()`);
   await shot("project-plan-step-open");
 
   // Finish: a live link (a neutral public site), then the README and bullet.

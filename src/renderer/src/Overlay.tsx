@@ -93,7 +93,7 @@ export default function Overlay() {
           className="guide-arrow"
           style={{ transform: FLIP[arrow.facing], transformOrigin: `${TIP}px ${TIP}px` }}
         >
-          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--accent)" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--brand)" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
         </svg>
       </div>
       <div

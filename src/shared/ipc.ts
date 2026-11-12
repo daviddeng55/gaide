@@ -190,6 +190,9 @@ export type HomeView = {
 
 export type Api = {
   getStatus: () => Promise<AppStatus>;
+  /** The accent colour chosen in System Settings → Appearance (#rrggbb), so controls match the rest of the Mac. */
+  getAccent: () => Promise<string>;
+  onAccent: (callback: (hex: string) => void) => () => void;
   /** The app menu asks the window to show a page (e.g. "#/new"). */
   onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;

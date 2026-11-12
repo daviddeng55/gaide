@@ -1,55 +1,52 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { FolderPlus, House, Pause, Play, Settings as SettingsIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { House, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, type Route } from "./hooks.ts";
 import Home from "./pages/Home.tsx";
 import NewProject from "./pages/NewProject.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
-import { Button, cx, Dot } from "./ui.tsx";
+import { cx, Dot, IconButton, Pie } from "./ui.tsx";
 
-export function Logo({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <rect width="24" height="24" rx="6.5" fill="var(--accent)" />
-      <path d="M7 6.2 L18.3 10.7 L13.4 12.4 L11.6 17.4 Z" fill="white" stroke="white" strokeWidth="1.1" strokeLinejoin="round" />
-    </svg>
-  );
+/** Controls take the accent colour chosen in System Settings, like every other Mac app. */
+function useSystemAccent() {
+  useEffect(() => {
+    const set = (hex: string) => {
+      if (hex) document.documentElement.style.setProperty("--accent", hex);
+    };
+    void window.api.getAccent().then(set);
+    return window.api.onAccent(set);
+  }, []);
 }
 
 export default function App() {
   const [route, go] = useRoute();
+  useSystemAccent();
   return (
     <div className="flex h-screen">
       <Sidebar route={route} go={go} />
-      <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
-        {/* The title bar strip: drag to move the window. */}
-        <div className="drag absolute inset-x-0 top-0 z-10 h-11" />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div key={route.page === "project" ? `project-${route.id}` : route.page} className="mx-auto w-full max-w-[1080px] px-10 pt-12 pb-16 appear">
-            {route.page === "home" && <Home go={go} />}
-            {route.page === "new" && <NewProject go={go} />}
-            {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
-            {route.page === "settings" && <Settings />}
-          </div>
+      <main className="flex min-w-0 flex-1 flex-col bg-bg">
+        <div className="min-h-0 flex-1 overflow-y-auto" key={route.page === "project" ? `project-${route.id}` : route.page}>
+          {route.page === "home" && <Home go={go} />}
+          {route.page === "new" && <NewProject go={go} />}
+          {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
+          {route.page === "settings" && <Settings />}
         </div>
       </main>
     </div>
   );
 }
 
-function NavItem({ active, icon, children, onClick }: { active: boolean; icon: ReactNode; children: ReactNode; onClick: () => void }) {
+function SidebarItem({ active, icon, children, onClick, trailing }: { active: boolean; icon: ReactNode; children: ReactNode; onClick: () => void; trailing?: ReactNode }) {
   return (
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={cx(
-        "flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-colors",
-        active ? "bg-[var(--line-strong)] font-medium text-ink" : "text-ink-2 hover:bg-hover",
-      )}
+      className={cx("flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[13px]", active ? "bg-fill-3" : "hover:bg-fill-2")}
     >
-      <span className={cx("shrink-0", active ? "text-ink" : "text-muted")}>{icon}</span>
+      <span className="flex w-4 shrink-0 justify-center text-accent">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
+      {trailing}
     </button>
   );
 }
@@ -59,75 +56,61 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
   const guide = useGuide();
   const run = guide?.run;
   const guiding = !!guide?.started && !!run && !run.paused && !run.finished;
-  const activeProject = home?.projects.find((p) => p.active);
+  const active = home?.projects.find((p) => p.active);
   return (
-    <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-sidebar">
-      <div className="drag h-12 shrink-0" />
-      <div className="flex items-center gap-2.5 px-4 pb-4">
-        <Logo />
-        <span className="text-[15px] font-semibold tracking-[-0.01em]">Gaide</span>
-      </div>
-      <nav className="flex flex-col gap-0.5 px-2.5" aria-label="Main">
-        <NavItem active={route.page === "home"} icon={<House size={15} />} onClick={() => go("home")}>
+    <aside className="flex w-[216px] shrink-0 flex-col bg-sidebar">
+      {/* Room for the window buttons, and somewhere to drag the window from. */}
+      <div className="drag h-[52px] shrink-0" />
+      <nav className="flex flex-col gap-px px-2.5" aria-label="Main">
+        <SidebarItem active={route.page === "home"} icon={<House size={14} strokeWidth={1.75} />} onClick={() => go("home")}>
           Home
-        </NavItem>
-        <NavItem active={route.page === "new"} icon={<FolderPlus size={15} />} onClick={() => go("new")}>
-          New project
-        </NavItem>
+        </SidebarItem>
+        <SidebarItem active={route.page === "new"} icon={<Plus size={15} strokeWidth={1.75} />} onClick={() => go("new")}>
+          New Project
+        </SidebarItem>
       </nav>
 
-      {!!home?.projects.length && (
-        <div className="mt-5 flex min-h-0 flex-1 flex-col">
-          <p className="px-5 pb-1.5 text-[11px] font-semibold tracking-[0.05em] text-muted uppercase">Projects</p>
-          <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2.5">
-            {home.projects.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => go({ page: "project", id: p.id, tab: "now" })}
-                aria-current={route.page === "project" && route.id === p.id ? "page" : undefined}
-                className={cx(
-                  "flex w-full flex-col gap-1 rounded-md px-2.5 py-1.5 text-left transition-colors",
-                  route.page === "project" && route.id === p.id ? "bg-[var(--line-strong)]" : "hover:bg-hover",
-                )}
-              >
-                <span className="flex items-center gap-2 text-[13px]">
-                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                  {p.active && guiding && <Dot state="live" />}
-                </span>
-                <span className="h-1 overflow-hidden rounded-full bg-[var(--line-strong)]">
-                  <span className="block h-full rounded-full bg-accent" style={{ width: `${p.total ? (p.done / p.total) * 100 : 0}%` }} />
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {!home?.projects.length && <div className="flex-1" />}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col">
+        {!!home?.projects.length && (
+          <>
+            <p className="px-[18px] pb-1 text-[11px] font-semibold text-label-3">Projects</p>
+            <div className="flex min-h-0 flex-col gap-px overflow-y-auto px-2.5">
+              {home.projects.map((p) => (
+                <SidebarItem
+                  key={p.id}
+                  active={route.page === "project" && route.id === p.id}
+                  icon={<Pie value={p.done} max={p.total} size={13} />}
+                  onClick={() => go({ page: "project", id: p.id, tab: "now" })}
+                  trailing={p.active && guiding ? <Dot state="live" /> : undefined}
+                >
+                  {p.title}
+                </SidebarItem>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
-      <div className="flex flex-col gap-2 p-2.5">
-        {activeProject && run && (
-          <div className="rounded-lg bg-[var(--hover)] p-3">
-            <p className="flex items-center gap-2 text-[12px] font-medium">
-              <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
-              {guiding ? "Guiding" : run.finished ? (run.hasBuild ? "All steps done" : "Your Mac is ready") : "Paused"}
-            </p>
-            {run.current && <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-muted">{run.current.title}</p>}
+      <div className="px-2.5 pb-2.5">
+        {active && run && run.projectId === active.id && (
+          <div className="mb-1.5 flex items-center gap-2 border-t border-sep px-2 pt-2.5 pb-1">
+            <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] font-medium">
+                {guiding ? "Guiding" : run.finished ? (run.hasBuild ? "All steps done" : "Your Mac is ready") : guide?.started ? "Paused" : "Not guiding"}
+              </p>
+              {run.current && <p className="truncate text-[11px] text-label-2">{run.current.title}</p>}
+            </div>
             {!run.finished && (
-              <Button
-                size="sm"
-                variant={guiding ? "secondary" : "primary"}
-                className="mt-2.5 w-full"
-                icon={guiding ? <Pause size={12} /> : <Play size={12} />}
-                onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}
-              >
-                {guiding ? "Pause" : guide?.started ? "Resume" : "Start guiding"}
-              </Button>
+              <IconButton label={guiding ? "Pause guiding" : "Start guiding"} onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>
+                {guiding ? <Pause size={12} fill="currentColor" strokeWidth={1} /> : <Play size={12} fill="currentColor" strokeWidth={1} />}
+              </IconButton>
             )}
           </div>
         )}
-        <NavItem active={route.page === "settings"} icon={<SettingsIcon size={15} />} onClick={() => go("settings")}>
+        <SidebarItem active={route.page === "settings"} icon={<SettingsIcon size={14} strokeWidth={1.75} />} onClick={() => go("settings")}>
           Settings
-        </NavItem>
+        </SidebarItem>
       </div>
     </aside>
   );

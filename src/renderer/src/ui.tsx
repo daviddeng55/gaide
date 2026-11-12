@@ -1,34 +1,48 @@
-// Gaide's components. Every page is built from these, so spacing, colour and behaviour stay consistent.
-import { Check, Copy, Info, TriangleAlert, X } from "lucide-react";
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+// Gaide's components, modelled on macOS controls (push buttons, grouped lists, segmented controls, token fields,
+// alerts) rather than a web UI kit. Every page is built from these.
+import { Check, Copy, MoreHorizontal, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/** Gaide's mark: the arrow, white on its own blue. */
+export function Logo({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
+      <rect width="24" height="24" rx="5.5" fill="var(--brand)" />
+      <path d="M7 6.2 L18.3 10.7 L13.4 12.4 L11.6 17.4 Z" fill="white" stroke="white" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 // ---------- buttons ----------
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
-  size?: "sm" | "md" | "lg";
-  icon?: ReactNode;
+  variant?: "primary" | "secondary" | "plain" | "destructive";
+  size?: "small" | "regular" | "large";
   busy?: boolean;
 };
 
 const VARIANT = {
-  primary: "bg-accent text-white hover:bg-accent-hover disabled:opacity-50 shadow-[0_1px_2px_rgb(0_0_0/0.12)]",
-  secondary: "bg-surface text-ink shadow-card hover:bg-hover disabled:opacity-50",
-  ghost: "text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40",
-  danger: "bg-surface text-bad shadow-card hover:bg-bad-soft disabled:opacity-50",
+  primary: "bg-accent text-white shadow-control hover:bg-accent-hover",
+  secondary: "bg-elevated text-label shadow-control hover:brightness-[0.96] dark:hover:brightness-125",
+  plain: "text-accent hover:bg-accent-soft",
+  destructive: "bg-elevated text-red shadow-control hover:bg-red-soft",
 };
-const SIZE = { sm: "h-7 px-2.5 text-[12.5px] gap-1.5 rounded-md", md: "h-8 px-3.5 text-[13px] gap-2 rounded-lg", lg: "h-10 px-5 text-[14px] gap-2 rounded-lg" };
+const SIZE = {
+  small: "h-[22px] px-2 text-[12px] rounded-[5px] gap-1",
+  regular: "h-7 px-3 text-[13px] rounded-[6px] gap-1.5",
+  large: "h-8 px-4 text-[13px] rounded-[7px] gap-1.5",
+};
 
-export function Button({ variant = "secondary", size = "md", icon, busy, children, className, disabled, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "regular", busy, children, className, disabled, ...rest }: ButtonProps) {
   return (
     <button
-      className={cx("inline-flex shrink-0 items-center justify-center font-medium transition-colors select-none disabled:pointer-events-none", VARIANT[variant], SIZE[size], className)}
+      className={cx("inline-flex shrink-0 items-center justify-center whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-45", VARIANT[variant], SIZE[size], className)}
       disabled={disabled || busy}
       {...rest}
     >
-      {busy ? <Spinner size={13} /> : icon}
+      {busy && <Spinner size={12} />}
       {children}
     </button>
   );
@@ -39,7 +53,7 @@ export function IconButton({ label, children, className, ...rest }: ButtonHTMLAt
     <button
       aria-label={label}
       title={label}
-      className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-30", className)}
+      className={cx("inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-label-2 hover:bg-fill-2 hover:text-label disabled:opacity-30", className)}
       {...rest}
     >
       {children}
@@ -47,34 +61,73 @@ export function IconButton({ label, children, className, ...rest }: ButtonHTMLAt
   );
 }
 
-// ---------- surfaces ----------
+// ---------- page structure ----------
 
-export function Card({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+/** The top of every page: the title (and a line under it), an optional view switcher in the middle, actions on the right. */
+export function Toolbar({ title, meta, center, actions }: { title: ReactNode; meta?: ReactNode; center?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className={cx("rounded-xl bg-surface shadow-card", className)} {...rest}>
+    <header className="drag sticky top-0 z-30 grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-sep bg-bg/80 px-5 backdrop-blur-xl">
+      <div className="min-w-0">
+        <h1 className="truncate text-[15px] leading-tight font-semibold">{title}</h1>
+        {meta && <div className="mt-px flex items-center gap-1.5 truncate text-[11px] text-label-2">{meta}</div>}
+      </div>
+      <div>{center}</div>
+      <div className="flex items-center justify-end gap-2">{actions}</div>
+    </header>
+  );
+}
+
+/** The page body under the toolbar: centred, with a width cap set by each page. */
+export function Page({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("mx-auto w-full px-8 pt-6 pb-14", className)}>{children}</div>;
+}
+
+/** Nothing to show here yet (or anymore): a short title, a sentence or two, the way forward. */
+export function EmptyState({ art, title, children, actions }: { art?: ReactNode; title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mx-auto mt-14 flex max-w-[400px] flex-col items-center text-center">
+      {art && <div className="mb-5">{art}</div>}
+      <h2 className="text-[17px] font-semibold">{title}</h2>
+      {children && <div className="mt-2 text-[13px] leading-relaxed text-label-2">{children}</div>}
+      {actions && <div className="mt-5 flex gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** A grouped list (System Settings style): an optional title, rows separated by hairlines, an optional footnote. */
+export function Group({ title, action, footer, children, className }: { title?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx("flex min-w-0 flex-col", className)}>
+      {(title || action) && (
+        <div className="mb-1.5 flex min-h-6 items-center justify-between gap-3 px-1">
+          {title && <h2 className="min-w-0 text-[13px] font-semibold">{title}</h2>}
+          {action}
+        </div>
+      )}
+      <div className="overflow-hidden rounded-[9px] bg-fill [&>*+*]:border-t [&>*+*]:border-sep">{children}</div>
+      {footer && <div className="mt-1.5 px-1 text-[11.5px] leading-snug text-label-2">{footer}</div>}
+    </section>
+  );
+}
+
+export function Row({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx("flex min-h-[38px] items-center gap-3 px-3 py-2", className)} {...rest}>
       {children}
     </div>
   );
 }
 
-export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
+/** A label on the left and a control on the right: one setting. `children` gets the id to put on the control. */
+export function FormRow({ label, children, align = "center" }: { label: ReactNode; children: (id: string) => ReactNode; align?: "center" | "start" }) {
+  const id = useId();
   return (
-    <div className={cx("mb-2.5 flex items-center justify-between gap-3", className)}>
-      <h2 className="text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">{children}</h2>
-      {action}
-    </div>
-  );
-}
-
-export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
-  return (
-    <header className="mb-7 flex items-end justify-between gap-6">
-      <div className="min-w-0">
-        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted">{subtitle}</p>}
-      </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-    </header>
+    <Row className={align === "start" ? "items-start" : undefined}>
+      <label htmlFor={id} className={cx("w-[168px] shrink-0 text-[13px]", align === "start" && "pt-1")}>
+        {label}
+      </label>
+      <div className="min-w-0 flex-1">{children(id)}</div>
+    </Row>
   );
 }
 
@@ -84,115 +137,143 @@ export function Spinner({ size = 14 }: { size?: number }) {
   return (
     <span
       aria-hidden
-      className="inline-block shrink-0 rounded-full border-2 border-line-strong border-t-accent"
-      style={{ width: size, height: size, animation: "spin 0.8s linear infinite" }}
+      className="inline-block shrink-0 rounded-full border-[1.5px] border-fill-3 border-t-label-2"
+      style={{ width: size, height: size, animation: "spin 0.75s linear infinite" }}
     />
   );
 }
 
-export function Progress({ value, max, className, label }: { value: number; max: number; className?: string; label?: string }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
+/** Progress as a pie in a ring (like Things): empty, part-filled, full. */
+export function Pie({ value, max, size = 14, className }: { value: number; max: number; size?: number; className?: string }) {
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  const c = size / 2;
+  const ring = c - 0.75;
+  const r = (ring - 1.5) / 2; // a stroke as wide as the inner diameter draws a pie
+  const len = 2 * Math.PI * r;
   return (
-    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-well", className)} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <div className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-export function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: "neutral" | "accent" | "good" | "warn" | "bad"; className?: string }) {
-  const t = { neutral: "bg-well text-ink-2", accent: "bg-accent-soft text-accent-ink", good: "bg-good-soft text-good", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad" }[tone];
-  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
-}
-
-/** A small dot: live (pulsing accent), done, waiting, off. */
-export function Dot({ state }: { state: "live" | "good" | "warn" | "off" }) {
-  const c = { live: "bg-accent", good: "bg-good", warn: "bg-warn", off: "bg-faint" }[state];
-  return <span aria-hidden className={cx("inline-block h-2 w-2 shrink-0 rounded-full", c)} style={state === "live" ? { animation: "pulse-dot 1.8s ease-in-out infinite" } : undefined} />;
-}
-
-export function Banner({ tone = "info", title, children, action, onDismiss }: { tone?: "info" | "warn" | "bad"; title?: ReactNode; children?: ReactNode; action?: ReactNode; onDismiss?: () => void }) {
-  const t = { info: "bg-accent-soft text-ink", warn: "bg-warn-soft text-ink", bad: "bg-bad-soft text-ink" }[tone];
-  const Icon = tone === "info" ? Info : TriangleAlert;
-  const iconColor = { info: "text-accent", warn: "text-warn", bad: "text-bad" }[tone];
-  return (
-    <div className={cx("flex items-start gap-3 rounded-xl px-4 py-3 appear", t)} role={tone === "info" ? "status" : "alert"}>
-      <Icon size={16} className={cx("mt-0.5 shrink-0", iconColor)} aria-hidden />
-      <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
-        {title && <p className="font-semibold">{title}</p>}
-        {children && <div className="text-ink-2">{children}</div>}
-      </div>
-      {action}
-      {onDismiss && (
-        <IconButton label="Dismiss" onClick={onDismiss} className="-mt-0.5 -mr-1">
-          <X size={14} />
-        </IconButton>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={cx("shrink-0", className)} role="img" aria-label={`${Math.round(pct * 100)}% done`}>
+      <circle cx={c} cy={c} r={ring} fill="none" stroke={pct >= 1 ? "var(--accent)" : "var(--label-3)"} strokeWidth="1.25" />
+      {pct > 0 && (
+        <circle cx={c} cy={c} r={r} fill="none" stroke="var(--accent)" strokeWidth={r * 2} strokeDasharray={`${pct * len} ${len}`} transform={`rotate(-90 ${c} ${c})`} />
       )}
+    </svg>
+  );
+}
+
+/** Finished: a filled green circle with a tick (the system's "done" mark). */
+export function DoneMark({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden className="shrink-0">
+      <circle cx="18" cy="18" r="18" fill="var(--green)" />
+      <path d="M10.5 18.5 L15.5 23.5 L25.5 12.5" fill="none" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A step's state, like a reminder's circle: empty, filled with a tick, crossed out, or ringed when it's the one you're on. */
+export function StepMark({ status, now }: { status: "todo" | "done" | "skipped"; now?: boolean }) {
+  const label = status === "done" ? "Done" : status === "skipped" ? "Skipped" : now ? "Current step" : "To do";
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" role="img" aria-label={label} className="shrink-0">
+      {status === "done" ? (
+        <>
+          <circle cx="8" cy="8" r="7.5" fill="var(--accent)" />
+          <path d="M4.8 8.3 L7 10.5 L11.2 5.9" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : status === "skipped" ? (
+        <>
+          <circle cx="8" cy="8" r="7" fill="none" stroke="var(--label-3)" strokeWidth="1.2" />
+          <path d="M5 8 H11" stroke="var(--label-3)" strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      ) : now ? (
+        <>
+          <circle cx="8" cy="8" r="7" fill="none" stroke="var(--accent)" strokeWidth="1.4" />
+          <circle cx="8" cy="8" r="3.4" fill="var(--accent)" />
+        </>
+      ) : (
+        <circle cx="8" cy="8" r="7" fill="none" stroke="var(--label-3)" strokeWidth="1.2" />
+      )}
+    </svg>
+  );
+}
+
+/** A small status dot: live (pulsing accent), good, warn, off. */
+export function Dot({ state }: { state: "live" | "good" | "warn" | "off" }) {
+  const c = { live: "bg-accent", good: "bg-green", warn: "bg-orange", off: "bg-label-3" }[state];
+  return <span aria-hidden className={cx("inline-block h-[7px] w-[7px] shrink-0 rounded-full", c)} style={state === "live" ? { animation: "pulse-dot 1.8s ease-in-out infinite" } : undefined} />;
+}
+
+/** A one-line note in the page: what's wrong or missing, and what to do about it. */
+export function Notice({ tone = "neutral", children, action }: { tone?: "neutral" | "warn" | "bad"; children: ReactNode; action?: ReactNode }) {
+  const t = { neutral: "bg-fill", warn: "bg-orange-soft", bad: "bg-red-soft" }[tone];
+  return (
+    <div className={cx("flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[12.5px] leading-snug", t)} role={tone === "neutral" ? "status" : "alert"}>
+      <span aria-hidden className={cx("h-[7px] w-[7px] shrink-0 rounded-full", tone === "bad" ? "bg-red" : tone === "warn" ? "bg-orange" : "bg-label-3")} />
+      <div className="min-w-0 flex-1">{children}</div>
+      {action}
     </div>
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cx("rounded-lg", className)}
-      style={{ background: "linear-gradient(90deg, var(--well) 0, var(--hover) 50%, var(--well) 100%) 0 0 / 400px 100%", animation: "shimmer 1.4s linear infinite" }}
-    />
-  );
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className="inline-flex items-center rounded-[4px] bg-fill-2 px-1.5 py-px text-[11.5px] text-label-2">{children}</span>;
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-well px-1.5 font-sans text-[11.5px] font-medium text-ink-2 shadow-[inset_0_-1px_0_var(--line-strong)]">{children}</kbd>;
+  return <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-fill-2 px-1 font-sans text-[11px] text-label-2">{children}</kbd>;
 }
 
-// ---------- inputs ----------
+// ---------- fields ----------
 
-const FIELD = "w-full rounded-lg bg-well px-3 text-[13.5px] text-ink placeholder:text-faint shadow-[inset_0_0_0_1px_var(--line)] transition-shadow focus:shadow-[inset_0_0_0_1.5px_var(--accent)] focus-visible:outline-none disabled:opacity-60";
+const FIELD = "w-full rounded-[6px] border border-field-border bg-field px-2 text-[13px] text-label placeholder:text-label-3 disabled:opacity-50";
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cx(FIELD, "h-9", className)} spellCheck={false} {...rest} />;
+  return <input className={cx(FIELD, "h-7", className)} spellCheck={false} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(FIELD, "min-h-20 resize-y py-2 leading-relaxed", className)} {...rest} />;
+  return <textarea className={cx(FIELD, "min-h-16 resize-y py-1.5 leading-snug", className)} {...rest} />;
 }
 
+/** Label above a control (for forms inside a row). */
 export function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: (id: string) => ReactNode; className?: string }) {
   const id = useId();
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[12.5px] font-medium text-ink-2">
+    <div className={cx("flex flex-col gap-1", className)}>
+      <label htmlFor={id} className="text-[12px] text-label-2">
         {label}
       </label>
       {children(id)}
-      {hint && <p className="text-[12px] text-muted">{hint}</p>}
+      {hint && <p className="text-[11.5px] text-label-2">{hint}</p>}
     </div>
   );
 }
 
-/** Words typed one by one (interests, apps): Enter or comma adds one, Backspace on empty removes the last. */
+/** A token field (like Mail's To: field): Return or a comma adds, Backspace on empty removes the last. */
 export function TagInput({ id, value, onChange, placeholder, max = 10 }: { id?: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string; max?: number }) {
   const [draft, setDraft] = useState("");
   const add = (raw: string) => {
-    const words = raw.split(",").map((w) => w.trim()).filter(Boolean);
     const next = [...value];
-    for (const w of words) if (next.length < max && !next.some((x) => x.toLowerCase() === w.toLowerCase())) next.push(w.slice(0, 60));
+    for (const w of raw.split(",").map((x) => x.trim()).filter(Boolean)) {
+      if (next.length < max && !next.some((x) => x.toLowerCase() === w.toLowerCase())) next.push(w.slice(0, 60));
+    }
     onChange(next);
     setDraft("");
   };
   return (
-    <div className={cx(FIELD, "flex min-h-9 flex-wrap items-center gap-1.5 py-1.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]")}>
+    <div className={cx(FIELD, "flex min-h-7 flex-wrap items-center gap-1 py-[3px] focus-within:outline-3 focus-within:outline-[color-mix(in_srgb,var(--accent)_45%,transparent)]")}>
       {value.map((v) => (
-        <span key={v} className="inline-flex items-center gap-1 rounded-md bg-surface py-0.5 pr-1 pl-2 text-[12.5px] shadow-card">
+        <span key={v} className="inline-flex items-center gap-0.5 rounded-[4px] bg-accent-soft py-px pr-0.5 pl-1.5 text-[12px] text-label">
           {v}
-          <button type="button" aria-label={`Remove ${v}`} className="rounded p-0.5 text-muted hover:bg-hover hover:text-ink" onClick={() => onChange(value.filter((x) => x !== v))}>
-            <X size={11} />
+          <button type="button" aria-label={`Remove ${v}`} className="rounded-[3px] p-px text-label-2 hover:text-label" onClick={() => onChange(value.filter((x) => x !== v))}>
+            <X size={10} />
           </button>
         </span>
       ))}
       <input
         id={id}
-        className="min-w-24 flex-1 bg-transparent py-0.5 text-[13.5px] outline-none placeholder:text-faint"
+        className="min-w-20 flex-1 bg-transparent text-[13px] placeholder:text-label-3"
+        style={{ outline: "none" }}
         value={draft}
         placeholder={value.length ? "" : placeholder}
         onChange={(e) => (e.target.value.includes(",") ? add(e.target.value) : setDraft(e.target.value))}
@@ -208,15 +289,14 @@ export function TagInput({ id, value, onChange, placeholder, max = 10 }: { id?: 
   );
 }
 
-/** ← and → move between options (and focus follows), like native macOS controls. */
-function arrowKeys<T extends string>(e: React.KeyboardEvent<HTMLElement>, items: { value: T }[], value: T, onChange: (v: T) => void) {
+/** ← and → move between options, and focus follows once the new one is really selected (like native controls). */
+export function arrowKeys<T extends string>(e: KeyboardEvent<HTMLElement>, items: { value: T }[], value: T, onChange: (v: T) => void) {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   e.preventDefault();
   const i = items.findIndex((x) => x.value === value);
   const next = items[(i + (e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length];
   const group = e.currentTarget; // cleared once the event is over, so keep it
   onChange(next.value);
-  // Focus the new option once it's really selected (a page change can take a few frames).
   let frames = 0;
   const focusWhenReady = () => {
     const el = group.querySelector(`[data-value="${CSS.escape(next.value)}"]`) as HTMLElement | null;
@@ -226,80 +306,136 @@ function arrowKeys<T extends string>(e: React.KeyboardEvent<HTMLElement>, items:
   requestAnimationFrame(focusWhenReady);
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
+/** The macOS segmented control. `as="tabs"` makes it a view switcher (tablist) instead of a choice (radiogroup). */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  as = "choice",
+}: {
+  value: T;
+  options: { value: T; label: ReactNode }[];
+  onChange: (v: T) => void;
+  label: string;
+  as?: "choice" | "tabs";
+}) {
+  const tabs = as === "tabs";
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-well p-0.5" onKeyDown={(e) => arrowKeys(e, options, value, onChange)}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          role="radio"
-          data-value={o.value}
-          aria-checked={value === o.value}
-          tabIndex={value === o.value ? 0 : -1}
-          onClick={() => onChange(o.value)}
-          className={cx(
-            "h-7 rounded-md px-3 text-[12.5px] font-medium transition-colors",
-            value === o.value ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; tabs: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="tablist" className="flex gap-1 border-b border-line" onKeyDown={(e) => arrowKeys(e, tabs, value, onChange)}>
-      {tabs.map((t) => (
-        <button
-          key={t.value}
-          role="tab"
-          data-value={t.value}
-          aria-selected={value === t.value}
-          tabIndex={value === t.value ? 0 : -1}
-          onClick={() => onChange(t.value)}
-          className={cx(
-            "-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium transition-colors",
-            value === t.value ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
-          )}
-        >
-          {t.label}
-        </button>
-      ))}
+    <div role={tabs ? "tablist" : "radiogroup"} aria-label={label} className="inline-flex rounded-[7px] bg-fill-2 p-[2px]" onKeyDown={(e) => arrowKeys(e, options, value, onChange)}>
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            role={tabs ? "tab" : "radio"}
+            aria-selected={tabs ? on : undefined}
+            aria-checked={tabs ? undefined : on}
+            data-value={o.value}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            className={cx(
+              "flex h-[22px] items-center gap-1.5 rounded-[5px] px-3 text-[12.5px] whitespace-nowrap",
+              on ? "bg-elevated text-label shadow-control" : "text-label-2 hover:text-label",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 // ---------- copy ----------
 
-/** Text to copy with one click (a command, a prompt). */
-export function CopyBox({ text, mono = true, label }: { text: string; mono?: boolean; label?: string }) {
+/** A small Copy button that says "Copied" once it has. */
+export function CopyButton({ text, label, className }: { text: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => setCopied(false), [text]);
   return (
-    <div className="group flex items-start gap-2 rounded-lg bg-well py-2 pr-2 pl-3 shadow-[inset_0_0_0_1px_var(--line)]">
-      <p className={cx("selectable min-w-0 flex-1 py-0.5 leading-relaxed break-words whitespace-pre-wrap", mono ? "font-mono text-[12.5px]" : "text-[13px]")}>{text}</p>
-      <Button
-        size="sm"
-        variant={copied ? "ghost" : "secondary"}
-        icon={copied ? <Check size={13} className="text-good" /> : <Copy size={13} />}
-        aria-label={label ? `Copy ${label}` : "Copy"}
-        onClick={() => {
-          void window.api.guide.copy(text);
-          setCopied(true);
-        }}
-      >
-        {copied ? "Copied" : "Copy"}
-      </Button>
+    <Button
+      size="small"
+      className={className}
+      aria-label={label ? `Copy ${label}` : "Copy"}
+      onClick={() => {
+        void window.api.guide.copy(text);
+        setCopied(true);
+      }}
+    >
+      {copied ? <Check size={11} className="text-green" /> : <Copy size={11} />}
+      {copied ? "Copied" : "Copy"}
+    </Button>
+  );
+}
+
+/** Text to copy with one click (a command, a prompt, a resume line). */
+export function CopyBox({ text, mono = true, label }: { text: string; mono?: boolean; label?: string }) {
+  return (
+    <div className="flex items-start gap-2 rounded-[8px] bg-fill py-1.5 pr-1.5 pl-3">
+      <p className={cx("selectable min-w-0 flex-1 py-[3px] leading-relaxed break-words whitespace-pre-wrap", mono ? "font-mono text-[12px]" : "text-[13px]")}>{text}</p>
+      <CopyButton text={text} label={label} className="mt-0.5" />
     </div>
   );
 }
 
-// ---------- dialogs ----------
+// ---------- menus and alerts ----------
 
-/** A confirm dialog in the app's own style (Esc or the backdrop cancels). */
+/** A "⋯" button with a small menu (macOS style). */
+export function MoreMenu({ label, items }: { label: string; items: { label: string; destructive?: boolean; disabled?: boolean; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <IconButton
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(!open);
+        }}
+      >
+        <MoreHorizontal size={14} />
+      </IconButton>
+      {open && (
+        <div role="menu" className="absolute top-7 right-0 z-40 min-w-44 rounded-[8px] bg-elevated p-[5px] shadow-pop" style={{ animation: "pop-in 90ms ease-out" }}>
+          {items.map((it) => (
+            <button
+              key={it.label}
+              role="menuitem"
+              disabled={it.disabled}
+              className={cx(
+                "flex h-[22px] w-full items-center rounded-[4px] px-2 text-left text-[13px] whitespace-nowrap hover:bg-accent hover:text-white disabled:text-label-3 disabled:hover:bg-transparent",
+                it.destructive && "text-red",
+              )}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(false);
+                it.onSelect();
+              }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A macOS alert: the app icon, a bold title, a short message, two buttons. Esc or the backdrop cancels. */
 export function Confirm({
   open,
   title,
@@ -319,19 +455,26 @@ export function Confirm({
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onCancel();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onCancel]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 appear" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div role="alertdialog" aria-modal aria-label={title} className="w-[380px] rounded-2xl bg-surface p-5 shadow-pop">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
-        {children && <div className="mt-2 text-[13px] leading-relaxed text-muted">{children}</div>}
-        <div className="mt-5 flex justify-end gap-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/15" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div
+        role="alertdialog"
+        aria-modal
+        aria-label={title}
+        className="flex w-[264px] flex-col items-center rounded-[12px] bg-elevated px-4 pt-5 pb-4 text-center shadow-pop"
+        style={{ animation: "pop-in 120ms ease-out" }}
+      >
+        <Logo size={44} />
+        <h2 className="mt-3 text-[13px] font-semibold">{title}</h2>
+        {children && <div className="mt-1.5 text-[11.5px] leading-snug text-label-2">{children}</div>}
+        <div className="mt-4 grid w-full grid-cols-2 gap-2">
           <Button onClick={onCancel}>Cancel</Button>
-          <Button autoFocus variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+          <Button autoFocus variant={danger ? "destructive" : "primary"} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>
@@ -340,11 +483,13 @@ export function Confirm({
   );
 }
 
+// ---------- text ----------
+
 /** `code` and **bold** in step text. */
 export function inline(text: string): ReactNode[] {
   return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("`") && part.endsWith("`") ? (
-      <code key={i} className="rounded-[5px] bg-well px-1.5 py-px font-mono text-[0.9em]">
+      <code key={i} className="rounded-[4px] bg-fill-2 px-1 py-px font-mono text-[0.88em]">
         {part.slice(1, -1)}
       </code>
     ) : part.startsWith("**") ? (
@@ -362,13 +507,31 @@ export function Prose({ text, className }: { text: string; className?: string })
   const lines = text.split("\n").filter((l) => l.trim());
   if (lines.filter((l) => /^\s*[-•]\s/.test(l)).length >= 2)
     return (
-      <ul className={cx("selectable flex list-disc flex-col gap-1 pl-4 text-[13.5px] leading-relaxed", className)}>
+      <ul className={cx("selectable flex list-disc flex-col gap-1 pl-4 text-[13px] leading-relaxed", className)}>
         {lines.map((l, i) => (
           <li key={i}>{inline(l.replace(/^\s*[-•]\s/, ""))}</li>
         ))}
       </ul>
     );
-  return <p className={cx("selectable text-[13.5px] leading-relaxed whitespace-pre-wrap", className)}>{inline(text)}</p>;
+  return <p className={cx("selectable text-[13px] leading-relaxed whitespace-pre-wrap", className)}>{inline(text)}</p>;
 }
 
 export const Typing = () => <span className="typing" aria-label="Writing" />;
+
+/** What guiding looks like: a bit of a window, the arrow, the bubble. Shows the product, not decoration. */
+export function GuidePreview({ className }: { className?: string }) {
+  return (
+    <div className={cx("relative h-[92px] w-[176px] shrink-0 overflow-hidden rounded-[10px] bg-fill", className)} aria-hidden>
+      <div className="absolute top-3 left-3 flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="h-[6px] w-[6px] rounded-full bg-fill-3" />
+        ))}
+      </div>
+      <div className="absolute top-[30px] left-4 h-[18px] w-[86px] rounded-[5px] bg-elevated shadow-control" />
+      <svg width="20" height="20" viewBox="0 0 22 22" className="absolute top-[40px] left-[62px]" style={{ filter: "drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3))" }}>
+        <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--brand)" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+      <div className="absolute top-[58px] left-[78px] rounded-[7px] bg-bubble px-2 py-0.5 text-[10.5px] whitespace-nowrap text-bubble-ink shadow-pop">Click here next</div>
+    </div>
+  );
+}

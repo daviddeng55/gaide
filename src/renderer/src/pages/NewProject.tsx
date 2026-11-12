@@ -1,9 +1,8 @@
-// New project (PRD §5.1): two or three quick inputs → three project cards → a plan.
-import { ArrowLeft, Clock, RefreshCw, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+// New project (PRD §5.1): a few answers, then three suggestions to choose from (like a template chooser), then a plan.
+import { useEffect, useState, type CSSProperties } from "react";
 import { isSetupOnly, type IdeaMock, type ProjectIdea } from "../../../shared/plan.ts";
 import { usePlan, type Route } from "../hooks.ts";
-import { Badge, Banner, Button, Card, Field, Input, PageHeader, Skeleton, Spinner, TagInput } from "../ui.tsx";
+import { arrowKeys, Button, cx, FormRow, Group, Input, Notice, Page, Spinner, TagInput, Toolbar } from "../ui.tsx";
 
 export default function NewProject({ go }: { go: (r: Route | string) => void }) {
   const view = usePlan();
@@ -11,7 +10,7 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
   const [apps, setApps] = useState<string[]>([]);
   const [hours, setHours] = useState(5);
   const [tweak, setTweak] = useState("");
-  const [picking, setPicking] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
 
   // Fill in last time's answers once they arrive.
   const saved = view?.profile;
@@ -22,172 +21,222 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
     setHours(saved.hoursPerWeek);
   }, [saved]);
 
-  if (!view) return <Skeleton className="h-64 w-full" />;
+  // New suggestions clear the choice.
+  const ideasKey = view?.ideas.map((i) => i.title).join("\n") ?? "";
+  useEffect(() => setChosen(null), [ideasKey]);
+
+  const toolbar = <Toolbar title="New Project" />;
+  if (!view) return toolbar;
 
   const profile = { interests, dailyApps: apps, hoursPerWeek: hours };
   const canAsk = interests.length > 0 && view.aiReady && !view.busy;
+  const filling = view.plan && isSetupOnly(view.plan) ? view.plan : null;
+  const hasIdeas = view.ideas.length > 0;
+  const suggest = () => canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
+  const create = async (i: number) => {
+    if (view.busy) return;
+    const id = await window.api.plan.pick(i);
+    if (id) go({ page: "project", id, tab: "now" });
+  };
 
   if (view.busy === "plan")
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-4 pt-24 text-center appear">
-        <Spinner size={22} />
-        <h1 className="text-[20px] font-semibold">Writing your plan</h1>
-        <p className="text-[13.5px] leading-relaxed text-muted">
-          Milestones that each end in something you can see working, every step with a way for Gaide to check it’s done. This can take a minute.
-        </p>
-      </div>
+      <>
+        {toolbar}
+        <Page>
+          <div className="mx-auto mt-24 flex max-w-[340px] flex-col items-center text-center">
+            <Spinner size={18} />
+            <h2 className="mt-4 text-[15px] font-semibold">Writing your plan…</h2>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-label-2">
+              Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. This can take a
+              minute.
+            </p>
+          </div>
+        </Page>
+      </>
     );
 
   return (
     <>
-      <PageHeader
-        title="New project"
-        subtitle="A few quick answers, and Gaide suggests three projects you could actually finish."
-        actions={
-          <Button variant="ghost" icon={<ArrowLeft size={15} />} onClick={() => go("home")}>
-            Back
-          </Button>
-        }
-      />
-      {!view.aiReady && (
-        <div className="mb-5">
-          <Banner title="The AI isn’t connected yet" action={<Button size="sm" onClick={() => go("settings")}>Open Settings</Button>}>
-            Add a Gemini key (or choose a model on this Mac) to get project ideas.
-          </Banner>
+      {toolbar}
+      <Page className="max-w-[880px]">
+        <div className="mb-6 flex flex-col gap-2 empty:hidden">
+          {!view.aiReady && (
+            <Notice action={<Button size="small" onClick={() => go("settings")}>Open Settings</Button>}>
+              Connect an AI in Settings to get project suggestions.
+            </Notice>
+          )}
+          {filling && <Notice>The project you choose goes into “{filling.idea.title}”, after its setup steps, in the same folder.</Notice>}
+          {view.error && <Notice tone="bad">{view.error}</Notice>}
         </div>
-      )}
-      {view.plan && isSetupOnly(view.plan) && (
-        <div className="mb-5">
-          <Banner title="This goes into the project you’ve been setting up">
-            The idea you pick becomes “{view.plan.idea.title}”’s plan, after the setup steps, in the same folder.
-          </Banner>
-        </div>
-      )}
-      {view.error && (
-        <div className="mb-5">
-          <Banner tone="bad" title="That didn’t work">
-            {view.error}
-          </Banner>
-        </div>
-      )}
 
-      <Card className="p-6">
         <form
-          className="grid grid-cols-2 gap-x-5 gap-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (canAsk) void window.api.plan.ideas(profile);
+            suggest();
           }}
         >
-          <Field label="What are you into?" hint="Hobbies, sports, music, anything. Press Return after each.">
-            {(id) => <TagInput id={id} value={interests} onChange={setInterests} placeholder="climbing, film photos, F1" />}
-          </Field>
-          <Field label="Apps you use every day" hint="Gaide can suggest something like them, made yours.">
-            {(id) => <TagInput id={id} value={apps} onChange={setApps} placeholder="Strava, Spotify" />}
-          </Field>
-          <Field label={`About ${hours} ${hours === 1 ? "hour" : "hours"} a week`} hint="Projects are sized to fit two or three weeks of that.">
-            {(id) => (
-              <input id={id} type="range" min={1} max={20} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="h-9 w-full accent-[var(--accent)]" />
-            )}
-          </Field>
-          <div className="flex items-end justify-end">
-            <Button type="submit" variant="primary" size="lg" disabled={!canAsk} busy={view.busy === "ideas"} icon={<Sparkles size={15} />}>
-              {view.ideas.length ? "Show me 3 new ideas" : "Show me 3 projects"}
-            </Button>
-          </div>
+          <Group footer="Press Return after each one. Gaide suggests three projects you could finish in two or three weeks at this pace.">
+            <FormRow label="Interests">{(id) => <TagInput id={id} value={interests} onChange={setInterests} placeholder="climbing, film photos, F1" />}</FormRow>
+            <FormRow label="Apps you use daily">{(id) => <TagInput id={id} value={apps} onChange={setApps} placeholder="Strava, Spotify" />}</FormRow>
+            <FormRow label="Time each week">
+              {(id) => (
+                <div className="flex items-center gap-3">
+                  <input
+                    id={id}
+                    type="range"
+                    min={1}
+                    max={20}
+                    value={hours}
+                    onChange={(e) => setHours(Number(e.target.value))}
+                    className="slider w-full max-w-[280px]"
+                    style={{ "--pct": `${((hours - 1) / 19) * 100}%` } as CSSProperties}
+                  />
+                  <span className="text-[12.5px] text-label-2 tabular-nums">
+                    {hours} {hours === 1 ? "hour" : "hours"}
+                  </span>
+                </div>
+              )}
+            </FormRow>
+          </Group>
+          {!hasIdeas && (
+            <div className="mt-4 flex justify-end">
+              <Button type="submit" variant="primary" disabled={!canAsk} busy={view.busy === "ideas"}>
+                Suggest Projects
+              </Button>
+            </div>
+          )}
         </form>
-      </Card>
 
-      {view.busy === "ideas" && !view.ideas.length && (
-        <div className="mt-6 grid grid-cols-3 gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[380px]" />
-          ))}
-        </div>
-      )}
+        {view.busy === "ideas" && !hasIdeas && (
+          <p className="mt-12 flex items-center justify-center gap-2 text-[12.5px] text-label-2">
+            <Spinner size={13} /> Thinking of projects that fit…
+          </p>
+        )}
 
-      {view.ideas.length > 0 && (
-        <div className="mt-8 appear">
-          <h2 className="mb-3 text-[15px] font-semibold">Pick one</h2>
-          <div className="grid grid-cols-3 gap-3">
-            {view.ideas.map((idea, i) => (
-              <IdeaCard
-                key={idea.title}
-                idea={idea}
-                disabled={!!view.busy}
-                picking={picking === i}
-                onPick={async () => {
-                  setPicking(i);
-                  const id = await window.api.plan.pick(i);
-                  setPicking(null);
-                  if (id) go({ page: "project", id, tab: "now" });
+        {hasIdeas && (
+          <section className="mt-8" aria-busy={view.busy === "ideas"}>
+            <h2 className="mb-2 px-1 text-[13px] font-semibold">Suggestions</h2>
+            <div
+              role="radiogroup"
+              aria-label="Suggested projects"
+              className={cx("grid grid-cols-3 gap-3 transition-opacity", view.busy === "ideas" && "opacity-50")}
+              onKeyDown={(e) =>
+                arrowKeys(
+                  e,
+                  view.ideas.map((_, i) => ({ value: String(i) })),
+                  String(chosen ?? 0),
+                  (v) => setChosen(Number(v)),
+                )
+              }
+            >
+              {view.ideas.map((idea, i) => (
+                <IdeaTile
+                  key={idea.title}
+                  idea={idea}
+                  value={String(i)}
+                  selected={chosen === i}
+                  tabbable={(chosen ?? 0) === i}
+                  onSelect={() => setChosen(i)}
+                  onOpen={() => void create(i)}
+                />
+              ))}
+            </div>
+
+            <div className="mt-4 flex items-center gap-2">
+              <form
+                className="flex min-w-0 flex-1 gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  suggest();
                 }}
-              />
-            ))}
-          </div>
-          <form
-            className="mt-4 flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (canAsk) void window.api.plan.ideas(profile, tweak);
-            }}
-          >
-            <Input value={tweak} onChange={(e) => setTweak(e.target.value)} placeholder="Not quite right? Say what to change: “more about photos”, “something for my club”…" />
-            <Button type="submit" disabled={!canAsk} busy={view.busy === "ideas"} icon={<RefreshCw size={14} />}>
-              New ideas
-            </Button>
-          </form>
-        </div>
-      )}
+              >
+                <Input value={tweak} onChange={(e) => setTweak(e.target.value)} placeholder="Not quite right? Say what to change, like “more about photos”" aria-label="What to change" />
+                <Button type="submit" disabled={!canAsk} busy={view.busy === "ideas"}>
+                  Suggest Again
+                </Button>
+              </form>
+              <Button variant="primary" className="ml-6" disabled={chosen === null || !!view.busy} onClick={() => chosen !== null && void create(chosen)}>
+                {filling ? "Use This Project" : "Create Project"}
+              </Button>
+            </div>
+          </section>
+        )}
+      </Page>
     </>
   );
 }
 
-function IdeaCard({ idea, onPick, disabled, picking }: { idea: ProjectIdea; onPick: () => void; disabled: boolean; picking: boolean }) {
+/** One suggestion: a sketch of the finished thing, what it is, why it fits. Click to select, double-click to create. */
+function IdeaTile({
+  idea,
+  value,
+  selected,
+  tabbable,
+  onSelect,
+  onOpen,
+}: {
+  idea: ProjectIdea;
+  value: string;
+  selected: boolean;
+  tabbable: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+}) {
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <div
+      role="radio"
+      aria-checked={selected}
+      aria-label={idea.title}
+      data-value={value}
+      tabIndex={tabbable ? 0 : -1}
+      onClick={onSelect}
+      onDoubleClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onOpen();
+        } else if (e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={cx(
+        "flex flex-col overflow-hidden rounded-[10px] bg-bg",
+        selected ? "shadow-[0_0_0_2.5px_var(--accent)]" : "shadow-[0_0_0_1px_var(--sep)]",
+      )}
+    >
       {idea.mock && <Wireframe mock={idea.mock} />}
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="text-[15px] leading-snug font-semibold">{idea.title}</h3>
-        <p className="text-[13px] leading-relaxed text-ink-2">{idea.pitch}</p>
-        <p className="text-[12.5px] leading-relaxed text-muted">{idea.whyItFits}</p>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {idea.skillsTaught.map((s) => (
-            <Badge key={s}>{s}</Badge>
-          ))}
-        </div>
-        <div className="mt-auto flex items-center gap-3 pt-4">
-          <span className="flex items-center gap-1 text-[12px] text-muted tabular-nums">
-            <Clock size={12} /> ~{idea.estimatedHours} h
-          </span>
-          <Button variant="primary" className="ml-auto" disabled={disabled} busy={picking} onClick={onPick}>
-            Pick this
-          </Button>
-        </div>
+      <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3.5">
+        <h3 className="text-[13.5px] leading-snug font-semibold">{idea.title}</h3>
+        <p className="mt-1 text-[12.5px] leading-snug">{idea.pitch}</p>
+        <p className="mt-1.5 text-[12px] leading-snug text-label-2">{idea.whyItFits}</p>
+        <p className="mt-auto pt-3 text-[11.5px] leading-snug text-label-2">{idea.skillsTaught.join(" · ")}</p>
+        <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">About {idea.estimatedHours} hours</p>
       </div>
-    </Card>
+    </div>
   );
 }
 
-/** "A picture or mock of the finished thing": the AI's blocks, drawn as a small browser-window sketch. */
+/** "A picture or mock of the finished thing": the AI's blocks, drawn as a small grey window sketch. */
 function Wireframe({ mock }: { mock: IdeaMock }) {
   return (
-    <div className="border-b border-line bg-well p-3" aria-label="Sketch of the finished app">
-      <div className="overflow-hidden rounded-lg bg-surface shadow-card">
-        <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
+    <div className="bg-fill px-3 pt-3" aria-label="Sketch of the finished app" role="img">
+      <div className="overflow-hidden rounded-t-[6px] bg-bg shadow-control">
+        <div className="flex items-center gap-1 px-2 py-1.5">
           {[0, 1, 2].map((i) => (
-            <span key={i} className="h-1.5 w-1.5 rounded-full bg-line-strong" />
+            <span key={i} className="h-[5px] w-[5px] rounded-full bg-fill-3" />
           ))}
-          <span className="ml-2 h-2.5 flex-1 rounded-sm bg-well" />
+          <span className="ml-1.5 h-[7px] flex-1 rounded-full bg-fill-2" />
         </div>
-        <div className="flex h-[132px] flex-col gap-1.5 overflow-hidden p-2.5">
+        <div className="flex h-[118px] flex-col gap-1.5 overflow-hidden px-2.5 pt-1 pb-2.5">
           {mock.blocks.map((b, i) => (
             <div key={i} className={`wf wf-${b.kind}`}>
               <span className="truncate">{b.label}</span>
               {b.kind === "chart" && (
                 <span className="ml-auto flex h-5 items-end gap-0.5" aria-hidden>
                   {[5, 8, 4, 9, 6, 10, 7].map((h, j) => (
-                    <span key={j} className="w-1.5 rounded-sm bg-accent opacity-70" style={{ height: `${h * 10}%` }} />
+                    <span key={j} className="w-1.5 rounded-[1px] bg-label-3" style={{ height: `${h * 10}%` }} />
                   ))}
                 </span>
               )}

@@ -1,13 +1,23 @@
 // A project: what to do now (with the guide and the teaching layer), the plan, and the finish line.
-import { ArrowLeft, Flag, ListChecks, Navigation } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useHome, usePlan, type Route } from "../hooks.ts";
-import { Button, Progress, Skeleton, Tabs } from "../ui.tsx";
+import { Button, EmptyState, Page, Pie, Segmented, Toolbar } from "../ui.tsx";
 import Finish from "./project/Finish.tsx";
 import Now from "./project/Now.tsx";
 import PlanEditor from "./project/PlanEditor.tsx";
 
-export default function Project({ id, tab, go }: { id: string; tab: "now" | "plan" | "finish"; go: (r: Route | string) => void }) {
+type Tab = "now" | "plan" | "finish";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "now", label: "Now" },
+  { value: "plan", label: "Plan" },
+  { value: "finish", label: "Finish" },
+];
+
+/** The folder's own name ("send-log-2"). */
+const folderName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
+
+export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r: Route | string) => void }) {
   const home = useHome();
   const view = usePlan();
   const summary = home?.projects.find((p) => p.id === id);
@@ -21,63 +31,73 @@ export default function Project({ id, tab, go }: { id: string; tab: "now" | "pla
     if (!summary.active) void window.api.projects.open(id);
   }, [summary, id]);
 
+  const plan = view?.plan;
+  const ready = !!summary && !!view && plan?.id === id;
+  const setTab = (t: Tab) => go({ page: "project", id, tab: t });
+
+  const toolbar = (
+    <Toolbar
+      title={<span title={summary?.title}>{summary?.title ?? ""}</span>}
+      meta={
+        summary && (
+          <>
+            <Pie value={summary.done} max={summary.total} size={10} />
+            <span className="tabular-nums">
+              {summary.done} of {summary.total} steps
+            </span>
+            {summary.folder && (
+              <>
+                <span aria-hidden>·</span>
+                <span title={summary.folder}>{folderName(summary.folder)}</span>
+              </>
+            )}
+          </>
+        )
+      }
+      center={ready && <Segmented as="tabs" label="Project views" value={tab} onChange={setTab} options={TABS} />}
+    />
+  );
+
   if (home && !summary)
     return (
-      <div className="pt-20 text-center">
-        <p className="text-[15px] font-semibold">This project isn’t in Gaide anymore.</p>
-        <Button className="mt-4" icon={<ArrowLeft size={15} />} onClick={() => go("home")}>
-          Home
-        </Button>
-      </div>
+      <>
+        <Toolbar title="Project" />
+        <Page>
+          <EmptyState title="This project isn’t in Gaide anymore" actions={<Button onClick={() => go("home")}>Go Home</Button>} />
+        </Page>
+      </>
     );
-  const plan = view?.plan;
+
   // Another project became the active one while this page was open.
   if (summary && view && plan && plan.id !== id && opened.current === id && !summary.active)
     return (
-      <div className="mx-auto max-w-md pt-20 text-center">
-        <p className="text-[15px] font-semibold">Gaide is following another project right now.</p>
-        <p className="mt-1.5 text-[13px] text-muted">Switch to “{summary.title}” to see it and guide it.</p>
-        <Button variant="primary" className="mt-4" onClick={() => void window.api.projects.open(id)}>
-          Switch to this project
-        </Button>
-      </div>
-    );
-  if (!summary || !view || plan?.id !== id)
-    return (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-8 w-80" />
-        <Skeleton className="h-4 w-[28rem]" />
-        <Skeleton className="mt-6 h-56 w-full" />
-      </div>
+      <>
+        {toolbar}
+        <Page>
+          <EmptyState
+            title="Gaide is following another project"
+            actions={
+              <Button variant="primary" onClick={() => void window.api.projects.open(id)}>
+                Switch to This Project
+              </Button>
+            }
+          >
+            Switch to “{summary.title}” to see its steps and guide it.
+          </EmptyState>
+        </Page>
+      </>
     );
 
-  const setTab = (t: "now" | "plan" | "finish") => go({ page: "project", id, tab: t });
+  if (!ready) return toolbar;
+
   return (
     <>
-      <header className="mb-5">
-        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{plan.idea.title}</h1>
-        <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted">{plan.idea.pitch}</p>
-        <div className="mt-4 flex max-w-lg items-center gap-3">
-          <Progress value={summary.done} max={summary.total} label="Progress" />
-          <span className="shrink-0 text-[12px] text-muted tabular-nums">
-            {summary.done} of {summary.total} steps
-          </span>
-        </div>
-      </header>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "now", label: <><Navigation size={13} /> Now</> },
-          { value: "plan", label: <><ListChecks size={13} /> Plan</> },
-          { value: "finish", label: <><Flag size={13} /> Finish</> },
-        ]}
-      />
-      <div className="pt-6" key={tab}>
+      {toolbar}
+      <Page className={tab === "now" ? "max-w-[1100px]" : "max-w-[800px]"} key={tab}>
         {tab === "now" && <Now plan={plan} goTab={setTab} />}
         {tab === "plan" && <PlanEditor view={view} />}
         {tab === "finish" && <Finish view={view} />}
-      </div>
+      </Page>
     </>
   );
 }

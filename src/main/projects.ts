@@ -357,7 +357,7 @@ export class ProjectService {
     if (!plan?.projectDir || !f?.draft || !existsSync(plan.projectDir)) return;
     const path = join(plan.projectDir, "README.md");
     if (existsSync(path) && !overwrite) {
-      this.error = "There's already a README.md in your project. Choose “Replace it” to overwrite it.";
+      this.error = "There's already a README.md in your project. Choose Replace to overwrite it.";
       return this.push();
     }
     writeFileSync(path, f.draft.readme.endsWith("\n") ? f.draft.readme : f.draft.readme + "\n");

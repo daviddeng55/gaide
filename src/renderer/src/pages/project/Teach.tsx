@@ -1,106 +1,132 @@
-// The teaching layer's cards (PRD §5.5): what Claude just changed, the prompt for this step, predict-before-you-run,
-// the help ladder, and explain-it-back.
-import { Lightbulb, MessageSquareText, Sparkles, Wand2, X } from "lucide-react";
+// The teaching layer (PRD §5.5): what Claude just changed, the prompt for this step, predict-before-you-run,
+// the help ladder, and explain-it-back. Each is a grouped list, like the rest of the app.
+import { X } from "lucide-react";
 import { useState } from "react";
 import type { HintLevel, TeachView } from "../../../../shared/ipc.ts";
-import { Button, Card, CopyBox, cx, IconButton, Input, Prose, SectionTitle, Spinner, Typing } from "../../ui.tsx";
+import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Typing } from "../../ui.tsx";
 
+const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
+  <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss(what)}>
+    <X size={13} />
+  </IconButton>
+);
+
+/** What Claude Code changed in its last turn: the files, then what it means. */
 export function Explanation({ v }: { v: NonNullable<TeachView["explanation"]> }) {
   const shown = v.files.slice(0, 5);
   return (
-    <Card className="p-5 appear">
-      <div className="mb-3 flex items-center gap-2">
-        <Wand2 size={15} className="text-accent" />
-        <h3 className="flex-1 text-[13.5px] font-semibold">Claude Code just changed</h3>
-        <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss("explanation")}>
-          <X size={14} />
-        </IconButton>
+    <Group title="What Claude Code Changed" action={dismiss("explanation")}>
+      {shown.map((f) => (
+        <Row key={f.path} className="min-h-[30px] gap-4 py-1.5 font-mono text-[12px]">
+          <span className="min-w-0 flex-1 truncate" title={f.path}>
+            {f.path}
+          </span>
+          <span className="text-green tabular-nums">+{f.added}</span>
+          <span className="w-9 text-right text-red tabular-nums">−{f.removed}</span>
+        </Row>
+      ))}
+      {v.files.length > shown.length && (
+        <Row className="min-h-[30px] py-1.5 text-[12px] text-label-2">
+          and {v.files.length - shown.length} more {v.files.length - shown.length === 1 ? "file" : "files"}
+        </Row>
+      )}
+      <div className="px-3 py-3">
+        {v.text ? <Prose text={v.text} /> : !v.error && <Typing />}
+        {v.error && <p className="text-[12.5px] text-red">{v.error}</p>}
       </div>
-      <ul className="mb-3 flex flex-col gap-1 rounded-lg bg-well px-3 py-2">
-        {shown.map((f) => (
-          <li key={f.path} className="flex items-center gap-3 font-mono text-[12px]">
-            <span className="min-w-0 flex-1 truncate">{f.path}</span>
-            <span className="text-good tabular-nums">+{f.added}</span>
-            <span className="text-bad tabular-nums">−{f.removed}</span>
-          </li>
-        ))}
-        {v.files.length > shown.length && <li className="text-[12px] text-muted">and {v.files.length - shown.length} more</li>}
-      </ul>
-      {v.text ? <Prose text={v.text} /> : !v.error && <Typing />}
-      {v.error && <p className="text-[12.5px] text-bad">{v.error}</p>}
-    </Card>
+    </Group>
   );
 }
 
 /** The Claude Code prompt for this step, ready to copy. */
 export function PromptBox({ v }: { v: NonNullable<TeachView["prompt"]> }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-2">
-        <MessageSquareText size={13} className="text-accent" /> Ask Claude Code
-      </p>
+    <Group title="Prompt for Claude Code" footer={v.prompt && v.tip ? `Why it’s worded like this: ${v.tip}` : undefined}>
       {v.prompt ? (
-        <>
-          <CopyBox text={v.prompt} mono={false} label="the prompt" />
-          {v.tip && <p className="text-[12px] leading-relaxed text-muted">Why it’s worded like this: {v.tip}</p>}
-        </>
+        <Row className="items-start py-2.5">
+          <p className="selectable min-w-0 flex-1 text-[13px] leading-relaxed whitespace-pre-wrap">{v.prompt}</p>
+          <CopyButton text={v.prompt} label="the prompt" />
+        </Row>
       ) : v.loading ? (
-        <p className="flex items-center gap-2 rounded-lg bg-well px-3 py-2.5 text-[12.5px] text-muted">
+        <Row className="text-[12.5px] text-label-2">
           <Spinner size={12} /> Writing the prompt for this step…
-        </p>
+        </Row>
       ) : (
-        <Button size="sm" className="self-start" icon={<Sparkles size={13} />} onClick={() => void window.api.teach.writePrompt()}>
-          Write the prompt for me
-        </Button>
+        <Row>
+          <p className="min-w-0 flex-1 text-[12.5px] text-label-2">Gaide can write what to type into Claude Code for this step.</p>
+          <Button size="small" onClick={() => void window.api.teach.writePrompt()}>
+            Write Prompt
+          </Button>
+        </Row>
       )}
-      {v.error && <p className="text-[12px] text-bad">{v.error}</p>}
-    </div>
+      {v.error && <Row className="text-[12.5px] text-red">{v.error}</Row>}
+    </Group>
   );
 }
 
-export function PredictCard({ v }: { v: NonNullable<TeachView["predict"]> }) {
+/** A choice mark: an empty circle, then a tick or a cross once answered. */
+function ChoiceMark({ state }: { state: "open" | "right" | "wrong" | "other" }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden className="mt-px shrink-0">
+      {state === "right" ? (
+        <>
+          <circle cx="8" cy="8" r="7.5" fill="var(--green)" />
+          <path d="M4.8 8.3 L7 10.5 L11.2 5.9" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : state === "wrong" ? (
+        <>
+          <circle cx="8" cy="8" r="7.5" fill="var(--red)" />
+          <path d="M5.6 5.6 L10.4 10.4 M10.4 5.6 L5.6 10.4" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      ) : (
+        <circle cx="8" cy="8" r="7" fill="none" stroke={state === "other" ? "var(--fill-3)" : "var(--label-3)"} strokeWidth="1.2" />
+      )}
+    </svg>
+  );
+}
+
+/** Before a command runs: what do you think will happen? */
+export function Predict({ v }: { v: NonNullable<TeachView["predict"]> }) {
   const answered = v.picked !== null;
   return (
-    <Card className="p-4 appear">
-      <SectionTitle>Before you run it</SectionTitle>
-      <p className="text-[13.5px] leading-snug font-medium">{v.question}</p>
-      <div className="mt-3 flex flex-col gap-1.5">
-        {v.options.map((o, i) => {
-          const right = answered && i === v.answer;
-          const wrong = answered && i === v.picked && i !== v.answer;
-          return (
-            <button
-              key={i}
-              disabled={answered}
-              onClick={() => void window.api.teach.predict(i)}
-              className={cx(
-                "rounded-lg px-3 py-2 text-left text-[13px] transition-colors",
-                right ? "bg-good-soft font-medium text-good" : wrong ? "bg-bad-soft text-bad" : answered ? "bg-well text-muted" : "bg-well hover:bg-hover",
-              )}
-            >
-              {o}
-            </button>
-          );
-        })}
-      </div>
-      {answered && (
-        <p className="mt-3 text-[12.5px] leading-relaxed text-ink-2">
-          <span className="font-semibold">{v.picked === v.answer ? "Right. " : "Not quite. "}</span>
-          {v.why}
-        </p>
-      )}
-    </Card>
+    <Group
+      title="Before You Run It"
+      footer={
+        answered && (
+          <>
+            <span className="font-semibold text-label">{v.picked === v.answer ? "Right. " : "Not quite. "}</span>
+            {v.why}
+          </>
+        )
+      }
+    >
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      {v.options.map((o, i) => {
+        const state = !answered ? "open" : i === v.answer ? "right" : i === v.picked ? "wrong" : "other";
+        return (
+          <button
+            key={i}
+            disabled={answered}
+            onClick={() => void window.api.teach.predict(i)}
+            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2")}
+          >
+            <ChoiceMark state={state} />
+            <span className="min-w-0">{o}</span>
+          </button>
+        );
+      })}
+    </Group>
   );
 }
 
 const LEVELS: { level: HintLevel; label: string; about: string }[] = [
-  { level: "nudge", label: "Nudge", about: "a question to point you the right way" },
-  { level: "hint", label: "Hint", about: "the idea behind it and what to try" },
-  { level: "show", label: "Show me", about: "exactly what to do next" },
+  { level: "nudge", label: "Nudge", about: "A question that points you the right way" },
+  { level: "hint", label: "Hint", about: "The idea behind it, and what to try" },
+  { level: "show", label: "Show Me", about: "Exactly what to do next" },
 ];
 
-/** Stuck? The ladder: nudge, then hint, then show. */
-export function HelpCard({ v }: { v: TeachView }) {
+/** Stuck? The ladder: a nudge, then a hint, then the answer. */
+export function Help({ v }: { v: TeachView }) {
   const [q, setQ] = useState("");
   const h = v.hint;
   const nextIdx = h && h.done ? Math.min(LEVELS.findIndex((l) => l.level === h.level) + 1, LEVELS.length - 1) : 0;
@@ -109,93 +135,87 @@ export function HelpCard({ v }: { v: TeachView }) {
     setQ("");
   };
   return (
-    <section>
-      <SectionTitle>Stuck?</SectionTitle>
+    <Group title="Stuck?" footer="Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move.">
       {v.stuck && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg bg-accent-soft px-3 py-2 text-[12.5px] leading-snug">
-          <Lightbulb size={14} className="mt-px shrink-0 text-accent" />
-          <span className="flex-1">{v.stuck}</span>
-          <button className="text-muted hover:text-ink" aria-label="Dismiss" onClick={() => void window.api.teach.dismiss("stuck")}>
-            <X size={13} />
-          </button>
-        </div>
+        <Row className="items-start bg-accent-soft text-[12.5px] leading-snug">
+          <p className="min-w-0 flex-1">{v.stuck}</p>
+          {dismiss("stuck")}
+        </Row>
       )}
       {h && (
-        <Card className="mb-3 p-4 appear">
-          <div className="mb-2 flex items-center gap-2">
-            <p className="flex-1 text-[12px] font-semibold text-accent">{h.auto ? "About that error" : LEVELS.find((l) => l.level === h.level)!.label}</p>
-            <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss("hint")}>
-              <X size={13} />
-            </IconButton>
+        <div className="px-3 py-2.5">
+          <div className="mb-1 flex items-center gap-2">
+            <p className="flex-1 text-[12px] font-semibold text-label-2">{h.auto ? "About that error" : LEVELS.find((l) => l.level === h.level)!.label}</p>
+            {dismiss("hint")}
           </div>
-          {h.question && <p className="mb-1.5 text-[12px] text-muted">“{h.question}”</p>}
-          {h.text ? <Prose text={h.text} /> : !h.error && <Typing />}
-          {h.error && <p className="text-[12.5px] text-bad">{h.error}</p>}
-        </Card>
+          {h.question && <p className="mb-1.5 text-[12px] text-label-2">“{h.question}”</p>}
+          {h.text ? <Prose text={h.text} className="text-[12.5px]" /> : !h.error && <Typing />}
+          {h.error && <p className="text-[12.5px] text-red">{h.error}</p>}
+        </div>
       )}
       <form
+        className="flex flex-col gap-2 px-3 py-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           ask(LEVELS[nextIdx].level);
         }}
       >
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this step (optional)" disabled={!v.aiReady} />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this step (optional)" aria-label="Your question" disabled={!v.aiReady} />
+        <div className="grid grid-cols-3 gap-1.5">
+          {LEVELS.map((l, i) => (
+            <Button
+              key={l.level}
+              type="button"
+              size="small"
+              variant={h?.done && i === nextIdx ? "primary" : "secondary"}
+              disabled={!v.aiReady || (!!h && !h.done)}
+              title={l.about}
+              onClick={() => ask(l.level)}
+            >
+              {l.label}
+            </Button>
+          ))}
+        </div>
       </form>
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        {LEVELS.map((l, i) => (
-          <Button
-            key={l.level}
-            size="sm"
-            variant={h?.done && i === nextIdx ? "primary" : "secondary"}
-            disabled={!v.aiReady || (!!h && !h.done)}
-            title={`${l.label}: ${l.about}`}
-            onClick={() => ask(l.level)}
-          >
-            {l.label}
-          </Button>
-        ))}
-      </div>
-    </section>
+    </Group>
   );
 }
 
-export function ExplainBackCard({ v }: { v: NonNullable<TeachView["explainBack"]> }) {
+/** At the end of a milestone: say what you built in your own words. */
+export function ExplainBack({ v }: { v: NonNullable<TeachView["explainBack"]> }) {
   const [a, setA] = useState("");
-  const tone = v.verdict === "solid" ? "text-good" : v.verdict === "partly" ? "text-accent" : "text-bad";
+  const tone = v.verdict === "solid" ? "text-green" : v.verdict === "partly" ? "text-orange" : "text-red";
   return (
-    <Card className="border-l-[3px] border-accent p-5 appear">
-      <div className="mb-2 flex items-center gap-2">
-        <p className="flex-1 text-[12px] font-semibold text-accent">{v.milestone} is done · one quick question</p>
-        <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss("explainBack")}>
-          <X size={13} />
-        </IconButton>
+    <Group title="Quick Question" action={dismiss("explainBack")}>
+      <div className="px-3 py-3">
+        <p className="text-[12px] text-label-2">You finished “{v.milestone}”.</p>
+        {!v.question ? (
+          v.loading && <Typing />
+        ) : (
+          <>
+            <p className="mt-1 text-[13.5px] leading-snug font-medium">{v.question}</p>
+            {v.verdict ? (
+              <p className="selectable mt-2 text-[13px] leading-relaxed">
+                <span className={cx("font-semibold", tone)}>{v.verdict === "solid" ? "Spot on." : v.verdict === "partly" ? "Nearly." : "Not yet."}</span> {v.reply}
+              </p>
+            ) : (
+              <form
+                className="mt-3 flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void window.api.teach.explainBack(a);
+                }}
+              >
+                <Input value={a} onChange={(e) => setA(e.target.value)} placeholder="In one sentence, in your own words" aria-label="Your answer" disabled={v.loading} />
+                <Button type="submit" variant="primary" disabled={!a.trim()} busy={v.loading}>
+                  Check
+                </Button>
+              </form>
+            )}
+          </>
+        )}
+        {v.error && <p className="mt-2 text-[12.5px] text-red">{v.error}</p>}
       </div>
-      {!v.question ? (
-        v.loading && <Typing />
-      ) : (
-        <>
-          <p className="text-[14px] leading-snug font-medium">{v.question}</p>
-          {v.verdict ? (
-            <p className="mt-2 text-[13px] leading-relaxed">
-              <span className={cx("font-semibold", tone)}>{v.verdict === "solid" ? "Spot on." : v.verdict === "partly" ? "Nearly." : "Not yet."}</span> {v.reply}
-            </p>
-          ) : (
-            <form
-              className="mt-3 flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void window.api.teach.explainBack(a);
-              }}
-            >
-              <Input value={a} onChange={(e) => setA(e.target.value)} placeholder="In one sentence, in your own words…" disabled={v.loading} />
-              <Button type="submit" variant="primary" disabled={!a.trim()} busy={v.loading}>
-                Check
-              </Button>
-            </form>
-          )}
-        </>
-      )}
-      {v.error && <p className="mt-2 text-[12px] text-bad">{v.error}</p>}
-    </Card>
+    </Group>
   );
 }

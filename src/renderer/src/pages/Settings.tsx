@@ -1,27 +1,17 @@
-// Settings: the AI (Gemini or a model on this Mac), how much Gaide explains, the shortcut, permissions.
-import { Gauge, KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+// Settings, laid out like System Settings: the AI (Gemini or a model on this Mac), how much Gaide explains,
+// the shortcut, permissions.
+import { useEffect, useState } from "react";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
-import { Badge, Button, Card, Field, Input, Kbd, PageHeader, Segmented, Skeleton } from "../ui.tsx";
-
-function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="grid grid-cols-[220px_minmax(0,1fr)] gap-8 border-t border-line py-7 first:border-t-0 first:pt-0 max-[900px]:grid-cols-1 max-[900px]:gap-3">
-      <div>
-        <h2 className="text-[14px] font-semibold">{title}</h2>
-        {description && <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{description}</p>}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
-  );
-}
+import { Button, cx, Dot, FormRow, Group, Input, Kbd, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
-  { value: "ship", label: "Just ship it", about: "One sentence per change. No quiz questions." },
-  { value: "big", label: "Big picture", about: "A few sentences: what changed, where and why. A quick question now and then." },
-  { value: "line", label: "Line by line", about: "Walks through the important parts of every change." },
+  { value: "ship", label: "Just Ship It", about: "One sentence per change, and no quiz questions." },
+  { value: "big", label: "Big Picture", about: "A few sentences on what changed, where and why, and a quick question now and then." },
+  { value: "line", label: "Line by Line", about: "Walks through the important parts of every change." },
 ];
+
+const secs = (ms: number | null | undefined) => `${((ms ?? 0) / 1000).toFixed(2)} s`;
 
 export default function Settings() {
   const ai = useAi();
@@ -42,141 +32,168 @@ export default function Settings() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  if (!ai || !teach) return <Skeleton className="h-96 w-full" />;
+  const toolbar = <Toolbar title="Settings" />;
+  if (!ai || !teach) return toolbar;
   const speed = ai.lastSpeed;
   const dial = DIALS.find((d) => d.value === teach.dial)!;
+  const gemini = ai.provider === "gemini";
 
   return (
     <>
-      <PageHeader title="Settings" />
-      <Card className="px-7 py-7">
-        <Section title="AI" description="Gaide uses it to suggest projects, write plans and explain your code.">
-          <Segmented
-            label="Which AI answers"
-            value={ai.provider}
-            onChange={(p) => void window.api.ai.setProvider(p)}
-            options={[
-              { value: "gemini", label: "Gemini (cloud)" },
-              { value: "ollama", label: "A model on this Mac" },
-            ]}
-          />
-          {ai.provider === "gemini" ? (
-            <div className="mt-5 flex flex-col gap-3">
-              {ai.hasKey ? (
-                <div className="flex items-center gap-3 rounded-lg bg-well px-3.5 py-2.5">
-                  <KeyRound size={15} className="text-good" />
-                  <p className="flex-1 text-[13px]">
-                    Key saved in your Keychain <span className="text-muted">· {ai.model}</span>
-                  </p>
-                  <Button size="sm" variant="ghost" onClick={() => void window.api.ai.deleteKey()}>
-                    Remove
-                  </Button>
-                </div>
+      {toolbar}
+      <Page className="max-w-[680px]">
+        <div className="flex flex-col gap-7">
+          <Group
+            title="AI"
+            footer={
+              gemini ? (
+                <>
+                  {ai.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
+                  Keys come from Google AI Studio. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
+                  Gemini’s free tier Google may use what’s sent to improve its products. Passwords and card numbers on screen are blanked out
+                  before anything is sent.
+                </>
               ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setSaving(true);
-                    void window.api.ai
-                      .saveKey(key)
-                      .then((ok) => ok && setKey(""))
-                      .finally(() => setSaving(false));
-                  }}
-                >
-                  <Field label="Gemini API key" hint="From Google AI Studio. It's checked with Google once, then kept in your Mac's Keychain, never in a file.">
-                    {(id) => (
-                      <div className="flex gap-2">
-                        <Input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your key" className="max-w-md" />
+                "Any model you’ve downloaded with Ollama. Nothing leaves your Mac, but answers are slower than Gemini’s."
+              )
+            }
+          >
+            <FormRow label="Answers come from">
+              {() => (
+                <Segmented
+                  label="Answers come from"
+                  value={ai.provider}
+                  onChange={(p) => void window.api.ai.setProvider(p)}
+                  options={[
+                    { value: "gemini", label: "Gemini" },
+                    { value: "ollama", label: "Ollama on This Mac" },
+                  ]}
+                />
+              )}
+            </FormRow>
+            {gemini ? (
+              <>
+                <FormRow label="API key">
+                  {(id) =>
+                    ai.hasKey ? (
+                      <div className="flex items-center gap-2">
+                        <Dot state="good" />
+                        <span id={id} className="min-w-0 flex-1 text-[13px]">
+                          Saved in your Keychain
+                        </span>
+                        <Button size="small" onClick={() => void window.api.ai.deleteKey()}>
+                          Remove
+                        </Button>
+                      </div>
+                    ) : (
+                      <form
+                        className="flex gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          setSaving(true);
+                          void window.api.ai
+                            .saveKey(key)
+                            .then((ok) => ok && setKey(""))
+                            .finally(() => setSaving(false));
+                        }}
+                      >
+                        <Input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your key" />
                         <Button type="submit" variant="primary" busy={saving} disabled={!key || !ai.keychainAvailable}>
                           Save
                         </Button>
-                      </div>
-                    )}
-                  </Field>
-                </form>
-              )}
-              {ai.keyNote && <p className="text-[12.5px] text-muted">{ai.keyNote}</p>}
-              <p className="flex items-start gap-2 text-[12px] leading-relaxed text-muted">
-                <Lock size={12} className="mt-0.5 shrink-0" />
-                On Gemini's free tier Google may use what's sent to improve its products, so keep it for your own testing. Passwords and card numbers
-                on screen are blanked out before anything is sent.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-5 flex flex-col gap-3">
-              <Field label="Model" hint="Any model you've downloaded with Ollama. Private, but slower than Gemini.">
-                {(id) => <Input id={id} value={model} onChange={(e) => setModel(e.target.value)} onBlur={() => void window.api.ai.setOllamaModel(model)} className="max-w-xs" />}
-              </Field>
-              <p className="text-[12.5px]">
-                {ai.ollamaRunning === null ? (
-                  <span className="text-muted">Checking Ollama…</span>
-                ) : ai.ollamaRunning ? (
-                  <Badge tone="good">Ollama is running</Badge>
-                ) : (
-                  <Badge tone="warn">Ollama isn't running: open the Ollama app</Badge>
-                )}
-              </p>
-            </div>
-          )}
-        </Section>
-
-        <Section title="Speed" description="Gaide aims for an answer's first words in under 1.5 seconds.">
-          <div className="flex items-center gap-3">
-            <Button icon={<Gauge size={14} />} busy={ai.testing} disabled={ai.provider === "gemini" && !ai.hasKey} onClick={() => void window.api.ai.speedTest()}>
-              {ai.testing ? "Testing…" : "Test speed"}
-            </Button>
-            <p className="text-[12.5px] text-muted">Five questions with a full-size project behind them.</p>
-          </div>
-          {speed &&
-            (speed.error ? (
-              <p className="mt-3 text-[12.5px] text-bad">{speed.error}</p>
+                      </form>
+                    )
+                  }
+                </FormRow>
+                <FormRow label="Model">{(id) => <span id={id} className="text-[13px] text-label-2">{ai.model}</span>}</FormRow>
+              </>
             ) : (
-              <div className="mt-4 grid max-w-md grid-cols-3 gap-2">
-                <Stat label="First words (median)" value={`${((speed.medianFirstMs ?? 0) / 1000).toFixed(2)} s`} good={(speed.medianFirstMs ?? 9e9) < 1500} />
-                <Stat label="Slowest" value={`${((speed.worstFirstMs ?? 0) / 1000).toFixed(2)} s`} good={(speed.worstFirstMs ?? 9e9) < 1500} />
-                <Stat label="Under 1.5 s" value={`${speed.under1500}/${speed.runs}`} good={speed.under1500 === speed.runs} />
+              <>
+                <FormRow label="Model">
+                  {(id) => <Input id={id} value={model} onChange={(e) => setModel(e.target.value)} onBlur={() => void window.api.ai.setOllamaModel(model)} className="max-w-[240px]" />}
+                </FormRow>
+                <FormRow label="Ollama">
+                  {(id) => (
+                    <span id={id} className="flex items-center gap-2 text-[13px]">
+                      <Dot state={ai.ollamaRunning === null ? "off" : ai.ollamaRunning ? "good" : "warn"} />
+                      {ai.ollamaRunning === null ? "Checking…" : ai.ollamaRunning ? "Running" : "Not running. Open the Ollama app."}
+                    </span>
+                  )}
+                </FormRow>
+              </>
+            )}
+          </Group>
+
+          <Group title="Speed" footer="Gaide aims for the first words of an answer in under 1.5 seconds. The test asks five questions with a full-size project behind them.">
+            <Row>
+              <p className="min-w-0 flex-1 text-[13px]">{speed && !speed.error ? `Last tested with ${speed.model}` : "Not tested yet"}</p>
+              <Button busy={ai.testing} disabled={gemini && !ai.hasKey} onClick={() => void window.api.ai.speedTest()}>
+                {ai.testing ? "Testing…" : "Test Speed"}
+              </Button>
+            </Row>
+            {speed?.error && <Row className="text-[12.5px] text-red">{speed.error}</Row>}
+            {speed && !speed.error && (
+              <>
+                <Measure label="First words, typical" value={secs(speed.medianFirstMs)} good={(speed.medianFirstMs ?? 9e9) < 1500} />
+                <Measure label="First words, slowest" value={secs(speed.worstFirstMs)} good={(speed.worstFirstMs ?? 9e9) < 1500} />
+                <Measure label="Under 1.5 seconds" value={`${speed.under1500} of ${speed.runs}`} good={speed.under1500 === speed.runs} />
+              </>
+            )}
+          </Group>
+
+          <Group title="Explanations" footer={dial.about}>
+            <FormRow label="How much to explain">
+              {() => <Segmented label="How much to explain" value={teach.dial} onChange={(d) => void window.api.teach.setDial(d)} options={DIALS.map((d) => ({ value: d.value, label: d.label }))} />}
+            </FormRow>
+          </Group>
+
+          <Group title="Keyboard Shortcut" footer="Works in any app. Gaide reads the text in the window you’re looking at, so you can ask about an error without copying it.">
+            <FormRow label="Ask about your screen">
+              {(id) => (
+                <span id={id} className="flex gap-1">
+                  <Kbd>⌥</Kbd>
+                  <Kbd>G</Kbd>
+                </span>
+              )}
+            </FormRow>
+          </Group>
+
+          <Group title="Permissions" footer="Accessibility lets the arrow find buttons on your screen and lets ⌥G read the error you’re looking at.">
+            <FormRow label="Accessibility">
+              {(id) => (
+                <div className="flex items-center gap-2">
+                  <Dot state={guide?.accessibility ? "good" : "warn"} />
+                  <span id={id} className="min-w-0 flex-1 text-[13px]">
+                    {guide?.accessibility ? "Allowed" : "Not allowed yet"}
+                  </span>
+                  <Button size="small" onClick={() => void window.api.guide.openAccessibilitySettings()}>
+                    Open System Settings
+                  </Button>
+                </div>
+              )}
+            </FormRow>
+          </Group>
+
+          <Group>
+            <Row className="gap-3 py-3">
+              <Logo size={32} />
+              <div>
+                <p className="text-[13px] font-semibold">{status?.appName ?? "Gaide"}</p>
+                <p className="text-[12px] text-label-2">Version {status?.version}</p>
               </div>
-            ))}
-        </Section>
-
-        <Section title="How much to explain" description="How deep Gaide goes when Claude Code changes something.">
-          <Segmented label="How much to explain" value={teach.dial} onChange={(d) => void window.api.teach.setDial(d)} options={DIALS.map((d) => ({ value: d.value, label: d.label }))} />
-          <p className="mt-2.5 text-[12.5px] text-muted">{dial.about}</p>
-        </Section>
-
-        <Section title="Shortcut" description="Works in any app.">
-          <p className="flex items-center gap-3 text-[13px]">
-            <Kbd>⌥</Kbd>
-            <Kbd>G</Kbd>
-            <span className="text-ink-2">Ask about what's on your screen</span>
-          </p>
-        </Section>
-
-        <Section title="Permissions" description="So the arrow can point at buttons, and ⌥G can read the error you're looking at.">
-          <div className="flex items-center gap-3">
-            <ShieldCheck size={16} className={guide?.accessibility ? "text-good" : "text-faint"} />
-            <p className="flex-1 text-[13px]">{guide?.accessibility ? "Accessibility is allowed" : "Accessibility isn't allowed yet"}</p>
-            <Button size="sm" onClick={() => void window.api.guide.openAccessibilitySettings()}>
-              Open System Settings
-            </Button>
-          </div>
-        </Section>
-
-        <Section title="About">
-          <p className="text-[13px] text-ink-2">
-            {status?.appName} {status?.version}
-          </p>
-        </Section>
-      </Card>
+            </Row>
+          </Group>
+        </div>
+      </Page>
     </>
   );
 }
 
-function Stat({ label, value, good }: { label: string; value: string; good: boolean }) {
+function Measure({ label, value, good }: { label: string; value: string; good: boolean }) {
   return (
-    <div className="rounded-lg bg-well px-3 py-2.5">
-      <p className={`text-[16px] font-semibold tabular-nums ${good ? "text-good" : "text-warn"}`}>{value}</p>
-      <p className="text-[11.5px] text-muted">{label}</p>
-    </div>
+    <Row className="min-h-[34px] py-1.5">
+      <span className="min-w-0 flex-1 text-[13px] text-label-2">{label}</span>
+      <span className={cx("text-[13px] font-medium tabular-nums", good ? "text-green" : "text-orange")}>{value}</span>
+    </Row>
   );
 }

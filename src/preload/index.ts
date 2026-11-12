@@ -15,6 +15,8 @@ function on<T>(channel: string, callback: (v: T) => void) {
 const api: Api = {
   getStatus: () => ipcRenderer.invoke("status:get"),
   onNavigate: (callback) => on<string>("app:navigate", callback),
+  getAccent: () => ipcRenderer.invoke("app:accent"),
+  onAccent: (callback) => on<string>("app:accent", callback),
   onOverlay: (callback) => on<OverlayEvent>("overlay:event", callback),
   projects: {
     home: () => ipcRenderer.invoke("projects:home"),
