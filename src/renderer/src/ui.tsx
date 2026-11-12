@@ -208,14 +208,25 @@ export function TagInput({ id, value, onChange, placeholder, max = 10 }: { id?: 
   );
 }
 
+/** ← and → move between options (and focus follows), like native macOS controls. */
+function arrowKeys<T extends string>(e: React.KeyboardEvent<HTMLElement>, items: { value: T }[], value: T, onChange: (v: T) => void) {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  const i = items.findIndex((x) => x.value === value);
+  const next = items[(i + (e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length];
+  onChange(next.value);
+  requestAnimationFrame(() => (e.currentTarget.querySelector('[tabindex="0"]') as HTMLElement | null)?.focus());
+}
+
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-well p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-well p-0.5" onKeyDown={(e) => arrowKeys(e, options, value, onChange)}>
       {options.map((o) => (
         <button
           key={o.value}
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
             "h-7 rounded-md px-3 text-[12.5px] font-medium transition-colors",
@@ -231,12 +242,13 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 
 export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; tabs: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div role="tablist" className="flex gap-1 border-b border-line">
+    <div role="tablist" className="flex gap-1 border-b border-line" onKeyDown={(e) => arrowKeys(e, tabs, value, onChange)}>
       {tabs.map((t) => (
         <button
           key={t.value}
           role="tab"
           aria-selected={value === t.value}
+          tabIndex={value === t.value ? 0 : -1}
           onClick={() => onChange(t.value)}
           className={cx(
             "-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium transition-colors",

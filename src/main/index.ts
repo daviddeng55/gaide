@@ -50,11 +50,28 @@ function broadcast(channel: string, view: unknown) {
 
 // ---------- the main window ----------
 
+/** Where the window was last time, if that's still on a connected display. */
+function savedBounds(): Electron.Rectangle | null {
+  try {
+    const b = JSON.parse(db.getState("window.bounds") ?? "null") as Electron.Rectangle | null;
+    if (!b || b.width < 860 || b.height < 580) return null;
+    const onScreen = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return b.x < a.x + a.width - 100 && b.x + b.width > a.x + 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 100;
+    });
+    return onScreen ? b : null;
+  } catch {
+    return null;
+  }
+}
+
 function createMainWindow() {
   const area = screen.getPrimaryDisplay().workAreaSize;
+  const saved = isDevRun ? null : savedBounds();
   const win = new BrowserWindow({
-    width: Math.min(1180, area.width - 80),
-    height: Math.min(800, area.height - 60),
+    ...(saved ?? {}),
+    width: saved?.width ?? Math.min(1180, area.width - 80),
+    height: saved?.height ?? Math.min(800, area.height - 60),
     minWidth: 860,
     minHeight: 580,
     show: false,
@@ -75,6 +92,16 @@ function createMainWindow() {
     }
   });
   win.on("closed", () => (mainWin = null));
+  // Remember size and position (a moment after the last move, not on every pixel).
+  let boundsTimer: NodeJS.Timeout | undefined;
+  const remember = () => {
+    clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => {
+      if (!win.isDestroyed() && !win.isFullScreen() && !isDevRun) db.setState("window.bounds", JSON.stringify(win.getNormalBounds()));
+    }, 400);
+  };
+  win.on("resize", remember);
+  win.on("move", remember);
   win.once("ready-to-show", () => win.show());
   // Links in the app (a live site, GitHub) open in the browser, never inside Gaide.
   win.webContents.setWindowOpenHandler(({ url }) => {
