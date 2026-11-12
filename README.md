@@ -1,6 +1,6 @@
 # Gaide
 
-A Mac menu bar app that takes a beginner from "I'm into X" to a finished, deployed project. It sits on screen beside
+A Mac app that takes a beginner from "I'm into X" to a finished, deployed project. It sits on screen beside
 them: a small arrow and one short bubble show the next step, plain-code checks notice the moment it's done, and it
 explains what Claude Code changed so they understand their own project. Spec: [PRD.md](PRD.md). Build log and
 measurements: [PLAN.md](PLAN.md).
@@ -12,14 +12,14 @@ Needs macOS, Node 26, and Apple's command line tools (for `swiftc`).
 ```sh
 npm install
 npm run build:helper   # the Swift accessibility helper (bin/ax-helper)
-npm run dev            # menu bar app with hot reload
+npm run dev            # the app, with hot reload
 ```
 
 macOS will ask for **Accessibility** (to point at buttons and read the focused app's text). Launched from a
 terminal, the app uses that terminal app's permission.
 
-Then: menu bar arrow → **Settings** → paste a Gemini API key (saved in the Keychain) or choose Ollama. **Start
-setup**, then **Your Project…** (or ⌥G anywhere to ask about the screen).
+Then: **Settings** (⌘,) → paste a Gemini API key (saved in the Keychain) or choose a model on this Mac. **New project**
+(⌘N) → three answers → pick one of three projects → **Start guiding**. ⌥G anywhere asks about what's on screen.
 
 ## Scripts
 
@@ -31,16 +31,16 @@ setup**, then **Your Project…** (or ⌥G anywhere to ask about the screen).
 | `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
 | `node scripts/bench-ai.ts --ollama` | First-words latency with a local model (Gemini: Settings → Test speed) |
 | `node scripts/try-planner.ts --ollama [--plan-only] [--dump dir]` | Ideas and a plan from a real local model |
-| `npm run icon`, `npm run icons` | Redraw the app icon / menu bar icon |
+| `npm run icon` | Redraw the app icon |
 
 ## Development runs
 
-Environment variables for checks that run the real app and quit. `GAIDE_DB` (a throwaway database) is required for
-all of them and also keeps them away from the Keychain.
+Environment variables for checks that run the real app and quit. Every one of them uses throwaway data (`GAIDE_DB`, or
+a temporary database) and never touches the Keychain.
 
 | Variable | Run |
 |---|---|
-| `GAIDE_SMOKE=<dir>` | Screenshots of the popover, Settings and the overlay |
+| `GAIDE_SMOKE=<dir>` | Screenshots of Home, New project, Settings and the overlay |
 | `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
 | `GAIDE_SMOKE_TEACH=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
@@ -66,8 +66,8 @@ src/core/                plain Node, tested with node --test
   prompts/ planner.ts      ideas, plans (with check repair), teaching prompts
   teach.ts memory.ts       explanations, hints, predict, explain-back, stuck rules, what it remembers
   wrapup.ts                session record → README and resume bullet
-src/main/                Electron: tray, overlay, guide, AI, plan, teach, ask services
-src/renderer/src/        Popover, Overlay, Plan window, Settings, Ask panel
+src/main/                Electron: the window and menus; guide, projects, AI, teach, ask services; dev.ts checks
+src/renderer/src/        App shell, pages (Home, NewProject, Project: Now/Plan/Finish, Settings), ui.tsx kit, Overlay, Ask
 src/shared/              types and schemas used everywhere (plan format, IPC)
 ```
 

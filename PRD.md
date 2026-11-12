@@ -69,7 +69,7 @@ Windows and Linux, paid voice, the guide clicking or typing for the user, multip
 VS Code (or Cursor), Terminal, Chrome or Safari, Claude Code, GitHub, Vercel. A web project such as Next.js. One stack only.
 
 ## 8. Tech
-- Electron + TypeScript menu-bar app.
+- Electron + TypeScript Mac app: one window (Home, New project, the project, Settings) plus the on-screen arrow and bubble.
 - Swift helpers: Vision OCR reused from Gloss; the accessibility tree reader (AX API) is new.
 - Gemini Flash-Lite (`gemini-3.5-flash-lite`, set in one config value) through the API, with the key in the macOS Keychain like Gloss (the developer enters it). Use the free tier while developing. Ollama local model as an option.
 - SQLite (FTS5) for plan, progress and memory, reused from Gloss.

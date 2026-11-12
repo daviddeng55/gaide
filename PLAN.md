@@ -1,4 +1,4 @@
-# PLAN
+# PLAN (Gaide)
 
 How v1 (see [PRD.md](PRD.md)) gets built: what is reused, where things live, and the build order.
 
@@ -310,4 +310,26 @@ through (7 milestones / 18 steps with one step left out, and 3 milestones / 11 s
   understood, the dates. The README and bullet are written from that alone: skipped steps aren't features, and the
   help from Claude Code is stated plainly ("Built with Claude Code as an AI pair programmer").
 - **Save:** "Save to my project" writes README.md; an existing one is only replaced after confirming. Copy the bullet.
+
+## Gaide: a real app (2026-11-12)
+
+David's decisions: the name is **Gaide**; it's a **normal Mac app with pages**, not a menu-bar app (like Buildpath:
+a home page with "continue this project" or start another); and **its own UI**, not Gloss's. The repo is now
+`daviddeng55/gaide`.
+
+- **One window** (closing it keeps Gaide running so the arrow can keep guiding; the Dock icon reopens it), a real app
+  menu (File → New Project ⌘N / Home, Edit for copy and paste, Guide → start/pause, ⌥G, test the arrow; Settings ⌘,).
+- **Pages:** Home (continue card, all projects, remove a project, first-run intro), New project (tag inputs, hours
+  slider, three cards with a browser-window sketch, "say what to change"), Project with tabs **Now** (start/pause,
+  the current step with its command, Claude Code prompt and live "waiting for…", plus what Claude changed, predict,
+  stuck help, explain-back, up next), **Plan** (the editor), **Finish** (live link, README, resume line, what Gaide
+  remembers), and Settings (AI, speed, how much to explain, shortcut, permissions).
+- **Several projects:** picking an idea always makes a new project (its own folder: `send-log`, `send-log-2`…);
+  opening a project makes it the one the guide follows; removing one never touches its folder.
+- **Design:** system font, frosted sidebar with a tint, neutral surfaces, one blue accent (the arrow's), light and dark;
+  components in `src/renderer/src/ui.tsx` (buttons, cards, inputs, tag input, segmented control, tabs, banners,
+  confirm dialog, copy box). Kept from Gloss: only non-visual code (AI providers, Keychain, redaction, migrations).
+- Checked with screenshots in light and dark (home, new project, ideas, Now, Plan with a step open, Finish,
+  Settings) and the full flows (setup on this Mac, picker → plan → edit → finish → second project → remove, the
+  teaching layer) in development and in the packaged `Gaide.app`.
 
