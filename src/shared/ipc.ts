@@ -179,6 +179,8 @@ export type ProjectSummary = {
   currentMilestone: string | null;
   updatedAt: string;
   active: boolean;
+  /** The project's folder, with ~ for the home folder. */
+  folder: string | null;
 };
 
 export type HomeView = {

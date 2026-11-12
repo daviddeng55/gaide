@@ -10,6 +10,9 @@ const greeting = () => {
   return h < 5 ? "Hi there" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 };
 
+/** The folder's own name ("send-log-2"): the part that tells two projects apart. */
+const folderName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
+
 const ago = (iso: string) => {
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
   if (d < 90) return "just now";
@@ -72,6 +75,11 @@ export default function Home({ go }: { go: (r: Route | string) => void }) {
               <div className="min-w-0 flex-1 p-6">
                 <p className="mb-1.5 text-[12px] font-semibold tracking-[0.04em] text-accent uppercase">Continue</p>
                 <h2 className="text-[20px] font-semibold tracking-[-0.01em]">{continueWith.title}</h2>
+                {continueWith.folder && (
+                  <p className="mt-0.5 font-mono text-[11.5px] text-faint" title={continueWith.folder}>
+                    {folderName(continueWith.folder)}
+                  </p>
+                )}
                 <p className="mt-1 line-clamp-2 max-w-xl text-[13.5px] text-muted">{continueWith.pitch}</p>
                 <div className="mt-5 flex max-w-md items-center gap-3">
                   <Progress value={continueWith.done} max={continueWith.total} label="Progress" />
@@ -161,7 +169,10 @@ function ProjectCard({ p, onOpen, onRemove }: { p: ProjectSummary; onOpen: () =>
         <Progress value={p.done} max={p.total} />
         <span className="shrink-0 text-[11.5px] text-muted tabular-nums">{p.total ? Math.round((p.done / p.total) * 100) : 0}%</span>
       </div>
-      <p className="pointer-events-none relative mt-1.5 text-[11.5px] text-faint">Updated {ago(p.updatedAt)}</p>
+      <p className="pointer-events-none relative mt-1.5 truncate text-[11.5px] text-faint" title={p.folder ?? undefined}>
+        Updated {ago(p.updatedAt)}
+        {p.folder && <> · {folderName(p.folder)}</>}
+      </p>
     </Card>
   );
 }

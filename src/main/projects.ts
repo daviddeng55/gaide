@@ -85,6 +85,7 @@ export class ProjectService {
         currentMilestone: cur?.milestone.title ?? null,
         updatedAt: p.updatedAt,
         active: p.id === active,
+        folder: plan?.projectDir ? plan.projectDir.replace(homedir(), "~") : null,
       };
     });
     return { projects, aiReady: this.aiReady() };
