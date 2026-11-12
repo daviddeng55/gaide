@@ -216,7 +216,14 @@ function arrowKeys<T extends string>(e: React.KeyboardEvent<HTMLElement>, items:
   const next = items[(i + (e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length];
   const group = e.currentTarget; // cleared once the event is over, so keep it
   onChange(next.value);
-  requestAnimationFrame(() => (group.querySelector('[tabindex="0"]') as HTMLElement | null)?.focus());
+  // Focus the new option once it's really selected (a page change can take a few frames).
+  let frames = 0;
+  const focusWhenReady = () => {
+    const el = group.querySelector(`[data-value="${CSS.escape(next.value)}"]`) as HTMLElement | null;
+    if (el?.tabIndex === 0 || frames++ > 30) el?.focus();
+    else requestAnimationFrame(focusWhenReady);
+  };
+  requestAnimationFrame(focusWhenReady);
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
@@ -226,6 +233,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
         <button
           key={o.value}
           role="radio"
+          data-value={o.value}
           aria-checked={value === o.value}
           tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
@@ -248,6 +256,7 @@ export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; ta
         <button
           key={t.value}
           role="tab"
+          data-value={t.value}
           aria-selected={value === t.value}
           tabIndex={value === t.value ? 0 : -1}
           onClick={() => onChange(t.value)}

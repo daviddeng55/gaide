@@ -28,6 +28,14 @@ export async function smokePlan(o: { dir: string; projects: ProjectService; guid
   const plan = o.projects.view().plan!;
   log("picked:", plan.idea.title, "| id returned:", id === plan.id, "| milestones:", plan.milestones.map((m) => `${m.kind}:${m.title}(${m.steps.length})`).join(", "));
   await shot("project-now", `project/${id}`);
+  // Keyboard: focus the selected tab, press →, the Plan tab should open (and have focus).
+  const keyed = await win.webContents.executeJavaScript(`(async () => {
+    const tab = document.querySelector('[role=tab][aria-selected=true]'); tab.focus();
+    tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    return location.hash + " | focused: " + document.activeElement?.textContent;
+  })()`);
+  log("arrow key on tabs →", keyed);
   await shot("project-plan", `project/${id}/plan`);
   // An edit: move the first build milestone's last step to the top.
   const first = plan.milestones.find((m) => m.kind === "build")!;
