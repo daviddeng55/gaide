@@ -159,7 +159,7 @@ function Current({ run, view, prompt }: { run: RunnerView; view: GuideView; prom
       <div className="mt-1 flex gap-2">
         {!view.started || run.paused ? (
           <button className="btn-primary" onClick={() => void window.api.guide.resume()}>
-            {view.started ? "Resume" : "Continue setup"}
+            {view.started ? "Resume" : "Continue where I left off"}
           </button>
         ) : (
           <button className="btn-secondary" onClick={() => void window.api.guide.pause()}>

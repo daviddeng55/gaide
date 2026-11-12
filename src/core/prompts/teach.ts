@@ -16,7 +16,7 @@ const DIAL_RULES: Record<Dial, string> = {
 
 const VOICE = `You are a calm, friendly guide that sits on the learner's screen while they build. Plain words, short sentences, "you" not "the user". Define a technical word the first time you use it, in a few words. Never write code for them: Claude Code writes the code, you help them understand it. No headings, no bold, no emoji.`;
 
-export function where(plan: Plan, step: Step | null): string {
+export function where(plan: Plan, step: Step | null, memory = ""): string {
   const milestone = step ? plan.milestones.find((m) => m.steps.some((s) => s.id === step.id)) : undefined;
   const done = plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title);
   return [
@@ -24,6 +24,7 @@ export function where(plan: Plan, step: Step | null): string {
     milestone ? `MILESTONE: ${milestone.title}. ${milestone.goal}` : "",
     step ? `CURRENT STEP: ${step.title}\nWhat they're doing: ${step.instructions}\nDone when: ${step.doneWhen}` : "",
     done.length ? `ALREADY DONE (latest last): ${done.slice(-8).join("; ")}` : "",
+    memory,
   ]
     .filter(Boolean)
     .join("\n\n");

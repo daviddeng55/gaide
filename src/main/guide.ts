@@ -26,6 +26,8 @@ export type GuideListener = {
   turn?: (c: TurnChanges) => void;
 };
 const GITHUB_USER = "githubUser";
+/** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
+const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
 export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 
@@ -243,6 +245,7 @@ export class GuideService {
 
   private async begin() {
     this.started = true;
+    this.db.setState(GUIDING, "1");
     await Promise.all([this.refreshPath(), this.ensureAccessibility()]);
     clearInterval(this.pathTimer);
     this.pathTimer = setInterval(() => void this.refreshPath(), 20_000);
@@ -253,11 +256,20 @@ export class GuideService {
   async resume() {
     if (!this.runner) return;
     if (!this.started) return this.begin();
+    this.db.setState(GUIDING, "1");
     await this.runner.resume();
   }
 
   pause() {
     this.runner?.pause();
+    this.db.setState(GUIDING, null);
+  }
+
+  /** At launch: carry on where they left off if they were being guided when the app quit. */
+  async resumeIfGuiding(): Promise<boolean> {
+    if (!this.runner || this.db.getState(GUIDING) !== "1") return false;
+    await this.begin();
+    return true;
   }
 
   /** The plan editor changed the active project (or picked one before setup). */
@@ -297,6 +309,7 @@ export class GuideService {
     this.started = false;
     clearInterval(this.pathTimer);
     this.db.setState(ACTIVE, null);
+    this.db.setState(GUIDING, null);
     this.push();
   }
 

@@ -11,6 +11,8 @@ import { compareVersions } from "./shellPath.ts";
 export type CheckVars = {
   project?: string;
   githubUser?: string;
+  /** The deployed site, e.g. https://send-log.vercel.app (no trailing slash). */
+  liveUrl?: string;
 };
 
 export type CheckContext = {
@@ -39,10 +41,11 @@ export function expand(template: string, ctx: CheckContext): { text: string } | 
   const home = ctx.home ?? homedir();
   let missing: keyof CheckVars | undefined;
   const text = template
-    .replace(/\{(project|home|githubUser)\}/g, (_m, key: string) => {
+    .replace(/\{(project|home|githubUser|liveUrl)\}/g, (_m, key: string) => {
       if (key === "home") return home;
       const v = ctx.vars[key as keyof CheckVars];
       if (!v) missing ??= key as keyof CheckVars;
+      if (key === "liveUrl") return (v ?? "").replace(/\/+$/, "");
       return key === "githubUser" ? encodeURIComponent(v ?? "") : (v ?? "");
     })
     .replace(/^~(?=\/|$)/, home);

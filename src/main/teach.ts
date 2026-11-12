@@ -4,6 +4,7 @@
 import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
 import type { GuideDb } from "../core/db.ts";
+import { memoryFor, memoryText } from "../core/memory.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import { checkExplainBack, explainBackQuestion, explainChange, hint, predictQuestion, promptHelp, StuckDetector, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
@@ -176,6 +177,7 @@ export class TeachService {
         diff: c.diff,
         truncated: c.truncated,
         dial: this.dial(),
+        memory: memoryText(memoryFor(this.db, ps.plan.id)),
         onText: (piece) => {
           if (this.state.explanation !== explanation) return false; // a newer change replaced this one
           explanation.text += piece;
@@ -232,6 +234,7 @@ export class TeachService {
         lastChangeFiles: this.state.explanation?.files.map((f) => f.path) ?? [],
         question: current.question,
         sameErrorTwice: auto?.sameError,
+        memory: memoryText(memoryFor(this.db, ps.plan.id)),
         onText: (piece) => {
           if (this.state.hint !== current) return false;
           current.text += piece;

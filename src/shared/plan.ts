@@ -11,7 +11,7 @@ import { z } from "zod";
  */
 export const CHECK_PROGRAMS = ["node", "npm", "git", "gh", "claude", "code", "cursor", "vercel", "xcode-select", "brew"] as const;
 
-/** `{project}` (the project folder), `{home}`, `{githubUser}` are filled in when the check runs. */
+/** `{project}` (the project folder), `{home}`, `{githubUser}`, `{liveUrl}` are filled in when the check runs. */
 const Template = z.string().min(1).max(500);
 
 export const CommandCheckSchema = z.object({
@@ -42,7 +42,8 @@ export const FileCheckSchema = z.object({
 
 export const HttpCheckSchema = z.object({
   kind: z.literal("http"),
-  url: Template.refine((u) => /^https?:\/\//.test(u), { message: "http(s) URLs only" }),
+  // {liveUrl} is the deployed site's address, given by the learner at wrap-up.
+  url: Template.refine((u) => /^(https?:\/\/|\{liveUrl\})/.test(u), { message: "http(s) URLs only (or {liveUrl})" }),
   status: z.number().int().min(100).max(599).optional(), // default 200
   contains: z.string().max(200).optional(),
 });

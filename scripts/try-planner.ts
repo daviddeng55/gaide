@@ -48,7 +48,8 @@ for (const i of planOnly ? [] : ideas) {
 }
 
 console.log(`\nPlan for "${ideas[0].title}"…`);
-const ms = await generatePlan(ai, ideas[0], profile);
+const { milestones: ms, dropped } = await generatePlan(ai, ideas[0], profile);
+if (dropped.length) console.log(`Left out (no valid check): ${dropped.join("; ")}`);
 let minutes = 0;
 for (const m of ms) {
   console.log(`\n## ${m.title}\n   ${m.goal}`);

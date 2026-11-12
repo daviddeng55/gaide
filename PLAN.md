@@ -93,6 +93,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 6 Picker + plan editor | built: 3 inputs → 3 cards with a wireframe, regenerate/tweak, pick → plan after setup; editor (edit, reorder, add, delete, re-plan after a milestone). Tried with a pretend AI and a local model; **not yet with Gemini** |
 | 7 Step loop | partly: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn) and check → advance are done; **"Decide" with Flash-Lite not started** (needs Gemini to judge) |
 | 8 Teaching layer | built: explain each change (arrow on the file), Claude Code prompt per step, nudge → hint → show, predict, explain-back, dial, stuck detection (5 quiet minutes; the same error after a new attempt). Tried end to end with the pretend AI; **not yet with Gemini** |
+| 9 Memory + resume | done: guiding resumes at the same step after a restart; a rule-based memory (understood / found hard / needed most help / errors met) feeds every teaching prompt and shows in the plan window |
 
 ## Pointing accuracy (step 2)
 
@@ -261,4 +262,22 @@ All in `src/core/teach.ts` + `src/core/prompts/teach.ts` (AI calls, checked with
   The same error coming back after a new attempt (a page answering 500, a command failing) → "errors become
   lessons": the guide explains the error first, on its own.
 - Not done: errors from the terminal itself (the guide sees checks and files, not terminal output).
+
+## Memory and resume (step 9)
+
+- **Resume:** while guiding, `guiding = 1` is saved; at launch the guide starts again on its own, re-checks
+  everything (things done while the app was closed tick off) and points at the step they were on. Pausing or
+  "Start over" clears it.
+- **Memory** (`src/core/memory.ts`, plain rules over the event log): predictions right/wrong, explain-back verdicts,
+  steps where they needed "Show me" or hit the same error twice, errors already met. A few lines of it go into every
+  explanation and hint prompt ("they found these hard, build on them gently"), and the plan window shows it under
+  "What the guide remembers".
+
+## Plans from a small local model (what the repair pass is for)
+
+Two real plans from `qwen3.5:4b` (~4 min each) were first rejected whole: two milestones with only 2 steps, a check
+running `echo`, and a `{vercel_url}` placeholder. Now: 1–2 step milestones are accepted; the deployed site has its
+own value, `{liveUrl}` (other names for it are mapped automatically); bad checks go back to the AI in one small
+repair request; a step that still can't be checked is left out and named. Replayed, both real plans now come
+through (7 milestones / 18 steps with one step left out, and 3 milestones / 11 steps).
 

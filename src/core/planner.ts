@@ -6,8 +6,6 @@ import {
   CheckSchema,
   FileCheckSchema,
   GitCheckSchema,
-  HttpCheckSchema,
-  CommandCheckSchema,
   ProjectIdeaSchema,
   IdeaMockSchema,
   type Plan,
@@ -26,8 +24,26 @@ export const IdeasOutputSchema = z.object({
   ideas: z.array(ProjectIdeaSchema.extend({ mock: IdeaMockSchema })).length(3),
 });
 
-/** Checks the AI may write: one level deep (no all/any), so Gemini's schema stays simple. */
-const AiCheckSchema = z.discriminatedUnion("kind", [CommandCheckSchema, FileCheckSchema, HttpCheckSchema, GitCheckSchema, AppCheckSchema]);
+/**
+ * Checks the AI may write: one level deep (no all/any), so Gemini's schema stays simple. Shapes only: the safety
+ * rules (allowed programs, http URLs) are applied per step afterwards, so one bad check can be repaired instead
+ * of throwing away the whole plan.
+ */
+const LooseCheckSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("command"),
+    argv: z.array(z.string().max(200)).min(1).max(12),
+    cwd: z.enum(["project", "home"]).optional(),
+    exitCode: z.number().int().optional(),
+    output: z.string().max(200).optional(),
+    minVersion: z.string().max(20).optional(),
+  }),
+  FileCheckSchema,
+  z.object({ kind: z.literal("http"), url: z.string().min(1).max(500), status: z.number().int().optional(), contains: z.string().max(200).optional() }),
+  GitCheckSchema,
+  AppCheckSchema,
+]);
+type LooseCheck = z.infer<typeof LooseCheckSchema>;
 
 const AiStepSchema = z.object({
   title: z.string().min(1).max(120),
@@ -36,23 +52,81 @@ const AiStepSchema = z.object({
   doneWhen: z.string().min(1).max(500),
   estimatedMinutes: z.number().positive().max(600),
   searchTerms: z.array(z.string().min(1).max(80)).max(3),
-  check: AiCheckSchema,
+  check: LooseCheckSchema,
   target: z.enum(["none", ...TARGET_NAMES]),
   bubble: z.string().min(1).max(140),
 });
+type AiStep = z.infer<typeof AiStepSchema>;
 
+// The prompt asks for 3 to 8 steps; 1 or 2 is still a usable milestone, so it isn't a reason to start over.
 const AiMilestoneSchema = z.object({
   title: z.string().min(1).max(120),
   goal: z.string().max(500),
-  steps: z.array(AiStepSchema).min(3).max(8),
+  steps: z.array(AiStepSchema).min(1).max(10),
 });
+type AiMilestone = z.infer<typeof AiMilestoneSchema>;
 
 export const PlanOutputSchema = z.object({ milestones: z.array(AiMilestoneSchema).min(3).max(7) });
 export const ReplanOutputSchema = z.object({ milestones: z.array(AiMilestoneSchema).min(1).max(7) });
 
-type AiMilestone = z.infer<typeof AiMilestoneSchema>;
+/** Obvious slips fixed in code: the deployed site's address under another name, an address without http(s)://. */
+export function autoFix(c: LooseCheck): LooseCheck {
+  if (c.kind !== "http") return c;
+  // {vercel_url}, {deployUrl}, {live_site}… all mean the deployed site.
+  const named = c.url.replace(/^\{[^}]*(url|vercel|deploy|live|site)[^}]*\}/i, "{liveUrl}");
+  if (named !== c.url) return { ...c, url: named };
+  if (c.url.includes("{")) return c; // some other placeholder: the repair request deals with it
+  if (!/^https?:\/\//.test(c.url)) {
+    const bare = c.url.replace(/^\/+/, "");
+    return { ...c, url: /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(bare) ? `http://${bare}` : `https://${bare}` };
+  }
+  return c;
+}
 
-/** The AI's milestones → milestones ready for the database. */
+/** Why a check isn't allowed, or null if it's fine. */
+export function checkProblem(c: unknown): string | null {
+  const r = CheckSchema.safeParse(c);
+  return r.success ? null : (r.error.issues[0]?.message ?? "not a valid check");
+}
+
+const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), check: LooseCheckSchema })).max(40) });
+
+export type PlanResult = { milestones: NewMilestone[]; dropped: string[] };
+
+/**
+ * Validates every step's check. Bad ones go back to the AI once, in one small request; a step whose check still
+ * isn't allowed is left out (and named), rather than losing the whole plan.
+ */
+export async function settleChecks(ai: AiClient, ms: AiMilestone[]): Promise<PlanResult> {
+  const steps = ms.flatMap((m) => m.steps);
+  steps.forEach((s) => (s.check = autoFix(s.check)));
+  const bad = steps.map((s, id) => ({ id, s, problem: checkProblem(s.check) })).filter((b) => b.problem);
+  if (bad.length) {
+    try {
+      const out = await ai.json({
+        label: "plan-repair",
+        system: planSystem(),
+        prompt: `These steps have checks that aren't allowed. Give each one a valid check that proves the step is done.\n\n${bad
+          .map((b) => `id ${b.id}: "${b.s.title}" (done when: ${b.s.doneWhen})\n  check: ${JSON.stringify(b.s.check)}\n  problem: ${b.problem}`)
+          .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "check": …}]}.`,
+        schema: RepairSchema,
+      });
+      for (const f of out.fixes) if (bad.some((b) => b.id === f.id)) steps[f.id].check = autoFix(f.check);
+    } catch {
+      /* fall through: still-bad steps are left out */
+    }
+  }
+  const dropped: string[] = [];
+  const keep = (s: AiStep) => {
+    if (!checkProblem(s.check)) return true;
+    dropped.push(s.title);
+    return false;
+  };
+  const kept = ms.map((m) => ({ ...m, steps: m.steps.filter(keep) })).filter((m) => m.steps.length > 0);
+  return { milestones: toMilestones(kept), dropped };
+}
+
+/** The AI's milestones → milestones ready for the database (checks already settled). */
 export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
   return ms.map((m) => ({
     title: m.title,
@@ -84,13 +158,13 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
   return out.ideas;
 }
 
-export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<NewMilestone[]> {
+export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
   const out = await ai.json({ label: "plan", system: planSystem(), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
-  return toMilestones(out.milestones);
+  return settleChecks(ai, out.milestones);
 }
 
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
-export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<NewMilestone[]> {
+export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<PlanResult> {
   const out = await ai.json({ label: "replan", system: planSystem(), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
-  return toMilestones(out.milestones);
+  return settleChecks(ai, out.milestones);
 }

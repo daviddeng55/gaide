@@ -6,8 +6,9 @@ import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, SCOPE_RULES, STACK, t
 const CHECK_RULES = `Every step has a "check": a test the app runs by itself, in plain code, to see the step is done. Pick the simplest one that really proves it. Use only these kinds ({project} is the project folder):
 - {"kind": "file", "path": "{project}/app/page.tsx", "contains": "Climbing log"}  (a file exists; "contains" is an optional regular expression)
 - {"kind": "http", "url": "http://localhost:3000", "contains": "Climbing log"}  (a page answers; use this when the dev server should be running)
+- {"kind": "http", "url": "{liveUrl}", "contains": "Climbing log"}  (the deployed site; {liveUrl} is its address, which the learner gives the app)
 - {"kind": "git", "is": "hasCommits"}  ("is" is one of: repo, hasCommits, hasRemote, clean, pushed)
-- {"kind": "command", "argv": ["npm", "run", "build"]}  (a command succeeds; the first word must be one of: node, npm, git, gh, claude, vercel. Use rarely: it's slow)
+- {"kind": "command", "argv": ["npm", "run", "build"]}  (a command succeeds; the first word must be one of: node, npm, git, gh, claude, vercel. Never npx, echo or a shell. Use rarely: it's slow)
 - {"kind": "app", "names": ["Visual Studio Code"]}  (an app is installed)
 Never use a check that can't be true until the step is done, and never one that's already true before it.`;
 

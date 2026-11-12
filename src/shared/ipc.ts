@@ -27,7 +27,7 @@ export type RunnerView = {
     copyText?: string;
     /** Why the check hasn't passed yet. */
     detail: string;
-    needs?: "project" | "githubUser";
+    needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
   };
   paused: boolean;
@@ -90,6 +90,8 @@ export type PlanView = {
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
+  /** What the guide remembers about the learner (src/core/memory.ts). */
+  memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
 };
 
 export type StepPatch = Partial<{

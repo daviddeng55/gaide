@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
 import type { GuideDb, NewStep } from "../core/db.ts";
+import { memoryFor } from "../core/memory.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import type { PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -50,6 +51,7 @@ export class PlanService {
       plan,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
+      memory: plan ? memoryFor(this.db, plan.id) : null,
     };
   }
 
@@ -89,7 +91,7 @@ export class PlanService {
     if (!idea || !saved) return;
     const profile = JSON.parse(saved) as Profile;
     await this.job("plan", async () => {
-      const milestones = await generatePlan(this.ai, idea, profile);
+      const { milestones, dropped } = await generatePlan(this.ai, idea, profile);
       let id = this.activeId();
       if (!id || !this.db.getPlan(id)) {
         // Picked before setup: make the project with setup first.
@@ -102,7 +104,13 @@ export class PlanService {
       this.db.replaceMilestonesAfter(id, setup?.id ?? null, milestones);
       this.ideas = [];
       this.changed(id);
+      this.droppedNote(dropped);
     });
+  }
+
+  /** Steps the AI couldn't give a valid check, named so the learner can add them back by hand. */
+  private droppedNote(dropped: string[]) {
+    if (dropped.length) this.error = `Left out ${dropped.length === 1 ? "a step" : `${dropped.length} steps`} the guide couldn't check: ${dropped.join("; ")}. You can add them back with "+ Add step".`;
   }
 
   /** Back to the picker (the current plan stays until a new idea is picked). */
@@ -118,8 +126,10 @@ export class PlanService {
       const plan = this.db.getPlan(id)!;
       const index = plan.milestones.findIndex((m) => m.id === milestoneId);
       if (index < 0) throw new Error("That milestone isn't in the plan anymore.");
-      this.db.replaceMilestonesAfter(id, milestoneId, await replan(this.ai, plan, index, note));
+      const { milestones, dropped } = await replan(this.ai, plan, index, note);
+      this.db.replaceMilestonesAfter(id, milestoneId, milestones);
       this.changed(id);
+      this.droppedNote(dropped);
     });
   }
 

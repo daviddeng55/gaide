@@ -38,12 +38,12 @@ export type ExplainBackVerdict = z.infer<typeof ExplainBackVerdictSchema>;
 
 export function explainChange(
   ai: AiClient,
-  o: { plan: Plan; step: Step | null; files: FileChange[]; diff: string; truncated: boolean; dial: Dial; onText: (piece: string) => void },
+  o: { plan: Plan; step: Step | null; files: FileChange[]; diff: string; truncated: boolean; dial: Dial; memory?: string; onText: (piece: string) => void },
 ): Promise<StreamResult> {
   return ai.stream({
     label: "explain-change",
     system: explainSystem(o.dial),
-    messages: [{ role: "user", content: explainPrompt(where(o.plan, o.step), o.files, o.diff, o.truncated) }],
+    messages: [{ role: "user", content: explainPrompt(where(o.plan, o.step, o.memory), o.files, o.diff, o.truncated) }],
     onText: o.onText,
     maxTokens: o.dial === "line" ? 500 : 220,
   });
@@ -55,12 +55,12 @@ export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<Prompt
 
 export function hint(
   ai: AiClient,
-  o: { plan: Plan; step: Step; level: HintLevel; dial: Dial; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string; onText: (p: string) => void },
+  o: { plan: Plan; step: Step; level: HintLevel; dial: Dial; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string; memory?: string; onText: (p: string) => void },
 ): Promise<StreamResult> {
   return ai.stream({
     label: `hint-${o.level}`,
     system: hintSystem(o.level, o.dial),
-    messages: [{ role: "user", content: hintPrompt({ ...o, context: where(o.plan, o.step) }) }],
+    messages: [{ role: "user", content: hintPrompt({ ...o, context: where(o.plan, o.step, o.memory) }) }],
     onText: o.onText,
     maxTokens: o.level === "show" ? 350 : 220,
   });

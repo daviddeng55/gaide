@@ -187,6 +187,7 @@ function Editor({ view }: { view: PlanView }) {
         {plan.idea.pitch} About {Math.round(minutes / 60)} hours. Edit anything: reorder with the arrows, click a step to change it, or re-plan
         everything after a milestone.
       </p>
+      {view.memory && <Remembered m={view.memory} />}
       {plan.milestones.map((m, i) => (
         <MilestoneCard key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} />
       ))}
@@ -204,6 +205,29 @@ function Editor({ view }: { view: PlanView }) {
         </button>
       </form>
     </div>
+  );
+}
+
+/** What the guide remembers (PRD §5.6): shown so the learner can see it, and so it's never a secret. */
+function Remembered({ m }: { m: NonNullable<PlanView["memory"]> }) {
+  if (!m.understood.length && !m.struggled.length && !m.hardSteps.length) return null;
+  return (
+    <section className="card grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
+      <p className="eyebrow col-span-2">What the guide remembers</p>
+      <div>
+        <p className="text-muted">You've got</p>
+        <ul className="list-disc pl-4">{m.understood.length ? m.understood.map((x) => <li key={x}>{x}</li>) : <li className="text-muted">nothing checked yet</li>}</ul>
+      </div>
+      <div>
+        <p className="text-muted">Worth another look</p>
+        <ul className="list-disc pl-4">{[...m.struggled, ...m.hardSteps].slice(0, 6).map((x) => <li key={x}>{x}</li>)}</ul>
+      </div>
+      {m.predictions.total > 0 && (
+        <p className="col-span-2 text-muted">
+          Predictions: {m.predictions.right} of {m.predictions.total} right
+        </p>
+      )}
+    </section>
   );
 }
 

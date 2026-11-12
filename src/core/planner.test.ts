@@ -4,7 +4,7 @@ import { AiClient } from "./ai/client.ts";
 import { toGeminiSchema } from "./ai/gemini-schema.ts";
 import { MockProvider } from "./ai/provider.ts";
 import { GuideDb } from "./db.ts";
-import { generateIdeas, generatePlan, PlanOutputSchema, replan } from "./planner.ts";
+import { autoFix, checkProblem, generateIdeas, generatePlan, PlanOutputSchema, replan } from "./planner.ts";
 import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planSystem, replanPrompt } from "./prompts/plan.ts";
 import { hoursBudget } from "./prompts/shared.ts";
@@ -62,7 +62,8 @@ test("ideas: two cards (or a missing mock) is rejected and retried with the reas
 
 test("plan: milestones become database-ready steps with checks and targets", async () => {
   const { ai } = client([JSON.stringify({ milestones: [milestone("Create the app"), milestone("Add the log"), milestone("Deploy")] })]);
-  const ms = await generatePlan(ai, idea("Climbing log"), profile);
+  const { milestones: ms, dropped } = await generatePlan(ai, idea("Climbing log"), profile);
+  assert.deepEqual(dropped, []);
   assert.equal(ms.length, 3);
   assert.ok(ms.every((m) => m.kind === "build"));
   assert.deepEqual(ms[0].steps[0].target, { name: "terminal.input" });
@@ -70,15 +71,39 @@ test("plan: milestones become database-ready steps with checks and targets", asy
   assert.deepEqual(ms[0].steps[0].check, { kind: "file", path: "{project}/package.json", contains: "next" });
 });
 
-test("plan: a check that runs a program outside the allow-list is refused (and the AI is asked again)", async () => {
+test("plan: a check that isn't allowed is sent back for repair, not a reason to lose the whole plan", async () => {
   const bad = milestone("Create the app");
   bad.steps[0] = step("Danger", { check: { kind: "command", argv: ["rm", "-rf", "~"] } });
   const { p, ai } = client([
     JSON.stringify({ milestones: [bad, milestone("B"), milestone("C")] }),
-    JSON.stringify({ milestones: [bad, milestone("B"), milestone("C")] }),
+    JSON.stringify({ fixes: [{ id: 0, check: { kind: "file", path: "{project}/package.json" } }] }),
   ]);
-  await assert.rejects(generatePlan(ai, idea("X"), profile), (e: Error) => /couldn't use/.test(e.message));
-  assert.match(p.calls[1].messages[1].content, /program not allowed/);
+  const r = await generatePlan(ai, idea("X"), profile);
+  assert.deepEqual(r.dropped, []);
+  assert.deepEqual(r.milestones[0].steps[0].check, { kind: "file", path: "{project}/package.json" });
+  assert.match(p.calls[1].messages[1].content, /id 0: "Danger"[\s\S]*program not allowed/);
+  assert.equal(p.calls.length, 2); // one plan + one small repair, no full rewrite
+});
+
+test("plan: a step still unfixable after repair is left out and named; an empty milestone goes too", async () => {
+  const lonely = { ...milestone("Only bad"), steps: [step("Echo", { check: { kind: "command", argv: ["echo", "DONE"] } })] };
+  const { ai } = client([JSON.stringify({ milestones: [lonely, milestone("B"), milestone("C")] }), JSON.stringify({ fixes: [] })]);
+  const r = await generatePlan(ai, idea("X"), profile);
+  assert.deepEqual(r.dropped, ["Echo"]);
+  assert.deepEqual(r.milestones.map((m) => m.title), ["B", "C"]);
+});
+
+test("plan: obvious slips are fixed in code; {liveUrl} (the deployed site) is allowed; 2-step milestones are fine", async () => {
+  assert.deepEqual(autoFix({ kind: "http", url: "localhost:3000" }), { kind: "http", url: "http://localhost:3000" });
+  assert.deepEqual(autoFix({ kind: "http", url: "send-log.vercel.app" }), { kind: "http", url: "https://send-log.vercel.app" });
+  assert.equal(checkProblem({ kind: "http", url: "{liveUrl}", contains: "Send Log" }), null);
+  assert.match(checkProblem({ kind: "http", url: "{vercel_url}" })!, /http/);
+  assert.deepEqual(autoFix({ kind: "http", url: "{vercel_url}", contains: "x" }), { kind: "http", url: "{liveUrl}", contains: "x" });
+  assert.deepEqual(autoFix({ kind: "http", url: "{deployUrl}/about" }), { kind: "http", url: "{liveUrl}/about" });
+  assert.deepEqual(autoFix({ kind: "http", url: "{mystery}" }), { kind: "http", url: "{mystery}" }); // left for repair
+  const two = { ...milestone("Two"), steps: milestone("Two").steps.slice(0, 2) };
+  const { ai } = client([JSON.stringify({ milestones: [two, milestone("B"), milestone("C")] })]);
+  assert.equal((await generatePlan(ai, idea("X"), profile)).milestones[0].steps.length, 2);
 });
 
 test("plan: an unknown arrow target is refused", async () => {
@@ -99,7 +124,7 @@ test("picking an idea: setup stays, the plan follows it, and the runner continue
   for (const s of db.getPlan(id)!.milestones[0].steps) db.setStepStatus(s.id, "done");
   const { ai } = client([JSON.stringify({ milestones: [milestone("Create the app"), milestone("Add the log"), milestone("Deploy")] })]);
   db.setIdea(id, idea("Climbing log"), profile);
-  db.replaceMilestonesAfter(id, setupId, await generatePlan(ai, idea("Climbing log"), profile));
+  db.replaceMilestonesAfter(id, setupId, (await generatePlan(ai, idea("Climbing log"), profile)).milestones);
   const plan = db.getPlan(id)!;
   assert.equal(plan.idea.title, "Climbing log");
   assert.deepEqual(plan.milestones.map((m) => m.title), ["Get your Mac ready", "Create the app", "Add the log", "Deploy"]);
@@ -116,7 +141,7 @@ test("re-planning sends the outline with finished work marked, and the user's no
   assert.match(prompt, /bouldering only/);
   assert.match(prompt, /from milestone 2 on/);
   const { ai } = client([JSON.stringify({ milestones: [milestone("Bouldering page")] })]);
-  assert.equal((await replan(ai, db.getPlan(id)!, 0, "x"))[0].title, "Bouldering page");
+  assert.equal((await replan(ai, db.getPlan(id)!, 0, "x")).milestones[0].title, "Bouldering page");
 });
 
 test("prompts: the time budget scales with hours per week, and the plan prompt lists the arrow targets", () => {

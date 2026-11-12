@@ -288,7 +288,7 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH || process.env.PX_SMOKE_RESUME);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
@@ -353,6 +353,15 @@ else {
       changed: (projectId) => void guide.planChanged(projectId),
     });
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: sendTeachView });
+    if (!devRun || process.env.PX_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
+    // PX_SMOKE_RESUME=1 (with PX_DB): report where the guide picked up, then quit.
+    if (process.env.PX_SMOKE_RESUME && process.env.PX_DB) {
+      setTimeout(() => {
+        const v = guide.view();
+        console.log("RESUME started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
+        app.quit();
+      }, 5000);
+    }
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
     if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
     if (process.env.PX_SMOKE_PLAN && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
