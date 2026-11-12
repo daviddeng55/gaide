@@ -90,7 +90,7 @@ export function runDevChecks(c: DevContext) {
     return ok;
   };
   if (env.GAIDE_SMOKE_SETUP && needs("SETUP", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
-    done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, views: c.guideViews, ax: c.ax, navigate: c.navigate, eventsFile: eventsFile("") }));
+    done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, projects: c.projects, views: c.guideViews, ax: c.ax, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
   if (env.GAIDE_SMOKE_PLAN && needs("PLAN", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("PLAN", smokePlan({ dir: env.GAIDE_SMOKE_PLAN, projects: c.projects, guide: c.guide, navigate: c.navigate, latestGuide: () => c.guideViews.latest }));

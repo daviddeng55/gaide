@@ -8,7 +8,7 @@ import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { StepRunner, type Located, type Locator, type Pointer } from "../core/runner.ts";
-import { OPEN_APP_HINT, setupMilestone, slugify } from "../core/setup/milestone0.ts";
+import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, isTargetName, TARGETS, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { TargetRef } from "../shared/plan.ts";
@@ -280,21 +280,6 @@ export class GuideService {
     const view = this.view();
     this.notify(view);
     this.send(view);
-  }
-
-  /** Starts milestone 0 for a new project named `name` (its folder is ~/Projects/<slug>). */
-  async startSetup(name: string) {
-    this.runner?.stop();
-    const title = name.trim().slice(0, 80) || "My first project";
-    const id = this.db.createPlan({
-      idea: { title, pitch: "Chosen after setup.", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-      profile: { interests: ["(not chosen yet)"], dailyApps: [], hoursPerWeek: 3 },
-      projectDir: join(this.projectsDir, slugify(title)),
-      milestones: [setupMilestone()],
-    });
-    this.db.setState(ACTIVE, id);
-    this.runner = this.makeRunner(id);
-    await this.begin();
   }
 
   private async begin() {

@@ -10,6 +10,7 @@ import type { BrowserWindow } from "electron";
 import type { AxHelper } from "../core/ax.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { GuideService } from "./guide.ts";
+import type { ProjectService } from "./projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,6 +20,7 @@ export async function smokeSetup(o: {
   views: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null };
   ax: () => AxHelper | null;
   navigate: (route: string) => BrowserWindow;
+  projects: ProjectService;
   eventsFile: string;
 }) {
   const { dir, guide, views } = o;
@@ -48,7 +50,8 @@ export async function smokeSetup(o: {
   // The GitHub check uses a well-known public account, so nothing about this Mac's user is sent anywhere.
   guide.setGithubUser("octocat");
   const t0 = performance.now();
-  await guide.startSetup("Smoke Test Project");
+  o.projects.startSetupOnly(); // Home → "Get my Mac ready first"
+  await guide.resume(); // "Start guiding"
   log("start took", Math.round(performance.now() - t0), "ms; now at:", current());
   log("statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => `${s.status}:${s.title}`)));
   await shot("setup-start");
@@ -79,6 +82,8 @@ export async function smokeSetup(o: {
   const initMs = await until("(finished)");
   log(`git init → setup finished in ${initMs} ms`);
   await shot("setup-done");
+  const home = o.projects.home().projects[0];
+  log(`home progress after setup: ${home.done}/${home.total}`);
   log("final statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => s.status)));
 
   // Play one Claude Code turn: the same lines its hooks write, plus the files it would change.

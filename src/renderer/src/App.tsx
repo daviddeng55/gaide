@@ -108,8 +108,8 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
         {activeProject && run && (
           <div className="rounded-lg bg-[var(--hover)] p-3">
             <p className="flex items-center gap-2 text-[12px] font-medium">
-              <Dot state={guiding ? "live" : "off"} />
-              {guiding ? "Guiding" : run.finished ? "All steps done" : "Paused"}
+              <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
+              {guiding ? "Guiding" : run.finished ? (run.hasBuild ? "All steps done" : "Your Mac is ready") : "Paused"}
             </p>
             {run.current && <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-muted">{run.current.title}</p>}
             {!run.finished && (

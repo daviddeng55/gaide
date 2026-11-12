@@ -32,6 +32,8 @@ let ai: AiService;
 let projects: ProjectService;
 let teach: TeachService;
 let asker: AskService;
+/** "<project>:<steps done>" as last sent, so Home and the plan refresh only when progress really changes. */
+let lastProgress = "";
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
 
@@ -321,6 +323,12 @@ else {
         guideViews.latest = v;
         guideViews.onChange?.(v);
         broadcast("guide:view", v);
+        // Steps finished while guiding change the progress shown on Home, in the sidebar and on the Plan tab.
+        const progress = v.run ? `${v.run.projectId}:${v.run.steps.filter((s) => s.status !== "todo").length}` : "";
+        if (progress !== lastProgress) {
+          lastProgress = progress;
+          projects?.push();
+        }
       },
       eventsFile(dataDir),
     );
