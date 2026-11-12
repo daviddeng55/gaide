@@ -65,8 +65,13 @@ export class Overlay {
     return this.display!;
   }
 
+  /** The window, while it exists (it's gone once the app is quitting, when a last "hide" may still arrive). */
+  private get live(): BrowserWindow | null {
+    return this.win && !this.win.isDestroyed() ? this.win : null;
+  }
+
   private send(ev: OverlayEvent) {
-    this.win?.webContents.send("overlay:event", ev);
+    this.live?.webContents.send("overlay:event", ev);
   }
 
   /**
@@ -85,8 +90,8 @@ export class Overlay {
       text,
       arrow: opts.arrow !== false,
     });
-    if (!this.visible) {
-      this.win!.showInactive();
+    if (!this.visible && this.live) {
+      this.live.showInactive();
       this.visible = true;
     }
   }
@@ -97,11 +102,11 @@ export class Overlay {
     this.send({ type: "hide" });
     this.visible = false;
     setTimeout(() => {
-      if (!this.visible && this.win && !this.win.isDestroyed()) this.win.hide();
+      if (!this.visible) this.live?.hide();
     }, 220);
   }
 
   get pid(): number | null {
-    return this.win?.webContents.getOSProcessId() ?? null;
+    return this.live?.webContents.getOSProcessId() ?? null;
   }
 }

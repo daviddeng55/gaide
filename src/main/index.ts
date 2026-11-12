@@ -19,6 +19,14 @@ import { TeachService } from "./teach.ts";
 
 const preload = join(import.meta.dirname, "../preload/index.cjs");
 
+// If whatever was reading Gaide's log goes away (a closed terminal, a broken pipe), writing to it fails. That must
+// never surface as an error dialog or keep the app from quitting, so those write errors are dropped.
+for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
+// An error nothing caught is logged, not shown in Electron's error box: that box blocks everything (even quitting)
+// until it's clicked away, and it means nothing to the person using Gaide.
+process.on("uncaughtException", (err) => console.error("Uncaught error in the main process:", err));
+process.on("unhandledRejection", (err) => console.error("Unhandled rejection in the main process:", err));
+
 /** PRD §5.8: one global hotkey to ask about what's on screen. ⌥G ("guide"). */
 const ASK_SHORTCUT = "Alt+G";
 
@@ -312,11 +320,15 @@ else {
   app.on("before-quit", () => (quitting = true));
   app.on("window-all-closed", () => {}); // keeps running for the overlay; ⌘Q quits
   app.on("will-quit", () => {
-    globalShortcut.unregisterAll();
-    guide?.stop();
-    teach?.stop();
-    ax?.close();
-    db?.close();
+    // Each on its own: one part failing to stop must not leave the rest (the helper process, the database) open.
+    const steps = [() => globalShortcut.unregisterAll(), () => guide?.stop(), () => teach?.stop(), () => ax?.close(), () => db?.close()];
+    for (const step of steps) {
+      try {
+        step();
+      } catch (err) {
+        console.error("While quitting:", err);
+      }
+    }
   });
   void app.whenReady().then(() => {
     if (process.env.GAIDE_THEME === "light" || process.env.GAIDE_THEME === "dark") nativeTheme.themeSource = process.env.GAIDE_THEME;

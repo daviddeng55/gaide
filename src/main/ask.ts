@@ -91,7 +91,7 @@ export class AskService {
   }
 
   get visible() {
-    return !!this.win?.isVisible();
+    return !!this.win && !this.win.isDestroyed() && this.win.isVisible();
   }
 
   async toggle() {
@@ -117,7 +117,7 @@ export class AskService {
   }
 
   hide() {
-    this.win?.hide();
+    if (this.win && !this.win.isDestroyed()) this.win.hide();
   }
 
   async ask(question: string) {
