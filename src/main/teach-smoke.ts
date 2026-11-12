@@ -1,0 +1,78 @@
+// Development check of the teaching layer with the pretend AI:
+//   PX_AI=mock PX_DB=<tmp.db> PX_PROJECTS_DIR=<tmp dir> PX_SMOKE_TEACH=<out dir> npx electron-vite preview
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { GuideDb } from "../core/db.ts";
+import type { GuideService } from "./guide.ts";
+import type { PlanService } from "./plan.ts";
+import type { TeachService } from "./teach.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function smokeTeach(o: { dir: string; db: GuideDb; planner: PlanService; guide: GuideService; teach: TeachService; popover: () => BrowserWindow; eventsFile: string }) {
+  mkdirSync(o.dir, { recursive: true });
+  const log = (...a: unknown[]) => console.log("TEACH", ...a);
+  const shot = async (name: string) => {
+    const win = o.popover();
+    await wait(900);
+    writeFileSync(join(o.dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+  const until = async (what: string, ok: () => boolean, ms = 8000) => {
+    const t0 = Date.now();
+    while (!ok()) {
+      if (Date.now() - t0 > ms) throw new Error(`timed out: ${what}`);
+      await wait(50);
+    }
+  };
+
+  // A picked project with setup already done.
+  await o.planner.ideasFor({ interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 });
+  await o.planner.pick(0);
+  const plan = o.guide.activePlan()!;
+  const project = plan.projectDir!;
+  mkdirSync(project, { recursive: true });
+  execFileSync("git", ["init", "-q", project]);
+  for (const s of plan.milestones[0].steps) o.db.setStepStatus(s.id, "done");
+  await o.guide.planChanged(plan.id);
+  await o.guide.resume();
+  const cur = () => o.guide.view().run?.current?.title ?? "(none)";
+  log("current step:", cur());
+  await until("prompt help", () => !!o.teach.view().prompt?.prompt);
+  log("prompt for this step:", o.teach.view().prompt!.prompt!.slice(0, 70) + "…");
+  await o.teach.askHint("nudge");
+  log("nudge:", o.teach.view().hint?.text);
+  await shot("teach-step");
+
+  // A Claude Code turn: the hooks' lines and the files it writes.
+  await until("claude connected", () => o.guide.view().claudeConnected);
+  const line = (event: string) => appendFileSync(o.eventsFile, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+  line("prompt");
+  await wait(300);
+  writeFileSync(join(project, "package.json"), JSON.stringify({ name: "send-log", dependencies: { next: "16.0.0" } }, null, 2));
+  mkdirSync(join(project, "app"), { recursive: true });
+  writeFileSync(join(project, "app", "page.tsx"), "export default function Home() {\n  return <main>Send Log</main>;\n}\n");
+  line("edit");
+  line("stop");
+  await until("explanation", () => !!o.teach.view().explanation?.done);
+  log("explained:", o.teach.view().explanation!.text.slice(0, 80) + "…");
+  await until("step advanced", () => cur() === "Start the dev server");
+  log("check passed by itself → now:", cur());
+  await until("predict question", () => !!o.teach.view().predict);
+  log("predict:", o.teach.view().predict!.question);
+  o.teach.predict(0);
+  log("picked 0; right answer was", o.teach.view().predict!.answer);
+  await shot("teach-explained");
+
+  // Finish the milestone: explain it back.
+  for (const s of o.guide.activePlan()!.milestones[1].steps) if (s.status === "todo") o.db.setStepStatus(s.id, "done");
+  await o.guide.planChanged(plan.id);
+  await until("explain-back question", () => !!o.teach.view().explainBack?.question);
+  log("explain back:", o.teach.view().explainBack!.question);
+  await o.teach.explainBack("It runs my site on my laptop so I can see it.");
+  log("verdict:", o.teach.view().explainBack!.verdict, "-", o.teach.view().explainBack!.reply);
+  await shot("teach-explain-back");
+  const kinds = o.db.events({ projectId: plan.id, limit: 100 }).map((e) => e.kind);
+  log("events logged:", [...new Set(kinds)].join(", "));
+}

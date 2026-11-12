@@ -91,6 +91,7 @@ export class AiClient {
     const p = this.need();
     const jsonSchema = toGeminiSchema(o.schema) as object;
     let prompt = o.prompt;
+    let problem = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       const t0 = performance.now();
       let text: string;
@@ -119,9 +120,10 @@ export class AiClient {
       this.onTiming?.(o.label, { firstPieceMs: null, totalMs: Math.round(performance.now() - t0), chars: text.length }, p.name);
       const parsed = parseAnswer(text, o.schema);
       if ("data" in parsed) return parsed.data;
+      problem = parsed.problem;
       prompt = `${o.prompt}\n\nIMPORTANT: your previous answer was rejected because ${parsed.problem}. Answer again with ONLY valid JSON that follows the required structure exactly.`;
     }
-    throw new AiError("bad-output", "The AI sent back something we couldn't use. Please try again.");
+    throw new AiError("bad-output", `The AI sent back something we couldn't use (${problem.slice(0, 160)}). Please try again.`);
   }
 }
 

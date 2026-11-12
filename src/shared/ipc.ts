@@ -124,6 +124,27 @@ export type PlanEdit =
   | { op: "deleteMilestone"; milestoneId: string }
   | { op: "moveMilestone"; milestoneId: string; position: number };
 
+export type Dial = "ship" | "big" | "line";
+export type HintLevel = "nudge" | "hint" | "show";
+
+/** The teaching layer, for the popover (PRD §5.5). */
+export type TeachView = {
+  dial: Dial;
+  aiReady: boolean;
+  /** What Claude Code just changed, explained (streams in). */
+  explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
+  /** The Claude Code prompt for the current step. */
+  prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
+  /** The latest answer from the hint ladder (streams in). */
+  hint: { level: HintLevel; question?: string; text: string; done: boolean; auto?: boolean; error?: string } | null;
+  /** Predict before you run. `answer` is only sent once they've picked. */
+  predict: { stepId: string; question: string; options: string[]; picked: number | null; answer?: number; why?: string } | null;
+  /** Explain it back, at the end of a milestone. */
+  explainBack: { milestoneId: string; milestone: string; question?: string; answer?: string; verdict?: "solid" | "partly" | "not yet"; reply?: string; loading: boolean; error?: string } | null;
+  /** Why the guide thinks they might be stuck. */
+  stuck: string | null;
+};
+
 export type Api = {
   getStatus: () => Promise<AppStatus>;
   closeWindow: () => Promise<void>;
@@ -151,6 +172,16 @@ export type Api = {
     edit: (e: PlanEdit) => Promise<void>;
     open: () => Promise<void>;
     onView: (callback: (view: PlanView) => void) => () => void;
+  };
+  teach: {
+    view: () => Promise<TeachView>;
+    setDial: (d: Dial) => Promise<void>;
+    hint: (level: HintLevel, question?: string) => Promise<void>;
+    writePrompt: () => Promise<void>;
+    predict: (option: number) => Promise<void>;
+    explainBack: (answer: string) => Promise<void>;
+    dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;
+    onView: (callback: (view: TeachView) => void) => () => void;
   };
   ai: {
     view: () => Promise<AiView>;

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commandEnv, expand, pollInterval, runCheck, type CheckContext } from "./run.ts";
+import { commandEnv, expand, pollInterval, runCheck, shortPath, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "px-check-"));
@@ -123,3 +123,13 @@ test("PATH helpers: merge without repeats, versions compare by number", () => {
   assert.equal(compareVersions("20.9", "20.9.0"), 0);
   assert.equal(compareVersions("18.19.0", "20.9.0"), -1);
 });
+
+test("paths in check details are short: relative inside the project, ~ for home", async () => {
+  assert.equal(shortPath("/Users/a/Projects/p/app/page.tsx", "/Users/a/Projects/p", "/Users/a"), "app/page.tsx");
+  assert.equal(shortPath("/Users/a/Projects/p", "/Users/a/Projects/p", "/Users/a"), "~/Projects/p");
+  assert.equal(shortPath("/opt/x", undefined, "/Users/a"), "/opt/x");
+  const p = join(dir, "short");
+  mkdirSync(p, { recursive: true });
+  assert.equal((await runCheck({ kind: "file", path: "{project}/package.json" }, ctx({ project: p }))).detail, "package.json doesn't exist yet");
+});
+

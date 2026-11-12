@@ -92,6 +92,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 5 AI layer | built: Gemini + Ollama providers, JSON with one corrected retry, streaming with timing, Keychain key in Settings, speed test. **Gemini speed not measured yet** (needs David's key) |
 | 6 Picker + plan editor | built: 3 inputs → 3 cards with a wireframe, regenerate/tweak, pick → plan after setup; editor (edit, reorder, add, delete, re-plan after a milestone). Tried with a pretend AI and a local model; **not yet with Gemini** |
 | 7 Step loop | partly: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn) and check → advance are done; **"Decide" with Flash-Lite not started** (needs Gemini to judge) |
+| 8 Teaching layer | built: explain each change (arrow on the file), Claude Code prompt per step, nudge → hint → show, predict, explain-back, dial, stuck detection (5 quiet minutes; the same error after a new attempt). Tried end to end with the pretend AI; **not yet with Gemini** |
 
 ## Pointing accuracy (step 2)
 
@@ -238,4 +239,26 @@ log your climbs with the route name, grade, and date. It also displays a list of
 - Not done in step 7: Flash-Lite choosing the next step and how much hint to give, terminal output, the
   accessibility tree as an input to the AI, and the zsh hook (it edits the learner's shell config, so it needs a
   consent decision).
+
+## Teaching layer (step 8)
+
+All in `src/core/teach.ts` + `src/core/prompts/teach.ts` (AI calls, checked with zod) and `src/main/teach.ts`
+(when they happen). Every prompt gets the same compact picture: project, milestone, current step, recent done steps.
+
+- **Explain each change:** when Claude Code finishes a turn, the diff is explained as it streams into the popover;
+  as soon as the first sentence is complete, the arrow goes to the most-changed file in VS Code's file list (or the
+  nearest folder that's showing) with that sentence, then back to the step after 7 s.
+- **Prompt help:** for steps where they ask Claude Code for something, a ready-to-copy prompt plus one sentence on
+  why it's worded that way. Written once per step and cached (migration 3, `ai_cache`; cleared if the step is edited).
+- **Hint ladder:** Nudge → Hint → Show me, with or without a typed question; the next rung is highlighted. "Show me"
+  gives the exact command or Claude request, never the app's code.
+- **Predict before you run:** for steps where something runs or shows up, one 3-option question before they do it
+  (not on "Just ship it"). Answers are logged as understanding.
+- **Explain it back:** when a build milestone finishes, one question; the AI says solid / partly / not yet with the
+  missing idea. Logged as understanding.
+- **Dial** (Settings → How much to explain): Just ship it (one sentence, no questions) / Big picture / Line by line.
+- **Stuck** (rules, no AI): 5 minutes with no file changes or Claude turns → the bubble offers a nudge once per step.
+  The same error coming back after a new attempt (a page answering 500, a command failing) → "errors become
+  lessons": the guide explains the error first, on its own.
+- Not done: errors from the terminal itself (the guide sees checks and files, not terminal output).
 

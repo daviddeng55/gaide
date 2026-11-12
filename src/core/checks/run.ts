@@ -87,6 +87,13 @@ function run(argv: string[], ctx: CheckContext, cwd: string): Promise<{ code: nu
 
 const firstVersion = (s: string) => s.match(/\d+(?:\.\d+){0,2}/)?.[0];
 
+/** How a path is shown: inside the project relative to it, otherwise with ~ for the home folder. */
+export function shortPath(path: string, project: string | undefined, home: string): string {
+  if (project && path.startsWith(project + "/")) return path.slice(project.length + 1);
+  if (project && path === project) return path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+  return path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+}
+
 async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
   const home = ctx.home ?? homedir();
   switch (c.kind) {
@@ -108,14 +115,15 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
     case "file": {
       const p = expand(c.path, ctx);
       if ("needs" in p) return { ok: false, detail: `needs ${p.needs}`, needs: p.needs };
+      const name = shortPath(p.text, ctx.vars.project, home);
       const exists = existsSync(p.text);
-      if (c.exists === false) return exists ? { ok: false, detail: `${p.text} still exists` } : { ok: true, detail: `${p.text} is gone` };
-      if (!exists) return { ok: false, detail: `${p.text} doesn't exist yet` };
+      if (c.exists === false) return exists ? { ok: false, detail: `${name} still exists` } : { ok: true, detail: `${name} is gone` };
+      if (!exists) return { ok: false, detail: `${name} doesn't exist yet` };
       if (c.contains) {
-        if (!statSync(p.text).isFile()) return { ok: false, detail: `${p.text} isn't a file` };
-        if (!new RegExp(c.contains, "m").test(readFileSync(p.text, "utf8"))) return { ok: false, detail: `${p.text} doesn't have it yet` };
+        if (!statSync(p.text).isFile()) return { ok: false, detail: `${name} isn't a file` };
+        if (!new RegExp(c.contains, "m").test(readFileSync(p.text, "utf8"))) return { ok: false, detail: `${name} doesn't have it yet` };
       }
-      return { ok: true, detail: `${p.text} exists` };
+      return { ok: true, detail: `${name} exists` };
     }
     case "http": {
       const u = expand(c.url, ctx);

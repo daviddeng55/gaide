@@ -11,6 +11,19 @@ if (process.argv[2] !== "--ollama") {
 }
 const model = process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : DEFAULT_OLLAMA_MODEL;
 const provider = new OllamaProvider();
+// Keep every raw reply (scratch folder given with --dump <dir>) to see why one was rejected.
+const dumpAt = process.argv.indexOf("--dump");
+if (dumpAt > 0) {
+  const dir = process.argv[dumpAt + 1];
+  const { writeFileSync } = await import("node:fs");
+  let n = 0;
+  const chat = provider.chat.bind(provider);
+  provider.chat = async (req) => {
+    const text = await chat(req);
+    writeFileSync(`${dir}/reply-${++n}.json`, text);
+    return text;
+  };
+}
 const ai = new AiClient({
   provider: () => provider,
   model: () => model,

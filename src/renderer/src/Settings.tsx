@@ -1,7 +1,40 @@
 // Settings → AI: which model answers, the Gemini key (typed once, saved to the Keychain, never shown again),
 // and the speed test for "first words in under 1.5 s".
 import { useEffect, useState } from "react";
-import type { AiView } from "../../shared/ipc.ts";
+import type { AiView, Dial as DialValue } from "../../shared/ipc.ts";
+import { useTeach } from "./Teach.tsx";
+
+const DIALS: { value: DialValue; label: string; about: string }[] = [
+  { value: "ship", label: "Just ship it", about: "One sentence per change. No quiz questions." },
+  { value: "big", label: "Big picture", about: "A few sentences: what changed, where and why. A question now and then." },
+  { value: "line", label: "Line by line", about: "Walks through the important parts of each change." },
+];
+
+/** The understanding dial (PRD §5.5). */
+function Dial() {
+  const teach = useTeach();
+  if (!teach) return null;
+  const current = DIALS.find((d) => d.value === teach.dial)!;
+  return (
+    <div className="card flex flex-col gap-2">
+      <p className="eyebrow">How much to explain</p>
+      <div className="flex rounded-md bg-hover p-0.5 text-[12px]" role="radiogroup" aria-label="How much to explain">
+        {DIALS.map((d) => (
+          <button
+            key={d.value}
+            role="radio"
+            aria-checked={teach.dial === d.value}
+            className={`flex-1 rounded-[5px] py-1 ${teach.dial === d.value ? "bg-card font-medium shadow-sm" : "text-muted"}`}
+            onClick={() => void window.api.teach.setDial(d.value)}
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted">{current.about}</p>
+    </div>
+  );
+}
 
 export default function Settings() {
   const [view, setView] = useState<AiView | null>(null);
@@ -104,6 +137,8 @@ export default function Settings() {
           </>
         )}
       </div>
+
+      <Dial />
 
       <div className="card flex flex-col gap-2">
         <div className="flex items-center">

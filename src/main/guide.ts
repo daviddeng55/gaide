@@ -16,6 +16,15 @@ import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
 const ACTIVE = "activeProject";
+
+/** What the teaching layer (main/teach.ts) hears from the guide. */
+export type GuideListener = {
+  stepShown?: (projectId: string, stepId: string | null) => void;
+  milestoneDone?: (projectId: string, milestoneId: string) => void;
+  checked?: (detail: string) => void;
+  activity?: () => void;
+  turn?: (c: TurnChanges) => void;
+};
 const GITHUB_USER = "githubUser";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
 export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
@@ -64,6 +73,11 @@ export class GuideService {
 
   private observer: ProjectObserver;
   private lastChange: GuideView["lastChange"] = null;
+  private listener: GuideListener = {};
+  private lastStepId: string | null | undefined = undefined;
+  private lastDetail = "";
+  private lastStatuses = new Map<string, string>();
+  private lendTimer: NodeJS.Timeout | undefined;
 
   constructor(db: GuideDb, overlay: Overlay, ax: () => AxHelper | null, send: (view: GuideView) => void, eventsFile: string) {
     this.db = db;
@@ -72,7 +86,10 @@ export class GuideService {
     this.send = send;
     this.observer = new ProjectObserver({
       eventsFile,
-      onActivity: () => this.runner?.recheck(),
+      onActivity: () => {
+        this.runner?.recheck();
+        this.listener.activity?.();
+      },
       onTurn: (c) => this.claudeTurn(c),
     });
     // Pick up the active project (paused) so the popover can offer "Continue".
@@ -148,14 +165,65 @@ export class GuideService {
       data: { files, diffChars: c.diff.length, truncated: c.truncated },
     });
     this.push();
+    this.listener.turn?.(c);
   }
 
   private started = false;
 
+  setListener(l: GuideListener) {
+    this.listener = l;
+  }
+
+  /** The active project's plan (for the teaching layer). */
+  activePlan() {
+    const id = this.db.getState(ACTIVE);
+    return id ? this.db.getPlan(id) : null;
+  }
+
+  /**
+   * Lends the arrow to the teaching layer for `ms` (e.g. pointing at the file Claude changed), then points at the
+   * current step again. `tip` null = the bubble alone, by the cursor.
+   */
+  async lendArrow(tip: { x: number; y: number } | null, text: string, ms: number) {
+    clearTimeout(this.lendTimer);
+    await this.pointer.point(tip, text);
+    this.lendTimer = setTimeout(() => void this.runner?.reshow(), ms);
+  }
+
+  /** Finds a target without switching apps (the teaching layer points at files with it). */
+  locate(ref: TargetRef) {
+    return new AxLocator(this.ax).locate(ref);
+  }
+
+  /** Tells the teaching layer what changed since the last update. */
+  private notify(view: GuideView) {
+    const run = view.run;
+    if (!run || !view.started) return;
+    const stepId = run.current?.id ?? null;
+    if (stepId !== this.lastStepId) {
+      this.lastStepId = stepId;
+      this.listener.stepShown?.(run.projectId, stepId);
+    }
+    const detail = run.current?.detail ?? "";
+    if (detail && detail !== this.lastDetail) this.listener.checked?.(detail);
+    this.lastDetail = detail;
+    // A milestone is done when its last open step was just finished.
+    const plan = this.db.getPlan(run.projectId);
+    if (plan && this.lastStatuses.size) {
+      for (const m of plan.milestones) {
+        const justFinished = m.steps.some((s) => s.status !== "todo" && this.lastStatuses.get(s.id) === "todo");
+        if (justFinished && m.steps.every((s) => s.status !== "todo")) this.listener.milestoneDone?.(run.projectId, m.id);
+      }
+    }
+    this.lastStatuses = new Map(run.steps.map((s) => [s.id, s.status]));
+  }
+
   private push() {
     // Start watching as soon as the project folder (and then its Git repo) exists.
     if (this.started) void this.observer.ensure(this.vars().project).then(() => this.send(this.view()));
-    this.send(this.view());
+    const view = this.view();
+    this.notify(view);
+    this.send(view);
   }
 
   /** Starts milestone 0 for a new project named `name` (its folder is ~/Projects/<slug>). */

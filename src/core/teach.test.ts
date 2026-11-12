@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { AiClient } from "./ai/client.ts";
+import { MockProvider, type ChatRequest } from "./ai/provider.ts";
+import { GuideDb, SCHEMA_VERSION } from "./db.ts";
+import { samplePlan } from "./fixtures.ts";
+import { explainSystem, firstSentence, hintSystem, worthPredicting } from "./prompts/teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, predictQuestion, promptHelp, StuckDetector } from "./teach.ts";
+
+const setup = (reply: (r: ChatRequest) => string) => {
+  const db = new GuideDb(":memory:");
+  const id = db.createPlan(samplePlan());
+  const plan = db.getPlan(id)!;
+  const p = new MockProvider(reply);
+  return { db, id, plan, step: plan.milestones[1].steps[0], p, ai: new AiClient({ provider: () => p, model: () => "m" }) };
+};
+
+test("explaining a change sends the files and the diff, and the bubble gets the first full sentence", async () => {
+  const t = setup(() => "You added a form to page.tsx. It saves each climb in a list.");
+  const pieces: string[] = [];
+  const r = await explainChange(t.ai, {
+    plan: t.plan,
+    step: t.step,
+    files: [{ path: "app/page.tsx", status: "modified", added: 12, removed: 1 }],
+    diff: "+<form>",
+    truncated: false,
+    dial: "big",
+    onText: (x) => void pieces.push(x),
+  });
+  assert.equal(firstSentence(r.text), "You added a form to page.tsx.");
+  const sent = t.p.calls[0].messages;
+  assert.match(sent[1].content, /modified app\/page\.tsx \(\+12 -1\)/);
+  assert.match(sent[1].content, /CURRENT STEP: Create app/);
+  assert.match(sent[0].content, /BIG PICTURE/);
+  assert.match(explainSystem("line"), /LINE BY LINE/);
+  assert.equal(firstSentence("Still typing"), null);
+});
+
+test("the Claude Code prompt and the predict question come back checked; a bad answer is retried", async () => {
+  const answers = [
+    JSON.stringify({ prompt: "Add a form to my page with route and grade fields. Keep it simple and tell me in two sentences what you changed.", tip: "Naming the fields keeps Claude focused." }),
+    JSON.stringify({ question: "What will you see?", options: ["A page", "An error"], answer: 0, why: "x" }), // only 2 options
+    JSON.stringify({ question: "What will npm run dev show?", options: ["A local address", "Your live site", "Nothing"], answer: 0, why: "It starts a server on your Mac." }),
+  ];
+  const t = setup(() => answers.shift()!);
+  assert.match((await promptHelp(t.ai, t.plan, t.step)).prompt, /^Add a form/);
+  const q = await predictQuestion(t.ai, t.plan, t.step);
+  assert.equal(q.options.length, 3);
+  assert.match(t.p.calls[2].messages[1].content, /rejected because options/);
+});
+
+test("the hint ladder: each level has its own rule; the app's view of the step goes in", async () => {
+  const t = setup(() => "Look at the terminal: is the server running?");
+  await hint(t.ai, { plan: t.plan, step: t.step, level: "nudge", dial: "big", waiting: "http://localhost:3000 didn't answer", minutesOnStep: 6, lastChangeFiles: ["app/page.tsx"], onText: () => {} });
+  const [sys, user] = t.p.calls[0].messages;
+  assert.match(sys.content, /Level NUDGE/);
+  assert.match(user.content, /didn't answer/);
+  assert.match(user.content, /6 minutes/);
+  assert.match(hintSystem("show", "ship"), /Level SHOW[\s\S]*as short as possible/);
+});
+
+test("explain it back: a question, then a verdict", async () => {
+  const answers = [JSON.stringify({ question: "What does useState do in your form?" }), JSON.stringify({ verdict: "partly", reply: "Close: it also re-draws the page." })];
+  const t = setup(() => answers.shift()!);
+  assert.equal(await explainBackQuestion(t.ai, t.plan, t.plan.milestones[1]), "What does useState do in your form?");
+  const v = await checkExplainBack(t.ai, t.plan, "What does useState do?", "it stores stuff");
+  assert.equal(v.verdict, "partly");
+});
+
+test("predictions only for steps where something runs or shows up", () => {
+  const t = setup(() => "");
+  assert.ok(!worthPredicting(t.step)); // a file check
+  assert.ok(worthPredicting({ ...t.step, check: { kind: "http", url: "http://localhost:3000" } }));
+  assert.ok(worthPredicting({ ...t.step, instructions: "Run `npm run dev` in Terminal" }));
+});
+
+test("stuck: 5 quiet minutes, once per step; progress resets the clock", () => {
+  let now = 0;
+  const s = new StuckDetector({ now: () => now, slowMs: 5 * 60_000 });
+  s.step("a");
+  now = 4 * 60_000;
+  assert.equal(s.tick(), null);
+  s.progress();
+  now = 8 * 60_000;
+  assert.equal(s.tick(), null); // only 4 quiet minutes
+  now = 9.5 * 60_000;
+  assert.deepEqual(s.tick(), { kind: "slow", minutes: 6 });
+  assert.equal(s.tick(), null); // said once
+  s.step("b");
+  now = 20 * 60_000;
+  assert.equal(s.tick()?.kind, "slow");
+});
+
+test("stuck: the same error after a new attempt counts as twice; polling the same failure doesn't", () => {
+  const s = new StuckDetector({ now: () => 0 });
+  s.step("a");
+  const err = "http://localhost:3000 answered 500";
+  assert.equal(s.checked(err), null);
+  assert.equal(s.checked(err), null); // the same failure, polled again
+  assert.equal(s.checked("http://localhost:3000 didn't answer"), null); // a different error
+  s.attempted();
+  assert.deepEqual(s.checked(err), { kind: "same-error", detail: err });
+  s.attempted();
+  assert.equal(s.checked(err), null); // reported once
+  assert.equal(s.checked("app/page.tsx doesn't exist yet"), null); // not an error, just not done
+  assert.ok(looksLikeError("npm run build failed (exit 1)") && !looksLikeError("no commits yet"));
+});
+
+test("the AI cache: stored per step, cleared when the step is edited", () => {
+  const t = setup(() => "");
+  t.db.setCached("prompt", t.step.id, { prompt: "p", tip: "t" });
+  assert.deepEqual(t.db.getCached("prompt", t.step.id), { prompt: "p", tip: "t" });
+  t.db.updateStep(t.step.id, { title: "Create the Next.js app" });
+  assert.equal(t.db.getCached("prompt", t.step.id), null);
+});
+
+test("upgrading an older database makes a backup first, then adds the new tables", () => {
+  const dir = mkdtempSync(join(tmpdir(), "px-mig-"));
+  const path = join(dir, "guide.db");
+  const a = new GuideDb(path);
+  const id = a.createPlan(samplePlan());
+  a.close();
+  // Turn it back into a version-2 database.
+  const raw = new DatabaseSync(path);
+  raw.exec("DROP TABLE ai_cache; PRAGMA user_version = 2;");
+  raw.close();
+  const b = new GuideDb(path);
+  assert.equal(b.version, SCHEMA_VERSION);
+  assert.ok(existsSync(join(dir, "guide.backup-v2.db")));
+  assert.equal(b.getPlan(id)!.idea.title, "Climbing log");
+  b.setCached("x", "y", 1);
+  b.close();
+});

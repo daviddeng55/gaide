@@ -1,0 +1,157 @@
+// The teaching layer (PRD §5.5): AI calls with their output checked, and the rule-based stuck detector.
+import { z } from "zod";
+import type { Milestone, Plan, Step } from "../shared/plan.ts";
+import type { AiClient, StreamResult } from "./ai/client.ts";
+import type { FileChange } from "./observe/snapshot.ts";
+import {
+  EXPLAIN_BACK_ASK_SYSTEM,
+  EXPLAIN_BACK_CHECK_SYSTEM,
+  explainBackAsk,
+  explainBackCheck,
+  explainPrompt,
+  explainSystem,
+  hintPrompt,
+  hintSystem,
+  PREDICT_SYSTEM,
+  predictPrompt,
+  PROMPT_HELP_SYSTEM,
+  promptHelpPrompt,
+  where,
+  type Dial,
+  type HintLevel,
+} from "./prompts/teach.ts";
+
+export const PromptHelpSchema = z.object({ prompt: z.string().min(10).max(1200), tip: z.string().min(1).max(300) });
+export type PromptHelp = z.infer<typeof PromptHelpSchema>;
+
+export const PredictSchema = z.object({
+  question: z.string().min(5).max(200),
+  options: z.array(z.string().min(1).max(120)).length(3),
+  answer: z.number().int().min(0).max(2),
+  why: z.string().min(1).max(300),
+});
+export type Predict = z.infer<typeof PredictSchema>;
+
+export const ExplainBackQuestionSchema = z.object({ question: z.string().min(5).max(200) });
+export const ExplainBackVerdictSchema = z.object({ verdict: z.enum(["solid", "partly", "not yet"]), reply: z.string().min(1).max(500) });
+export type ExplainBackVerdict = z.infer<typeof ExplainBackVerdictSchema>;
+
+export function explainChange(
+  ai: AiClient,
+  o: { plan: Plan; step: Step | null; files: FileChange[]; diff: string; truncated: boolean; dial: Dial; onText: (piece: string) => void },
+): Promise<StreamResult> {
+  return ai.stream({
+    label: "explain-change",
+    system: explainSystem(o.dial),
+    messages: [{ role: "user", content: explainPrompt(where(o.plan, o.step), o.files, o.diff, o.truncated) }],
+    onText: o.onText,
+    maxTokens: o.dial === "line" ? 500 : 220,
+  });
+}
+
+export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<PromptHelp> {
+  return ai.json({ label: "prompt-help", system: PROMPT_HELP_SYSTEM, prompt: promptHelpPrompt(where(plan, step)), schema: PromptHelpSchema, temperature: 0.4 });
+}
+
+export function hint(
+  ai: AiClient,
+  o: { plan: Plan; step: Step; level: HintLevel; dial: Dial; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string; onText: (p: string) => void },
+): Promise<StreamResult> {
+  return ai.stream({
+    label: `hint-${o.level}`,
+    system: hintSystem(o.level, o.dial),
+    messages: [{ role: "user", content: hintPrompt({ ...o, context: where(o.plan, o.step) }) }],
+    onText: o.onText,
+    maxTokens: o.level === "show" ? 350 : 220,
+  });
+}
+
+export async function predictQuestion(ai: AiClient, plan: Plan, step: Step): Promise<Predict> {
+  return ai.json({ label: "predict", system: PREDICT_SYSTEM, prompt: predictPrompt(where(plan, step)), schema: PredictSchema, temperature: 0.6 });
+}
+
+export async function explainBackQuestion(ai: AiClient, plan: Plan, m: Milestone): Promise<string> {
+  return (await ai.json({ label: "explain-back-ask", system: EXPLAIN_BACK_ASK_SYSTEM, prompt: explainBackAsk(plan, m), schema: ExplainBackQuestionSchema })).question;
+}
+
+export function checkExplainBack(ai: AiClient, plan: Plan, question: string, answer: string): Promise<ExplainBackVerdict> {
+  return ai.json({ label: "explain-back-check", system: EXPLAIN_BACK_CHECK_SYSTEM, prompt: explainBackCheck(plan, question, answer), schema: ExplainBackVerdictSchema, temperature: 0.1 });
+}
+
+// ---------- stuck detection (PRD §5.5: no progress for 5 minutes, or the same error twice) ----------
+
+/** A check result that means "something is broken" rather than "not done yet". */
+export function looksLikeError(detail: string): boolean {
+  return /answered [45]\d\d|failed \(exit|didn't answer|isn't installed/.test(detail);
+}
+
+export type StuckReason = { kind: "slow"; minutes: number } | { kind: "same-error"; detail: string };
+
+export class StuckDetector {
+  private stepId: string | null = null;
+  private lastProgress = 0;
+  private errors = new Map<string, number>();
+  private lastError = "";
+  private reported = new Set<string>();
+  private readonly now: () => number;
+  private readonly slowMs: number;
+
+  constructor(o: { now?: () => number; slowMs?: number } = {}) {
+    this.now = o.now ?? Date.now;
+    this.slowMs = o.slowMs ?? 5 * 60_000;
+  }
+
+  /** A new current step. */
+  step(stepId: string | null) {
+    if (stepId === this.stepId) return;
+    this.stepId = stepId;
+    this.lastProgress = this.now();
+    this.errors.clear();
+    this.lastError = "";
+    this.reported.clear();
+  }
+
+  /** The learner did something (files changed, Claude finished a turn). */
+  progress() {
+    this.lastProgress = this.now();
+  }
+
+  /**
+   * The step's check said `detail`. Returns "same-error" when an error comes back after the learner changed
+   * something (seen twice, separated by activity), once per error.
+   */
+  checked(detail: string): StuckReason | null {
+    if (!looksLikeError(detail)) {
+      this.lastError = "";
+      return null;
+    }
+    if (detail === this.lastError) return null; // still the same failure, no new attempt yet
+    this.lastError = detail;
+    const n = (this.errors.get(detail) ?? 0) + 1;
+    this.errors.set(detail, n);
+    if (n >= 2 && !this.reported.has(`err:${detail}`)) {
+      this.reported.add(`err:${detail}`);
+      return { kind: "same-error", detail };
+    }
+    return null;
+  }
+
+  /** Something changed after an error: the next time it shows up counts as a second time. */
+  attempted() {
+    this.lastError = "";
+    this.progress();
+  }
+
+  /** Call every so often: "slow" once, after 5 minutes with no progress on a step. */
+  tick(): StuckReason | null {
+    if (!this.stepId || this.reported.has("slow")) return null;
+    const idle = this.now() - this.lastProgress;
+    if (idle < this.slowMs) return null;
+    this.reported.add("slow");
+    return { kind: "slow", minutes: Math.round(idle / 60_000) };
+  }
+
+  minutesOnStep(): number {
+    return Math.max(0, Math.round((this.now() - this.lastProgress) / 60_000));
+  }
+}

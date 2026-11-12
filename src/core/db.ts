@@ -86,6 +86,15 @@ const MIGRATIONS = [
    CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
   // 2: a command or prompt to copy with one click.
   `ALTER TABLE steps ADD COLUMN copy_text TEXT;`,
+  // 3: things the AI wrote once and the app reuses (a step's Claude Code prompt, its predict question, …).
+  // Keyed "<kind>:<owner id>"; a step's entries are cleared when the step is edited or deleted.
+  `CREATE TABLE ai_cache (
+     key        TEXT PRIMARY KEY,
+     owner_id   TEXT NOT NULL,
+     value      TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX ai_cache_owner ON ai_cache(owner_id);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -330,6 +339,7 @@ export class GuideDb {
         merged.copyText ?? null,
         stepId,
       );
+    this.clearCached(stepId); // its prompt and question were written for the old text
     this.edited(s.project_id, `Edited step: ${merged.title}`, { stepId, fields: Object.keys(patch) });
   }
 
@@ -350,6 +360,7 @@ export class GuideDb {
     const s = this.stepRow(stepId);
     this.tx(() => {
       this.db.prepare("DELETE FROM steps WHERE id = ?").run(stepId);
+      this.clearCached(stepId);
       this.renumber("steps", this.stepIds(s.milestone_id));
       this.edited(s.project_id, `Deleted step: ${s.title}`, { stepId });
     });
@@ -461,6 +472,23 @@ export class GuideDb {
       )
       .all(...(opts.projectId ? [q, opts.projectId, opts.limit ?? 20] : [q, opts.limit ?? 20])) as Row[];
     return rows.map(rowToEvent);
+  }
+
+  // ---------- AI cache ----------
+
+  getCached<T>(kind: string, ownerId: string): T | null {
+    const r = this.db.prepare("SELECT value FROM ai_cache WHERE key = ?").get(`${kind}:${ownerId}`) as Row | undefined;
+    return r ? (JSON.parse(r.value) as T) : null;
+  }
+
+  setCached(kind: string, ownerId: string, value: unknown) {
+    this.db
+      .prepare("INSERT INTO ai_cache (key, owner_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, created_at = excluded.created_at")
+      .run(`${kind}:${ownerId}`, ownerId, JSON.stringify(value), now());
+  }
+
+  clearCached(ownerId: string) {
+    this.db.prepare("DELETE FROM ai_cache WHERE owner_id = ?").run(ownerId);
   }
 
   // ---------- app state ----------

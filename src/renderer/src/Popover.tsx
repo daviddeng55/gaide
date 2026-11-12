@@ -1,12 +1,14 @@
 // The menu bar popover: start setup, see the current step (with its command to copy), and the checklist.
 // The arrow and bubble on screen do the guiding; this is where the details live.
 import { useEffect, useState, type ReactNode } from "react";
-import type { AppStatus, GuideView, RunnerView } from "../../shared/ipc.ts";
+import type { AppStatus, GuideView, RunnerView, TeachView } from "../../shared/ipc.ts";
 import Settings from "./Settings.tsx";
+import { ExplainBackCard, Explanation, HelpCard, PredictCard, PromptCard, useTeach } from "./Teach.tsx";
 
 export default function Popover() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [view, setView] = useState<GuideView | null>(null);
+  const teach = useTeach();
   const [tab, setTab] = useState<"guide" | "settings">(location.hash.includes("settings") ? "settings" : "guide");
 
   useEffect(() => {
@@ -58,13 +60,18 @@ export default function Popover() {
         ) : run.finished ? (
           <>
             <Finished run={run} projectDir={view.projectDir} />
-            {view.lastChange && <LastChange change={view.lastChange} />}
+            {teach?.explainBack && <ExplainBackCard v={teach.explainBack} />}
+            {teach?.explanation ? <Explanation v={teach.explanation} /> : view.lastChange && <LastChange change={view.lastChange} />}
             {view.claudeConnected && <p className="text-[11px] text-muted"><span className="text-good">●</span> Connected to Claude Code in this project</p>}
           </>
         ) : (
           <>
-            {run.current && <Current run={run} view={view} />}
-            {view.lastChange && <LastChange change={view.lastChange} />}
+            {teach?.explainBack && <ExplainBackCard v={teach.explainBack} />}
+            {teach?.explanation && <Explanation v={teach.explanation} />}
+            {run.current && <Current run={run} view={view} prompt={teach?.prompt ?? null} />}
+            {teach?.predict && <PredictCard v={teach.predict} />}
+            {teach && run.current && view.started && <HelpCard v={teach} />}
+            {!teach?.explanation && view.lastChange && <LastChange change={view.lastChange} />}
             <Checklist run={run} />
             {view.claudeConnected && <p className="text-[11px] text-muted"><span className="text-good">●</span> Connected to Claude Code in this project</p>}
           </>
@@ -123,7 +130,7 @@ function Start({ projectsDir }: { projectsDir: string }) {
   );
 }
 
-function Current({ run, view }: { run: RunnerView; view: GuideView }) {
+function Current({ run, view, prompt }: { run: RunnerView; view: GuideView; prompt: TeachView["prompt"] }) {
   const cur = run.current!;
   const [copied, setCopied] = useState(false);
   useEffect(() => setCopied(false), [cur.id]);
@@ -146,6 +153,7 @@ function Current({ run, view }: { run: RunnerView; view: GuideView }) {
           </button>
         </div>
       )}
+      {prompt && <PromptCard v={prompt} />}
       {cur.needs === "githubUser" && <GithubUser initial={view.githubUser ?? ""} />}
       {cur.detail && !cur.needs && <p className="text-[11px] text-muted">Waiting: {cur.detail}</p>}
       <div className="mt-1 flex gap-2">

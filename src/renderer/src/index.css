@@ -260,3 +260,21 @@ button:focus-visible {
   flex: 1;
   min-height: 22px;
 }
+
+/* "Writing…" dots while an answer streams in. */
+.typing {
+  display: inline-block;
+  width: 22px;
+  height: 6px;
+  background: radial-gradient(circle, var(--muted) 2.2px, transparent 2.6px) 0 0 / 8px 6px repeat-x;
+  animation: typing 1s steps(3) infinite;
+  opacity: 0.7;
+}
+@keyframes typing {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -10% 0 0);
+  }
+}

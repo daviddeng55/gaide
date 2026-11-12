@@ -107,6 +107,11 @@ export class StepRunner {
     this.emit();
   }
 
+  /** Points at the current step again (after something else borrowed the arrow). */
+  async reshow() {
+    if (this.step && !this.paused && this.running) await this.show(this.step, this.epoch);
+  }
+
   /** Skip the current step (the user did it another way, or doesn't need it). */
   async skip() {
     if (!this.step) return;

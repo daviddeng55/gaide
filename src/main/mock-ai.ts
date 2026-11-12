@@ -84,6 +84,22 @@ export function mockAi(): MockProvider {
     const system = req.messages[0]?.content ?? "";
     if (/suggest projects/.test(system)) return JSON.stringify(IDEAS);
     if (/write build plans/.test(system)) return JSON.stringify(PLAN);
+    if (/Explain what changed/.test(system))
+      return /LINE BY LINE/.test(system)
+        ? "- page.tsx now shows a form with route, grade and date.\n- ClimbForm.tsx is a new component: a reusable piece of the page.\n- useState keeps the list of climbs while the page is open."
+        : "You added a climb form to page.tsx. Each climb you add goes into a list on the page, kept in React state so the list updates right away.";
+    if (/Write the request the learner will give Claude Code/.test(system))
+      return JSON.stringify({
+        prompt: "Create a new Next.js app in this folder (the current directory, not a new one) using the App Router and TypeScript. Keep the starter page simple. Then tell me in two sentences what you created.",
+        tip: "Saying 'this folder' stops Claude from making a second folder inside your project.",
+      });
+    if (/Level NUDGE/.test(system)) return "What does the terminal say after you ran the command? Look for a line with localhost in it.";
+    if (/Level HINT/.test(system)) return "Your page only exists while the dev server runs. Start it in the terminal, then open the address it prints.";
+    if (/Level SHOW/.test(system)) return "Run npm run dev in the terminal, then open http://localhost:3000. The dev server rebuilds your page every time you save.";
+    if (/ask ONE quick question/.test(system))
+      return JSON.stringify({ question: "What will npm run dev do?", options: ["Put your site on the internet", "Start your site on your Mac only", "Delete the build folder"], answer: 1, why: "It starts a server on your Mac at localhost:3000; nobody else can see it yet." });
+    if (/Ask them to explain/.test(system)) return JSON.stringify({ question: "In one sentence: what does the dev server do for you?" });
+    if (/Check the learner's one-sentence/.test(system)) return JSON.stringify({ verdict: "partly", reply: "Close! It runs your site on your Mac, and it also reloads the page whenever you save a file." });
     return "This is the pretend AI used in development runs.";
   });
 }

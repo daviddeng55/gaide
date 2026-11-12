@@ -4,7 +4,7 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme,
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
-import type { AiView, AppStatus, GuideView, PlanEdit, PlanView } from "../shared/ipc.ts";
+import type { AiView, AppStatus, Dial, GuideView, HintLevel, PlanEdit, PlanView, TeachView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
@@ -12,6 +12,8 @@ import { TARGETS, type TargetName } from "../core/targets.ts";
 import { AiService } from "./ai.ts";
 import { GuideService } from "./guide.ts";
 import { PlanService } from "./plan.ts";
+import { TeachService } from "./teach.ts";
+import { smokeTeach } from "./teach-smoke.ts";
 import { smokePlan } from "./plan-smoke.ts";
 import { Overlay } from "./overlay.ts";
 import { smokeSetup } from "./setup-smoke.ts";
@@ -31,6 +33,7 @@ let ax: AxHelper | null = null;
 let guide: GuideService;
 let ai: AiService;
 let planner: PlanService;
+let teach: TeachService;
 let planWin: BrowserWindow | null = null;
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
@@ -188,6 +191,17 @@ function registerIpc() {
   ipcMain.handle("guide:github-user", (_e, name: string) => guide.setGithubUser(String(name ?? "")));
   ipcMain.handle("guide:reset", () => guide.reset());
   ipcMain.handle("guide:copy", (_e, text: string) => clipboard.writeText(String(text ?? "").slice(0, 4000)));
+  ipcMain.handle("teach:view", () => teach.view());
+  ipcMain.handle("teach:dial", (_e, d: Dial) => teach.setDial(d === "ship" || d === "line" ? d : "big"));
+  ipcMain.handle("teach:hint", (_e, level: HintLevel, question?: string) =>
+    teach.askHint(level === "nudge" || level === "show" ? level : "hint", typeof question === "string" ? question.slice(0, 600) : undefined),
+  );
+  ipcMain.handle("teach:prompt", () => teach.writePrompt());
+  ipcMain.handle("teach:predict", (_e, option: number) => teach.predict(Number(option)));
+  ipcMain.handle("teach:explain-back", (_e, answer: string) => teach.explainBack(String(answer ?? "").slice(0, 1000)));
+  ipcMain.handle("teach:dismiss", (_e, what: string) => {
+    if (what === "explanation" || what === "hint" || what === "explainBack" || what === "stuck") teach.dismiss(what);
+  });
   ipcMain.handle("plan:view", () => planner.view());
   ipcMain.handle("plan:ideas", (_e, profile, tweak) => planner.ideasFor(profile, typeof tweak === "string" ? tweak : undefined));
   ipcMain.handle("plan:pick", (_e, index: number) => planner.pick(Number(index)));
@@ -205,6 +219,10 @@ function registerIpc() {
   ipcMain.handle("guide:accessibility-settings", () =>
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
   );
+}
+
+function sendTeachView(view: TeachView) {
+  if (popover && !popover.isDestroyed()) popover.webContents.send("teach:view", view);
 }
 
 function sendAiView(view: AiView) {
@@ -270,12 +288,13 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
   app.on("will-quit", () => {
     guide?.stop();
+    teach?.stop();
     ax?.close();
     db?.close();
   });
@@ -333,6 +352,7 @@ else {
       send: sendPlanView,
       changed: (projectId) => void guide.planChanged(projectId),
     });
+    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: sendTeachView });
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
     if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
     if (process.env.PX_SMOKE_PLAN && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
@@ -344,6 +364,19 @@ else {
         latestGuide: () => guideViews.latest,
       })
         .catch((e) => console.log("PLAN failed:", (e as Error).message))
+        .finally(() => app.quit());
+    }
+    if (process.env.PX_SMOKE_TEACH && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
+      void smokeTeach({
+        dir: process.env.PX_SMOKE_TEACH,
+        db,
+        planner,
+        guide,
+        teach,
+        popover: () => (showPopover(), popover!),
+        eventsFile: join(dirname(process.env.PX_DB), "claude-events.jsonl"),
+      })
+        .catch((e) => console.log("TEACH failed:", (e as Error).message))
         .finally(() => app.quit());
     }
     // PX_SMOKE_SPEED=ollama: the in-app speed test with the local model (no key involved), then quit.
