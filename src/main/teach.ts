@@ -5,6 +5,7 @@ import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
+import { diffPriority } from "../core/observe/snapshot.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import { checkExplainBack, explainBackQuestion, explainChange, hint, predictQuestion, promptHelp, StuckDetector, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
@@ -148,7 +149,7 @@ export class TeachService {
   predict(option: number) {
     const p = this.state.predict;
     const q = this.predictFull;
-    if (!p || !q || p.picked !== null) return;
+    if (!p || !q || p.picked !== null || !Number.isInteger(option) || option < 0 || option >= q.options.length) return;
     this.state.predict = { ...p, picked: option, answer: q.answer, why: q.why };
     this.db.setCached("predicted", p.stepId, { option });
     this.log("understanding", q.question, { kind: "predict", correct: option === q.answer, picked: q.options[option] });
@@ -159,16 +160,20 @@ export class TeachService {
 
   private async turn(c: TurnChanges) {
     this.stuck.attempted();
-    if (!this.aiReady()) return;
     const ps = this.planAndStep();
     if (!ps) return;
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
+    if (!this.aiReady()) {
+      // Still show what changed; the explanation needs the AI.
+      this.state.explanation = { at: c.at, files, text: "", done: true, error: "Connect the AI in Settings to have changes like this explained." };
+      return this.push();
+    }
     const explanation = { at: c.at, files, text: "", done: false };
     this.state.explanation = explanation;
     this.push();
     let pointed = false;
-    // The file with the most changed lines is where the arrow goes.
-    const main = [...c.files].sort((a, b) => b.added + b.removed - (a.added + a.removed))[0];
+    // The arrow goes to the learner's code that changed most (never a lockfile or an icon).
+    const main = [...c.files].sort((a, b) => diffPriority(a.path) - diffPriority(b.path) || b.added + b.removed - (a.added + a.removed))[0];
     try {
       await explainChange(this.ai, {
         plan: ps.plan,
