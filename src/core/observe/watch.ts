@@ -15,12 +15,18 @@ export class ProjectWatcher {
   private readonly dir: string;
   private readonly onChange: (c: ProjectChange) => void;
   private readonly settleMs: number;
+  private readonly maxWaitMs: number;
+  private firstPendingAt = 0;
 
-  /** `settleMs`: changes arriving together (an editor saving, `git commit`) are reported once. */
-  constructor(dir: string, onChange: (c: ProjectChange) => void, settleMs = 40) {
+  /**
+   * `settleMs`: changes arriving together (an editor saving, `git commit`) are reported once.
+   * `maxWaitMs`: during a long, steady stream of changes, report at least this often anyway.
+   */
+  constructor(dir: string, onChange: (c: ProjectChange) => void, settleMs = 40, maxWaitMs = 500) {
     this.dir = dir;
     this.onChange = onChange;
     this.settleMs = settleMs;
+    this.maxWaitMs = maxWaitMs;
   }
 
   start(): boolean {
@@ -31,9 +37,12 @@ export class ProjectWatcher {
         if (!file || IGNORED.test(file)) return;
         // FSEvents sometimes names the watched folder itself (e.g. right after it was created).
         if (file === basename(this.dir) && !existsSync(join(this.dir, file))) return;
+        const now = Date.now();
+        if (!this.pending.size) this.firstPendingAt = now;
         this.pending.add(file);
         clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.flush(), this.settleMs);
+        const overdue = this.maxWaitMs - (now - this.firstPendingAt);
+        this.timer = setTimeout(() => this.flush(), Math.max(0, Math.min(this.settleMs, overdue)));
       });
       this.watcher.on("error", () => this.stop());
       return true;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
-import { changesBetween, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
+import { budgetDiff, changesBetween, diffPriority, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
 import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +36,22 @@ test("the watcher reports a saved file within a fraction of a second, ignoring n
   assert.ok(seen.flatMap((c) => c.files).includes("page.tsx"));
   assert.ok(!seen.flatMap((c) => c.files).some((f) => f.includes("node_modules")));
   assert.ok(!new ProjectWatcher(join(dir, "missing"), () => {}).start());
+});
+
+test("the watcher still reports during a long, steady stream of changes (at least every 500 ms)", async () => {
+  const dir = tmp("px-storm-");
+  let flushes = 0;
+  const w = new ProjectWatcher(dir, () => flushes++, 40, 300);
+  w.start();
+  await wait(100);
+  const t0 = Date.now();
+  let i = 0;
+  while (Date.now() - t0 < 1000) {
+    writeFileSync(join(dir, "log.txt"), String(i++)); // every ~10 ms: never quiet for 40 ms
+    await wait(10);
+  }
+  w.stop();
+  assert.ok(flushes >= 2, `only ${flushes} reports in 1 s of changes`);
 });
 
 test("throttle: at most once per window, and the last call always lands", async () => {
@@ -81,7 +97,50 @@ test("a huge diff is cut to a size the AI can take quickly", async () => {
   writeFileSync(join(dir, "big.ts"), Array.from({ length: 3000 }, (_, i) => `export const line${i} = ${i};`).join("\n"));
   const c = await changesBetween(dir, before!, (await snapshot(dir))!);
   assert.ok(c.truncated);
-  assert.equal(c.diff.length, MAX_DIFF_CHARS);
+  assert.ok(c.diff.length <= MAX_DIFF_CHARS);
+  assert.match(c.diff, /… \(rest of big\.ts cut\)/);
+});
+
+test("the AI sees the learner's code first; a lockfile is named but never quoted; each file gets a fair share", async () => {
+  const dir = repo();
+  const before = await snapshot(dir);
+  mkdirSync(join(dir, "app"));
+  writeFileSync(join(dir, "package-lock.json"), JSON.stringify({ packages: Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`node_modules/p${i}`, { version: "1.0.0" }])) }, null, 2));
+  writeFileSync(join(dir, "huge.css"), Array.from({ length: 4000 }, (_, i) => `.c${i} { color: red; }`).join("\n"));
+  writeFileSync(join(dir, "app", "page.tsx"), "export default function Home() {\n  return <h1>Send Log</h1>;\n}\n");
+  writeFileSync(join(dir, "next.config.ts"), "export default {};\n");
+  const c = await changesBetween(dir, before!, (await snapshot(dir))!);
+  assert.ok(c.files.some((f) => f.path === "package-lock.json" && f.added > 1000), "the lockfile is still in the file list");
+  assert.ok(!c.diff.includes('"node_modules/p1"'), "but its contents aren't in the diff");
+  assert.match(c.diff, /\(package-lock\.json: lockfile changed, not shown\)/);
+  assert.match(c.diff, /<h1>Send Log<\/h1>/, "the small code file survives next to a huge one");
+  assert.match(c.diff, /export default \{\}/, "and so does the config");
+  assert.ok(c.diff.indexOf("app/page.tsx") < c.diff.indexOf("next.config.ts"), "code before config");
+  assert.ok(c.diff.length <= MAX_DIFF_CHARS);
+});
+
+test("diff priorities: code, then config and docs, then assets, then lockfiles", () => {
+  assert.equal(diffPriority("app/page.tsx"), 0);
+  assert.equal(diffPriority("components/Form.jsx"), 0);
+  assert.equal(diffPriority("next.config.ts"), 1);
+  assert.equal(diffPriority("package.json"), 1);
+  assert.equal(diffPriority("README.md"), 1);
+  assert.equal(diffPriority("public/logo.svg"), 2);
+  assert.equal(diffPriority("next-env.d.ts"), 2);
+  assert.equal(diffPriority("yarn.lock"), 3);
+  assert.equal(budgetDiff("").diff, "");
+});
+
+test("renamed files keep their line counts; paths with spaces come through exactly", async () => {
+  const dir = repo();
+  writeFileSync(join(dir, "old name.tsx"), "export const A = 1;\nexport const B = 2;\nexport const C = 3;\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "start");
+  const before = await snapshot(dir);
+  execFileSync("git", ["mv", "old name.tsx", "new name.tsx"], { cwd: dir });
+  appendFileSync(join(dir, "new name.tsx"), "export const D = 4;\n");
+  const c = await changesBetween(dir, before!, (await snapshot(dir))!);
+  assert.deepEqual(c.files, [{ path: "new name.tsx", status: "renamed", added: 1, removed: 0 }]);
 });
 
 test("Claude Code hooks: installed next to the learner's own, idempotent, removable, and they really write events", async () => {

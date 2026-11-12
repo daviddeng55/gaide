@@ -22,12 +22,16 @@ export class AiService {
   private keyNote = "";
   private ollamaRunning: boolean | null = null;
   private testing = false;
-  /** Development runs with a throwaway database never touch the Keychain. */
-  private useKeychain = !process.env.PX_DB;
+  /** Development runs (a throwaway database) never touch the Keychain. */
+  private useKeychain: boolean;
+  /** PX_AI=mock in a development run: canned answers, no network. */
+  private mock: ReturnType<typeof mockAi> | null;
 
-  constructor(db: GuideDb, send: (v: AiView) => void) {
+  constructor(db: GuideDb, throwaway: boolean, send: (v: AiView) => void) {
     this.db = db;
     this.send = send;
+    this.useKeychain = !throwaway;
+    this.mock = throwaway && process.env.PX_AI === "mock" ? mockAi() : null;
     this.client = new AiClient({
       provider: () => this.provider(),
       model: () => this.modelName(),
@@ -57,9 +61,6 @@ export class AiService {
   private modelName() {
     return this.choice() === "ollama" ? this.ollamaModel() : MODEL_ID;
   }
-
-  /** PX_AI=mock (development runs only, with a throwaway database): canned answers, no network. */
-  private mock = process.env.PX_AI === "mock" && process.env.PX_DB ? mockAi() : null;
 
   private provider(): ModelProvider | null {
     if (this.mock) return this.mock;

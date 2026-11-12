@@ -101,7 +101,12 @@ export class PlanService {
   }
 
   async ideasFor(profile: Profile, tweak?: string) {
-    const p = ProfileSchema.parse(profile);
+    const parsed = ProfileSchema.safeParse(profile);
+    if (!parsed.success) {
+      this.error = "Add at least one interest (and hours between 1 and 40).";
+      return this.push();
+    }
+    const p = parsed.data;
     this.db.setState(PROFILE, JSON.stringify(p));
     await this.job("ideas", async () => {
       this.ideas = await generateIdeas(this.ai, p, { previousTitles: this.previousTitles, tweak: tweak?.trim() || undefined });

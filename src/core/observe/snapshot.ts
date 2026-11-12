@@ -33,29 +33,84 @@ export async function snapshot(dir: string): Promise<string | null> {
   }
 }
 
-const STATUS: Record<string, FileChange["status"]> = { A: "added", M: "modified", D: "deleted", R: "renamed" };
+const STATUS: Record<string, FileChange["status"]> = { A: "added", M: "modified", D: "deleted", R: "renamed", C: "added", T: "modified" };
+
+/** Lockfiles: thousands of machine-written lines. Listed, never quoted. */
+const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
+
+/**
+ * What to show the AI first: the learner's code, then config and docs, then assets and generated files. Lockfiles
+ * aren't shown at all.
+ */
+export function diffPriority(path: string): 0 | 1 | 2 | 3 {
+  if (LOCKFILE.test(path)) return 3;
+  if (/(^|\/)next-env\.d\.ts$|\.(map|min\.js|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf)$/i.test(path)) return 2;
+  if (/(^|\/)[^/]*\.config\.[cm]?[jt]s$/.test(path)) return 1;
+  if (/\.(tsx?|jsx?|[cm]js|css|scss|sass|html|vue|svelte)$/i.test(path)) return 0;
+  return 1;
+}
+
+/** `diff --git a/x b/y` sections of a patch, keyed by the new path. */
+function sections(patch: string): { path: string; text: string }[] {
+  const out: { path: string; text: string }[] = [];
+  for (const part of patch.split(/^(?=diff --git )/m)) {
+    if (!part.startsWith("diff --git ")) continue;
+    const m = part.match(/^diff --git a\/.+? b\/(.+)$/m);
+    out.push({ path: m ? m[1] : "", text: part });
+  }
+  return out;
+}
+
+/**
+ * The diff text for the AI, at most `max` characters: code first, every file gets a fair share (so one huge file
+ * can't crowd out the rest), lockfiles are named but not quoted.
+ */
+export function budgetDiff(patch: string, max = MAX_DIFF_CHARS): { diff: string; truncated: boolean } {
+  const parts = sections(patch)
+    .map((s) => ({ ...s, priority: diffPriority(s.path) }))
+    .sort((a, b) => a.priority - b.priority);
+  const shown = parts.filter((p) => p.priority < 3);
+  const notes = parts.filter((p) => p.priority === 3).map((p) => `(${p.path}: lockfile changed, not shown)\n`);
+  let left = max - notes.join("").length;
+  let truncated = false;
+  const chunks: string[] = [];
+  shown.forEach((p, i) => {
+    // An even share of what's left for this file and the ones after it.
+    const share = Math.floor(left / (shown.length - i));
+    let text = p.text;
+    if (text.length > share) {
+      text = `${text.slice(0, Math.max(0, share - 40))}\n… (rest of ${p.path} cut)\n`;
+      truncated = true;
+    }
+    chunks.push(text);
+    left -= text.length;
+  });
+  return { diff: (chunks.join("") + notes.join("")).slice(0, max), truncated };
+}
 
 /** Everything that changed between two snapshots. */
 export async function changesBetween(dir: string, before: string, after: string): Promise<Changes> {
   if (before === after) return { files: [], diff: "", truncated: false };
+  // -z: paths exactly as they are (no quoting) and renames as two separate paths, so counts match names.
   const [names, nums, patch] = await Promise.all([
-    git(dir, ["diff", "--name-status", "-M", before, after]),
-    git(dir, ["diff", "--numstat", "-M", before, after]),
+    git(dir, ["diff", "--name-status", "-z", "-M", before, after]),
+    git(dir, ["diff", "--numstat", "-z", "-M", before, after]),
     git(dir, ["diff", "-M", "--no-color", "--unified=2", before, after]),
   ]);
   const counts = new Map<string, { added: number; removed: number }>();
-  for (const line of nums.out.split("\n").filter(Boolean)) {
-    const [a, r, ...rest] = line.split("\t");
-    counts.set(rest.at(-1)!, { added: Number(a) || 0, removed: Number(r) || 0 });
+  const n = nums.out.split("\0");
+  for (let i = 0; i < n.length; i++) {
+    const [a, r, path] = n[i].split("\t");
+    if (r === undefined) continue;
+    const name = path || n[(i += 2)]; // a rename: "a\tr\t" then old\0new
+    counts.set(name, { added: Number(a) || 0, removed: Number(r) || 0 }); // "-" for binary files → 0
   }
-  const files = names.out
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [code, ...paths] = line.split("\t");
-      const path = paths.at(-1)!;
-      return { path, status: STATUS[code[0]] ?? "modified", ...(counts.get(path) ?? { added: 0, removed: 0 }) };
-    });
-  const truncated = patch.out.length > MAX_DIFF_CHARS;
-  return { files, diff: truncated ? patch.out.slice(0, MAX_DIFF_CHARS) : patch.out, truncated };
+  const files: FileChange[] = [];
+  const t = names.out.split("\0");
+  for (let i = 0; i < t.length && t[i]; ) {
+    const code = t[i++];
+    const path = code[0] === "R" || code[0] === "C" ? ((i += 1), t[i++]) : t[i++];
+    files.push({ path, status: STATUS[code[0]] ?? "modified", ...(counts.get(path) ?? { added: 0, removed: 0 }) });
+  }
+  return { files, ...budgetDiff(patch.out) };
 }

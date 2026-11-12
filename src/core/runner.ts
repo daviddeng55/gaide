@@ -40,6 +40,19 @@ export type RunnerOptions = {
   prefetchMaxAgeMs?: number;
 };
 
+const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
+
+/**
+ * Checks fast and light enough to run for steps the learner isn't on yet: files, Git, installed apps, version
+ * commands. Not `npm …` or `vercel …` (builds, tests, deploys can take minutes and heat the laptop): those only
+ * run for the current step.
+ */
+export function cheap(c: Check): boolean {
+  if (c.kind === "all" || c.kind === "any") return c.checks.every(cheap);
+  if (c.kind !== "command") return true;
+  return !["npm", "vercel"].includes(c.argv[0]);
+}
+
 export class StepRunner {
   private o: RunnerOptions;
   private plan!: Plan;
@@ -67,7 +80,8 @@ export class StepRunner {
     this.running = true;
     this.paused = false;
     this.reload();
-    const todo = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo");
+    // Only cheap checks: `npm run build` for every later step would be minutes of work at every launch.
+    const todo = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && cheap(s.check));
     const results = await Promise.all(todo.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     todo.forEach((s, i) => {
       if (results[i]?.ok) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
@@ -115,7 +129,7 @@ export class StepRunner {
   async sweep(): Promise<number> {
     if (!this.running || this.paused) return 0;
     this.reload();
-    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && !JSON.stringify(s.check).includes('"kind":"http"'));
+    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {

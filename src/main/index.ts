@@ -1,8 +1,8 @@
 // Main process: the menu bar icon and the windows.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
 import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, shell, Tray } from "electron";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
 import type { AiView, AppStatus, Dial, GuideView, HintLevel, PlanEdit, PlanView, TeachView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
@@ -14,12 +14,8 @@ import { GuideService } from "./guide.ts";
 import { PlanService } from "./plan.ts";
 import { TeachService } from "./teach.ts";
 import { AskService } from "./ask.ts";
-import { smokeAsk } from "./ask-smoke.ts";
-import { smokeTeach } from "./teach-smoke.ts";
-import { smokePlan } from "./plan-smoke.ts";
+import { eventsFile, isDevRun, runDevChecks, throwawayDb } from "./dev.ts";
 import { Overlay } from "./overlay.ts";
-import { smokeSetup } from "./setup-smoke.ts";
-import { runPointingBench } from "./pointing-bench.ts";
 import { showHere } from "./windows.ts";
 
 const ROOT = app.getAppPath(); // the project folder while developing
@@ -42,9 +38,6 @@ const ASK_SHORTCUT = "Alt+G";
 let planWin: BrowserWindow | null = null;
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
-
-/** Development screenshots: PX_SMOKE=<dir> opens the popover, saves it as a PNG, and quits. */
-const SMOKE_DIR = process.env.PX_SMOKE;
 
 function load(win: BrowserWindow, route: string) {
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
@@ -78,7 +71,7 @@ function createPopover() {
     webPreferences: { preload, sandbox: true, contextIsolation: true },
   });
   popover.on("blur", () => {
-    if (!SMOKE_DIR) hidePopover();
+    if (!isDevRun) hidePopover(); // development checks screenshot it while other windows have focus
   });
   load(popover, "popover");
 }
@@ -248,60 +241,10 @@ function sendGuideView(view: GuideView) {
 
 // ---------- start ----------
 
-async function smoke(dir: string) {
-  mkdirSync(dir, { recursive: true });
-  showPopover();
-  await new Promise((r) => setTimeout(r, 1500));
-  const png = (await popover!.webContents.capturePage()).toPNG();
-  writeFileSync(join(dir, "popover.png"), png);
-  // Settings → AI (the popover opened at #/popover/settings).
-  load(popover!, "popover/settings");
-  await new Promise((r) => setTimeout(r, 1200));
-  writeFileSync(join(dir, "settings.png"), (await popover!.webContents.capturePage()).toPNG());
-  load(popover!, "popover");
-  console.log("SMOKE tray at", JSON.stringify(tray.getBounds()));
-  console.log("SMOKE database version", db.version, "app_started events", db.events({ kinds: ["app_started"] }).length);
-  console.log("SMOKE popover saved:", join(dir, "popover.png"), png.length, "bytes");
-  hidePopover();
-  // The overlay, without the accessibility helper: point at the menu bar icon, then at the bottom-right corner
-  // (the arrow and bubble must flip to stay on screen), screenshotting each with macOS's screencapture.
-  const { execFileSync } = await import("node:child_process");
-  const shoot = (name: string, p: { x: number; y: number }) =>
-    execFileSync("/usr/sbin/screencapture", ["-x", `-R${Math.round(p.x - 330)},${Math.max(0, Math.round(p.y - 120))},460,200`, join(dir, name)]);
-  const b = tray.getBounds();
-  const icon = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  await overlay.point(icon, "This is the guide's menu bar icon");
-  await new Promise((r) => setTimeout(r, 900));
-  shoot("overlay-tray.png", icon);
-  const area = screen.getPrimaryDisplay().bounds;
-  const corner = { x: area.x + area.width - 20, y: area.y + area.height - 20 };
-  const t0 = performance.now();
-  await overlay.point(corner, "Near the corner, the bubble flips to stay on screen");
-  console.log("SMOKE overlay point() returned in", Math.round(performance.now() - t0), "ms");
-  await new Promise((r) => setTimeout(r, 900));
-  shoot("overlay-corner.png", { x: corner.x - 100, y: corner.y - 60 });
-  overlay.hide();
-  console.log("SMOKE overlay screenshots saved");
-  app.quit();
-}
-
-/** PX_BENCH_POINTING=<dir> [PX_BENCH_ONLY=vscode,chrome.back]: measure pointing, then quit. */
-async function bench(dir: string) {
-  const helper = axHelper();
-  if (!helper || !(await helper.hasPermission())) {
-    console.log("BENCH no Accessibility permission for the app that launched this (System Settings → Privacy & Security → Accessibility)");
-    return app.quit();
-  }
-  const rows = await runPointingBench(helper, overlay, dir, process.env.PX_BENCH_ONLY?.split(","));
-  const on = rows.filter((r) => r.hit?.onTarget).length;
-  console.log(`BENCH done: ${on}/${rows.length} on target, ${rows.filter((r) => r.found).length} found`);
-  app.quit();
-}
-
-// Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH || process.env.PX_SMOKE_RESUME || process.env.PX_SMOKE_ASK);
-if (!devRun && !app.requestSingleInstanceLock()) app.quit();
+// Development checks run beside a normal copy of the app; a second normal copy just opens the first one's menu.
+if (!isDevRun && !app.requestSingleInstanceLock()) app.quit();
 else {
+  app.on("second-instance", () => showPopover());
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
@@ -313,10 +256,9 @@ else {
   void app.whenReady().then(() => {
     app.dock?.hide(); // menu bar only, no Dock icon
     if (process.env.PX_THEME === "light" || process.env.PX_THEME === "dark") nativeTheme.themeSource = process.env.PX_THEME;
-    // PX_DB=<file> uses a throwaway database (development checks).
     const dataDir = app.getPath("userData");
     mkdirSync(dataDir, { recursive: true });
-    db = new GuideDb(process.env.PX_DB ?? join(dataDir, "guide.db"));
+    db = new GuideDb(throwawayDb ?? join(dataDir, "guide.db"));
     db.logEvent({ kind: "app_started", data: { version: app.getVersion() } });
     registerIpc();
     const icon = nativeImage.createFromPath(fromRoot("resources", "trayTemplate.png"));
@@ -352,8 +294,8 @@ else {
     createPopover();
     overlay = new Overlay(preload, load);
     overlay.create();
-    guide = new GuideService(db, overlay, axHelper, sendGuideView, process.env.PX_DB ? join(dirname(process.env.PX_DB), "claude-events.jsonl") : join(dataDir, "claude-events.jsonl"));
-    ai = new AiService(db, (v) => {
+    guide = new GuideService(db, overlay, axHelper, sendGuideView, eventsFile(dataDir));
+    ai = new AiService(db, !!throwawayDb, (v) => {
       sendAiView(v);
       if (planner) sendPlanView(planner.view()); // "AI ready" shows in the picker too
     });
@@ -382,72 +324,24 @@ else {
       dial: () => teach.dial(),
     });
     if (!globalShortcut.register(ASK_SHORTCUT, () => void asker.toggle())) console.error(`Couldn't register ${ASK_SHORTCUT} (another app uses it)`);
-    if (!devRun || process.env.PX_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
-    // PX_SMOKE_RESUME=1 (with PX_DB): report where the guide picked up, then quit.
-    if (process.env.PX_SMOKE_RESUME && process.env.PX_DB) {
-      setTimeout(() => {
-        const v = guide.view();
-        console.log("RESUME started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
-        app.quit();
-      }, 5000);
-    }
-    if (SMOKE_DIR) void smoke(SMOKE_DIR);
-    if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
-    if (process.env.PX_SMOKE_PLAN && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
-      void smokePlan({
-        dir: process.env.PX_SMOKE_PLAN,
-        planner,
-        guide,
-        open: () => (openPlanWindow(), planWin!),
-        latestGuide: () => guideViews.latest,
-      })
-        .catch((e) => console.log("PLAN failed:", (e as Error).message))
-        .finally(() => app.quit());
-    }
-    if (process.env.PX_SMOKE_TEACH && process.env.PX_DB && process.env.PX_PROJECTS_DIR && process.env.PX_AI === "mock") {
-      void smokeTeach({
-        dir: process.env.PX_SMOKE_TEACH,
+    if (!isDevRun || process.env.PX_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
+    if (isDevRun) {
+      runDevChecks({
         db,
+        tray,
+        overlay,
+        guide,
+        ai,
         planner,
-        guide,
         teach,
-        popover: () => (showPopover(), popover!),
-        eventsFile: join(dirname(process.env.PX_DB), "claude-events.jsonl"),
-      })
-        .catch((e) => console.log("TEACH failed:", (e as Error).message))
-        .finally(() => app.quit());
-    }
-    if (process.env.PX_SMOKE_ASK && process.env.PX_DB && process.env.PX_AI === "mock") {
-      const dir = process.env.PX_SMOKE_ASK;
-      setTimeout(() => {
-        void smokeAsk({ dir, asker, win: () => asker.window() })
-          .catch((e) => console.log("ASK failed:", (e as Error).message))
-          .finally(() => app.quit());
-      }, 1500);
-    }
-    // PX_SMOKE_SPEED=ollama: the in-app speed test with the local model (no key involved), then quit.
-    if (process.env.PX_SMOKE_SPEED === "ollama" && process.env.PX_DB) {
-      ai.setProvider("ollama");
-      void ai.runSpeedTest().then(() => {
-        console.log("SPEED", JSON.stringify(ai.view().lastSpeed));
-        console.log("SPEED ai_call events", db.events({ kinds: ["ai_call"] }).length);
-        app.quit();
-      });
-    }
-    if (process.env.PX_SMOKE_SETUP && !(process.env.PX_DB && process.env.PX_PROJECTS_DIR)) {
-      console.log("SETUP refused: set PX_DB and PX_PROJECTS_DIR to throwaway paths");
-      app.quit();
-    } else if (process.env.PX_SMOKE_SETUP) {
-      void smokeSetup({
-        dir: process.env.PX_SMOKE_SETUP,
-        guide,
-        views: guideViews,
+        asker,
         ax: axHelper,
-        showPopover: () => (showPopover(), popover!),
-        eventsFile: join(dirname(process.env.PX_DB!), "claude-events.jsonl"),
-      })
-        .catch((e) => console.log("SETUP failed:", (e as Error).message))
-        .finally(() => app.quit());
+        popover: () => (showPopover(), popover!),
+        planWindow: () => (openPlanWindow(), planWin!),
+        load,
+        hidePopover,
+        guideViews,
+      });
     }
   });
 }

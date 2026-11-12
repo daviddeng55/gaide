@@ -1,5 +1,6 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the popover shows the current step.
+import { screen } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
@@ -69,6 +70,7 @@ export class GuideService {
   private runner: StepRunner | null = null;
   private path = mergePaths(knownDirs().join(":"), process.env.PATH);
   private pathTimer: NodeJS.Timeout | undefined;
+  private permissionTimer: NodeJS.Timeout | undefined;
   private accessibility = false;
   /** Where new project folders go (PX_PROJECTS_DIR for development checks). */
   private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
@@ -104,18 +106,25 @@ export class GuideService {
     point: async (tip, text) => {
       if (tip) return this.overlay.point(tip, text);
       // Nothing to point at: the bubble alone, just below-right of the cursor.
-      const { screen } = await import("electron");
       const c = screen.getCursorScreenPoint();
       return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false });
     },
     hide: () => this.overlay.hide(),
   };
 
+  /** A project's folder never changes once it's made: looked up once, not on every check (several a second). */
+  private dirCache: { projectId: string; dir: string | undefined } | null = null;
+
+  private projectDir(projectId: string | null): string | undefined {
+    if (!projectId) return undefined;
+    if (this.dirCache?.projectId !== projectId) this.dirCache = { projectId, dir: this.db.getPlan(projectId)?.projectDir };
+    return this.dirCache.dir;
+  }
+
   private vars() {
     const projectId = this.db.getState(ACTIVE);
-    const plan = projectId ? this.db.getPlan(projectId) : null;
     return {
-      project: plan?.projectDir,
+      project: this.projectDir(projectId),
       githubUser: this.db.getState(GITHUB_USER) ?? undefined,
       liveUrl: (projectId && this.db.getState(`liveUrl:${projectId}`)) || undefined,
       home: homedir(),
@@ -153,6 +162,17 @@ export class GuideService {
     const helper = this.ax();
     this.accessibility = !!helper && (await helper.hasPermission().catch(() => false));
     if (helper && !this.accessibility) await helper.requestPermission().catch(() => false);
+  }
+
+  /** Notices when the learner grants Accessibility in System Settings (no restart needed). */
+  private async refreshAccessibility() {
+    if (this.accessibility) return;
+    const now = !!(await this.ax()?.hasPermission().catch(() => false));
+    if (now) {
+      this.accessibility = true;
+      void this.runner?.reshow(); // the arrow can point now, instead of the bubble alone
+      this.push();
+    }
   }
 
   view(): GuideView {
@@ -203,9 +223,17 @@ export class GuideService {
    * current step again. `tip` null = the bubble alone, by the cursor.
    */
   async lendArrow(tip: { x: number; y: number } | null, text: string, ms: number) {
+    // Only while actively guiding: a paused guide shows nothing on screen.
+    const run = this.runner?.view();
+    if (!this.started || !run || run.paused) return;
     clearTimeout(this.lendTimer);
     await this.pointer.point(tip, text);
-    this.lendTimer = setTimeout(() => void this.runner?.reshow(), ms);
+    this.lendTimer = setTimeout(() => {
+      const now = this.runner?.view();
+      // Back to the step; or, if there's no step to show (paused, finished), away.
+      if (now?.current && !now.paused) void this.runner!.reshow();
+      else this.pointer.hide();
+    }, ms);
   }
 
   /** Finds a target without switching apps (the teaching layer points at files with it). */
@@ -268,6 +296,8 @@ export class GuideService {
       void this.refreshPath();
       void this.runner?.sweep(); // things done while the guide was looking elsewhere
     }, 20_000);
+    clearInterval(this.permissionTimer);
+    this.permissionTimer = setInterval(() => void this.refreshAccessibility(), 3000);
     await this.runner!.start();
     this.push();
   }
@@ -327,6 +357,7 @@ export class GuideService {
     this.runner = null;
     this.started = false;
     clearInterval(this.pathTimer);
+    clearInterval(this.permissionTimer);
     this.db.setState(ACTIVE, null);
     this.db.setState(GUIDING, null);
     this.push();
@@ -336,5 +367,7 @@ export class GuideService {
     this.runner?.stop();
     this.observer.stop();
     clearInterval(this.pathTimer);
+    clearInterval(this.permissionTimer);
+    clearTimeout(this.lendTimer);
   }
 }

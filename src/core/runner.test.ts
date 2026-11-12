@@ -5,7 +5,7 @@ import type { Point } from "../shared/pointing.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { StepRunner, type Located, type RunnerView } from "./runner.ts";
+import { cheap, StepRunner, type Located, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -193,5 +193,12 @@ test("sweep: steps done ahead of time are ticked off; the current one advances a
   const swept = t.db.events({ projectId: t.projectId, kinds: ["step_done"] }).filter((e) => e.data.sweep);
   assert.ok(swept.length >= 1);
   t.runner.stop();
+});
+
+test("only cheap checks run for steps the learner isn't on (never npm builds in the background)", () => {
+  assert.ok(cheap({ kind: "file", path: "x" }));
+  assert.ok(cheap({ kind: "command", argv: ["node", "--version"] }));
+  assert.ok(!cheap({ kind: "command", argv: ["npm", "run", "build"] }));
+  assert.ok(!cheap({ kind: "all", checks: [{ kind: "git", is: "repo" }, { kind: "command", argv: ["vercel", "ls"] }] }));
 });
 
