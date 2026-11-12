@@ -3,11 +3,17 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
+import type { AxHelper } from "../core/ax.ts";
 import type { AskService } from "./ask.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function smokeAsk(o: { dir: string; asker: AskService; win: () => BrowserWindow | null }) {
+export async function smokeAsk(o: { dir: string; asker: AskService; win: () => BrowserWindow | null; ax: () => AxHelper | null }) {
+  // Like a person: look at Terminal (the app window opened in front at launch), then press ⌥G.
+  const { execFileSync } = await import("node:child_process");
+  execFileSync("/usr/bin/open", ["-a", "Terminal"]);
+  await wait(1500);
+  console.log("ASK frontmost before ⌥G:", (await o.ax()?.frontmost().catch(() => null))?.name);
   const t0 = performance.now();
   await o.asker.open();
   console.log("ASK opened in", Math.round(performance.now() - t0), "ms; looking at:", JSON.stringify(o.asker.view().screen));

@@ -100,7 +100,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_ASK && needs("ASK", mock, "set GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_ASK;
-    setTimeout(() => done("ASK", smokeAsk({ dir, asker: c.asker, win: () => c.asker.window() })), 1500);
+    setTimeout(() => done("ASK", smokeAsk({ dir, asker: c.asker, win: () => c.asker.window(), ax: c.ax })), 1500);
   }
 }
 
