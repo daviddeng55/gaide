@@ -84,6 +84,12 @@ export function mockAi(): MockProvider {
     const system = req.messages[0]?.content ?? "";
     if (/suggest projects/.test(system)) return JSON.stringify(IDEAS);
     if (/write build plans/.test(system)) return JSON.stringify(PLAN);
+    if (/pressed the guide's hotkey/.test(system)) {
+      const user = req.messages.at(-1)?.content ?? "";
+      return /EADDRINUSE/.test(user)
+        ? "That error means port 3000 is already taken: another dev server is still running. Find the other Terminal window running npm run dev and stop it with Control-C, then start yours again."
+        : "Your terminal is waiting for a command. For this step, start the dev server with npm run dev.";
+    }
     if (/Explain what changed/.test(system))
       return /LINE BY LINE/.test(system)
         ? "- page.tsx now shows a form with route, grade and date.\n- ClimbForm.tsx is a new component: a reusable piece of the page.\n- useState keeps the list of climbs while the page is open."

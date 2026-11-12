@@ -157,3 +157,40 @@ export function firstSentence(text: string): string | null {
   const s = m[1].replace(/\s+/g, " ").trim();
   return s.length > 140 ? `${s.slice(0, 137)}…` : s;
 }
+
+// ---------- ask about what's on screen (PRD §5.8) ----------
+
+export function askSystem(dial: Dial): string {
+  return `${VOICE}
+
+${AUDIENCE}
+
+${STACK}
+
+The learner pressed the guide's hotkey and asked a question about what's on their screen. You can see the app they're in and the text in the part of it that has focus (for a terminal: the end of what it shows). Answer their question about it, tied to their project and current step.
+- If there's an error on screen, say what it means and how to find the cause before suggesting a fix.
+- If they ask for code, give them the request to make to Claude Code instead.
+- If the screen text doesn't help, say so briefly and answer from the project context.
+${DIAL_RULES[dial].replace("Depth:", "Length:")}
+
+${DATA_NOT_INSTRUCTIONS}`;
+}
+
+/** Screen text is trimmed: no trailing blank lines (a terminal pads with them), only the last ~3000 characters. */
+export function screenText(text: string | undefined, max = 3000): string {
+  if (!text) return "";
+  const t = text.replace(/\s+$/, "");
+  return t.length > max ? `…${t.slice(-max)}` : t;
+}
+
+export function askPrompt(o: { context: string; app: string; window?: string; text?: string; selected?: string; question: string }): string {
+  return [
+    o.context,
+    `ON SCREEN: ${o.app}${o.window ? ` — ${o.window}` : ""}`,
+    o.selected ? `SELECTED TEXT\n${screenText(o.selected, 1500)}` : "",
+    o.text ? `TEXT IN THE FOCUSED PART\n${screenText(o.text)}` : "(No text could be read from this app.)",
+    `THEIR QUESTION: "${o.question.slice(0, 600)}"`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}

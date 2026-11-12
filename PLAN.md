@@ -94,6 +94,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 7 Step loop | partly: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn) and check → advance are done; **"Decide" with Flash-Lite not started** (needs Gemini to judge) |
 | 8 Teaching layer | built: explain each change (arrow on the file), Claude Code prompt per step, nudge → hint → show, predict, explain-back, dial, stuck detection (5 quiet minutes; the same error after a new attempt). Tried end to end with the pretend AI; **not yet with Gemini** |
 | 9 Memory + resume | done: guiding resumes at the same step after a restart; a rule-based memory (understood / found hard / needed most help / errors met) feeds every teaching prompt and shows in the plan window |
+| 10 Hotkey ask | done: ⌥G opens a panel by the cursor; the focused app's text (e.g. a Terminal error) goes to the AI with the question, nothing pasted; follow-ups keep the thread |
 
 ## Pointing accuracy (step 2)
 
@@ -280,4 +281,18 @@ running `echo`, and a `{vercel_url}` placeholder. Now: 1–2 step milestones are
 own value, `{liveUrl}` (other names for it are mapped automatically); bad checks go back to the AI in one small
 repair request; a step that still can't be checked is left out and named. Replayed, both real plans now come
 through (7 milestones / 18 steps with one step left out, and 3 milestones / 11 steps).
+
+## Hotkey ask (step 10)
+
+- **⌥G** (also menu bar → Ask About the Screen) opens a small panel just below-right of the cursor. Before the panel
+  takes focus, the helper reads the frontmost app, its window title, and the focused element's text (the end of it,
+  ~3,000 characters: for a terminal, what's on screen) plus any selected text.
+- **Privacy:** text is read only from the stack's apps (Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor, Chrome,
+  Safari); for anything else the AI only hears the app's name. Everything is redacted on the way to Gemini. The text
+  never goes to a window (the panel only says "Looking at Terminal").
+- **Tried:** a Terminal window showing `EADDRINUSE` → "what does this error mean?" → an answer about port 3000 already
+  being in use; the panel opened in ~0.5 s including reading the screen. VS Code's editor exposes no text through
+  the accessibility API when nothing is selected, so there the answer comes from the project context (and the
+  latest Claude change).
+- Not done: OCR fallback for apps without readable text, voice (PRD: later), choosing another shortcut in Settings.
 

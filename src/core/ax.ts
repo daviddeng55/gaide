@@ -36,6 +36,7 @@ export type AxElement = {
 export type FindResult = { elements: AxElement[]; visited: number; truncated: boolean; ms: number };
 export type HitResult = { hit: Omit<AxElement, "ref" | "window">; app: string; pid: number; same?: boolean; inside?: boolean };
 export type AppRef = { bundleId?: string; app?: string; pid?: number };
+export type Focused = { app: string; bundleId: string; window?: string; role?: string; label?: string; text?: string; selected?: string };
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 
@@ -112,6 +113,14 @@ export class AxHelper {
   /** What is on screen at (x, y). With `ref` (from the last `find`), also whether it's that element or inside it. */
   elementAt(x: number, y: number, ref?: number): Promise<HitResult> {
     return this.request("elementAt", { x, y, ref });
+  }
+
+  /**
+   * The frontmost app and the text of its focused element (the end of it, up to `maxChars`), plus any selected text.
+   * Text is only read when the app's bundle id is in `textFrom`; otherwise just the app's name comes back.
+   */
+  focused(opts: { textFrom: string[]; maxChars?: number }): Promise<Focused> {
+    return this.request("focused", opts);
   }
 
   /** Part of an app's tree as indented text, for writing targets. */

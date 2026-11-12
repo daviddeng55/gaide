@@ -4,6 +4,8 @@ import type { Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
 import type { FileChange } from "./observe/snapshot.ts";
 import {
+  askPrompt,
+  askSystem,
   EXPLAIN_BACK_ASK_SYSTEM,
   EXPLAIN_BACK_CHECK_SYSTEM,
   explainBackAsk,
@@ -154,4 +156,35 @@ export class StuckDetector {
   minutesOnStep(): number {
     return Math.max(0, Math.round((this.now() - this.lastProgress) / 60_000));
   }
+}
+
+/** PRD §5.8: a question about what's on screen. Follow-ups carry the earlier turns. */
+export function askAboutScreen(
+  ai: AiClient,
+  o: {
+    plan: Plan | null;
+    step: Step | null;
+    dial: Dial;
+    memory?: string;
+    screen: { app: string; window?: string; text?: string; selected?: string };
+    question: string;
+    history: { role: "user" | "assistant"; content: string }[];
+    onText: (piece: string) => void;
+  },
+): Promise<StreamResult> {
+  const context = o.plan ? where(o.plan, o.step, o.memory) : "They haven't picked a project yet.";
+  const first = askPrompt({ context, ...o.screen, question: o.question });
+  return ai.stream({
+    label: "ask",
+    system: askSystem(o.dial),
+    messages: o.history.length ? [...o.history, { role: "user", content: o.question }] : [{ role: "user", content: first }],
+    onText: o.onText,
+    maxTokens: o.dial === "line" ? 600 : 350,
+  });
+}
+
+/** The first question's full prompt (kept so follow-ups can repeat it as history). */
+export function firstAskMessage(o: { plan: Plan | null; step: Step | null; memory?: string; screen: { app: string; window?: string; text?: string; selected?: string }; question: string }) {
+  const context = o.plan ? where(o.plan, o.step, o.memory) : "They haven't picked a project yet.";
+  return askPrompt({ context, ...o.screen, question: o.question });
 }

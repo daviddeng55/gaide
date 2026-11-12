@@ -147,6 +147,13 @@ export type TeachView = {
   stuck: string | null;
 };
 
+/** The hotkey panel (PRD §5.8). The screen text itself never goes to a window, only whether there was some. */
+export type AskView = {
+  screen: { app: string; window?: string; hasText: boolean } | null;
+  turns: { question: string; answer: string; done: boolean; error?: string; firstMs?: number }[];
+  aiReady: boolean;
+};
+
 export type Api = {
   getStatus: () => Promise<AppStatus>;
   closeWindow: () => Promise<void>;
@@ -174,6 +181,13 @@ export type Api = {
     edit: (e: PlanEdit) => Promise<void>;
     open: () => Promise<void>;
     onView: (callback: (view: PlanView) => void) => () => void;
+  };
+  ask: {
+    view: () => Promise<AskView>;
+    send: (question: string) => Promise<void>;
+    close: () => Promise<void>;
+    onView: (callback: (view: AskView) => void) => () => void;
+    onOpen: (callback: () => void) => () => void;
   };
   teach: {
     view: () => Promise<TeachView>;

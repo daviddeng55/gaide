@@ -263,6 +263,42 @@ func elementAt(_ req: [String: Any]) throws -> [String: Any] {
     return out
 }
 
+// MARK: - What has focus (for "ask about what's on screen")
+
+/// The focused app, its window title, and the focused element's text: the last `maxChars` of its value (a
+/// terminal's text area holds the whole scrollback; the end is what's on screen) and any selected text.
+func focused(_ req: [String: Any]) throws -> [String: Any] {
+    let maxChars = req["maxChars"] as? Int ?? 4000
+    guard let app = NSWorkspace.shared.frontmostApplication else { throw HelperError("no frontmost app") }
+    var out: [String: Any] = ["ok": true, "app": app.localizedName ?? "", "bundleId": app.bundleIdentifier ?? ""]
+    if req["textFrom"] as? [String] != nil, !(req["textFrom"] as! [String]).contains(app.bundleIdentifier ?? "") {
+        return out // not an app the guide may read text from: name only
+    }
+    let appEl = appElement(app)
+    var win: AnyObject?
+    if AXUIElementCopyAttributeValue(appEl, "AXFocusedWindow" as CFString, &win) == .success, let w = win {
+        var title: AnyObject?
+        if AXUIElementCopyAttributeValue(w as! AXUIElement, "AXTitle" as CFString, &title) == .success { out["window"] = str(title) }
+    }
+    var el: AnyObject?
+    guard AXUIElementCopyAttributeValue(appEl, "AXFocusedUIElement" as CFString, &el) == .success, let e = el else { return out }
+    let element = e as! AXUIElement
+    let n = read(element)
+    out["role"] = n.role
+    if !n.title.isEmpty || !n.desc.isEmpty { out["label"] = n.title.isEmpty ? n.desc : n.title }
+    var value: AnyObject?
+    if AXUIElementCopyAttributeValue(element, "AXValue" as CFString, &value) == .success {
+        let text = str(value)
+        if !text.isEmpty { out["text"] = String(text.suffix(maxChars)) }
+    }
+    var selected: AnyObject?
+    if AXUIElementCopyAttributeValue(element, "AXSelectedText" as CFString, &selected) == .success {
+        let text = str(selected)
+        if !text.isEmpty { out["selected"] = String(text.prefix(maxChars)) }
+    }
+    return out
+}
+
 // MARK: - Debugging: print part of the tree
 
 func dump(_ req: [String: Any]) throws -> [String: Any] {
@@ -323,6 +359,9 @@ func handle(_ req: [String: Any]) -> [String: Any] {
         case "dump":
             guard AXIsProcessTrusted() else { throw HelperError("no permission") }
             return try dump(req)
+        case "focused":
+            guard AXIsProcessTrusted() else { throw HelperError("no permission") }
+            return try focused(req)
         default:
             return ["ok": false, "error": "unknown command: \(cmd)"]
         }

@@ -1,6 +1,6 @@
 // Main process: the menu bar icon and the windows.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, screen, shell, Tray } from "electron";
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, shell, Tray } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
@@ -13,6 +13,8 @@ import { AiService } from "./ai.ts";
 import { GuideService } from "./guide.ts";
 import { PlanService } from "./plan.ts";
 import { TeachService } from "./teach.ts";
+import { AskService } from "./ask.ts";
+import { smokeAsk } from "./ask-smoke.ts";
 import { smokeTeach } from "./teach-smoke.ts";
 import { smokePlan } from "./plan-smoke.ts";
 import { Overlay } from "./overlay.ts";
@@ -34,6 +36,9 @@ let guide: GuideService;
 let ai: AiService;
 let planner: PlanService;
 let teach: TeachService;
+let asker: AskService;
+/** PRD §5.8: one global hotkey to ask about what's on screen. ⌥G ("guide"). */
+const ASK_SHORTCUT = "Alt+G";
 let planWin: BrowserWindow | null = null;
 /** The latest guide view, for development checks. */
 const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
@@ -191,6 +196,9 @@ function registerIpc() {
   ipcMain.handle("guide:github-user", (_e, name: string) => guide.setGithubUser(String(name ?? "")));
   ipcMain.handle("guide:reset", () => guide.reset());
   ipcMain.handle("guide:copy", (_e, text: string) => clipboard.writeText(String(text ?? "").slice(0, 4000)));
+  ipcMain.handle("ask:view", () => asker.view());
+  ipcMain.handle("ask:send", (_e, q: string) => asker.ask(String(q ?? "")));
+  ipcMain.handle("ask:close", () => asker.hide());
   ipcMain.handle("teach:view", () => teach.view());
   ipcMain.handle("teach:dial", (_e, d: Dial) => teach.setDial(d === "ship" || d === "line" ? d : "big"));
   ipcMain.handle("teach:hint", (_e, level: HintLevel, question?: string) =>
@@ -288,11 +296,12 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH || process.env.PX_SMOKE_RESUME);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP || process.env.PX_SMOKE_SPEED || process.env.PX_SMOKE_PLAN || process.env.PX_SMOKE_TEACH || process.env.PX_SMOKE_RESUME || process.env.PX_SMOKE_ASK);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
   app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
     guide?.stop();
     teach?.stop();
     ax?.close();
@@ -320,6 +329,7 @@ else {
       { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
       { type: "separator" },
       { label: "Your Project…", click: () => openPlanWindow() },
+      { label: "Ask About the Screen", accelerator: ASK_SHORTCUT, click: () => void asker.open() },
       {
         label: "Try Pointing",
         submenu: [...byApp].map(([appName, names]) => ({
@@ -353,6 +363,21 @@ else {
       changed: (projectId) => void guide.planChanged(projectId),
     });
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: sendTeachView });
+    asker = new AskService({
+      preload,
+      load,
+      ax: axHelper,
+      ai: ai.client,
+      aiReady: () => ai.ready(),
+      db,
+      plan: () => guide.activePlan(),
+      step: () => {
+        const id = guide.view().run?.current?.id;
+        return guide.activePlan()?.milestones.flatMap((m) => m.steps).find((s) => s.id === id) ?? null;
+      },
+      dial: () => teach.dial(),
+    });
+    if (!globalShortcut.register(ASK_SHORTCUT, () => void asker.toggle())) console.error(`Couldn't register ${ASK_SHORTCUT} (another app uses it)`);
     if (!devRun || process.env.PX_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
     // PX_SMOKE_RESUME=1 (with PX_DB): report where the guide picked up, then quit.
     if (process.env.PX_SMOKE_RESUME && process.env.PX_DB) {
@@ -387,6 +412,14 @@ else {
       })
         .catch((e) => console.log("TEACH failed:", (e as Error).message))
         .finally(() => app.quit());
+    }
+    if (process.env.PX_SMOKE_ASK && process.env.PX_DB && process.env.PX_AI === "mock") {
+      const dir = process.env.PX_SMOKE_ASK;
+      setTimeout(() => {
+        void smokeAsk({ dir, asker, win: () => asker.window() })
+          .catch((e) => console.log("ASK failed:", (e as Error).message))
+          .finally(() => app.quit());
+      }, 1500);
     }
     // PX_SMOKE_SPEED=ollama: the in-app speed test with the local model (no key involved), then quit.
     if (process.env.PX_SMOKE_SPEED === "ollama" && process.env.PX_DB) {
