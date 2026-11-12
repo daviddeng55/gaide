@@ -3,13 +3,14 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleSlash, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../shared/ipc.ts";
-import type { Check, Milestone, Step } from "../../../../shared/plan.ts";
-import { Banner, Button, Card, Confirm, cx, Field, IconButton, Input, Textarea } from "../../ui.tsx";
+import { currentStep, type Check, type Milestone, type Step } from "../../../../shared/plan.ts";
+import { Badge, Banner, Button, Card, Confirm, cx, Field, IconButton, Input, Textarea } from "../../ui.tsx";
 
 const edit = (e: PlanEdit) => void window.api.plan.edit(e);
 
 export default function PlanEditor({ view }: { view: PlanView }) {
   const plan = view.plan!;
+  const nowId = currentStep(plan)?.step.id ?? null;
   const [newMilestone, setNewMilestone] = useState("");
   const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
   const minutes = build.reduce((t, s) => t + s.estimatedMinutes, 0);
@@ -28,7 +29,7 @@ export default function PlanEditor({ view }: { view: PlanView }) {
         </Banner>
       )}
       {plan.milestones.map((m, i) => (
-        <MilestoneCard key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} />
+        <MilestoneCard key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} />
       ))}
       <form
         className="flex gap-2"
@@ -47,10 +48,11 @@ export default function PlanEditor({ view }: { view: PlanView }) {
   );
 }
 
-function MilestoneCard({ m, index, count, busy }: { m: Milestone; index: number; count: number; busy: boolean }) {
+function MilestoneCard({ m, index, count, busy, nowId }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null }) {
   const setup = m.kind === "setup";
   const done = m.steps.filter((s) => s.status !== "todo").length;
-  const [open, setOpen] = useState(!setup && done < m.steps.length);
+  const hasNow = m.steps.some((s) => s.id === nowId);
+  const [open, setOpen] = useState(hasNow || (!setup && done < m.steps.length));
   const [replanning, setReplanning] = useState(false);
   const [note, setNote] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -88,7 +90,7 @@ function MilestoneCard({ m, index, count, busy }: { m: Milestone; index: number;
           {m.goal && <p className="py-1.5 pl-[60px] text-[12.5px] text-muted">{m.goal}</p>}
           <ol>
             {m.steps.map((s, j) => (
-              <StepRow key={s.id} s={s} m={m} index={j} readOnly={setup} />
+              <StepRow key={s.id} s={s} m={m} index={j} readOnly={setup} isNow={s.id === nowId} />
             ))}
           </ol>
           {!setup && <AddStep milestoneId={m.id} />}
@@ -144,18 +146,19 @@ function StatusIcon({ status }: { status: Step["status"] }) {
   return <CircleDashed size={15} className="text-faint" aria-label="To do" />;
 }
 
-function StepRow({ s, m, index, readOnly }: { s: Step; m: Milestone; index: number; readOnly: boolean }) {
+function StepRow({ s, m, index, readOnly, isNow }: { s: Step; m: Milestone; index: number; readOnly: boolean; isNow: boolean }) {
   const [open, setOpen] = useState(false);
   const save = (patch: StepPatch) => edit({ op: "updateStep", stepId: s.id, patch });
   return (
     <li>
-      <div className="group flex items-center gap-2 rounded-lg py-1 pr-1 pl-7 hover:bg-hover">
+      <div className={cx("group flex items-center gap-2 rounded-lg py-1 pr-1 pl-7", isNow ? "bg-accent-soft" : "hover:bg-hover")} aria-current={isNow ? "step" : undefined}>
         <span className="flex w-6 justify-center">
           <StatusIcon status={s.status} />
         </span>
         <button className={cx("min-w-0 flex-1 truncate py-1 text-left text-[13.5px]", s.status === "skipped" && "text-muted line-through")} onClick={() => setOpen(!open)}>
           {s.title}
         </button>
+        {isNow && <Badge tone="accent">Now</Badge>}
         <span className="shrink-0 text-[12px] text-faint tabular-nums">{s.estimatedMinutes} min</span>
         {!readOnly && (
           <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

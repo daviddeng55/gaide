@@ -15,6 +15,19 @@ export default function Finish({ view }: { view: PlanView }) {
   const [replace, setReplace] = useState(false);
   useEffect(() => setUrl((u) => u || w.liveUrl || ""), [w.liveUrl]);
 
+  if (!build.length)
+    return (
+      <Card className="flex items-center gap-5 p-6">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[16px] font-semibold">Nothing to wrap up yet</h2>
+          <p className="mt-1 text-[13.5px] text-muted">Pick what to build first. The finish line is where it goes live and you get your README and resume line.</p>
+        </div>
+        <Button variant="primary" onClick={() => (location.hash = "#/new")}>
+          Pick a project
+        </Button>
+      </Card>
+    );
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6 max-[1000px]:grid-cols-1">
       <div className="flex min-w-0 flex-col gap-4">
