@@ -170,6 +170,7 @@ signature, so macOS may ask for Accessibility again.
 3. Open /Applications/ProjectX.app, allow Accessibility when asked (needs an admin password), click Start setup.
 
 Some things are installed for every account on this Mac, so they'll tick off by themselves there: Apple's command
-line tools and VS Code (in /Applications). Node, Git's name and email, Claude Code and its sign-in, and the
-project folder are per-account and will really be tested.
+line tools, VS Code (in /Applications) and Node (Homebrew's /opt/homebrew/bin, which the guide searches). Git's
+name and email, the GitHub username, Claude Code and its sign-in, and the project folder are per-account and will
+really be tested. For a true "no Node" test, use a Mac (or a macOS virtual machine) without Homebrew.
 
