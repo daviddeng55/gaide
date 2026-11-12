@@ -1,4 +1,4 @@
-// Builds release/Gaide-darwin-<arch>/Gaide.app: a menu bar app you can copy to /Applications.
+// Builds release/Gaide-darwin-<arch>/Gaide.app, a normal Mac app you can copy to /Applications.
 // Run: npm run package
 // It's ad-hoc signed (no Apple Developer ID yet), which is enough to run on this Mac or another account on it.
 // A copy downloaded from the internet would be blocked by Gatekeeper until it's signed and notarized.
@@ -29,8 +29,6 @@ const [appDir] = await packager({
   appBundleId: "com.daviddeng.gaide",
   appCategoryType: "public.app-category.developer-tools",
   icon: "resources/icon.icns",
-  // Menu bar only: no Dock icon, from the very first moment (not just after app.dock.hide()).
-  extendInfo: { LSUIElement: true },
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
   extraResource: ["bin/ax-helper"],
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
