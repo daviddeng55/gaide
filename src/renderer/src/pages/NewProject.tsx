@@ -1,7 +1,7 @@
 // New project (PRD §5.1): two or three quick inputs → three project cards → a plan.
 import { ArrowLeft, Clock, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { IdeaMock, ProjectIdea } from "../../../shared/plan.ts";
+import { isSetupOnly, type IdeaMock, type ProjectIdea } from "../../../shared/plan.ts";
 import { usePlan, type Route } from "../hooks.ts";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Skeleton, Spinner, TagInput } from "../ui.tsx";
 
@@ -53,6 +53,13 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
         <div className="mb-5">
           <Banner title="The AI isn’t connected yet" action={<Button size="sm" onClick={() => go("settings")}>Open Settings</Button>}>
             Add a Gemini key (or choose a model on this Mac) to get project ideas.
+          </Banner>
+        </div>
+      )}
+      {view.plan && isSetupOnly(view.plan) && (
+        <div className="mb-5">
+          <Banner title="This goes into the project you’ve been setting up">
+            The idea you pick becomes “{view.plan.idea.title}”’s plan, after the setup steps, in the same folder.
           </Banner>
         </div>
       )}

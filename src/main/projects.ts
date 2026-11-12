@@ -12,12 +12,11 @@ import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, PlanEdit, PlanView } from "../shared/ipc.ts";
-import { currentStep, ProfileSchema, type Profile, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
-/** A project started with setup only (no idea yet): its idea is filled in when one is picked. */
-export const SETUP_ONLY_PITCH = "Getting your Mac ready. You'll pick what to build next.";
+
 
 /** The finish line's state for one project (kept while the app runs). */
 type Finish = { liveOk: boolean | null; liveNote: string; draft: WrapUp | null; saved: boolean };

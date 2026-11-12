@@ -191,6 +191,11 @@ export function fillText(text: string, vars: { project?: string; githubUser?: st
   });
 }
 
+/** A project started with setup only (no idea yet): its idea is filled in when one is picked. */
+export const SETUP_ONLY_PITCH = "Getting your Mac ready. You'll pick what to build next.";
+
+export const isSetupOnly = (p: Pick<Plan, "idea" | "milestones">) => p.idea.pitch === SETUP_ONLY_PITCH && !p.milestones.some((m) => m.kind === "build");
+
 /** The step to work on: the first one that isn't done or skipped, in plan order. */
 export function currentStep(plan: Pick<Plan, "milestones">): { milestone: Milestone; step: Step } | null {
   for (const milestone of plan.milestones) {
