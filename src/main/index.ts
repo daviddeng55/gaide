@@ -245,6 +245,7 @@ function registerIpc() {
   ipcMain.handle("guide:recheck", () => guide.recheck());
   ipcMain.handle("guide:github-user", (_e, name: unknown) => guide.setGithubUser(str(name, 100)));
   ipcMain.handle("guide:copy", (_e, text: unknown) => clipboard.writeText(str(text, 4000)));
+  ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
   ipcMain.handle("guide:accessibility-settings", () =>
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
   );

@@ -34,6 +34,13 @@ export default function Settings() {
   useEffect(() => {
     if (ai && !model) setModel(ai.ollamaModel);
   }, [ai, model]);
+  // Ask macOS for the Accessibility status now, and again when Gaide comes back to the front (after System Settings).
+  useEffect(() => {
+    void window.api.guide.checkAccessibility();
+    const onFocus = () => void window.api.guide.checkAccessibility();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   if (!ai || !teach) return <Skeleton className="h-96 w-full" />;
   const speed = ai.lastSpeed;
@@ -148,7 +155,7 @@ export default function Settings() {
         <Section title="Permissions" description="So the arrow can point at buttons, and ⌥G can read the error you're looking at.">
           <div className="flex items-center gap-3">
             <ShieldCheck size={16} className={guide?.accessibility ? "text-good" : "text-faint"} />
-            <p className="flex-1 text-[13px]">{guide?.accessibility ? "Accessibility is allowed" : guide?.started ? "Accessibility isn't allowed yet" : "Checked when you start guiding"}</p>
+            <p className="flex-1 text-[13px]">{guide?.accessibility ? "Accessibility is allowed" : "Accessibility isn't allowed yet"}</p>
             <Button size="sm" onClick={() => void window.api.guide.openAccessibilitySettings()}>
               Open System Settings
             </Button>

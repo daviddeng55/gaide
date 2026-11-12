@@ -211,6 +211,8 @@ export type Api = {
     setGithubUser: (name: string) => Promise<boolean>;
     copy: (text: string) => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
+    /** Asks macOS whether Accessibility is allowed (no prompt). */
+    checkAccessibility: () => Promise<boolean>;
     onView: (callback: (view: GuideView) => void) => () => void;
   };
   plan: {

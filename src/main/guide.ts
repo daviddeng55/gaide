@@ -164,6 +164,16 @@ export class GuideService {
     if (helper && !this.accessibility) await helper.requestPermission().catch(() => false);
   }
 
+  /** Asks macOS now (no prompt): for Settings, which shows the status before guiding ever starts. */
+  async checkAccessibility(): Promise<boolean> {
+    const now = !!(await this.ax()?.hasPermission().catch(() => false));
+    if (now !== this.accessibility) {
+      this.accessibility = now;
+      this.push();
+    }
+    return now;
+  }
+
   /** Notices when the learner grants Accessibility in System Settings (no restart needed). */
   private async refreshAccessibility() {
     if (this.accessibility) return;

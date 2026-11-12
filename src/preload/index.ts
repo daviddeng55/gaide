@@ -31,6 +31,7 @@ const api: Api = {
     setGithubUser: (name) => ipcRenderer.invoke("guide:github-user", name),
     copy: (text) => ipcRenderer.invoke("guide:copy", text),
     openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),
+    checkAccessibility: () => ipcRenderer.invoke("guide:check-accessibility"),
     onView: (callback) => on<GuideView>("guide:view", callback),
   },
   plan: {
