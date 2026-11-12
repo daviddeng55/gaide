@@ -70,6 +70,11 @@ export class StepRunner {
   private paused = false;
   private running = false;
   private lastAdvanceMs: number | undefined;
+  /**
+   * Steps whose check has been seen failing. Some checks are true long before their step ("everything is
+   * committed" in a fresh repo), so a build step is only ticked off ahead of time once it went from false to true.
+   */
+  private seenFailing = new Set<string>();
 
   constructor(o: RunnerOptions) {
     this.o = o;
@@ -81,10 +86,12 @@ export class StepRunner {
     this.paused = false;
     this.reload();
     // Only cheap checks: `npm run build` for every later step would be minutes of work at every launch.
-    const todo = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && cheap(s.check));
-    const results = await Promise.all(todo.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
-    todo.forEach((s, i) => {
-      if (results[i]?.ok) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
+    const todo = this.plan.milestones.flatMap((m) => m.steps.map((s) => ({ s, setup: m.kind === "setup" }))).filter(({ s }) => s.status === "todo" && cheap(s.check));
+    const results = await Promise.all(todo.map(({ s }) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
+    todo.forEach(({ s, setup }, i) => {
+      if (!results[i]?.ok) this.seenFailing.add(s.id);
+      // Setup is about this Mac: "Node is already installed" counts. Build steps need to have changed first.
+      else if (setup || this.seenFailing.has(s.id)) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
     });
     await this.advance();
   }
@@ -133,7 +140,8 @@ export class StepRunner {
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {
-      if (results[i]?.ok && s.id !== this.step?.id) {
+      if (!results[i]?.ok) this.seenFailing.add(s.id);
+      else if (s.id !== this.step?.id && this.seenFailing.has(s.id)) {
         this.o.db.setStepStatus(s.id, "done", { sweep: true, checkMs: results[i]!.ms });
         ticked++;
       }

@@ -202,3 +202,31 @@ test("only cheap checks run for steps the learner isn't on (never npm builds in 
   assert.ok(!cheap({ kind: "all", checks: [{ kind: "git", is: "repo" }, { kind: "command", argv: ["vercel", "ls"] }] }));
 });
 
+test("a build step whose check is already true is never ticked off ahead of time (it has to change first)", async () => {
+  const db = new GuideDb(":memory:");
+  const projectId = db.createPlan({
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 2 },
+    milestones: [
+      { title: "Build", goal: "", kind: "build", steps: ["now", "commit", "later"].map((n) => step(n, { check: { kind: "file", path: n }, bubble: n })) },
+    ],
+  });
+  const done = new Set(["commit"]); // "everything is committed": true before the step even starts
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: { point: async () => {}, hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async (c) => ({ ok: done.has(c.kind === "file" ? c.path : ""), detail: "", ms: 1 }),
+    vars: () => ({}),
+  });
+  await runner.start();
+  assert.deepEqual(runner.view().steps.map((s) => s.status), ["todo", "todo", "todo"], "not ticked at start");
+  await runner.sweep();
+  assert.equal(runner.view().steps[1].status, "todo", "nor by a sweep");
+  done.add("later"); // "later" was seen failing at start, now it passes: that's a real change
+  await runner.sweep();
+  assert.deepEqual(runner.view().steps.map((s) => s.status), ["todo", "todo", "done"]);
+  runner.stop();
+});
+
