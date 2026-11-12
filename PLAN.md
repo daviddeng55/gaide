@@ -96,6 +96,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 9 Memory + resume | done: guiding resumes at the same step after a restart; a rule-based memory (understood / found hard / needed most help / errors met) feeds every teaching prompt and shows in the plan window |
 | 10 Hotkey ask | done: ⌥G opens a panel by the cursor; the focused app's text (e.g. a Terminal error) goes to the AI with the question, nothing pasted; follow-ups keep the thread |
 | 11 Wrap-up | done: live link checked (and used for `{liveUrl}` checks), README + resume bullet drafted only from the session record, saved into the project (never overwriting without asking) |
+| 12 Polish + tester run | polish done (app icon, repo README, hotkey shown in Settings, all checks re-run on the packaged app). **The tester run needs David**: a Gemini key, then a beginner (or a fresh macOS account) from install to a live link |
 
 ## Pointing accuracy (step 2)
 

@@ -140,6 +140,11 @@ export default function Settings() {
 
       <Dial />
 
+      <div className="card flex items-center gap-2 text-[12px]">
+        <span className="flex-1">Ask about what's on screen</span>
+        <kbd className="rounded bg-hover px-1.5 py-0.5 text-[11px]">⌥G</kbd>
+      </div>
+
       <div className="card flex flex-col gap-2">
         <div className="flex items-center">
           <p className="eyebrow flex-1">Speed</p>

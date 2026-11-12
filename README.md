@@ -1,0 +1,75 @@
+# ProjectX (working name)
+
+A Mac menu bar app that takes a beginner from "I'm into X" to a finished, deployed project. It sits on screen beside
+them: a small arrow and one short bubble show the next step, plain-code checks notice the moment it's done, and it
+explains what Claude Code changed so they understand their own project. Spec: [PRD.md](PRD.md). Build log and
+measurements: [PLAN.md](PLAN.md).
+
+## Run it
+
+Needs macOS, Node 26, and Apple's command line tools (for `swiftc`).
+
+```sh
+npm install
+npm run build:helper   # the Swift accessibility helper (bin/ax-helper)
+npm run dev            # menu bar app with hot reload
+```
+
+macOS will ask for **Accessibility** (to point at buttons and read the focused app's text). Launched from a
+terminal, the app uses that terminal app's permission.
+
+Then: menu bar arrow → **Settings** → paste a Gemini API key (saved in the Keychain) or choose Ollama. **Start
+setup**, then **Your Project…** (or ⌥G anywhere to ask about the screen).
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit and integration tests (`node --test`, ~100 tests, no network except a local server) |
+| `npm run typecheck` | Both TypeScript projects (main/core and windows) |
+| `npm run package` | `release/ProjectX-darwin-arm64/ProjectX.app`, ad-hoc signed |
+| `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
+| `node scripts/bench-ai.ts --ollama` | First-words latency with a local model (Gemini: Settings → Test speed) |
+| `node scripts/try-planner.ts --ollama [--plan-only] [--dump dir]` | Ideas and a plan from a real local model |
+| `npm run icon`, `npm run icons` | Redraw the app icon / menu bar icon |
+
+## Development runs
+
+Environment variables for checks that run the real app and quit. `PX_DB` (a throwaway database) is required for
+all of them and also keeps them away from the Keychain.
+
+| Variable | Run |
+|---|---|
+| `PX_SMOKE=<dir>` | Screenshots of the popover, Settings and the overlay |
+| `PX_SMOKE_SETUP=<dir>` + `PX_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
+| `PX_SMOKE_PLAN=<dir>` + `PX_PROJECTS_DIR` + `PX_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
+| `PX_SMOKE_TEACH=<dir>` + `PX_PROJECTS_DIR` + `PX_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
+| `PX_SMOKE_ASK=<dir>` + `PX_AI=mock` | The ⌥G panel on whatever app is in front |
+| `PX_SMOKE_RESUME=1` | Resume-at-launch |
+| `PX_SMOKE_SPEED=ollama` | The in-app speed test with Ollama |
+| `PX_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |
+| `PX_AI=mock` | A pretend AI with canned answers (only with `PX_DB`) |
+| `PX_THEME=light\|dark` | Force the theme for screenshots |
+
+## Where things are
+
+```
+helper/ax-helper.swift   accessibility: find elements, hit-test, focused text
+src/core/                plain Node, tested with node --test
+  ax.ts targets.ts         the helper bridge, named things to point at
+  db.ts                    SQLite (plan, progress, event log, AI cache), numbered migrations
+  checks/                  plain-code step checks, the user's shell PATH
+  setup/milestone0.ts      the scripted setup
+  runner.ts                show step → poll check → advance; prefetch; sweep
+  observe/                 file watcher, Claude Code hooks, per-turn snapshots
+  ai/                      Gemini / Ollama / mock providers, JSON + streaming client, speed test
+  prompts/ planner.ts      ideas, plans (with check repair), teaching prompts
+  teach.ts memory.ts       explanations, hints, predict, explain-back, stuck rules, what it remembers
+  wrapup.ts                session record → README and resume bullet
+src/main/                Electron: tray, overlay, guide, AI, plan, teach, ask services
+src/renderer/src/        Popover, Overlay, Plan window, Settings, Ask panel
+src/shared/              types and schemas used everywhere (plan format, IPC)
+```
+
+Code from [Gloss](../gloss) (Electron shell, providers, Keychain, redaction, migration pattern) and Buildpath
+(plan format, prompts, zod → Gemini schema) is noted where it's used.

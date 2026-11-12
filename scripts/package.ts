@@ -28,6 +28,7 @@ const [appDir] = await packager({
   asar: true,
   appBundleId: "com.daviddeng.projectx",
   appCategoryType: "public.app-category.developer-tools",
+  icon: "resources/icon.icns",
   // Menu bar only: no Dock icon, from the very first moment (not just after app.dock.hide()).
   extendInfo: { LSUIElement: true },
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
