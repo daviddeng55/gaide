@@ -86,10 +86,40 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | Step | State |
 |---|---|
 | 1 Skeleton | done: menu bar app (tray icon, popover), Electron 44.9.3, typecheck + tests + launch smoke test |
-| 2 Overlay + pointing | overlay + AX helper built; waiting on Accessibility permission to measure |
+| 2 Overlay + pointing | done: AX helper, click-through overlay (arrow + bubble), 27/27 targets on target |
 | 3 Data layer | not started |
 | 4 Step checker + milestone 0 | not started |
 
 ## Pointing accuracy (step 2)
 
-Not measured yet.
+Measured 2026-11-12 on a MacBook Air (macOS 26.6.2, built-in display, 1470×956 points, dark mode, one display) with
+`PX_BENCH_POINTING=<dir> npx electron-vite preview`. For each named target in `src/core/targets.ts` the benchmark
+brings the app forward, finds the element in the accessibility tree, asks macOS what is really under the arrow's
+tip (hit test), then shows the arrow and screenshots it. Every screenshot was also checked by eye.
+
+| App | On target (hit test) | Checked by eye | First lookup | Later lookups (median) |
+|---|---|---|---|---|
+| VS Code 1.143.1 | 12 / 12 | 12 / 12 | 367 ms | 74 ms |
+| Terminal | 6 / 6 | 6 / 6 | 444 ms | 41 ms |
+| Chrome 157.0.8103.52 | 9 / 9 | 9 / 9 | 506 ms | 67 ms |
+| **Total** | **27 / 27** | **27 / 27** | | |
+
+Targets: VS Code activity bar (Explorer, Search, Source Control, Run and Debug, Extensions, Accounts, Manage),
+Toggle Panel, the panel's Terminal tab, New Terminal, menu bar File and Terminal; Terminal's text area, Shell and
+Edit menus, close/minimize/zoom buttons; Chrome's address bar, Back, Forward, Reload, New Tab, Bookmark,
+Extensions, File menu, and the page itself.
+
+What the first run taught (fixed before the final run):
+- "Explorer" matched the side bar's heading before the activity-bar button. Clickable elements now win ties.
+- VS Code adds badges to labels ("Source Control (⌃⇧G) - 2 pending changes"), so activity-bar targets match by prefix.
+
+Limits to design around:
+- **Only the current desktop (Space).** macOS hides windows on other Spaces from the accessibility API. The guide
+  must say "switch to VS Code" rather than point at something it can't see; the menu-bar demo brings the app forward.
+- **First lookup per app is 0.37–0.51 s** (Chrome and VS Code build their accessibility tree when first asked).
+  To keep the < 0.5 s step budget, resolve the next step's target ahead of time (step 7's prefetch); repeat lookups are 40–75 ms.
+- **Menu-bar targets exist only for the frontmost app.**
+- **Labels are English.** Another system or VS Code language needs other labels.
+- **Not yet tested:** a second display, light mode, VS Code with the side bar or panel hidden (the target is simply
+  not found), Cursor, Safari, and windows covered by other windows (the hit test detects this; the guide should then
+  ask the user to bring the window forward).

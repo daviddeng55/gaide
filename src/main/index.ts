@@ -117,6 +117,12 @@ async function tryPointing(name: TargetName) {
     return;
   }
   const t = TARGETS[name];
+  // A demo from the menu: bring the app forward first (its windows may be on another desktop, where the
+  // accessibility API can't see them). The real guide never switches apps for the user.
+  if ((await helper.frontmost().catch(() => null))?.bundleId !== t.app.bundleId) {
+    await helper.activate(t.app).catch(() => false);
+    await new Promise((r) => setTimeout(r, 700));
+  }
   const res = await helper.find(t.app, t.query, { limit: 1 }).catch(() => null);
   const el = res?.elements[0];
   if (!el?.frame) return void overlay.point(screen.getCursorScreenPoint(), `Couldn't find ${name} in ${t.appName}`);

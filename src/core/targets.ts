@@ -17,15 +17,17 @@ const terminal = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.termi
 const chrome = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.chrome, appName: "Chrome", query, anchor });
 
 export const TARGETS = {
-  // VS Code: activity bar, layout controls, menu bar.
-  "vscode.explorer": vscode({ text: "Explorer", match: "prefix" }),
-  "vscode.search": vscode({ text: "Search", match: "prefix" }),
-  "vscode.sourceControl": vscode({ text: "Source Control", match: "prefix" }),
-  "vscode.runAndDebug": vscode({ text: "Run and Debug", match: "prefix" }),
-  "vscode.extensions": vscode({ text: "Extensions", match: "prefix" }),
-  "vscode.accounts": vscode({ text: "Accounts", match: "exact" }),
-  "vscode.manage": vscode({ text: "Manage", match: "exact" }),
-  "vscode.togglePanel": vscode({ text: "Toggle Panel", match: "prefix" }),
+  // VS Code: activity bar, layout controls, the panel's terminal, menu bar.
+  "vscode.explorer": vscode({ role: "AXRadioButton", text: "Explorer", match: "prefix" }),
+  "vscode.search": vscode({ role: "AXRadioButton", text: "Search", match: "prefix" }),
+  "vscode.sourceControl": vscode({ role: "AXRadioButton", text: "Source Control", match: "prefix" }),
+  "vscode.runAndDebug": vscode({ role: "AXRadioButton", text: "Run and Debug", match: "prefix" }),
+  "vscode.extensions": vscode({ role: "AXRadioButton", text: "Extensions", match: "prefix" }),
+  "vscode.accounts": vscode({ role: "AXPopUpButton", text: "Accounts", match: "exact" }),
+  "vscode.manage": vscode({ role: "AXPopUpButton", text: "Manage", match: "prefix" }),
+  "vscode.togglePanel": vscode({ role: "AXCheckBox", text: "Toggle Panel", match: "exact" }),
+  "vscode.panel.terminal": vscode({ role: "AXRadioButton", text: "Terminal", match: "exact" }),
+  "vscode.newTerminal": vscode({ role: "AXButton", text: "New Terminal", match: "prefix" }),
   "vscode.menu.terminal": vscode({ role: "AXMenuBarItem", text: "Terminal", match: "exact", menuBar: true }),
   "vscode.menu.file": vscode({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
 

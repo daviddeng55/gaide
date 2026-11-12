@@ -161,6 +161,11 @@ struct Query {
     }
 }
 
+/// Things a person can click or type into. On a tie they beat labels and groups with the same text
+/// (VS Code's "Explorer" button vs. the "Explorer" heading of the side bar).
+let ACTIONABLE: Set<String> = ["AXButton", "AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXMenuButton", "AXMenuBarItem",
+                               "AXMenuItem", "AXTextField", "AXTextArea", "AXComboBox", "AXLink", "AXTab"]
+
 func find(_ req: [String: Any]) throws -> [String: Any] {
     let start = Date()
     let app = try runningApp(req)
@@ -196,9 +201,12 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
         }
         if depth < maxDepth { for c in n.children { queue.append((c, depth + 1, win)) } }
     }
-    // Best text match first, then the frontmost window, then the smallest element (the most specific).
+    // Best text match first, then something clickable, then the frontmost window, then the smallest element.
     hits.sort { a, b in
-        a.score != b.score ? a.score > b.score : a.window != b.window ? a.window < b.window : a.area < b.area
+        if a.score != b.score { return a.score > b.score }
+        let ca = ACTIONABLE.contains(a.node.role), cb = ACTIONABLE.contains(b.node.role)
+        if ca != cb { return ca }
+        return a.window != b.window ? a.window < b.window : a.area < b.area
     }
     lastFound.removeAll()
     var out: [[String: Any]] = []
