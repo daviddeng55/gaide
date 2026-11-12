@@ -1,7 +1,7 @@
 // Development checks: run the real app, do one thing, print what happened (lines starting with a tag such as SMOKE
 // or TEACH), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
 // development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
-import { app, screen, type BrowserWindow, type Tray } from "electron";
+import { app, screen, type BrowserWindow } from "electron";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,8 +15,9 @@ import type { AskService } from "./ask.ts";
 import type { GuideService } from "./guide.ts";
 import type { Overlay } from "./overlay.ts";
 import { smokePlan } from "./plan-smoke.ts";
-import type { PlanService } from "./plan.ts";
+import type { ProjectService } from "./projects.ts";
 import { runPointingBench } from "./pointing-bench.ts";
+import type { TeachService } from "./teach.ts";
 import { smokeSetup } from "./setup-smoke.ts";
 import { smokeTeach } from "./teach-smoke.ts";
 
@@ -44,18 +45,17 @@ export function eventsFile(dataDir: string): string {
 
 export type DevContext = {
   db: GuideDb;
-  tray: Tray;
   overlay: Overlay;
   guide: GuideService;
   ai: AiService;
-  planner: PlanService;
-  teach: import("./teach.ts").TeachService;
+  projects: ProjectService;
+  teach: TeachService;
   asker: AskService;
   ax: () => AxHelper | null;
-  popover: () => BrowserWindow;
-  planWindow: () => BrowserWindow;
-  load: (w: BrowserWindow, route: string) => void;
-  hidePopover: () => void;
+  /** The app window, shown. */
+  mainWindow: () => BrowserWindow;
+  /** The app window, at a page ("home", "new", "project/<id>/plan", "settings"). */
+  navigate: (route: string) => BrowserWindow;
   guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null };
 };
 
@@ -90,13 +90,13 @@ export function runDevChecks(c: DevContext) {
     return ok;
   };
   if (env.GAIDE_SMOKE_SETUP && needs("SETUP", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
-    done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, views: c.guideViews, ax: c.ax, showPopover: c.popover, eventsFile: eventsFile("") }));
+    done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, views: c.guideViews, ax: c.ax, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
   if (env.GAIDE_SMOKE_PLAN && needs("PLAN", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
-    done("PLAN", smokePlan({ dir: env.GAIDE_SMOKE_PLAN, planner: c.planner, guide: c.guide, open: c.planWindow, latestGuide: () => c.guideViews.latest }));
+    done("PLAN", smokePlan({ dir: env.GAIDE_SMOKE_PLAN, projects: c.projects, guide: c.guide, navigate: c.navigate, latestGuide: () => c.guideViews.latest }));
   }
   if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
-    done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, planner: c.planner, guide: c.guide, teach: c.teach, popover: c.popover, eventsFile: eventsFile("") }));
+    done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
   if (env.GAIDE_SMOKE_ASK && needs("ASK", mock, "set GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_ASK;
@@ -104,29 +104,31 @@ export function runDevChecks(c: DevContext) {
   }
 }
 
-/** GAIDE_SMOKE=<dir>: the popover, Settings, and the overlay (at the menu bar icon and in a corner), as screenshots. */
+/** Saves a screenshot of the app window at `route`, after it has drawn. */
+export async function shotPage(c: Pick<DevContext, "navigate">, dir: string, name: string, route: string, settleMs = 900) {
+  const win = c.navigate(route);
+  await wait(settleMs);
+  writeFileSync(join(dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+}
+
+/** GAIDE_SMOKE=<dir>: the home page, a new project, Settings, and the overlay on screen, as screenshots. */
 async function smoke(c: DevContext, dir: string) {
   mkdirSync(dir, { recursive: true });
-  const pop = c.popover();
+  c.mainWindow();
   await wait(1500);
-  const png = (await pop.webContents.capturePage()).toPNG();
-  writeFileSync(join(dir, "popover.png"), png);
-  c.load(pop, "popover/settings");
-  await wait(1200);
-  writeFileSync(join(dir, "settings.png"), (await pop.webContents.capturePage()).toPNG());
-  c.load(pop, "popover");
-  console.log("SMOKE tray at", JSON.stringify(c.tray.getBounds()));
+  await shotPage(c, dir, "home", "home");
+  await shotPage(c, dir, "new", "new");
+  await shotPage(c, dir, "settings", "settings");
   console.log("SMOKE database version", c.db.version, "app_started events", c.db.events({ kinds: ["app_started"] }).length);
-  console.log("SMOKE popover saved:", join(dir, "popover.png"), png.length, "bytes");
-  c.hidePopover();
+  console.log("SMOKE pages saved in", dir);
+  // The overlay: near the top of the screen, then in a corner (the arrow and bubble flip to stay on screen).
   const shoot = (name: string, p: { x: number; y: number }) =>
     execFileSync("/usr/sbin/screencapture", ["-x", `-R${Math.round(p.x - 330)},${Math.max(0, Math.round(p.y - 120))},460,200`, join(dir, name)]);
-  const b = c.tray.getBounds();
-  const icon = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  await c.overlay.point(icon, "This is the guide's menu bar icon");
-  await wait(900);
-  shoot("overlay-tray.png", icon);
   const area = screen.getPrimaryDisplay().bounds;
+  const top = { x: area.x + area.width / 2, y: area.y + 140 };
+  await c.overlay.point(top, "This is the guide on your screen");
+  await wait(900);
+  shoot("overlay-top.png", top);
   const corner = { x: area.x + area.width - 20, y: area.y + area.height - 20 };
   const t0 = performance.now();
   await c.overlay.point(corner, "Near the corner, the bubble flips to stay on screen");

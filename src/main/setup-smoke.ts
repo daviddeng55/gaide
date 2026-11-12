@@ -18,7 +18,7 @@ export async function smokeSetup(o: {
   guide: GuideService;
   views: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null };
   ax: () => AxHelper | null;
-  showPopover: () => BrowserWindow;
+  navigate: (route: string) => BrowserWindow;
   eventsFile: string;
 }) {
   const { dir, guide, views } = o;
@@ -40,7 +40,7 @@ export async function smokeSetup(o: {
       };
     });
   const shot = async (name: string) => {
-    const win = o.showPopover();
+    const win = o.navigate(`project/${views.latest?.run?.projectId}`);
     await wait(700);
     writeFileSync(join(dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };

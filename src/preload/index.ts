@@ -1,33 +1,37 @@
 // The only bridge between the windows and the main process. Windows get `window.api` and nothing else:
 // no file system or Node access.
 import { contextBridge, ipcRenderer } from "electron";
-import type { AiView, Api, AskView, GuideView, OverlayEvent, PlanView, TeachView } from "../shared/ipc.ts";
+import type { AiView, Api, AskView, GuideView, HomeView, OverlayEvent, PlanView, TeachView } from "../shared/ipc.ts";
+
+/** Subscribes to a main-process channel; returns the unsubscribe function. */
+function on<T>(channel: string, callback: (v: T) => void) {
+  const listener = (_e: unknown, v: T) => callback(v);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
 
 const api: Api = {
   getStatus: () => ipcRenderer.invoke("status:get"),
-  closeWindow: () => ipcRenderer.invoke("window:close"),
-  quit: () => ipcRenderer.invoke("app:quit"),
-  onOverlay: (callback) => {
-    const listener = (_e: unknown, ev: OverlayEvent) => callback(ev);
-    ipcRenderer.on("overlay:event", listener);
-    return () => ipcRenderer.removeListener("overlay:event", listener);
+  onNavigate: (callback) => on<string>("app:navigate", callback),
+  onOverlay: (callback) => on<OverlayEvent>("overlay:event", callback),
+  projects: {
+    home: () => ipcRenderer.invoke("projects:home"),
+    open: (id) => ipcRenderer.invoke("projects:open", id),
+    remove: (id) => ipcRenderer.invoke("projects:remove", id),
+    onChange: (callback) => on<HomeView>("projects:home", callback),
   },
   guide: {
     view: () => ipcRenderer.invoke("guide:view"),
-    startSetup: (name) => ipcRenderer.invoke("guide:start", name),
-    resume: () => ipcRenderer.invoke("guide:resume"),
+    start: () => ipcRenderer.invoke("guide:start"),
     pause: () => ipcRenderer.invoke("guide:pause"),
     skip: () => ipcRenderer.invoke("guide:skip"),
     recheck: () => ipcRenderer.invoke("guide:recheck"),
     setGithubUser: (name) => ipcRenderer.invoke("guide:github-user", name),
-    reset: () => ipcRenderer.invoke("guide:reset"),
     copy: (text) => ipcRenderer.invoke("guide:copy", text),
     openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),
-    onView: (callback) => {
-      const listener = (_e: unknown, v: GuideView) => callback(v);
-      ipcRenderer.on("guide:view", listener);
-      return () => ipcRenderer.removeListener("guide:view", listener);
-    },
+    onView: (callback) => on<GuideView>("guide:view", callback),
   },
   plan: {
     setLiveUrl: (url) => ipcRenderer.invoke("plan:live-url", url),
@@ -39,27 +43,14 @@ const api: Api = {
     newIdeas: () => ipcRenderer.invoke("plan:new-ideas"),
     replanAfter: (milestoneId, note) => ipcRenderer.invoke("plan:replan", milestoneId, note),
     edit: (e) => ipcRenderer.invoke("plan:edit", e),
-    open: () => ipcRenderer.invoke("plan:open"),
-    onView: (callback) => {
-      const listener = (_e: unknown, v: PlanView) => callback(v);
-      ipcRenderer.on("plan:view", listener);
-      return () => ipcRenderer.removeListener("plan:view", listener);
-    },
+    onView: (callback) => on<PlanView>("plan:view", callback),
   },
   ask: {
     view: () => ipcRenderer.invoke("ask:view"),
     send: (question) => ipcRenderer.invoke("ask:send", question),
     close: () => ipcRenderer.invoke("ask:close"),
-    onView: (callback) => {
-      const listener = (_e: unknown, v: AskView) => callback(v);
-      ipcRenderer.on("ask:view", listener);
-      return () => ipcRenderer.removeListener("ask:view", listener);
-    },
-    onOpen: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on("ask:open", listener);
-      return () => ipcRenderer.removeListener("ask:open", listener);
-    },
+    onView: (callback) => on<AskView>("ask:view", callback),
+    onOpen: (callback) => on<void>("ask:open", () => callback()),
   },
   teach: {
     view: () => ipcRenderer.invoke("teach:view"),
@@ -69,11 +60,7 @@ const api: Api = {
     predict: (option) => ipcRenderer.invoke("teach:predict", option),
     explainBack: (answer) => ipcRenderer.invoke("teach:explain-back", answer),
     dismiss: (what) => ipcRenderer.invoke("teach:dismiss", what),
-    onView: (callback) => {
-      const listener = (_e: unknown, v: TeachView) => callback(v);
-      ipcRenderer.on("teach:view", listener);
-      return () => ipcRenderer.removeListener("teach:view", listener);
-    },
+    onView: (callback) => on<TeachView>("teach:view", callback),
   },
   ai: {
     view: () => ipcRenderer.invoke("ai:view"),
@@ -82,11 +69,7 @@ const api: Api = {
     setProvider: (p) => ipcRenderer.invoke("ai:set-provider", p),
     setOllamaModel: (name) => ipcRenderer.invoke("ai:set-ollama-model", name),
     speedTest: () => ipcRenderer.invoke("ai:speed-test"),
-    onView: (callback) => {
-      const listener = (_e: unknown, v: AiView) => callback(v);
-      ipcRenderer.on("ai:view", listener);
-      return () => ipcRenderer.removeListener("ai:view", listener);
-    },
+    onView: (callback) => on<AiView>("ai:view", callback),
   },
 };
 

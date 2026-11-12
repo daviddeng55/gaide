@@ -14,7 +14,7 @@ export type OverlayEvent =
   | { type: "hide" }
   | { type: "reset" };
 
-/** The step runner's state (src/core/runner.ts), for the popover. */
+/** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
   projectId: string;
   title: string;
@@ -38,7 +38,7 @@ export type RunnerView = {
   lastAdvanceMs?: number;
 };
 
-/** What the popover shows about guiding. */
+/** Guiding the active project: what the project page and the sidebar show. */
 export type GuideView = {
   /** The active project's steps, or null before setup starts. */
   run: RunnerView | null;
@@ -80,7 +80,7 @@ export type AiView = {
   lastSpeed: SpeedSummary | null;
 };
 
-/** The picker and plan editor window. */
+/** The new-project picker, and the active project's plan editor and finish line. */
 export type PlanView = {
   profile: Profile | null;
   ideas: ProjectIdea[];
@@ -140,7 +140,7 @@ export type PlanEdit =
 export type Dial = "ship" | "big" | "line";
 export type HintLevel = "nudge" | "hint" | "show";
 
-/** The teaching layer, for the popover (PRD §5.5). */
+/** The teaching layer, for the project page (PRD §5.5). */
 export type TeachView = {
   dial: Dial;
   aiReady: boolean;
@@ -165,20 +165,46 @@ export type AskView = {
   aiReady: boolean;
 };
 
+/** One project on the home page. */
+export type ProjectSummary = {
+  id: string;
+  title: string;
+  pitch: string;
+  done: number;
+  total: number;
+  /** The step they're on (null when every step is done). */
+  currentStep: string | null;
+  currentMilestone: string | null;
+  updatedAt: string;
+  active: boolean;
+};
+
+export type HomeView = {
+  projects: ProjectSummary[];
+  aiReady: boolean;
+};
+
 export type Api = {
   getStatus: () => Promise<AppStatus>;
-  closeWindow: () => Promise<void>;
-  quit: () => Promise<void>;
+  /** The app menu asks the window to show a page (e.g. "#/new"). */
+  onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;
+  projects: {
+    home: () => Promise<HomeView>;
+    /** Makes it the active project (the one the guide follows). */
+    open: (id: string) => Promise<void>;
+    /** Removes it from Gaide. The project's folder on disk is left alone. */
+    remove: (id: string) => Promise<void>;
+    onChange: (callback: (view: HomeView) => void) => () => void;
+  };
   guide: {
     view: () => Promise<GuideView>;
-    startSetup: (projectName: string) => Promise<void>;
-    resume: () => Promise<void>;
+    /** Start (or continue) guiding the active project. */
+    start: () => Promise<void>;
     pause: () => Promise<void>;
     skip: () => Promise<void>;
     recheck: () => Promise<void>;
     setGithubUser: (name: string) => Promise<boolean>;
-    reset: () => Promise<void>;
     copy: (text: string) => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
     onView: (callback: (view: GuideView) => void) => () => void;
@@ -189,11 +215,12 @@ export type Api = {
     saveReadme: (overwrite: boolean) => Promise<void>;
     view: () => Promise<PlanView>;
     ideas: (profile: Profile, tweak?: string) => Promise<void>;
-    pick: (index: number) => Promise<void>;
+    /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */
+    pick: (index: number) => Promise<string | null>;
+    /** Clears the picker for a fresh start. */
     newIdeas: () => Promise<void>;
     replanAfter: (milestoneId: string, note: string) => Promise<void>;
     edit: (e: PlanEdit) => Promise<void>;
-    open: () => Promise<void>;
     onView: (callback: (view: PlanView) => void) => () => void;
   };
   ask: {

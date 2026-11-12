@@ -6,16 +6,16 @@ import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import type { GuideDb } from "../core/db.ts";
 import type { GuideService } from "./guide.ts";
-import type { PlanService } from "./plan.ts";
+import type { ProjectService } from "./projects.ts";
 import type { TeachService } from "./teach.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function smokeTeach(o: { dir: string; db: GuideDb; planner: PlanService; guide: GuideService; teach: TeachService; popover: () => BrowserWindow; eventsFile: string }) {
+export async function smokeTeach(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; teach: TeachService; navigate: (route: string) => BrowserWindow; eventsFile: string }) {
   mkdirSync(o.dir, { recursive: true });
   const log = (...a: unknown[]) => console.log("TEACH", ...a);
   const shot = async (name: string) => {
-    const win = o.popover();
+    const win = o.navigate(`project/${o.guide.activePlan()?.id}`);
     await wait(900);
     writeFileSync(join(o.dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
@@ -28,8 +28,8 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; planner: PlanSer
   };
 
   // A picked project with setup already done.
-  await o.planner.ideasFor({ interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 });
-  await o.planner.pick(0);
+  await o.projects.ideasFor({ interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 });
+  await o.projects.pick(0);
   const plan = o.guide.activePlan()!;
   const project = plan.projectDir!;
   mkdirSync(project, { recursive: true });

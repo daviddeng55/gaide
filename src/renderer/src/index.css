@@ -1,57 +1,97 @@
 @import "tailwindcss";
 
 /*
- * Quiet, native Mac look (PRD §4): system font, neutral surfaces, one blue accent used for the guide's
- * arrow and primary actions. Every colour is a token; components use the Tailwind names (bg-surface, text-ink, …).
+ * Gaide's look: a native Mac app. System font, a frosted sidebar, quiet neutral surfaces, and one blue accent
+ * (the arrow's colour) used only for the primary action, progress and the current step. Every colour is a token
+ * here and has a dark-mode value; components use the Tailwind names (bg-surface, text-muted, …).
  */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
   --color-surface: var(--surface);
-  --color-card: var(--card);
+  --color-well: var(--well);
   --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-hover: var(--hover);
   --color-accent: var(--accent);
-  --color-accent-strong: var(--accent-strong);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
   --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
   --color-bubble: var(--bubble);
   --color-bubble-ink: var(--bubble-ink);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 }
 
 :root {
-  --surface: #f6f6f6;
-  --card: #ffffff;
-  --ink: #1d1d1f;
-  --muted: #6e6e73;
-  --line: rgb(0 0 0 / 0.08);
-  --hover: rgb(0 0 0 / 0.05);
-  --accent: #2f7bf6; /* the guide's arrow */
-  --accent-strong: #1f66dc;
-  --good: #30a46c;
-  --bad: #e5484d;
-  --bubble: rgb(255 255 255 / 0.96);
-  --bubble-ink: #1d1d1f;
-  font-family: var(--font-sans);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-  cursor: default;
+  --bg: #f6f6f7; /* the content area */
+  --sidebar: rgb(236 236 239 / 0.72); /* tints the frosted sidebar; also what shows if the frost is off */
+  --surface: #ffffff; /* cards */
+  --well: #f1f1f3; /* inputs, code, insets */
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --muted: #6b6b76;
+  --faint: #a1a1aa;
+  --line: rgb(24 24 27 / 0.08);
+  --line-strong: rgb(24 24 27 / 0.14);
+  --hover: rgb(24 24 27 / 0.045);
+  --accent: #2f6fed;
+  --accent-hover: #2560d6;
+  --accent-soft: rgb(47 111 237 / 0.1);
+  --accent-ink: #1f52c4;
+  --good: #15803d;
+  --good-soft: rgb(22 163 74 / 0.11);
+  --warn: #b45309;
+  --warn-soft: rgb(217 119 6 / 0.12);
+  --bad: #c62828;
+  --bad-soft: rgb(220 38 38 / 0.1);
+  --bubble: rgb(255 255 255 / 0.97);
+  --bubble-ink: #18181b;
+  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 0 0 1px var(--line), 0 12px 32px -8px rgb(0 0 0 / 0.22);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #1e1e1e;
-    --card: #2a2a2a;
-    --ink: #f5f5f7;
-    --muted: #98989d;
-    --line: rgb(255 255 255 / 0.1);
-    --hover: rgb(255 255 255 / 0.07);
-    --accent: #4b8ffa;
-    --accent-strong: #6aa2fb;
-    --bubble: rgb(40 40 42 / 0.96);
-    --bubble-ink: #f5f5f7;
+    --bg: #19191b;
+    --sidebar: rgb(30 30 33 / 0.78);
+    --surface: #212124;
+    --well: #2a2a2e;
+    --ink: #ededf0;
+    --ink-2: #cfcfd6;
+    --muted: #9d9da8;
+    --faint: #6c6c76;
+    --line: rgb(255 255 255 / 0.07);
+    --line-strong: rgb(255 255 255 / 0.13);
+    --hover: rgb(255 255 255 / 0.06);
+    --accent: #4c8bff;
+    --accent-hover: #6b9fff;
+    --accent-soft: rgb(76 139 255 / 0.16);
+    --accent-ink: #8db5ff;
+    --good: #4ade80;
+    --good-soft: rgb(74 222 128 / 0.13);
+    --warn: #fbbf24;
+    --warn-soft: rgb(251 191 36 / 0.13);
+    --bad: #f87171;
+    --bad-soft: rgb(248 113 113 / 0.13);
+    --bubble: rgb(38 38 42 / 0.97);
+    --bubble-ink: #ededf0;
+    --shadow-card: 0 0 0 1px var(--line);
+    --shadow-pop: 0 0 0 1px var(--line-strong), 0 16px 40px -10px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
   }
 }
 
@@ -62,203 +102,95 @@ body,
   height: 100%;
 }
 
-@utility btn-ghost {
-  border-radius: 6px;
-  padding: 2px 8px;
-  color: var(--muted);
-  &:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+  user-select: none;
 }
 
-/* The guide's arrow and bubble (Overlay.tsx). */
-.guide-arrow {
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
-  animation: guide-bob 1.8s ease-in-out infinite;
-}
-@keyframes guide-bob {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 1.5px 1.5px;
-  }
-}
-.guide-bubble {
-  max-width: 280px;
-  width: max-content;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--bubble);
-  color: var(--bubble-ink);
-  font-size: 13px;
-  line-height: 18px;
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.12),
-    0 6px 20px -6px rgb(0 0 0 / 0.3);
-  backdrop-filter: blur(12px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .guide-arrow {
-    animation: none;
-  }
-}
-
-/* Popover pieces. */
-@utility card {
-  border-radius: 10px;
-  background: var(--card);
-  padding: 12px;
-  box-shadow: 0 0 0 0.5px var(--line), 0 1px 2px rgb(0 0 0 / 0.05);
-}
-@utility eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-@utility btn-primary {
-  border-radius: 7px;
-  padding: 5px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  background: var(--accent);
-  color: white;
-  &:hover {
-    background: var(--accent-strong);
-  }
-  &:disabled {
-    opacity: 0.6;
-  }
-}
-@utility btn-secondary {
-  border-radius: 7px;
-  padding: 4px 10px;
-  font-size: 12px;
-  background: var(--hover);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 0.5px var(--line);
-  &:hover {
-    background: var(--line);
-  }
-  &:disabled {
-    opacity: 0.45;
-    pointer-events: none;
-  }
-}
-@utility field {
-  border-radius: 7px;
-  padding: 5px 8px;
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  outline: none;
+/* Text people may want to copy (answers, prompts, the README) can be selected. */
+.selectable,
+input,
+textarea {
   user-select: text;
-  &:focus {
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-}
-@utility link {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  cursor: auto;
 }
 
-/* Focus rings only for keyboard use, in the accent colour (not the system's orange ring on open). */
-button:focus,
-input:focus {
+button {
+  cursor: default;
+}
+
+/* Focus rings for keyboard use only, in the accent colour. */
+:focus {
   outline: none;
 }
-button:focus-visible {
+:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Plan window. */
+/* The window's title bar area: drag to move it; anything clickable inside opts out. */
 .drag {
   -webkit-app-region: drag;
 }
 .drag button,
+.drag a,
+.drag input,
 .no-drag {
   -webkit-app-region: no-drag;
 }
-@utility chip {
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 11px;
-  background: var(--hover);
-  color: var(--muted);
+
+/* Thin, quiet scrollbars. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-.inline-edit {
-  background: transparent;
-  border-radius: 5px;
-  padding: 1px 4px;
-  margin-left: -4px;
-  outline: none;
-  user-select: text;
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
-.inline-edit:hover {
-  background: var(--hover);
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.inline-edit:focus {
-  box-shadow: inset 0 0 0 2px var(--accent);
+@utility appear {
+  animation: fade-up 180ms ease-out both;
 }
-.spinner {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  animation: spin 0.8s linear infinite;
-}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
-/* Wireframe blocks on project cards. */
-.wf {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 14px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 9px;
-  color: var(--muted);
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--line);
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--accent-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
 }
-.wf-header {
-  font-weight: 600;
-  color: var(--ink);
-  background: transparent;
-  box-shadow: none;
-  font-size: 10px;
-}
-.wf-text {
-  background: transparent;
-  box-shadow: none;
-}
-.wf-button {
-  align-self: flex-start;
-  background: var(--accent);
-  color: white;
-  box-shadow: none;
-}
-.wf-chart,
-.wf-image {
-  flex: 1;
-  min-height: 30px;
-}
-.wf-list,
-.wf-table,
-.wf-card {
-  flex: 1;
-  min-height: 22px;
+@keyframes shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
 }
 
 /* "Writing…" dots while an answer streams in. */
@@ -277,4 +209,89 @@ button:focus-visible {
   to {
     clip-path: inset(0 -10% 0 0);
   }
+}
+
+/* ---------- the on-screen guide (Overlay.tsx) ---------- */
+.guide-arrow {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+  animation: guide-bob 1.8s ease-in-out infinite;
+}
+@keyframes guide-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 1.5px 1.5px;
+  }
+}
+.guide-bubble {
+  max-width: 280px;
+  width: max-content;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.14),
+    0 8px 24px -6px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(14px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-arrow,
+  .appear {
+    animation: none;
+  }
+}
+
+/* ---------- wireframe sketches on project cards ---------- */
+.wf {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 15px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.wf-header {
+  font-weight: 650;
+  font-size: 11px;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  padding-left: 1px;
+}
+.wf-text {
+  background: transparent;
+  box-shadow: none;
+  padding-left: 1px;
+}
+.wf-button {
+  align-self: flex-start;
+  background: var(--accent);
+  color: white;
+  box-shadow: none;
+}
+.wf-tabs {
+  background: var(--well);
+}
+.wf-chart,
+.wf-image {
+  min-height: 30px;
+}
+.wf-image {
+  background: repeating-linear-gradient(45deg, var(--well), var(--well) 6px, var(--surface) 6px, var(--surface) 12px);
+}
+.wf-list,
+.wf-table,
+.wf-card {
+  min-height: 24px;
 }
