@@ -23,6 +23,8 @@ export type RunnerView = {
     id: string;
     title: string;
     instructions: string;
+    /** In plain words, what "done" looks like (shown while waiting). */
+    doneWhen: string;
     bubble: string;
     copyText?: string;
     /** Why the check hasn't passed yet. */

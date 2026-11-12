@@ -177,6 +177,7 @@ export class StepRunner {
             id: this.step.id,
             title: fill(this.step.title),
             instructions: fill(this.step.instructions),
+            doneWhen: fill(this.step.doneWhen),
             bubble: fill(this.step.bubble),
             copyText: this.step.copyText && fill(this.step.copyText),
             detail: this.detail,

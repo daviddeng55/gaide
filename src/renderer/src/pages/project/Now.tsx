@@ -110,7 +110,9 @@ function StepCard({ run, guide, guiding }: { run: RunnerView; guide: GuideView; 
       <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
         <p className="flex min-w-0 flex-1 items-start gap-2 text-[12.5px] leading-snug text-muted">
           <span className="mt-[5px]">{guiding ? <Dot state="live" /> : <Dot state="off" />}</span>
-          <span className="selectable min-w-0 break-words">{guiding ? (cur.detail ? `Waiting: ${cur.detail}` : "Checking…") : "Paused"}</span>
+          <span className="selectable min-w-0 break-words" title={guiding && cur.detail ? `Latest check: ${cur.detail}` : undefined}>
+            {guiding ? `Waiting for: ${lowerFirst(cur.doneWhen)}` : "Paused"}
+          </span>
           {guiding && (
             <span
               className="mt-px shrink-0 text-faint"
@@ -133,6 +135,8 @@ function StepCard({ run, guide, guiding }: { run: RunnerView; guide: GuideView; 
     </Card>
   );
 }
+
+const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
 
 function GithubUser({ initial }: { initial: string }) {
   const [name, setName] = useState(initial);
