@@ -72,8 +72,8 @@ export class GuideService {
   private pathTimer: NodeJS.Timeout | undefined;
   private permissionTimer: NodeJS.Timeout | undefined;
   private accessibility = false;
-  /** Where new project folders go (PX_PROJECTS_DIR for development checks). */
-  private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
+  /** Where new project folders go (GAIDE_PROJECTS_DIR for development checks). */
+  private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
 
   private observer: ProjectObserver;
   private lastChange: GuideView["lastChange"] = null;

@@ -1,5 +1,5 @@
 // Development check of the picker and editor with the pretend AI:
-//   PX_AI=mock PX_DB=<tmp.db> PX_PROJECTS_DIR=<tmp dir> PX_SMOKE_PLAN=<out dir> npx electron-vite preview
+//   GAIDE_AI=mock GAIDE_DB=<tmp.db> GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_PLAN=<out dir> npx electron-vite preview
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";

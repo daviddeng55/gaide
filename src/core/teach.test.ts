@@ -119,7 +119,7 @@ test("the AI cache: stored per step, cleared when the step is edited", () => {
 });
 
 test("upgrading an older database makes a backup first, then adds the new tables", () => {
-  const dir = mkdtempSync(join(tmpdir(), "px-mig-"));
+  const dir = mkdtempSync(join(tmpdir(), "gaide-mig-"));
   const path = join(dir, "guide.db");
   const a = new GuideDb(path);
   const id = a.createPlan(samplePlan());

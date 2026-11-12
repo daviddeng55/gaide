@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { commandEnv, expand, pollInterval, runCheck, shortPath, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths } from "./shellPath.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "px-check-"));
+const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
 const ctx = (vars: CheckContext["vars"] = {}): CheckContext => ({ vars, path: process.env.PATH ?? "", home: dir });
 
 test("templates fill {project}, {home} and ~, and report a missing value", () => {

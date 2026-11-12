@@ -28,7 +28,7 @@ export class PlanService {
   private previousTitles: string[] = [];
   private busy: PlanView["busy"] = null;
   private error = "";
-  private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
+  private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
 
   private liveOk: boolean | null = null;
   private liveNote = "";

@@ -1,5 +1,5 @@
 // Development check of the teaching layer with the pretend AI:
-//   PX_AI=mock PX_DB=<tmp.db> PX_PROJECTS_DIR=<tmp dir> PX_SMOKE_TEACH=<out dir> npx electron-vite preview
+//   GAIDE_AI=mock GAIDE_DB=<tmp.db> GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_TEACH=<out dir> npx electron-vite preview
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";

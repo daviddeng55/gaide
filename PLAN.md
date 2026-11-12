@@ -101,7 +101,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 ## Pointing accuracy (step 2)
 
 Measured 2026-11-12 on a MacBook Air (macOS 26.6.2, built-in display, 1470×956 points, dark mode, one display) with
-`PX_BENCH_POINTING=<dir> npx electron-vite preview`. For each named target in `src/core/targets.ts` the benchmark
+`GAIDE_BENCH_POINTING=<dir> npx electron-vite preview`. For each named target in `src/core/targets.ts` the benchmark
 brings the app forward, finds the element in the accessibility tree, asks macOS what is really under the arrow's
 tip (hit test), then shows the arrow and screenshots it. Every screenshot was also checked by eye.
 
@@ -167,15 +167,15 @@ install dialog never pops up by surprise); the setup project gets a placeholder 
 
 ## Packaging (between steps 4 and 5)
 
-`npm run package` builds `release/ProjectX-darwin-arm64/ProjectX.app` (menu bar only, ~306 MB, almost all of it
+`npm run package` builds `release/Gaide-darwin-arm64/Gaide.app` (menu bar only, ~306 MB, almost all of it
 Electron). It's ad-hoc signed: it runs on this Mac and on other accounts on it, but a copy downloaded from the
 internet would be blocked until it's signed with an Apple Developer ID and notarized. Every rebuild changes the
 signature, so macOS may ask for Accessibility again.
 
 **Testing setup like a beginner** (the step 4 checkpoint), on this Mac:
-1. `npm run package`, then `cp -R release/ProjectX-darwin-arm64/ProjectX.app /Applications/`
+1. `npm run package`, then `cp -R release/Gaide-darwin-arm64/Gaide.app /Applications/`
 2. System Settings → Users & Groups → Add User (Standard). Log in as that user.
-3. Open /Applications/ProjectX.app, allow Accessibility when asked (needs an admin password), click Start setup.
+3. Open /Applications/Gaide.app, allow Accessibility when asked (needs an admin password), click Start setup.
 
 Some things are installed for every account on this Mac, so they'll tick off by themselves there: Apple's command
 line tools, VS Code (in /Applications) and Node (Homebrew's /opt/homebrew/bin, which the guide searches). Git's
@@ -192,7 +192,7 @@ really be tested. For a true "no Node" test, use a Mac (or a macOS virtual machi
   `stream()` reports time to first words. Every call is logged as an `ai_call` event (timings only, no prompt text).
 - `src/core/ai/gemini-schema.ts` (from Buildpath): zod → Gemini schema, list limits only at the top level.
 - Settings (menu bar → Settings): Gemini or Ollama; the key is typed once, checked with Google (one tiny request),
-  saved to the Keychain, held in memory, and never sent back to a window. Development runs with `PX_DB` never
+  saved to the Keychain, held in memory, and never sent back to a window. Development runs with `GAIDE_DB` never
   touch the Keychain.
 - **Speed test** (Settings → Test speed, or `node scripts/bench-ai.ts --ollama`): five questions with a ~3.4k-token
   context (plan + step + diff), asking for a two-sentence explanation.
@@ -222,7 +222,7 @@ log your climbs with the route name, grade, and date. It also displays a list of
   Invalid edits are refused with the reason ("program not allowed in a check").
 - Not done: drag-and-drop (↑/↓ instead), and re-planning is a button rather than automatic after every edit
   (an AI call per keystroke would be slow and costly).
-- `PX_AI=mock` (development runs only) answers with canned ideas and a plan, for screenshots without a key.
+- `GAIDE_AI=mock` (development runs only) answers with canned ideas and a plan, for screenshots without a key.
 
 ## Step loop, part 1: observing (step 7)
 

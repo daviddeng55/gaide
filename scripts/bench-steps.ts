@@ -13,7 +13,7 @@ import { StepRunner } from "../src/core/runner.ts";
 
 const trials = Number(process.argv[2] ?? 30);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const root = mkdtempSync(join(tmpdir(), "px-bench-"));
+const root = mkdtempSync(join(tmpdir(), "gaide-bench-"));
 const results: { kind: string; ms: number }[] = [];
 
 for (let i = 0; i < trials; i++) {

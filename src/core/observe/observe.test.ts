@@ -11,14 +11,14 @@ import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), p));
 const repo = () => {
-  const dir = tmp("px-obs-");
+  const dir = tmp("gaide-obs-");
   execFileSync("git", ["init", "-q", dir]);
   return dir;
 };
 const git = (dir: string, ...a: string[]) => execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@t", ...a], { cwd: dir }).toString();
 
 test("the watcher reports a saved file within a fraction of a second, ignoring node_modules", async () => {
-  const dir = tmp("px-watch-");
+  const dir = tmp("gaide-watch-");
   mkdirSync(join(dir, "node_modules"));
   const seen: ProjectChange[] = [];
   const w = new ProjectWatcher(dir, (c) => seen.push(c));
@@ -39,7 +39,7 @@ test("the watcher reports a saved file within a fraction of a second, ignoring n
 });
 
 test("the watcher still reports during a long, steady stream of changes (at least every 500 ms)", async () => {
-  const dir = tmp("px-storm-");
+  const dir = tmp("gaide-storm-");
   let flushes = 0;
   const w = new ProjectWatcher(dir, () => flushes++, 40, 300);
   w.start();
@@ -88,7 +88,7 @@ test("snapshots see new, changed and deleted files; .gitignore'd files and the l
   assert.ok(!c.diff.includes("SECRET"), ".env is ignored");
   assert.equal(git(dir, "status", "--porcelain"), statusBefore, "the learner's staging area is untouched");
   assert.deepEqual(await changesBetween(dir, after!, after!), { files: [], diff: "", truncated: false });
-  assert.equal(await snapshot(tmp("px-nogit-")), null);
+  assert.equal(await snapshot(tmp("gaide-nogit-")), null);
 });
 
 test("a huge diff is cut to a size the AI can take quickly", async () => {
@@ -145,7 +145,7 @@ test("renamed files keep their line counts; paths with spaces come through exact
 
 test("Claude Code hooks: installed next to the learner's own, idempotent, removable, and they really write events", async () => {
   const dir = repo();
-  const events = join(tmp("px-ev-"), "claude events.jsonl"); // a space in the path, on purpose
+  const events = join(tmp("gaide-ev-"), "claude events.jsonl"); // a space in the path, on purpose
   mkdirSync(join(dir, ".claude"));
   writeFileSync(settingsPath(dir), JSON.stringify({ permissions: { allow: ["Bash(npm test)"] }, hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }));
   installHooks(dir, events);

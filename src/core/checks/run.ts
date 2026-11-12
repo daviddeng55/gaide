@@ -132,7 +132,7 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
       const u = expand(c.url, ctx);
       if ("needs" in u) return { ok: false, detail: `needs ${u.needs}`, needs: u.needs };
       try {
-        const res = await fetch(u.text, { signal: AbortSignal.timeout(ctx.timeoutMs ?? 4000), headers: { "user-agent": "projectx-guide" } });
+        const res = await fetch(u.text, { signal: AbortSignal.timeout(ctx.timeoutMs ?? 4000), headers: { "user-agent": "gaide-guide" } });
         const want = c.status ?? 200;
         if (res.status !== want) return { ok: false, detail: `${u.text} answered ${res.status}` };
         if (c.contains && !new RegExp(c.contains, "i").test(await res.text())) return { ok: false, detail: `${u.text} doesn't show it yet` };

@@ -1,6 +1,6 @@
 // Pointing benchmark (PLAN.md step 2): for every named target in VS Code, Terminal and Chrome, find it in the
 // accessibility tree, check what's really at the arrow's tip, show the arrow there and screenshot it.
-// Run: PX_BENCH_POINTING=<dir> npx electron-vite preview   (the apps must be open with a window each)
+// Run: GAIDE_BENCH_POINTING=<dir> npx electron-vite preview   (the apps must be open with a window each)
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

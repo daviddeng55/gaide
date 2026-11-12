@@ -255,7 +255,7 @@ else {
   });
   void app.whenReady().then(() => {
     app.dock?.hide(); // menu bar only, no Dock icon
-    if (process.env.PX_THEME === "light" || process.env.PX_THEME === "dark") nativeTheme.themeSource = process.env.PX_THEME;
+    if (process.env.GAIDE_THEME === "light" || process.env.GAIDE_THEME === "dark") nativeTheme.themeSource = process.env.GAIDE_THEME;
     const dataDir = app.getPath("userData");
     mkdirSync(dataDir, { recursive: true });
     db = new GuideDb(throwawayDb ?? join(dataDir, "guide.db"));
@@ -324,7 +324,7 @@ else {
       dial: () => teach.dial(),
     });
     if (!globalShortcut.register(ASK_SHORTCUT, () => void asker.toggle())) console.error(`Couldn't register ${ASK_SHORTCUT} (another app uses it)`);
-    if (!isDevRun || process.env.PX_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
+    if (!isDevRun || process.env.GAIDE_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
     if (isDevRun) {
       runDevChecks({
         db,

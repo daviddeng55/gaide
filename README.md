@@ -1,4 +1,4 @@
-# ProjectX (working name)
+# Gaide
 
 A Mac menu bar app that takes a beginner from "I'm into X" to a finished, deployed project. It sits on screen beside
 them: a small arrow and one short bubble show the next step, plain-code checks notice the moment it's done, and it
@@ -27,7 +27,7 @@ setup**, then **Your Project…** (or ⌥G anywhere to ask about the screen).
 |---|---|
 | `npm test` | Unit and integration tests (`node --test`, ~100 tests, no network except a local server) |
 | `npm run typecheck` | Both TypeScript projects (main/core and windows) |
-| `npm run package` | `release/ProjectX-darwin-arm64/ProjectX.app`, ad-hoc signed |
+| `npm run package` | `release/Gaide-darwin-arm64/Gaide.app`, ad-hoc signed |
 | `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
 | `node scripts/bench-ai.ts --ollama` | First-words latency with a local model (Gemini: Settings → Test speed) |
 | `node scripts/try-planner.ts --ollama [--plan-only] [--dump dir]` | Ideas and a plan from a real local model |
@@ -35,21 +35,21 @@ setup**, then **Your Project…** (or ⌥G anywhere to ask about the screen).
 
 ## Development runs
 
-Environment variables for checks that run the real app and quit. `PX_DB` (a throwaway database) is required for
+Environment variables for checks that run the real app and quit. `GAIDE_DB` (a throwaway database) is required for
 all of them and also keeps them away from the Keychain.
 
 | Variable | Run |
 |---|---|
-| `PX_SMOKE=<dir>` | Screenshots of the popover, Settings and the overlay |
-| `PX_SMOKE_SETUP=<dir>` + `PX_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
-| `PX_SMOKE_PLAN=<dir>` + `PX_PROJECTS_DIR` + `PX_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
-| `PX_SMOKE_TEACH=<dir>` + `PX_PROJECTS_DIR` + `PX_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
-| `PX_SMOKE_ASK=<dir>` + `PX_AI=mock` | The ⌥G panel on whatever app is in front |
-| `PX_SMOKE_RESUME=1` | Resume-at-launch |
-| `PX_SMOKE_SPEED=ollama` | The in-app speed test with Ollama |
-| `PX_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |
-| `PX_AI=mock` | A pretend AI with canned answers (only with `PX_DB`) |
-| `PX_THEME=light\|dark` | Force the theme for screenshots |
+| `GAIDE_SMOKE=<dir>` | Screenshots of the popover, Settings and the overlay |
+| `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
+| `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
+| `GAIDE_SMOKE_TEACH=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
+| `GAIDE_SMOKE_ASK=<dir>` + `GAIDE_AI=mock` | The ⌥G panel on whatever app is in front |
+| `GAIDE_SMOKE_RESUME=1` | Resume-at-launch |
+| `GAIDE_SMOKE_SPEED=ollama` | The in-app speed test with Ollama |
+| `GAIDE_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |
+| `GAIDE_AI=mock` | A pretend AI with canned answers (only with `GAIDE_DB`) |
+| `GAIDE_THEME=light\|dark` | Force the theme for screenshots |
 
 ## Where things are
 

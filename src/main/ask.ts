@@ -66,7 +66,7 @@ export class AskService {
       webPreferences: { preload: this.o.preload, sandbox: true, contextIsolation: true },
     });
     win.on("blur", () => {
-      if (!process.env.PX_SMOKE_ASK) this.hide();
+      if (!process.env.GAIDE_SMOKE_ASK) this.hide();
     });
     this.o.load(win, "ask");
     this.win = win;

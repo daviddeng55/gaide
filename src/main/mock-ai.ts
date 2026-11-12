@@ -1,4 +1,4 @@
-// A pretend AI for development runs (PX_AI=mock): canned ideas and a canned plan, so the picker and editor can be
+// A pretend AI for development runs (GAIDE_AI=mock): canned ideas and a canned plan, so the picker and editor can be
 // tried and screenshotted without a key or a network. Never used otherwise.
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 

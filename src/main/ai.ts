@@ -24,14 +24,14 @@ export class AiService {
   private testing = false;
   /** Development runs (a throwaway database) never touch the Keychain. */
   private useKeychain: boolean;
-  /** PX_AI=mock in a development run: canned answers, no network. */
+  /** GAIDE_AI=mock in a development run: canned answers, no network. */
   private mock: ReturnType<typeof mockAi> | null;
 
   constructor(db: GuideDb, throwaway: boolean, send: (v: AiView) => void) {
     this.db = db;
     this.send = send;
     this.useKeychain = !throwaway;
-    this.mock = throwaway && process.env.PX_AI === "mock" ? mockAi() : null;
+    this.mock = throwaway && process.env.GAIDE_AI === "mock" ? mockAi() : null;
     this.client = new AiClient({
       provider: () => this.provider(),
       model: () => this.modelName(),

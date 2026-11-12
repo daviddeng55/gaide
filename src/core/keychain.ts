@@ -1,11 +1,11 @@
-// The Gemini API key lives in the macOS Keychain (the "login" keychain, item "ProjectX Gemini API key"),
+// The Gemini API key lives in the macOS Keychain (the "login" keychain, item "Gaide Gemini API key"),
 // never in a settings file, the repo, a .env file or the logs. (From Gloss.) We use macOS's own `security` tool; the key is
 // written through its stdin, so it never shows up in the list of running processes.
 import { execFile, spawn } from "node:child_process";
 import { KEYCHAIN_SERVICE } from "../shared/config.ts";
 
 const SERVICE = KEYCHAIN_SERVICE;
-const ACCOUNT = "projectx";
+const ACCOUNT = "gaide";
 
 /**
  * Gemini keys: older "standard" keys (AIza…: letters, digits, "-", "_") and, since May 2026, "auth keys"

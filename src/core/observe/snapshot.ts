@@ -22,7 +22,7 @@ function git(dir: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<
 
 /** The project's current contents as a Git tree id, or null if it isn't a Git repository. */
 export async function snapshot(dir: string): Promise<string | null> {
-  const tmp = mkdtempSync(join(tmpdir(), "px-index-"));
+  const tmp = mkdtempSync(join(tmpdir(), "gaide-index-"));
   const env = { GIT_INDEX_FILE: join(tmp, "index") };
   try {
     if ((await git(dir, ["add", "-A", "--", "."], env)).code !== 0) return null;

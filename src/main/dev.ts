@@ -1,6 +1,6 @@
 // Development checks: run the real app, do one thing, print what happened (lines starting with a tag such as SMOKE
 // or TEACH), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
-// development run always uses a throwaway database (PX_DB, or a temporary one) and never touches the Keychain.
+// development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
 import { app, screen, type BrowserWindow, type Tray } from "electron";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -24,18 +24,18 @@ const env = process.env;
 
 /** Any development check switched on. */
 export const isDevRun = !!(
-  env.PX_SMOKE ||
-  env.PX_BENCH_POINTING ||
-  env.PX_SMOKE_SETUP ||
-  env.PX_SMOKE_SPEED ||
-  env.PX_SMOKE_PLAN ||
-  env.PX_SMOKE_TEACH ||
-  env.PX_SMOKE_RESUME ||
-  env.PX_SMOKE_ASK
+  env.GAIDE_SMOKE ||
+  env.GAIDE_BENCH_POINTING ||
+  env.GAIDE_SMOKE_SETUP ||
+  env.GAIDE_SMOKE_SPEED ||
+  env.GAIDE_SMOKE_PLAN ||
+  env.GAIDE_SMOKE_TEACH ||
+  env.GAIDE_SMOKE_RESUME ||
+  env.GAIDE_SMOKE_ASK
 );
 
-/** Throwaway data: PX_DB, or a fresh temporary database for any development run. Null = the real one. */
-export const throwawayDb: string | null = env.PX_DB ?? (isDevRun ? join(mkdtempSync(join(tmpdir(), "px-dev-")), "guide.db") : null);
+/** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
+export const throwawayDb: string | null = env.GAIDE_DB ?? (isDevRun ? join(mkdtempSync(join(tmpdir(), "gaide-dev-")), "guide.db") : null);
 
 /** Claude Code's events file for this run (next to a throwaway database, so tests never mix with real use). */
 export function eventsFile(dataDir: string): string {
@@ -65,16 +65,16 @@ const done = (tag: string, p: Promise<unknown>) =>
 
 /** Starts whichever development check is switched on. */
 export function runDevChecks(c: DevContext) {
-  const mock = env.PX_AI === "mock";
-  const projects = env.PX_PROJECTS_DIR;
-  if (env.PX_SMOKE) done("SMOKE", smoke(c, env.PX_SMOKE));
-  if (env.PX_BENCH_POINTING) done("BENCH", bench(c, env.PX_BENCH_POINTING));
-  if (env.PX_SMOKE_RESUME) setTimeout(() => {
+  const mock = env.GAIDE_AI === "mock";
+  const projects = env.GAIDE_PROJECTS_DIR;
+  if (env.GAIDE_SMOKE) done("SMOKE", smoke(c, env.GAIDE_SMOKE));
+  if (env.GAIDE_BENCH_POINTING) done("BENCH", bench(c, env.GAIDE_BENCH_POINTING));
+  if (env.GAIDE_SMOKE_RESUME) setTimeout(() => {
     const v = c.guide.view();
     console.log("RESUME started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
     app.quit();
   }, 5000);
-  if (env.PX_SMOKE_SPEED === "ollama") {
+  if (env.GAIDE_SMOKE_SPEED === "ollama") {
     c.ai.setProvider("ollama");
     done("SPEED", c.ai.runSpeedTest().then(() => {
       console.log("SPEED", JSON.stringify(c.ai.view().lastSpeed));
@@ -89,22 +89,22 @@ export function runDevChecks(c: DevContext) {
     }
     return ok;
   };
-  if (env.PX_SMOKE_SETUP && needs("SETUP", !!projects, "set PX_PROJECTS_DIR to a throwaway folder")) {
-    done("SETUP", smokeSetup({ dir: env.PX_SMOKE_SETUP, guide: c.guide, views: c.guideViews, ax: c.ax, showPopover: c.popover, eventsFile: eventsFile("") }));
+  if (env.GAIDE_SMOKE_SETUP && needs("SETUP", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
+    done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, views: c.guideViews, ax: c.ax, showPopover: c.popover, eventsFile: eventsFile("") }));
   }
-  if (env.PX_SMOKE_PLAN && needs("PLAN", !!projects && mock, "set PX_PROJECTS_DIR and PX_AI=mock")) {
-    done("PLAN", smokePlan({ dir: env.PX_SMOKE_PLAN, planner: c.planner, guide: c.guide, open: c.planWindow, latestGuide: () => c.guideViews.latest }));
+  if (env.GAIDE_SMOKE_PLAN && needs("PLAN", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
+    done("PLAN", smokePlan({ dir: env.GAIDE_SMOKE_PLAN, planner: c.planner, guide: c.guide, open: c.planWindow, latestGuide: () => c.guideViews.latest }));
   }
-  if (env.PX_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set PX_PROJECTS_DIR and PX_AI=mock")) {
-    done("TEACH", smokeTeach({ dir: env.PX_SMOKE_TEACH, db: c.db, planner: c.planner, guide: c.guide, teach: c.teach, popover: c.popover, eventsFile: eventsFile("") }));
+  if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
+    done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, planner: c.planner, guide: c.guide, teach: c.teach, popover: c.popover, eventsFile: eventsFile("") }));
   }
-  if (env.PX_SMOKE_ASK && needs("ASK", mock, "set PX_AI=mock")) {
-    const dir = env.PX_SMOKE_ASK;
+  if (env.GAIDE_SMOKE_ASK && needs("ASK", mock, "set GAIDE_AI=mock")) {
+    const dir = env.GAIDE_SMOKE_ASK;
     setTimeout(() => done("ASK", smokeAsk({ dir, asker: c.asker, win: () => c.asker.window() })), 1500);
   }
 }
 
-/** PX_SMOKE=<dir>: the popover, Settings, and the overlay (at the menu bar icon and in a corner), as screenshots. */
+/** GAIDE_SMOKE=<dir>: the popover, Settings, and the overlay (at the menu bar icon and in a corner), as screenshots. */
 async function smoke(c: DevContext, dir: string) {
   mkdirSync(dir, { recursive: true });
   const pop = c.popover();
@@ -137,13 +137,13 @@ async function smoke(c: DevContext, dir: string) {
   console.log("SMOKE overlay screenshots saved");
 }
 
-/** PX_BENCH_POINTING=<dir> [PX_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (PLAN.md step 2). */
+/** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (PLAN.md step 2). */
 async function bench(c: DevContext, dir: string) {
   const helper = c.ax();
   if (!helper || !(await helper.hasPermission())) {
     console.log("BENCH no Accessibility permission for the app that launched this (System Settings → Privacy & Security → Accessibility)");
     return;
   }
-  const rows = await runPointingBench(helper, c.overlay, dir, env.PX_BENCH_ONLY?.split(","));
+  const rows = await runPointingBench(helper, c.overlay, dir, env.GAIDE_BENCH_ONLY?.split(","));
   console.log(`BENCH done: ${rows.filter((r) => r.hit?.onTarget).length}/${rows.length} on target, ${rows.filter((r) => r.found).length} found`);
 }

@@ -1,5 +1,5 @@
 // End-to-end check of milestone 0 on this Mac (development only):
-//   PX_DB=<tmp.db> PX_PROJECTS_DIR=<tmp dir> PX_SMOKE_SETUP=<out dir> npx electron-vite preview
+//   GAIDE_DB=<tmp.db> GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_SETUP=<out dir> npx electron-vite preview
 // Starts setup for real (real checks, real accessibility helper, real overlay). Steps this Mac has already done tick
 // off by themselves; "Tell Git your name and email" is skipped (the check would need this Mac's global Git config
 // changed). Then it plays the user: makes the project folder and runs git init, timing how long until the next arrow.

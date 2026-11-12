@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 export type ClaudeEvent = { event: "prompt" | "edit" | "stop"; at: number };
 
 /** Every command we add contains this, so we can find (and remove) exactly our hooks later. */
-const MARK = "projectx-guide";
+const MARK = "gaide-guide";
 
 const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
@@ -63,7 +63,7 @@ function keepOutOfGit(projectDir: string) {
   const current = existsSync(exclude) ? readFileSync(exclude, "utf8") : "";
   if (current.split("\n").some((l) => l.trim() === line)) return;
   mkdirSync(dirname(exclude), { recursive: true });
-  appendFileSync(exclude, `${current && !current.endsWith("\n") ? "\n" : ""}# Added by ProjectX (holds a path on this Mac)\n${line}\n`);
+  appendFileSync(exclude, `${current && !current.endsWith("\n") ? "\n" : ""}# Added by Gaide (holds a path on this Mac)\n${line}\n`);
 }
 
 /** Removes only our hooks. */

@@ -11,7 +11,7 @@ import { samplePlan } from "./fixtures.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, webRepoUrl, wrapUpPrompt } from "./wrapup.ts";
 
 test("the session record holds only what happened: done vs skipped steps, Claude's files, deps, the repo", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "px-wrap-"));
+  const dir = mkdtempSync(join(tmpdir(), "gaide-wrap-"));
   execFileSync("git", ["init", "-q", dir]);
   execFileSync("git", ["remote", "add", "origin", "git@github.com:someone/climbing-log.git"], { cwd: dir });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ dependencies: { next: "16", react: "19", recharts: "3" } }));

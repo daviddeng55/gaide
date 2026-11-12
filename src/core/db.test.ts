@@ -122,7 +122,7 @@ test("app state stores, replaces and clears values", () => {
 });
 
 test("a database file keeps its data when reopened, and a newer one is refused", () => {
-  const dir = mkdtempSync(join(tmpdir(), "px-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "gaide-db-"));
   const path = join(dir, "guide.db");
   const a = new GuideDb(path);
   const id = a.createPlan(samplePlan());

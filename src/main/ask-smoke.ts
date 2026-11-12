@@ -1,4 +1,4 @@
-// Development check of the hotkey panel with the pretend AI (PX_AI=mock PX_DB=… PX_SMOKE_ASK=<dir>). Expects the
+// Development check of the hotkey panel with the pretend AI (GAIDE_AI=mock GAIDE_DB=… GAIDE_SMOKE_ASK=<dir>). Expects the
 // frontmost app to be a Terminal showing an error (the script that runs this sets that up).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

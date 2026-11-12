@@ -1,5 +1,5 @@
 // The local SQLite database (Node's built-in node:sqlite, which Electron includes): the plan, progress and
-// the event log. Lives in the app's data folder (~/Library/Application Support/ProjectX/guide.db).
+// the event log. Lives in the app's data folder (~/Library/Application Support/Gaide/guide.db).
 // Migration pattern from Gloss: numbered, never edited once released, a backup before each upgrade, and a
 // failed upgrade rolls back.
 import { randomUUID } from "node:crypto";

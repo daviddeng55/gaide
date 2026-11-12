@@ -1,8 +1,8 @@
 {
-  "name": "projectx",
+  "name": "gaide",
   "version": "0.1.0",
   "description": "An on-screen guide that takes a beginner from an idea to a deployed project",
-  "productName": "ProjectX",
+  "productName": "Gaide",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -17,7 +17,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "package": "node scripts/package.ts",
-    "icon": "swift scripts/make-app-icon.swift /tmp/projectx-icon.iconset && iconutil -c icns /tmp/projectx-icon.iconset -o resources/icon.icns"
+    "icon": "swift scripts/make-app-icon.swift /tmp/gaide-icon.iconset && iconutil -c icns /tmp/gaide-icon.iconset -o resources/icon.icns"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
