@@ -88,6 +88,11 @@ export class AxHelper {
     });
   }
 
+  /** The helper's process id (for measuring what it costs). */
+  get pid(): number | undefined {
+    return this.proc.pid;
+  }
+
   async hasPermission(): Promise<boolean> {
     return (await this.request<{ granted: boolean }>("permission")).granted;
   }

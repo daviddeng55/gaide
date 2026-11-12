@@ -36,6 +36,9 @@ export type CheckResult = {
 
 type Outcome = Omit<CheckResult, "ms">;
 
+/** Running totals, for measuring what the guide costs while it waits (GAIDE_PERF): checks run, programs started. */
+export const checkStats = { checks: 0, spawns: 0, spawnMs: 0 };
+
 /** Fills in {project}, {home}, {githubUser}. Returns the missing variable instead if one isn't set. */
 export function expand(template: string, ctx: CheckContext): { text: string } | { needs: keyof CheckVars } {
   const home = ctx.home ?? homedir();
@@ -72,11 +75,14 @@ export function commandEnv(ctx: CheckContext): NodeJS.ProcessEnv {
 
 function run(argv: string[], ctx: CheckContext, cwd: string): Promise<{ code: number; output: string; missing: boolean }> {
   return new Promise((resolve) => {
+    const t0 = performance.now();
+    checkStats.spawns++;
     execFile(
       argv[0],
       argv.slice(1),
       { cwd, timeout: ctx.timeoutMs ?? 4000, env: commandEnv(ctx), maxBuffer: 1 << 20 },
       (err, stdout, stderr) => {
+        checkStats.spawnMs += performance.now() - t0;
         const e = err as (NodeJS.ErrnoException & { code?: number | string }) | null;
         resolve({
           code: e ? (typeof e.code === "number" ? e.code : -1) : 0,
@@ -189,6 +195,7 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
 
 export async function runCheck(c: Check, ctx: CheckContext): Promise<CheckResult> {
   const t0 = performance.now();
+  checkStats.checks++;
   let r: Outcome;
   try {
     r = await check(c, ctx);
