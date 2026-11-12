@@ -70,8 +70,8 @@ VS Code (or Cursor), Terminal, Chrome or Safari, Claude Code, GitHub, Vercel. A 
 
 ## 8. Tech
 - Electron + TypeScript menu-bar app.
-- Swift helpers for the accessibility tree (AX API) and Vision OCR, reused from Gloss.
-- Gemini 3.1 Flash-Lite through the API, with the key in `.env` (the developer enters it). Use the free tier while developing. Ollama local model as an option.
+- Swift helpers: Vision OCR reused from Gloss; the accessibility tree reader (AX API) is new.
+- Gemini Flash-Lite (`gemini-3.5-flash-lite`, set in one config value) through the API, with the key in the macOS Keychain like Gloss (the developer enters it). Use the free tier while developing. Ollama local model as an option.
 - SQLite (FTS5) for plan, progress and memory, reused from Gloss.
 - The plan format and prompts are adapted from Buildpath.
 
