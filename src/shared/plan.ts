@@ -221,6 +221,7 @@ export const EVENT_KINDS = [
   "explanation_given",
   "understanding",
   "ai_call",
+  "claude_changed",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 

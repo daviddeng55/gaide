@@ -48,6 +48,10 @@ export type GuideView = {
   projectDir: string | null;
   projectsDir: string;
   accessibility: boolean;
+  /** Claude Code's hooks are in the project, so the guide sees each turn. */
+  claudeConnected: boolean;
+  /** What Claude Code changed in its last turn (file names and line counts only). */
+  lastChange: { at: string; files: { path: string; status: string; added: number; removed: number }[] } | null;
 };
 
 export type SpeedSummary = {

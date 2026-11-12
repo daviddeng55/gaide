@@ -56,11 +56,17 @@ export default function Popover() {
         ) : !view ? null : !run ? (
           <Start projectsDir={view.projectsDir} />
         ) : run.finished ? (
-          <Finished run={run} projectDir={view.projectDir} />
+          <>
+            <Finished run={run} projectDir={view.projectDir} />
+            {view.lastChange && <LastChange change={view.lastChange} />}
+            {view.claudeConnected && <p className="text-[11px] text-muted"><span className="text-good">●</span> Connected to Claude Code in this project</p>}
+          </>
         ) : (
           <>
             {run.current && <Current run={run} view={view} />}
+            {view.lastChange && <LastChange change={view.lastChange} />}
             <Checklist run={run} />
+            {view.claudeConnected && <p className="text-[11px] text-muted"><span className="text-good">●</span> Connected to Claude Code in this project</p>}
           </>
         )}
       </main>
@@ -233,6 +239,26 @@ function Finished({ run, projectDir }: { run: RunnerView; projectDir: string | n
         Pick your project
       </button>
       {skipped.length > 0 && <p className="text-[12px] text-muted">Skipped: {skipped.map((s) => s.title).join(", ")}</p>}
+    </section>
+  );
+}
+
+/** What Claude Code changed in its last turn. (The plain-words explanation comes with the teaching layer.) */
+function LastChange({ change }: { change: NonNullable<GuideView["lastChange"]> }) {
+  const shown = change.files.slice(0, 5);
+  return (
+    <section className="card flex flex-col gap-1">
+      <p className="eyebrow">Claude Code just changed</p>
+      <ul className="flex flex-col gap-0.5">
+        {shown.map((f) => (
+          <li key={f.path} className="flex items-center gap-2 text-[12px]">
+            <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{f.path}</span>
+            <span className="text-[11px] text-good tabular-nums">+{f.added}</span>
+            <span className="text-[11px] text-bad tabular-nums">−{f.removed}</span>
+          </li>
+        ))}
+      </ul>
+      {change.files.length > shown.length && <p className="text-[11px] text-muted">and {change.files.length - shown.length} more</p>}
     </section>
   );
 }

@@ -19,6 +19,7 @@ export async function smokeSetup(o: {
   views: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null };
   ax: () => AxHelper | null;
   showPopover: () => BrowserWindow;
+  eventsFile: string;
 }) {
   const { dir, guide, views } = o;
   mkdirSync(dir, { recursive: true });
@@ -79,4 +80,22 @@ export async function smokeSetup(o: {
   log(`git init → setup finished in ${initMs} ms`);
   await shot("setup-done");
   log("final statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => s.status)));
+
+  // Play one Claude Code turn: the same lines its hooks write, plus the files it would change.
+  await wait(800);
+  log("claude connected:", views.latest?.claudeConnected);
+  const events = o.eventsFile;
+  const { appendFileSync } = await import("node:fs");
+  const line = (event: string) => appendFileSync(events, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+  line("prompt");
+  await wait(400);
+  writeFileSync(join(project, "page.tsx"), "export default function Home() {\n  return <main>Climbing log</main>;\n}\n");
+  mkdirSync(join(project, "components"), { recursive: true });
+  writeFileSync(join(project, "components", "ClimbForm.tsx"), "export function ClimbForm() {\n  return <form />;\n}\n");
+  line("edit");
+  await wait(200);
+  line("stop");
+  for (let i = 0; i < 40 && !views.latest?.lastChange; i++) await wait(100);
+  log("last change:", JSON.stringify(views.latest?.lastChange?.files.map((f) => `${f.status} ${f.path} +${f.added}`)));
+  await shot("setup-claude-change");
 }

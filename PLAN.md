@@ -91,6 +91,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 4 Step checker + milestone 0 | done: plain-code checks, 9-step scripted setup, step runner with prefetch, popover; step-to-arrow median 136 ms, max 252 ms |
 | 5 AI layer | built: Gemini + Ollama providers, JSON with one corrected retry, streaming with timing, Keychain key in Settings, speed test. **Gemini speed not measured yet** (needs David's key) |
 | 6 Picker + plan editor | built: 3 inputs → 3 cards with a wireframe, regenerate/tweak, pick → plan after setup; editor (edit, reorder, add, delete, re-plan after a milestone). Tried with a pretend AI and a local model; **not yet with Gemini** |
+| 7 Step loop | partly: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn) and check → advance are done; **"Decide" with Flash-Lite not started** (needs Gemini to judge) |
 
 ## Pointing accuracy (step 2)
 
@@ -217,4 +218,24 @@ log your climbs with the route name, grade, and date. It also displays a list of
 - Not done: drag-and-drop (↑/↓ instead), and re-planning is a button rather than automatic after every edit
   (an AI call per keystroke would be slow and costly).
 - `PX_AI=mock` (development runs only) answers with canned ideas and a plan, for screenshots without a key.
+
+## Step loop, part 1: observing (step 7)
+
+- **File watcher** (`src/core/observe/watch.ts`): one recursive FSEvents watcher on the project (ignoring
+  node_modules, .next, Git's object store). Any change runs the current step's check at once (at most every
+  100 ms), so file and Git checks pass in milliseconds instead of waiting for the next 250 ms poll.
+- **Claude Code hooks** (`src/core/observe/claudeHooks.ts`): once the project is a Git repo, the guide adds three
+  hooks to the project's `.claude/settings.local.json` (UserPromptSubmit, PostToolUse on edits, Stop). Each appends
+  one tiny line (event name + time) to a file the app watches; no prompt text or file contents. The learner's own
+  hooks are kept; ours can be removed. The file is listed in `.git/info/exclude` so it's never committed (it
+  holds a path on this Mac). **Verified with real Claude Code** (`claude -p` in a throwaway repo): prompt → edit →
+  stop arrived in order.
+- **What Claude changed** (`src/core/observe/snapshot.ts`): a snapshot of the project (a Git tree written with a
+  temporary index, so the learner's staging area and history are untouched; untracked files in, .gitignore'd
+  files out) when a prompt starts and when Claude stops; the diff between them is exactly that turn's change,
+  capped at 12k characters for the AI. The popover shows the files and line counts; the event log keeps names
+  and counts (`claude_changed`), not code.
+- Not done in step 7: Flash-Lite choosing the next step and how much hint to give, terminal output, the
+  accessibility tree as an input to the AI, and the zsh hook (it edits the learner's shell config, so it needs a
+  consent decision).
 

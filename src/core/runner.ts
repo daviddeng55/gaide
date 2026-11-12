@@ -251,13 +251,15 @@ export class StepRunner {
     const step = this.step;
     if (!step || epoch !== this.epoch || seq !== this.pollSeq) return;
     const r = await this.o.checker(step.check, this.o.vars()).catch((e) => ({ ok: false, detail: String(e), ms: 0 }) as CheckResult);
-    if (epoch !== this.epoch || seq !== this.pollSeq) return;
+    if (epoch !== this.epoch) return;
+    // A pass counts even if a newer check started meanwhile (a burst of file changes mustn't starve it).
     if (r.ok) {
       const passedAt = performance.now();
       this.o.db.setStepStatus(step.id, "done", { checkMs: r.ms, attempts: attempt + 1 });
       await this.advance(passedAt);
       return;
     }
+    if (seq !== this.pollSeq) return;
     if (r.detail !== this.detail || r.needs !== this.needs) {
       this.detail = r.detail;
       this.needs = r.needs;

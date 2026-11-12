@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
+import { changesBetween, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
+import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const tmp = (p: string) => mkdtempSync(join(tmpdir(), p));
+const repo = () => {
+  const dir = tmp("px-obs-");
+  execFileSync("git", ["init", "-q", dir]);
+  return dir;
+};
+const git = (dir: string, ...a: string[]) => execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@t", ...a], { cwd: dir }).toString();
+
+test("the watcher reports a saved file within a fraction of a second, ignoring node_modules", async () => {
+  const dir = tmp("px-watch-");
+  mkdirSync(join(dir, "node_modules"));
+  const seen: ProjectChange[] = [];
+  const w = new ProjectWatcher(dir, (c) => seen.push(c));
+  assert.ok(w.start());
+  await wait(100); // FSEvents needs a moment to start
+  writeFileSync(join(dir, "node_modules", "noise.js"), "x");
+  const t0 = performance.now();
+  writeFileSync(join(dir, "page.tsx"), "export default 1");
+  const sawPage = () => seen.some((c) => c.files.includes("page.tsx"));
+  while (!sawPage() && performance.now() - t0 < 2000) await wait(5);
+  const ms = performance.now() - t0;
+  w.stop();
+  assert.ok(sawPage(), "page.tsx not reported");
+  assert.ok(ms < 500, `took ${Math.round(ms)} ms`);
+  assert.ok(seen.flatMap((c) => c.files).includes("page.tsx"));
+  assert.ok(!seen.flatMap((c) => c.files).some((f) => f.includes("node_modules")));
+  assert.ok(!new ProjectWatcher(join(dir, "missing"), () => {}).start());
+});
+
+test("throttle: at most once per window, and the last call always lands", async () => {
+  let n = 0;
+  const t = throttle(() => n++, 50);
+  for (let i = 0; i < 10; i++) t();
+  assert.equal(n, 1);
+  await wait(80);
+  assert.equal(n, 2);
+});
+
+test("snapshots see new, changed and deleted files; .gitignore'd files and the learner's Git state are untouched", async () => {
+  const dir = repo();
+  writeFileSync(join(dir, ".gitignore"), "node_modules\n.env\n");
+  writeFileSync(join(dir, "page.tsx"), "export default function Home() {\n  return <main>Hello</main>;\n}\n");
+  writeFileSync(join(dir, "old.css"), "body{}\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "start");
+  const before = await snapshot(dir);
+  assert.ok(before);
+  writeFileSync(join(dir, "page.tsx"), "export default function Home() {\n  return <main>Climbing log</main>;\n}\n");
+  writeFileSync(join(dir, "Form.tsx"), "export const Form = () => null;\n");
+  writeFileSync(join(dir, ".env"), "SECRET=1\n");
+  execFileSync("rm", [join(dir, "old.css")]);
+  const statusBefore = git(dir, "status", "--porcelain");
+  const after = await snapshot(dir);
+  const c = await changesBetween(dir, before!, after!);
+  assert.deepEqual(
+    c.files.map((f) => `${f.status} ${f.path}`).sort(),
+    ["added Form.tsx", "deleted old.css", "modified page.tsx"],
+  );
+  assert.equal(c.files.find((f) => f.path === "page.tsx")!.added, 1);
+  assert.match(c.diff, /\+  return <main>Climbing log<\/main>;/);
+  assert.ok(!c.diff.includes("SECRET"), ".env is ignored");
+  assert.equal(git(dir, "status", "--porcelain"), statusBefore, "the learner's staging area is untouched");
+  assert.deepEqual(await changesBetween(dir, after!, after!), { files: [], diff: "", truncated: false });
+  assert.equal(await snapshot(tmp("px-nogit-")), null);
+});
+
+test("a huge diff is cut to a size the AI can take quickly", async () => {
+  const dir = repo();
+  const before = await snapshot(dir);
+  writeFileSync(join(dir, "big.ts"), Array.from({ length: 3000 }, (_, i) => `export const line${i} = ${i};`).join("\n"));
+  const c = await changesBetween(dir, before!, (await snapshot(dir))!);
+  assert.ok(c.truncated);
+  assert.equal(c.diff.length, MAX_DIFF_CHARS);
+});
+
+test("Claude Code hooks: installed next to the learner's own, idempotent, removable, and they really write events", async () => {
+  const dir = repo();
+  const events = join(tmp("px-ev-"), "claude events.jsonl"); // a space in the path, on purpose
+  mkdirSync(join(dir, ".claude"));
+  writeFileSync(settingsPath(dir), JSON.stringify({ permissions: { allow: ["Bash(npm test)"] }, hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }));
+  installHooks(dir, events);
+  installHooks(dir, events); // twice: no duplicates
+  const s = JSON.parse(readFileSync(settingsPath(dir), "utf8"));
+  assert.deepEqual(s.permissions, { allow: ["Bash(npm test)"] });
+  assert.equal(s.hooks.Stop.length, 2);
+  assert.equal(s.hooks.Stop[0].hooks[0].command, "say done");
+  assert.equal(s.hooks.PostToolUse[0].matcher, "Edit|Write|MultiEdit|NotebookEdit");
+  assert.ok(hooksInstalled(dir));
+  // Never committed: Git ignores the file in this repo, without a .gitignore change.
+  writeFileSync(join(dir, "README.md"), "x");
+  git(dir, "add", "-A");
+  assert.ok(!git(dir, "diff", "--cached", "--name-only").includes(".claude/settings.local.json"));
+  assert.equal(readFileSync(join(dir, ".git", "info", "exclude"), "utf8").match(/settings\.local\.json/g)!.length, 1); // added once
+  // Run the commands the way Claude Code does (through a shell).
+  for (const name of ["UserPromptSubmit", "PostToolUse", "Stop"]) execFileSync("/bin/sh", ["-c", s.hooks[name].at(-1).hooks[0].command]);
+  const r = readEvents(events, 0);
+  assert.deepEqual(r.events.map((e) => e.event), ["prompt", "edit", "stop"]);
+  assert.ok(r.events.every((e) => Math.abs(e.at - Date.now() / 1000) < 60));
+  // Reading again from the returned offset gives only new lines; a half-written line waits.
+  appendFileSync(events, '{"event":"edit","at":1}\n{"event":"st');
+  const more = readEvents(events, r.offset);
+  assert.deepEqual(more.events, [{ event: "edit", at: 1 }]);
+  removeHooks(dir);
+  const after = JSON.parse(readFileSync(settingsPath(dir), "utf8"));
+  assert.deepEqual(after.hooks, { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] });
+  assert.ok(!hooksInstalled(dir));
+  writeFileSync(settingsPath(dir), "{ not json");
+  assert.throws(() => installHooks(dir, events), /isn't valid JSON/);
+});

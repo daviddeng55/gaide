@@ -87,7 +87,7 @@ export class AiClient {
   }
 
   /** Structured output, validated with `schema`. One corrected retry, then a clear error. */
-  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number }): Promise<T> {
+  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number }): Promise<T> {
     const p = this.need();
     const jsonSchema = toGeminiSchema(o.schema) as object;
     let prompt = o.prompt;
@@ -105,6 +105,7 @@ export class AiClient {
             schema: jsonSchema,
             temperature: o.temperature,
             maxTokens: o.maxTokens,
+            timeoutMs: o.timeoutMs,
           });
           break;
         } catch (e) {

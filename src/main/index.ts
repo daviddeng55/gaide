@@ -2,7 +2,7 @@
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, screen, shell, Tray } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
 import type { AiView, AppStatus, GuideView, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
@@ -320,7 +320,7 @@ else {
     createPopover();
     overlay = new Overlay(preload, load);
     overlay.create();
-    guide = new GuideService(db, overlay, axHelper, sendGuideView);
+    guide = new GuideService(db, overlay, axHelper, sendGuideView, process.env.PX_DB ? join(dirname(process.env.PX_DB), "claude-events.jsonl") : join(dataDir, "claude-events.jsonl"));
     ai = new AiService(db, (v) => {
       sendAiView(v);
       if (planner) sendPlanView(planner.view()); // "AI ready" shows in the picker too
@@ -365,6 +365,7 @@ else {
         views: guideViews,
         ax: axHelper,
         showPopover: () => (showPopover(), popover!),
+        eventsFile: join(dirname(process.env.PX_DB!), "claude-events.jsonl"),
       })
         .catch((e) => console.log("SETUP failed:", (e as Error).message))
         .finally(() => app.quit());

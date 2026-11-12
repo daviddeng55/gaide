@@ -13,6 +13,7 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { TargetRef } from "../shared/plan.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import type { Overlay } from "./overlay.ts";
+import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
 const ACTIVE = "activeProject";
 const GITHUB_USER = "githubUser";
@@ -61,11 +62,19 @@ export class GuideService {
   /** Where new project folders go (PX_PROJECTS_DIR for development checks). */
   private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
 
-  constructor(db: GuideDb, overlay: Overlay, ax: () => AxHelper | null, send: (view: GuideView) => void) {
+  private observer: ProjectObserver;
+  private lastChange: GuideView["lastChange"] = null;
+
+  constructor(db: GuideDb, overlay: Overlay, ax: () => AxHelper | null, send: (view: GuideView) => void, eventsFile: string) {
     this.db = db;
     this.overlay = overlay;
     this.ax = ax;
     this.send = send;
+    this.observer = new ProjectObserver({
+      eventsFile,
+      onActivity: () => this.runner?.recheck(),
+      onTurn: (c) => this.claudeTurn(c),
+    });
     // Pick up the active project (paused) so the popover can offer "Continue".
     const active = db.getState(ACTIVE);
     if (active && db.getPlan(active)) this.runner = this.makeRunner(active);
@@ -121,12 +130,31 @@ export class GuideService {
       projectDir: this.vars().project ?? null,
       projectsDir: this.projectsDir,
       accessibility: this.accessibility,
+      claudeConnected: this.observer.claudeConnected,
+      lastChange: this.lastChange,
     };
+  }
+
+  /** Claude Code finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
+  private claudeTurn(c: TurnChanges) {
+    const files = c.files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed }));
+    this.lastChange = { at: c.at, files };
+    const projectId = this.db.getState(ACTIVE);
+    this.db.logEvent({
+      projectId,
+      stepId: this.runner?.view().current?.id ?? null,
+      kind: "claude_changed",
+      text: files.map((f) => f.path).join(" "),
+      data: { files, diffChars: c.diff.length, truncated: c.truncated },
+    });
+    this.push();
   }
 
   private started = false;
 
   private push() {
+    // Start watching as soon as the project folder (and then its Git repo) exists.
+    if (this.started) void this.observer.ensure(this.vars().project).then(() => this.send(this.view()));
     this.send(this.view());
   }
 
@@ -195,6 +223,8 @@ export class GuideService {
   /** Forgets the active project (its data stays in the database). */
   reset() {
     this.runner?.stop();
+    this.observer.stop();
+    this.lastChange = null;
     this.runner = null;
     this.started = false;
     clearInterval(this.pathTimer);
@@ -204,6 +234,7 @@ export class GuideService {
 
   stop() {
     this.runner?.stop();
+    this.observer.stop();
     clearInterval(this.pathTimer);
   }
 }

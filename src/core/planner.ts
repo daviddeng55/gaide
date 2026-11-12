@@ -76,18 +76,21 @@ export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
 
 // ---------- calls ----------
 
+/** A whole plan is long: Gemini writes it in well under a minute, a small local model can take many minutes. */
+const PLAN_TIMEOUT_MS = 10 * 60_000;
+
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
   return out.ideas;
 }
 
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<NewMilestone[]> {
-  const out = await ai.json({ label: "plan", system: planSystem(), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000 });
+  const out = await ai.json({ label: "plan", system: planSystem(), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
   return toMilestones(out.milestones);
 }
 
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
 export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<NewMilestone[]> {
-  const out = await ai.json({ label: "replan", system: planSystem(), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000 });
+  const out = await ai.json({ label: "replan", system: planSystem(), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
   return toMilestones(out.milestones);
 }
