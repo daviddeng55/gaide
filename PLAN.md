@@ -91,7 +91,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 4 Step checker + milestone 0 | done: plain-code checks, 9-step scripted setup, step runner with prefetch, popover; step-to-arrow median 136 ms, max 252 ms |
 | 5 AI layer | built: Gemini + Ollama providers, JSON with one corrected retry, streaming with timing, Keychain key in Settings, speed test. **Gemini speed not measured yet** (needs David's key) |
 | 6 Picker + plan editor | built: 3 inputs → 3 cards with a wireframe, regenerate/tweak, pick → plan after setup; editor (edit, reorder, add, delete, re-plan after a milestone). Tried with a pretend AI and a local model; **not yet with Gemini** |
-| 7 Step loop | partly: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn) and check → advance are done; **"Decide" with Flash-Lite not started** (needs Gemini to judge) |
+| 7 Step loop | done: observe (file watcher, Claude Code hooks, before/after snapshots of each Claude turn), decide (in plain code: a sweep ticks off steps done ahead), show, check → advance |
 | 8 Teaching layer | built: explain each change (arrow on the file), Claude Code prompt per step, nudge → hint → show, predict, explain-back, dial, stuck detection (5 quiet minutes; the same error after a new attempt). Tried end to end with the pretend AI; **not yet with Gemini** |
 | 9 Memory + resume | done: guiding resumes at the same step after a restart; a rule-based memory (understood / found hard / needed most help / errors met) feeds every teaching prompt and shows in the plan window |
 | 10 Hotkey ask | done: ⌥G opens a panel by the cursor; the focused app's text (e.g. a Terminal error) goes to the AI with the question, nothing pasted; follow-ups keep the thread |
@@ -239,9 +239,12 @@ log your climbs with the route name, grade, and date. It also displays a list of
   files out) when a prompt starts and when Claude stops; the diff between them is exactly that turn's change,
   capped at 12k characters for the AI. The popover shows the files and line counts; the event log keeps names
   and counts (`claude_changed`), not code.
-- Not done in step 7: Flash-Lite choosing the next step and how much hint to give, terminal output, the
-  accessibility tree as an input to the AI, and the zsh hook (it edits the learner's shell config, so it needs a
-  consent decision).
+- **Decide, in plain code instead of Flash-Lite:** after every Claude Code turn (and every 20 s) the runner checks every
+  open step, not just the current one. Claude often finishes two steps in one go; those are ticked off at once and the
+  arrow moves straight to the first step really left. No AI call, so no wait and no cost. How much hint to give stays
+  with the learner (the ladder), plus the automatic explanation when the same error comes back.
+- Not done in step 7: terminal output as a signal (the hotkey panel reads it when asked), and the zsh hook (it edits
+  the learner's shell config, so it needs a consent decision).
 
 ## Teaching layer (step 8)
 

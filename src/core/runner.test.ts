@@ -177,3 +177,21 @@ test("checking again never starts a second polling loop", async () => {
   assert.ok(checks - before <= 5, `${checks - before} checks in 1 s`);
   runner.stop();
 });
+
+test("sweep: steps done ahead of time are ticked off; the current one advances as usual", async () => {
+  const t = setup(["a", "b", "c", "d"]);
+  await t.runner.start();
+  assert.equal(t.runner.view().current?.title, "a");
+  t.done.add("c"); // done out of order (Claude Code did it early)
+  assert.equal(await t.runner.sweep(), 1);
+  assert.deepEqual(t.runner.view().steps.map((s) => s.status), ["todo", "todo", "done", "todo"]);
+  t.done.add("a");
+  t.done.add("b");
+  await t.runner.sweep();
+  await wait(50);
+  assert.equal(t.runner.view().current?.title, "d"); // a advanced, b then advanced too, c was already done
+  const swept = t.db.events({ projectId: t.projectId, kinds: ["step_done"] }).filter((e) => e.data.sweep);
+  assert.ok(swept.length >= 1);
+  t.runner.stop();
+});
+

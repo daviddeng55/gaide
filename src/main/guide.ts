@@ -171,6 +171,7 @@ export class GuideService {
 
   /** Claude Code finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
   private claudeTurn(c: TurnChanges) {
+    void this.runner?.sweep();
     const files = c.files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed }));
     this.lastChange = { at: c.at, files };
     const projectId = this.db.getState(ACTIVE);
@@ -263,7 +264,10 @@ export class GuideService {
     this.db.setState(GUIDING, "1");
     await Promise.all([this.refreshPath(), this.ensureAccessibility()]);
     clearInterval(this.pathTimer);
-    this.pathTimer = setInterval(() => void this.refreshPath(), 20_000);
+    this.pathTimer = setInterval(() => {
+      void this.refreshPath();
+      void this.runner?.sweep(); // things done while the guide was looking elsewhere
+    }, 20_000);
     await this.runner!.start();
     this.push();
   }

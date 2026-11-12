@@ -107,6 +107,31 @@ export class StepRunner {
     this.emit();
   }
 
+  /**
+   * "Decide" in plain code (PRD §5.4): checks every open step, not just the current one. Claude Code often does two
+   * steps in one go, or the learner works ahead; whatever already passes is ticked off, and if that includes the
+   * current step the guide moves on. Network checks are left to the normal poll (they're rate-limited).
+   */
+  async sweep(): Promise<number> {
+    if (!this.running || this.paused) return 0;
+    this.reload();
+    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && !JSON.stringify(s.check).includes('"kind":"http"'));
+    const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
+    let ticked = 0;
+    open.forEach((s, i) => {
+      if (results[i]?.ok && s.id !== this.step?.id) {
+        this.o.db.setStepStatus(s.id, "done", { sweep: true, checkMs: results[i]!.ms });
+        ticked++;
+      }
+    });
+    if (ticked) {
+      this.reload();
+      this.emit();
+    }
+    this.recheck(); // the current step: through the normal path, so it advances (and times it) as usual
+    return ticked;
+  }
+
   /** Points at the current step again (after something else borrowed the arrow). */
   async reshow() {
     if (this.step && !this.paused && this.running) await this.show(this.step, this.epoch);
