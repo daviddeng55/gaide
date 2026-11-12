@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Check, TargetRef } from "../shared/plan.ts";
+import type { Point } from "../shared/pointing.ts";
+import type { CheckResult, CheckVars } from "./checks/run.ts";
+import { GuideDb } from "./db.ts";
+import { step } from "./fixtures.ts";
+import { StepRunner, type Located, type RunnerView } from "./runner.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A plan whose checks are "file" checks on names we flip in `done`. */
+function setup(names: string[], targets: Record<string, Located | "throws"> = {}) {
+  const db = new GuideDb(":memory:");
+  const projectId = db.createPlan({
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 2 },
+    milestones: [
+      {
+        title: "Setup",
+        goal: "",
+        kind: "setup",
+        steps: names.map((n) => step(n, { check: { kind: "file", path: n }, target: { name: n }, bubble: `Do ${n} in {project}` })),
+      },
+    ],
+  });
+  const done = new Set<string>();
+  const needs = new Set<string>();
+  const calls: { tip: Point | null; text: string }[] = [];
+  let hidden = 0;
+  let locates = 0;
+  const vars: CheckVars & { home?: string } = { project: "/Users/a/p", home: "/Users/a" };
+  const views: RunnerView[] = [];
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: {
+      point: async (tip, text) => void calls.push({ tip, text }),
+      hide: () => void hidden++,
+    },
+    locator: {
+      locate: async (t: TargetRef) => {
+        locates++;
+        const name = "name" in t ? t.name : "";
+        const v = targets[name] ?? { tip: { x: name.length * 10, y: 5 } };
+        if (v === "throws") throw new Error("helper died");
+        return v;
+      },
+    },
+    checker: async (c: Check): Promise<CheckResult> => {
+      const name = c.kind === "file" ? c.path : "";
+      if (needs.has(name) && !vars.githubUser) return { ok: false, detail: "needs githubUser", needs: "githubUser", ms: 1 };
+      return { ok: done.has(name), detail: done.has(name) ? "ok" : `${name} not yet`, ms: 1 };
+    },
+    vars: () => vars,
+    onChange: (v) => views.push(v),
+    openAppHint: { Terminal: "Open Terminal" },
+  });
+  return { db, projectId, runner, done, needs, calls, views, vars, hidden: () => hidden, locates: () => locates };
+}
+
+test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
+  const t = setup(["a", "bb", "ccc"]);
+  t.done.add("a");
+  await t.runner.start();
+  const v = t.runner.view();
+  assert.deepEqual(v.steps.map((s) => s.status), ["done", "todo", "todo"]);
+  assert.equal(v.current?.title, "bb");
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 20, y: 5 }, text: "Do bb in ~/p" });
+  const [e] = t.db.events({ projectId: t.projectId, kinds: ["step_done"] });
+  assert.equal(e.data.already, true);
+  t.runner.stop();
+});
+
+test("when a check passes, the next arrow shows fast, using the prefetched target", async () => {
+  const t = setup(["a", "bb", "ccc"]);
+  await t.runner.start();
+  await wait(30); // prefetch of "bb" happens in the background
+  const before = t.locates();
+  t.done.add("a");
+  await wait(400); // one poll interval (250 ms) plus slack
+  const v = t.runner.view();
+  assert.equal(v.current?.title, "bb");
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 20, y: 5 });
+  assert.ok(v.lastAdvanceMs !== undefined && v.lastAdvanceMs < 50, `advance took ${v.lastAdvanceMs} ms`);
+  const started = t.db.events({ projectId: t.projectId, kinds: ["step_started"] })[0];
+  assert.equal(typeof started.data.advanceMs, "number");
+  assert.ok(t.locates() - before <= 2); // the prefetched spot, plus one background confirmation
+  t.runner.stop();
+});
+
+test("finishing the last step hides the arrow and reports finished", async () => {
+  const t = setup(["a"]);
+  await t.runner.start();
+  t.done.add("a");
+  await wait(400);
+  assert.equal(t.runner.view().finished, true);
+  assert.equal(t.runner.view().current, null);
+  assert.ok(t.hidden() >= 1);
+});
+
+test("a missing app shows the open-app hint near the cursor, then points once the app appears", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
+  const t = setup(["a"], targets);
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "Open Terminal" });
+  assert.equal(t.runner.view().current?.targetFound, false);
+  targets.a = { tip: { x: 1, y: 2 } };
+  await wait(1400);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
+  assert.equal(t.runner.view().current?.targetFound, true);
+  t.runner.stop();
+});
+
+test("an element that isn't there says which app to look in; a crashed helper doesn't stop the guide", async () => {
+  const t = setup(["a", "b"], { a: { missing: "element", appName: "Chrome" }, b: "throws" });
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "In Chrome: Do a in ~/p" });
+  await t.runner.skip();
+  assert.equal(t.runner.view().current?.title, "b");
+  assert.equal(t.calls.at(-1)?.tip, null);
+  t.runner.stop();
+});
+
+test("a value the user must type (GitHub username) shows up in the view, and rechecking passes at once", async () => {
+  const t = setup(["gh"]);
+  t.needs.add("gh");
+  t.done.add("gh");
+  await t.runner.start(); // the start check fails: no username yet
+  await wait(20);
+  assert.equal(t.runner.view().current?.needs, "githubUser");
+  t.vars.githubUser = "octocat";
+  t.runner.recheck();
+  await wait(20);
+  assert.equal(t.runner.view().finished, true);
+});
+
+test("pause stops checking and hides the arrow; resume picks up where it was; skip is logged", async () => {
+  const t = setup(["a", "b"]);
+  await t.runner.start();
+  t.runner.pause();
+  t.done.add("a");
+  await wait(400);
+  assert.equal(t.runner.view().current?.title, "a"); // not checked while paused
+  assert.equal(t.runner.view().paused, true);
+  await t.runner.resume();
+  await wait(400);
+  assert.equal(t.runner.view().current?.title, "b");
+  await t.runner.skip();
+  assert.equal(t.db.events({ projectId: t.projectId, kinds: ["step_skipped"] }).length, 1);
+  assert.equal(t.runner.view().finished, true);
+});
+
+test("checking again never starts a second polling loop", async () => {
+  const t = setup(["a"]);
+  let checks = 0;
+  const runner = new StepRunner({
+    db: t.db,
+    projectId: t.projectId,
+    pointer: { point: async () => {}, hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async () => {
+      checks++;
+      await wait(30); // a check that takes a moment, so recheck lands mid-check
+      return { ok: false, detail: "no", ms: 30 };
+    },
+    vars: () => ({}),
+  });
+  await runner.start();
+  for (let i = 0; i < 5; i++) {
+    await wait(10);
+    runner.recheck();
+  }
+  const before = checks;
+  await wait(1000);
+  // One loop: about 1000 / (30 ms check + 250 ms wait) ≈ 4 checks. Several loops would be many more.
+  assert.ok(checks - before <= 5, `${checks - before} checks in 1 s`);
+  runner.stop();
+});

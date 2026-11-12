@@ -1,0 +1,82 @@
+// End-to-end check of milestone 0 on this Mac (development only):
+//   PX_DB=<tmp.db> PX_PROJECTS_DIR=<tmp dir> PX_SMOKE_SETUP=<out dir> npx electron-vite preview
+// Starts setup for real (real checks, real accessibility helper, real overlay). Steps this Mac has already done tick
+// off by themselves; "Tell Git your name and email" is skipped (the check would need this Mac's global Git config
+// changed). Then it plays the user: makes the project folder and runs git init, timing how long until the next arrow.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { AxHelper } from "../core/ax.ts";
+import type { GuideView } from "../shared/ipc.ts";
+import type { GuideService } from "./guide.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function smokeSetup(o: {
+  dir: string;
+  guide: GuideService;
+  views: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null };
+  ax: () => AxHelper | null;
+  showPopover: () => BrowserWindow;
+}) {
+  const { dir, guide, views } = o;
+  mkdirSync(dir, { recursive: true });
+  const log = (...a: unknown[]) => console.log("SETUP", ...a);
+  const current = () => views.latest?.run?.current?.title ?? (views.latest?.run?.finished ? "(finished)" : "(none)");
+  /** Resolves when the current step's title becomes `title`; returns ms waited. */
+  const until = (title: string, timeoutMs = 15_000) =>
+    new Promise<number>((resolve, reject) => {
+      const t0 = performance.now();
+      if (current() === title) return resolve(0);
+      const timer = setTimeout(() => reject(new Error(`timed out waiting for "${title}" (at "${current()}")`)), timeoutMs);
+      views.onChange = () => {
+        if (current() === title) {
+          clearTimeout(timer);
+          views.onChange = null;
+          resolve(Math.round(performance.now() - t0));
+        }
+      };
+    });
+  const shot = async (name: string) => {
+    const win = o.showPopover();
+    await wait(700);
+    writeFileSync(join(dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+
+  // The GitHub check uses a well-known public account, so nothing about this Mac's user is sent anywhere.
+  guide.setGithubUser("octocat");
+  const t0 = performance.now();
+  await guide.startSetup("Smoke Test Project");
+  log("start took", Math.round(performance.now() - t0), "ms; now at:", current());
+  log("statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => `${s.status}:${s.title}`)));
+  await shot("setup-start");
+
+  if (current() === "Tell Git your name and email") {
+    log("skipping the Git identity step (would change this Mac's global Git config)");
+    await guide.skip();
+  }
+  await until("Make your project folder", 20_000);
+  log("at:", current(), "| project:", views.latest?.projectDir);
+
+  // Bring Terminal forward so the arrow has something real to point at, then screenshot the arrow.
+  await o.ax()?.activate({ bundleId: "com.apple.Terminal" }).catch(() => false);
+  await wait(1500);
+  guide.recheck();
+  await wait(600);
+  execFileSync("/usr/sbin/screencapture", ["-x", join(dir, "setup-arrow.png")]);
+
+  // Play the user: make the folder, time until the next step's arrow is up.
+  const project = views.latest!.projectDir!;
+  const made = performance.now();
+  mkdirSync(project, { recursive: true });
+  const folderMs = await until("Make it a Git repository");
+  log(`folder made → next step shown in ${folderMs} ms (runner's own pass→arrow: ${views.latest?.run?.lastAdvanceMs} ms)`);
+  void made;
+
+  execFileSync("git", ["init", "-q", project]);
+  const initMs = await until("(finished)");
+  log(`git init → setup finished in ${initMs} ms`);
+  await shot("setup-done");
+  log("final statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => s.status)));
+}

@@ -45,6 +45,13 @@ export default function Overlay() {
       const size = { w: m.offsetWidth, h: m.offsetHeight };
       const p = place(ev.tip, ev.display, size);
       setBubble({ text: ev.text, at: p.bubble, shown: false });
+      if (!ev.arrow) {
+        // Bubble only: no arrow, the bubble sits where the arrow would have been.
+        setArrow((a) => ({ ...a, visible: false }));
+        visible.current = false;
+        later(0, () => n === seq.current && setBubble((b) => ({ ...b, shown: true })));
+        return;
+      }
       if (!visible.current) {
         // Appear at the cursor without animating, then glide on the next frame.
         setArrow({ at: ev.from, facing: p.facing, visible: true, glide: false });

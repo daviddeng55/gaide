@@ -120,6 +120,8 @@ export const StepSchema = z.object({
   target: TargetRefSchema.optional(),
   /** The one short line in the bubble. */
   bubble: z.string().min(1).max(140),
+  /** A command or prompt the user can copy with one click (PRD §4: zero copy-paste of errors; this is the reverse). */
+  copyText: z.string().min(1).max(2000).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });
@@ -164,6 +166,18 @@ export const PlanSchema = z.object({
   createdAt: z.string(),
 });
 export type Plan = z.infer<typeof PlanSchema>;
+
+/**
+ * Fills {project} (shown with ~ for the home folder) and {githubUser} in text shown to the user.
+ * Unknown values stay as they are, so a missing one is visible rather than silently blank.
+ */
+export function fillText(text: string, vars: { project?: string; githubUser?: string; home?: string }): string {
+  return text.replace(/\{(project|githubUser)\}/g, (m, key: string) => {
+    if (key === "githubUser") return vars.githubUser ?? m;
+    if (!vars.project) return m;
+    return vars.home && vars.project.startsWith(vars.home + "/") ? "~" + vars.project.slice(vars.home.length) : vars.project;
+  });
+}
 
 /** The step to work on: the first one that isn't done or skipped, in plan order. */
 export function currentStep(plan: Pick<Plan, "milestones">): { milestone: Milestone; step: Step } | null {

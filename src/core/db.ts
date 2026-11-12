@@ -84,6 +84,8 @@ const MIGRATIONS = [
    END;
    -- Small app-wide values (the active project, …).
    CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // 2: a command or prompt to copy with one click.
+  `ALTER TABLE steps ADD COLUMN copy_text TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -179,8 +181,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -196,6 +198,7 @@ export class GuideDb {
         JSON.stringify(v.check),
         v.target ? JSON.stringify(v.target) : null,
         v.bubble,
+        v.copyText ?? null,
         v.status,
         v.completedAt ?? null,
       );
@@ -302,7 +305,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -314,6 +317,7 @@ export class GuideDb {
         JSON.stringify(merged.check),
         merged.target ? JSON.stringify(merged.target) : null,
         merged.bubble,
+        merged.copyText ?? null,
         stepId,
       );
     this.edited(s.project_id, `Edited step: ${merged.title}`, { stepId, fields: Object.keys(patch) });
@@ -473,6 +477,7 @@ function rowToStep(s: Row): Step {
     check: CheckSchema.parse(JSON.parse(s.check_spec)),
     target: s.target ? TargetRefSchema.parse(JSON.parse(s.target)) : undefined,
     bubble: s.bubble,
+    copyText: s.copy_text ?? undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });

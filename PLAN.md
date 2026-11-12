@@ -88,7 +88,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 1 Skeleton | done: menu bar app (tray icon, popover), Electron 44.9.3, typecheck + tests + launch smoke test |
 | 2 Overlay + pointing | done: AX helper, click-through overlay (arrow + bubble), 27/27 targets on target |
 | 3 Data layer | done: plan format with `check` + `target` (zod), SQLite migrations, editing ops, event log with full-text search |
-| 4 Step checker + milestone 0 | not started |
+| 4 Step checker + milestone 0 | done: plain-code checks, 9-step scripted setup, step runner with prefetch, popover; step-to-arrow median 136 ms, max 252 ms |
 
 ## Pointing accuracy (step 2)
 
@@ -123,3 +123,37 @@ Limits to design around:
 - **Not yet tested:** a second display, light mode, VS Code with the side bar or panel hidden (the target is simply
   not found), Cursor, Safari, and windows covered by other windows (the hit test detects this; the guide should then
   ask the user to bring the window forward).
+
+## Step checker and milestone 0 (step 4)
+
+- **Checks** (`src/core/checks/run.ts`): `command` (argv only, from an allow-list of programs, never a shell),
+  `file`, `http`, `git` (repo, hasCommits, hasRemote, clean, pushed), `app`, and `all` / `any`. Command output is
+  only matched against a pattern, never stored or logged. Checks run with the user's login-shell PATH (refreshed
+  every 20 s while guiding), so tools installed during setup are found.
+- **Milestone 0** (`src/core/setup/milestone0.ts`): command line tools (Git) → Node ≥ 20.9 → VS Code (or Cursor) →
+  GitHub account → Git name and email → Claude Code → Claude Code sign-in → project folder (`~/Projects/<name>`)
+  → `git init`. Each step has a check, an arrow target, a bubble and a command to copy.
+- **Runner** (`src/core/runner.ts`): at start, every remaining step is checked at once and anything already done is
+  ticked off (0.8–1.0 s for all nine on this Mac). Then it points at the current step, polls its check, and on
+  success marks it done and shows the next step, whose target was located ahead of time.
+
+**Step-to-arrow latency** (`node scripts/bench-steps.ts 30`; real runner, checks and database, stand-in overlay;
+timed from the user's action to the next arrow):
+
+| Action | Median | p90 | Max | Over 0.5 s |
+|---|---|---|---|---|
+| Folder made (`file` check) | 125 ms | 232 ms | 247 ms | 0 / 30 |
+| `git init` (`git` check) | 153 ms | 200 ms | 252 ms | 0 / 30 |
+
+Most of that is waiting for the next poll (every 250 ms); from a check passing to the next arrow is ~11–16 ms.
+Not yet within budget: slow commands (`claude auth status` ≈ 150 ms per run, so up to ~0.45 s) and network checks
+(the GitHub account check backs off from 2 s to 30 s so it can't hit GitHub's rate limit; "Check" in the
+popover re-runs it at once).
+
+Found while testing: Claude Code reports "not logged in" unless `USER` is set (it finds its login in the Keychain
+by user name), so checks run with `HOME`, `PATH`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`.
+
+Known gaps: the guide can only see apps on the current desktop (it shows "Open Terminal…" otherwise); if Homebrew
+Git is installed without Apple's tools, the Git steps won't pass (they check `xcode-select -p` first so Apple's
+install dialog never pops up by surprise); the setup project gets a placeholder idea until the picker exists (step 6).
+

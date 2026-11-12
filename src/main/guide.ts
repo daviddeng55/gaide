@@ -1,0 +1,198 @@
+// Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
+// targets, the database keeps progress, and the popover shows the current step.
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { AxHelper } from "../core/ax.ts";
+import { runCheck } from "../core/checks/run.ts";
+import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
+import type { GuideDb } from "../core/db.ts";
+import { StepRunner, type Located, type Locator, type Pointer } from "../core/runner.ts";
+import { OPEN_APP_HINT, setupMilestone, slugify } from "../core/setup/milestone0.ts";
+import { APPS, isTargetName, TARGETS, type Target } from "../core/targets.ts";
+import type { GuideView } from "../shared/ipc.ts";
+import type { TargetRef } from "../shared/plan.ts";
+import { anchorPoint } from "../shared/pointing.ts";
+import type { Overlay } from "./overlay.ts";
+
+const ACTIVE = "activeProject";
+const GITHUB_USER = "githubUser";
+/** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
+export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+
+/** Finds targets with the accessibility helper. Never switches apps: if it can't see the app, it says so. */
+export class AxLocator implements Locator {
+  private ax: () => AxHelper | null;
+  constructor(ax: () => AxHelper | null) {
+    this.ax = ax;
+  }
+
+  private resolve(ref: TargetRef): Target | null {
+    if ("name" in ref) return isTargetName(ref.name) ? TARGETS[ref.name] : null;
+    const appName = Object.entries(APPS).find(([, a]) => a.bundleId === ref.bundleId)?.[0];
+    const names: Record<string, string> = { vscode: "VS Code", terminal: "Terminal", chrome: "Chrome" };
+    return { app: { bundleId: ref.bundleId }, appName: appName ? names[appName] : ref.bundleId, query: ref.query, anchor: ref.anchor };
+  }
+
+  async locate(ref: TargetRef): Promise<Located> {
+    const t = this.resolve(ref);
+    if (!t) return { missing: "element", appName: "" };
+    const helper = this.ax();
+    if (!helper) return { missing: "element", appName: t.appName };
+    try {
+      const el = (await helper.find(t.app, t.query, { limit: 1 })).elements[0];
+      return el?.frame ? { tip: anchorPoint(el.frame, t.anchor) } : { missing: "element", appName: t.appName };
+    } catch (e) {
+      // Not running, or no window on this desktop (macOS hides other desktops' windows).
+      const app = /not running|no windows|no menu bar/.test((e as Error).message);
+      return { missing: app ? "app" : "element", appName: t.appName };
+    }
+  }
+}
+
+export class GuideService {
+  private db: GuideDb;
+  private overlay: Overlay;
+  private ax: () => AxHelper | null;
+  private send: (view: GuideView) => void;
+  private runner: StepRunner | null = null;
+  private path = mergePaths(knownDirs().join(":"), process.env.PATH);
+  private pathTimer: NodeJS.Timeout | undefined;
+  private accessibility = false;
+  /** Where new project folders go (PX_PROJECTS_DIR for development checks). */
+  private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
+
+  constructor(db: GuideDb, overlay: Overlay, ax: () => AxHelper | null, send: (view: GuideView) => void) {
+    this.db = db;
+    this.overlay = overlay;
+    this.ax = ax;
+    this.send = send;
+    // Pick up the active project (paused) so the popover can offer "Continue".
+    const active = db.getState(ACTIVE);
+    if (active && db.getPlan(active)) this.runner = this.makeRunner(active);
+    else if (active) db.setState(ACTIVE, null);
+  }
+
+  private pointer: Pointer = {
+    point: async (tip, text) => {
+      if (tip) return this.overlay.point(tip, text);
+      // Nothing to point at: the bubble alone, just below-right of the cursor.
+      const { screen } = await import("electron");
+      const c = screen.getCursorScreenPoint();
+      return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false });
+    },
+    hide: () => this.overlay.hide(),
+  };
+
+  private vars() {
+    const projectId = this.db.getState(ACTIVE);
+    const plan = projectId ? this.db.getPlan(projectId) : null;
+    return { project: plan?.projectDir, githubUser: this.db.getState(GITHUB_USER) ?? undefined, home: homedir() };
+  }
+
+  private makeRunner(projectId: string): StepRunner {
+    return new StepRunner({
+      db: this.db,
+      projectId,
+      pointer: this.pointer,
+      locator: new AxLocator(this.ax),
+      checker: (check, vars) => runCheck(check, { vars, path: this.path, home: homedir() }),
+      vars: () => this.vars(),
+      onChange: () => this.push(),
+      openAppHint: OPEN_APP_HINT,
+    });
+  }
+
+  /** The user's shell PATH changes as they install things (Node, Claude Code): refresh it while guiding. */
+  private async refreshPath() {
+    this.path = mergePaths(await userPath(), this.path);
+  }
+
+  private async ensureAccessibility() {
+    const helper = this.ax();
+    this.accessibility = !!helper && (await helper.hasPermission().catch(() => false));
+    if (helper && !this.accessibility) await helper.requestPermission().catch(() => false);
+  }
+
+  view(): GuideView {
+    return {
+      run: this.runner ? this.runner.view() : null,
+      started: !!this.runner && this.started,
+      githubUser: this.db.getState(GITHUB_USER),
+      projectDir: this.vars().project ?? null,
+      projectsDir: this.projectsDir,
+      accessibility: this.accessibility,
+    };
+  }
+
+  private started = false;
+
+  private push() {
+    this.send(this.view());
+  }
+
+  /** Starts milestone 0 for a new project named `name` (its folder is ~/Projects/<slug>). */
+  async startSetup(name: string) {
+    this.runner?.stop();
+    const title = name.trim().slice(0, 80) || "My first project";
+    const id = this.db.createPlan({
+      idea: { title, pitch: "Chosen after setup.", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+      profile: { interests: ["(not chosen yet)"], dailyApps: [], hoursPerWeek: 3 },
+      projectDir: join(this.projectsDir, slugify(title)),
+      milestones: [setupMilestone()],
+    });
+    this.db.setState(ACTIVE, id);
+    this.runner = this.makeRunner(id);
+    await this.begin();
+  }
+
+  private async begin() {
+    this.started = true;
+    await Promise.all([this.refreshPath(), this.ensureAccessibility()]);
+    clearInterval(this.pathTimer);
+    this.pathTimer = setInterval(() => void this.refreshPath(), 20_000);
+    await this.runner!.start();
+    this.push();
+  }
+
+  async resume() {
+    if (!this.runner) return;
+    if (!this.started) return this.begin();
+    await this.runner.resume();
+  }
+
+  pause() {
+    this.runner?.pause();
+  }
+
+  async skip() {
+    await this.runner?.skip();
+  }
+
+  recheck() {
+    this.runner?.recheck();
+  }
+
+  setGithubUser(name: string): boolean {
+    const v = name.trim().replace(/^@/, "");
+    if (!GITHUB_NAME.test(v)) return false;
+    this.db.setState(GITHUB_USER, v);
+    this.runner?.recheck();
+    this.push();
+    return true;
+  }
+
+  /** Forgets the active project (its data stays in the database). */
+  reset() {
+    this.runner?.stop();
+    this.runner = null;
+    this.started = false;
+    clearInterval(this.pathTimer);
+    this.db.setState(ACTIVE, null);
+    this.push();
+  }
+
+  stop() {
+    this.runner?.stop();
+    clearInterval(this.pathTimer);
+  }
+}

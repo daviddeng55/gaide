@@ -1,0 +1,196 @@
+// Runs a step's check: plain code, no AI (PRD §4). Each kind answers "did it happen?" in milliseconds.
+// Output of commands is only tested against a pattern; it's never returned, stored or logged (it can hold
+// personal details, e.g. `claude auth status` prints the account's email).
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
+import { CHECK_PROGRAMS, type Check } from "../../shared/plan.ts";
+import { compareVersions } from "./shellPath.ts";
+
+export type CheckVars = {
+  project?: string;
+  githubUser?: string;
+};
+
+export type CheckContext = {
+  vars: CheckVars;
+  /** PATH for command checks (see shellPath.ts). */
+  path: string;
+  home?: string;
+  timeoutMs?: number;
+  /** Folders searched by `app` checks (default /Applications and ~/Applications). */
+  appDirs?: string[];
+};
+
+export type CheckResult = {
+  ok: boolean;
+  /** Short reason, safe to show and log (never command output). */
+  detail: string;
+  /** A value the user has to give before this can pass (e.g. their GitHub username). */
+  needs?: keyof CheckVars;
+  ms: number;
+};
+
+type Outcome = Omit<CheckResult, "ms">;
+
+/** Fills in {project}, {home}, {githubUser}. Returns the missing variable instead if one isn't set. */
+export function expand(template: string, ctx: CheckContext): { text: string } | { needs: keyof CheckVars } {
+  const home = ctx.home ?? homedir();
+  let missing: keyof CheckVars | undefined;
+  const text = template
+    .replace(/\{(project|home|githubUser)\}/g, (_m, key: string) => {
+      if (key === "home") return home;
+      const v = ctx.vars[key as keyof CheckVars];
+      if (!v) missing ??= key as keyof CheckVars;
+      return key === "githubUser" ? encodeURIComponent(v ?? "") : (v ?? "");
+    })
+    .replace(/^~(?=\/|$)/, home);
+  return missing ? { needs: missing } : { text };
+}
+
+/**
+ * A small, predictable environment for checks. USER matters: Claude Code finds its login in the Keychain by
+ * user name, so without it `claude auth status` says "not logged in".
+ */
+export function commandEnv(ctx: CheckContext): NodeJS.ProcessEnv {
+  const user = userInfo().username;
+  return {
+    HOME: ctx.home ?? homedir(),
+    PATH: ctx.path,
+    USER: user,
+    LOGNAME: user,
+    SHELL: process.env.SHELL ?? "/bin/zsh",
+    TMPDIR: process.env.TMPDIR ?? tmpdir(),
+    LANG: "en_US.UTF-8",
+    NO_COLOR: "1",
+  };
+}
+
+function run(argv: string[], ctx: CheckContext, cwd: string): Promise<{ code: number; output: string; missing: boolean }> {
+  return new Promise((resolve) => {
+    execFile(
+      argv[0],
+      argv.slice(1),
+      { cwd, timeout: ctx.timeoutMs ?? 4000, env: commandEnv(ctx), maxBuffer: 1 << 20 },
+      (err, stdout, stderr) => {
+        const e = err as (NodeJS.ErrnoException & { code?: number | string }) | null;
+        resolve({
+          code: e ? (typeof e.code === "number" ? e.code : -1) : 0,
+          output: `${stdout ?? ""}${stderr ?? ""}`,
+          missing: e?.code === "ENOENT",
+        });
+      },
+    );
+  });
+}
+
+const firstVersion = (s: string) => s.match(/\d+(?:\.\d+){0,2}/)?.[0];
+
+async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
+  const home = ctx.home ?? homedir();
+  switch (c.kind) {
+    case "command": {
+      // The schema already allows only these; checked again because a check could be built in code.
+      if (!(CHECK_PROGRAMS as readonly string[]).includes(c.argv[0])) return { ok: false, detail: `${c.argv[0]} isn't allowed` };
+      const where = c.cwd === "home" || !ctx.vars.project || !existsSync(ctx.vars.project) ? home : ctx.vars.project;
+      const r = await run(c.argv, ctx, where);
+      if (r.missing) return { ok: false, detail: `${c.argv[0]} isn't installed` };
+      if (r.code !== (c.exitCode ?? 0)) return { ok: false, detail: `${c.argv.join(" ")} failed (exit ${r.code})` };
+      if (c.output && !new RegExp(c.output, "i").test(r.output)) return { ok: false, detail: `${c.argv.join(" ")} didn't say what was expected` };
+      if (c.minVersion) {
+        const v = firstVersion(r.output);
+        if (!v) return { ok: false, detail: `no version from ${c.argv[0]}` };
+        if (compareVersions(v, c.minVersion) < 0) return { ok: false, detail: `${c.argv[0]} ${v} is older than ${c.minVersion}` };
+      }
+      return { ok: true, detail: `${c.argv.join(" ")} worked` };
+    }
+    case "file": {
+      const p = expand(c.path, ctx);
+      if ("needs" in p) return { ok: false, detail: `needs ${p.needs}`, needs: p.needs };
+      const exists = existsSync(p.text);
+      if (c.exists === false) return exists ? { ok: false, detail: `${p.text} still exists` } : { ok: true, detail: `${p.text} is gone` };
+      if (!exists) return { ok: false, detail: `${p.text} doesn't exist yet` };
+      if (c.contains) {
+        if (!statSync(p.text).isFile()) return { ok: false, detail: `${p.text} isn't a file` };
+        if (!new RegExp(c.contains, "m").test(readFileSync(p.text, "utf8"))) return { ok: false, detail: `${p.text} doesn't have it yet` };
+      }
+      return { ok: true, detail: `${p.text} exists` };
+    }
+    case "http": {
+      const u = expand(c.url, ctx);
+      if ("needs" in u) return { ok: false, detail: `needs ${u.needs}`, needs: u.needs };
+      try {
+        const res = await fetch(u.text, { signal: AbortSignal.timeout(ctx.timeoutMs ?? 4000), headers: { "user-agent": "projectx-guide" } });
+        const want = c.status ?? 200;
+        if (res.status !== want) return { ok: false, detail: `${u.text} answered ${res.status}` };
+        if (c.contains && !new RegExp(c.contains, "i").test(await res.text())) return { ok: false, detail: `${u.text} doesn't show it yet` };
+        return { ok: true, detail: `${u.text} answered ${res.status}` };
+      } catch {
+        return { ok: false, detail: `${u.text} didn't answer` };
+      }
+    }
+    case "git": {
+      const dir = ctx.vars.project;
+      if (!dir) return { ok: false, detail: "needs project", needs: "project" };
+      if (!existsSync(dir)) return { ok: false, detail: `${dir} doesn't exist yet` };
+      const git = (...args: string[]) => run(["git", ...args], ctx, dir);
+      // The folder itself must be the repository (not just inside one, e.g. a home folder under Git).
+      const top = await git("rev-parse", "--show-toplevel");
+      if (top.missing) return { ok: false, detail: "git isn't installed" };
+      if (top.code !== 0 || realpathSync(top.output.trim()) !== realpathSync(dir)) return { ok: false, detail: "not a Git repository yet" };
+      if (c.is === "repo") return { ok: true, detail: "Git repository" };
+      if (c.is === "hasCommits") {
+        return (await git("rev-parse", "--verify", "--quiet", "HEAD")).code === 0 ? { ok: true, detail: "has commits" } : { ok: false, detail: "no commits yet" };
+      }
+      if (c.is === "hasRemote") return (await git("remote")).output.trim() ? { ok: true, detail: "has a remote" } : { ok: false, detail: "no remote yet" };
+      if (c.is === "clean") return (await git("status", "--porcelain")).output.trim() ? { ok: false, detail: "uncommitted changes" } : { ok: true, detail: "clean" };
+      // pushed: has an upstream and nothing waiting to go up.
+      const ahead = await git("rev-list", "--count", "@{u}..HEAD");
+      if (ahead.code !== 0) return { ok: false, detail: "not pushed yet" };
+      return Number(ahead.output.trim()) === 0 ? { ok: true, detail: "pushed" } : { ok: false, detail: "commits not pushed yet" };
+    }
+    case "app": {
+      const dirs = ctx.appDirs ?? ["/Applications", join(home, "Applications")];
+      const found = c.names.find((n) => dirs.some((d) => existsSync(join(d, `${n}.app`))));
+      return found ? { ok: true, detail: `${found} is installed` } : { ok: false, detail: `${c.names[0]} isn't installed` };
+    }
+    case "all": {
+      // In order, stopping at the first failure. Order matters: `xcode-select -p` before `git`, because running
+      // Apple's git without the Command Line Tools pops up an install dialog.
+      for (const sub of c.checks) {
+        const r = await check(sub, ctx);
+        if (!r.ok) return r;
+      }
+      return { ok: true, detail: "all passed" };
+    }
+    case "any": {
+      let first: Outcome | undefined;
+      for (const sub of c.checks) {
+        const r = await check(sub, ctx);
+        if (r.ok) return r;
+        first ??= r;
+      }
+      return first!;
+    }
+  }
+}
+
+export async function runCheck(c: Check, ctx: CheckContext): Promise<CheckResult> {
+  const t0 = performance.now();
+  let r: Outcome;
+  try {
+    r = await check(c, ctx);
+  } catch (e) {
+    r = { ok: false, detail: `check failed: ${(e as Error).message}` };
+  }
+  return { ...r, ms: Math.round(performance.now() - t0) };
+}
+
+/** How often to re-run a check while waiting for it. Network checks back off so they can't hit rate limits. */
+export function pollInterval(c: Check, attempt: number, lastMs: number): number {
+  const network = JSON.stringify(c).includes('"kind":"http"');
+  if (network) return Math.min(30_000, 2000 * 1.5 ** Math.min(attempt, 10));
+  // Local checks: fast, but never more than half the time spent running the check.
+  return Math.max(250, lastMs * 2);
+}

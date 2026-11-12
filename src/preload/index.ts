@@ -1,7 +1,7 @@
 // The only bridge between the windows and the main process. Windows get `window.api` and nothing else:
 // no file system or Node access.
 import { contextBridge, ipcRenderer } from "electron";
-import type { Api, OverlayEvent } from "../shared/ipc.ts";
+import type { Api, GuideView, OverlayEvent } from "../shared/ipc.ts";
 
 const api: Api = {
   getStatus: () => ipcRenderer.invoke("status:get"),
@@ -11,6 +11,23 @@ const api: Api = {
     const listener = (_e: unknown, ev: OverlayEvent) => callback(ev);
     ipcRenderer.on("overlay:event", listener);
     return () => ipcRenderer.removeListener("overlay:event", listener);
+  },
+  guide: {
+    view: () => ipcRenderer.invoke("guide:view"),
+    startSetup: (name) => ipcRenderer.invoke("guide:start", name),
+    resume: () => ipcRenderer.invoke("guide:resume"),
+    pause: () => ipcRenderer.invoke("guide:pause"),
+    skip: () => ipcRenderer.invoke("guide:skip"),
+    recheck: () => ipcRenderer.invoke("guide:recheck"),
+    setGithubUser: (name) => ipcRenderer.invoke("guide:github-user", name),
+    reset: () => ipcRenderer.invoke("guide:reset"),
+    copy: (text) => ipcRenderer.invoke("guide:copy", text),
+    openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),
+    onView: (callback) => {
+      const listener = (_e: unknown, v: GuideView) => callback(v);
+      ipcRenderer.on("guide:view", listener);
+      return () => ipcRenderer.removeListener("guide:view", listener);
+    },
   },
 };
 

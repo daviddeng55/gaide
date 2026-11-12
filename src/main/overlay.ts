@@ -69,8 +69,11 @@ export class Overlay {
     this.win?.webContents.send("overlay:event", ev);
   }
 
-  /** Glides the arrow (from the cursor, or from where it was) to `tip` (global points) and shows `text`. */
-  async point(tip: Point, text: string) {
+  /**
+   * Glides the arrow (from the cursor, or from where it was) to `tip` (global points) and shows `text`.
+   * `arrow: false` shows only the bubble, at `tip` (used near the cursor when there's nothing to point at).
+   */
+  async point(tip: Point, text: string, opts: { arrow?: boolean } = {}) {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
@@ -80,6 +83,7 @@ export class Overlay {
       from: { x: cursor.x - display.x, y: cursor.y - display.y },
       display: { x: 0, y: 0, w: display.w, h: display.h },
       text,
+      arrow: opts.arrow !== false,
     });
     if (!this.visible) {
       this.win!.showInactive();

@@ -105,3 +105,70 @@ body,
     animation: none;
   }
 }
+
+/* Popover pieces. */
+@utility card {
+  border-radius: 10px;
+  background: var(--card);
+  padding: 12px;
+  box-shadow: 0 0 0 0.5px var(--line), 0 1px 2px rgb(0 0 0 / 0.05);
+}
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@utility btn-primary {
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--accent);
+  color: white;
+  &:hover {
+    background: var(--accent-strong);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+@utility btn-secondary {
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--hover);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  &:hover {
+    background: var(--line);
+  }
+}
+@utility field {
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  outline: none;
+  user-select: text;
+  &:focus {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+}
+@utility link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Focus rings only for keyboard use, in the accent colour (not the system's orange ring on open). */
+button:focus,
+input:focus {
+  outline: none;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

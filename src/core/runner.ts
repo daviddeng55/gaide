@@ -1,0 +1,258 @@
+// The step runner: show the current step (arrow + bubble), poll its check, and the moment it passes mark it
+// done and show the next one. No AI anywhere in this loop (PRD §4). Speed comes from three things:
+//  1. checks are plain code, polled every ~250 ms (network checks back off);
+//  2. the next step's target is located while the user works on this one (prefetch);
+//  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately.
+import type { CheckResult, CheckVars } from "./checks/run.ts";
+import { pollInterval } from "./checks/run.ts";
+import type { GuideDb } from "./db.ts";
+import { currentStep, fillText, nextStepAfter, type Check, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
+import type { Point } from "../shared/pointing.ts";
+import type { RunnerView } from "../shared/ipc.ts";
+
+export type { RunnerView };
+
+export interface Pointer {
+  /** Arrow at `tip` with `text`; `tip` null = bubble only, near the cursor. */
+  point(tip: Point | null, text: string): Promise<void>;
+  hide(): void;
+}
+
+export type Located = { tip: Point } | { missing: "app" | "element"; appName: string };
+
+export interface Locator {
+  locate(target: TargetRef): Promise<Located>;
+}
+
+export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
+
+export type RunnerOptions = {
+  db: GuideDb;
+  projectId: string;
+  pointer: Pointer;
+  locator: Locator;
+  checker: Checker;
+  vars: () => CheckVars & { home?: string };
+  onChange?: (view: RunnerView) => void;
+  /** Shown instead of the bubble while the target's app isn't open. */
+  openAppHint?: Record<string, string>;
+  /** How long a prefetched location stays good (windows move). */
+  prefetchMaxAgeMs?: number;
+};
+
+export class StepRunner {
+  private o: RunnerOptions;
+  private plan!: Plan;
+  private step: Step | null = null;
+  /** Changes whenever the current step changes or the runner pauses, so stale async work can tell. */
+  private epoch = 0;
+  /** Only one polling loop may run: each new loop takes a new number and older loops stop. */
+  private pollSeq = 0;
+  private timer: NodeJS.Timeout | undefined;
+  private relocateTimer: NodeJS.Timeout | undefined;
+  private prefetched = new Map<string, { at: number; located: Located }>();
+  private detail = "";
+  private needs: keyof CheckVars | undefined;
+  private targetFound = false;
+  private paused = false;
+  private running = false;
+  private lastAdvanceMs: number | undefined;
+
+  constructor(o: RunnerOptions) {
+    this.o = o;
+  }
+
+  /** Ticks off every step that's already done, then shows the first one left. */
+  async start() {
+    this.running = true;
+    this.paused = false;
+    this.reload();
+    const todo = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo");
+    const results = await Promise.all(todo.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
+    todo.forEach((s, i) => {
+      if (results[i]?.ok) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
+    });
+    await this.advance();
+  }
+
+  stop() {
+    this.running = false;
+    this.epoch++;
+    clearTimeout(this.timer);
+    clearTimeout(this.relocateTimer);
+    this.o.pointer.hide();
+  }
+
+  pause() {
+    this.paused = true;
+    this.epoch++;
+    clearTimeout(this.timer);
+    clearTimeout(this.relocateTimer);
+    this.o.pointer.hide();
+    this.emit();
+  }
+
+  async resume() {
+    if (!this.running) return this.start();
+    this.paused = false;
+    await this.advance();
+  }
+
+  /** Skip the current step (the user did it another way, or doesn't need it). */
+  async skip() {
+    if (!this.step) return;
+    this.o.db.setStepStatus(this.step.id, "skipped");
+    await this.advance();
+  }
+
+  /** Check again right now (e.g. the user just typed their GitHub username). */
+  recheck() {
+    if (!this.step || this.paused) return;
+    clearTimeout(this.timer);
+    void this.poll(this.epoch, 0, ++this.pollSeq);
+  }
+
+  view(): RunnerView {
+    const vars = { ...this.o.vars() };
+    const fill = (t: string) => fillText(t, vars);
+    return {
+      projectId: this.o.projectId,
+      title: this.plan?.idea.title ?? "",
+      steps: (this.plan?.milestones ?? []).flatMap((m) => m.steps.map((s) => ({ id: s.id, title: fill(s.title), status: s.status, milestone: m.title }))),
+      current: this.step
+        ? {
+            id: this.step.id,
+            title: fill(this.step.title),
+            instructions: fill(this.step.instructions),
+            bubble: fill(this.step.bubble),
+            copyText: this.step.copyText && fill(this.step.copyText),
+            detail: this.detail,
+            needs: this.needs,
+            targetFound: this.targetFound,
+          }
+        : null,
+      paused: this.paused,
+      finished: this.running && !this.step,
+      lastAdvanceMs: this.lastAdvanceMs,
+    };
+  }
+
+  private emit() {
+    this.o.onChange?.(this.view());
+  }
+
+  private reload() {
+    const plan = this.o.db.getPlan(this.o.projectId);
+    if (!plan) throw new Error(`No project ${this.o.projectId}`);
+    this.plan = plan;
+  }
+
+  /** Shows the current step. `passedAt` (from performance.now) measures the step-to-arrow time. */
+  private async advance(passedAt?: number) {
+    const epoch = ++this.epoch;
+    clearTimeout(this.timer);
+    clearTimeout(this.relocateTimer);
+    this.reload();
+    const cur = currentStep(this.plan);
+    this.step = cur?.step ?? null;
+    this.detail = "";
+    this.needs = undefined;
+    if (!this.step) {
+      this.o.pointer.hide();
+      this.emit();
+      return;
+    }
+    if (this.paused) return this.emit();
+    const step = this.step;
+    await this.show(step, epoch);
+    if (epoch !== this.epoch) return;
+    if (passedAt !== undefined) this.lastAdvanceMs = Math.round(performance.now() - passedAt);
+    this.o.db.logEvent({ projectId: this.o.projectId, stepId: step.id, kind: "step_started", text: step.title, data: passedAt !== undefined ? { advanceMs: this.lastAdvanceMs } : {} });
+    this.emit();
+    // While the user works on this step: find where the next step's arrow goes, and watch this step's check.
+    const next = nextStepAfter(this.plan, step.id);
+    if (next?.target) void this.prefetch(next);
+    void this.poll(epoch, 0, ++this.pollSeq);
+  }
+
+  private async prefetch(step: Step) {
+    try {
+      this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate(step.target!) });
+    } catch {
+      /* located again when shown */
+    }
+  }
+
+  private async locate(step: Step): Promise<Located | null> {
+    if (!step.target) return null;
+    const hit = this.prefetched.get(step.id);
+    this.prefetched.delete(step.id);
+    if (hit && "tip" in hit.located && Date.now() - hit.at <= (this.o.prefetchMaxAgeMs ?? 5000)) {
+      // Use it now; confirm it in the background in case the window moved since.
+      void this.o.locator.locate(step.target).then((fresh) => this.repointIfMoved(step, hit.located, fresh));
+      return hit.located;
+    }
+    try {
+      return await this.o.locator.locate(step.target);
+    } catch {
+      return { missing: "element", appName: "" };
+    }
+  }
+
+  private text(step: Step) {
+    return fillText(step.bubble, this.o.vars());
+  }
+
+  private async show(step: Step, epoch: number) {
+    const located = await this.locate(step);
+    if (epoch !== this.epoch) return;
+    if (located && "tip" in located) {
+      this.targetFound = true;
+      await this.o.pointer.point(located.tip, this.text(step));
+      return;
+    }
+    this.targetFound = !located; // no target at all is fine: bubble only
+    const hint = located && located.missing === "app" ? this.o.openAppHint?.[located.appName] : undefined;
+    const where = located?.appName ? `In ${located.appName}: ` : "";
+    await this.o.pointer.point(null, hint ?? `${where}${this.text(step)}`);
+    // Keep looking: the user may open or switch to the app.
+    if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+  }
+
+  private async relocate(step: Step, epoch: number) {
+    if (epoch !== this.epoch) return;
+    const located = await this.o.locator.locate(step.target!).catch(() => null);
+    if (epoch !== this.epoch) return;
+    if (located && "tip" in located) {
+      this.targetFound = true;
+      await this.o.pointer.point(located.tip, this.text(step));
+      this.emit();
+    } else {
+      this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+    }
+  }
+
+  private repointIfMoved(step: Step, was: Located, now: Located) {
+    if (this.step?.id !== step.id || this.paused || !("tip" in was) || !("tip" in now)) return;
+    if (Math.hypot(was.tip.x - now.tip.x, was.tip.y - now.tip.y) > 4) void this.o.pointer.point(now.tip, this.text(step));
+  }
+
+  private async poll(epoch: number, attempt: number, seq: number) {
+    const step = this.step;
+    if (!step || epoch !== this.epoch || seq !== this.pollSeq) return;
+    const r = await this.o.checker(step.check, this.o.vars()).catch((e) => ({ ok: false, detail: String(e), ms: 0 }) as CheckResult);
+    if (epoch !== this.epoch || seq !== this.pollSeq) return;
+    if (r.ok) {
+      const passedAt = performance.now();
+      this.o.db.setStepStatus(step.id, "done", { checkMs: r.ms, attempts: attempt + 1 });
+      await this.advance(passedAt);
+      return;
+    }
+    if (r.detail !== this.detail || r.needs !== this.needs) {
+      this.detail = r.detail;
+      this.needs = r.needs;
+      this.emit();
+    }
+    this.timer = setTimeout(() => void this.poll(epoch, attempt + 1, seq), pollInterval(step.check, attempt, r.ms));
+  }
+}

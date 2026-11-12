@@ -1,15 +1,17 @@
 // Main process: the menu bar icon and the windows.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, screen, Tray } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, screen, shell, Tray } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
-import type { AppStatus } from "../shared/ipc.ts";
+import type { AppStatus, GuideView } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
+import { GuideService } from "./guide.ts";
 import { Overlay } from "./overlay.ts";
+import { smokeSetup } from "./setup-smoke.ts";
 import { runPointingBench } from "./pointing-bench.ts";
 import { showHere } from "./windows.ts";
 
@@ -23,6 +25,9 @@ let popoverHiddenAt = 0;
 let overlay: Overlay;
 let db: GuideDb;
 let ax: AxHelper | null = null;
+let guide: GuideService;
+/** The latest guide view, for development checks. */
+const guideViews: { latest: GuideView | null; onChange: ((v: GuideView) => void) | null } = { latest: null, onChange: null };
 
 /** Development screenshots: PX_SMOKE=<dir> opens the popover, saves it as a PNG, and quits. */
 const SMOKE_DIR = process.env.PX_SMOKE;
@@ -37,7 +42,7 @@ function load(win: BrowserWindow, route: string) {
 
 // ---------- the popover (left-click the menu bar icon) ----------
 
-const POPOVER = { width: 320, height: 200 };
+const POPOVER = { width: 360, height: 520 };
 
 /** Made (hidden) when the app starts, so it opens instantly. */
 function createPopover() {
@@ -143,6 +148,24 @@ function registerIpc() {
   ipcMain.handle("status:get", () => status());
   ipcMain.handle("window:close", (e) => BrowserWindow.fromWebContents(e.sender)?.hide());
   ipcMain.handle("app:quit", () => app.quit());
+  ipcMain.handle("guide:view", () => guide.view());
+  ipcMain.handle("guide:start", (_e, name: string) => guide.startSetup(String(name ?? "")));
+  ipcMain.handle("guide:resume", () => guide.resume());
+  ipcMain.handle("guide:pause", () => guide.pause());
+  ipcMain.handle("guide:skip", () => guide.skip());
+  ipcMain.handle("guide:recheck", () => guide.recheck());
+  ipcMain.handle("guide:github-user", (_e, name: string) => guide.setGithubUser(String(name ?? "")));
+  ipcMain.handle("guide:reset", () => guide.reset());
+  ipcMain.handle("guide:copy", (_e, text: string) => clipboard.writeText(String(text ?? "").slice(0, 4000)));
+  ipcMain.handle("guide:accessibility-settings", () =>
+    shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
+  );
+}
+
+function sendGuideView(view: GuideView) {
+  guideViews.latest = view;
+  guideViews.onChange?.(view);
+  if (popover && !popover.isDestroyed()) popover.webContents.send("guide:view", view);
 }
 
 // ---------- start ----------
@@ -193,11 +216,12 @@ async function bench(dir: string) {
 }
 
 // Development screenshots and benchmarks run beside a normal copy of the app.
-const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING);
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING || process.env.PX_SMOKE_SETUP);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
   app.on("will-quit", () => {
+    guide?.stop();
     ax?.close();
     db?.close();
   });
@@ -241,7 +265,22 @@ else {
     createPopover();
     overlay = new Overlay(preload, load);
     overlay.create();
+    guide = new GuideService(db, overlay, axHelper, sendGuideView);
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
     if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
+    if (process.env.PX_SMOKE_SETUP && !(process.env.PX_DB && process.env.PX_PROJECTS_DIR)) {
+      console.log("SETUP refused: set PX_DB and PX_PROJECTS_DIR to throwaway paths");
+      app.quit();
+    } else if (process.env.PX_SMOKE_SETUP) {
+      void smokeSetup({
+        dir: process.env.PX_SMOKE_SETUP,
+        guide,
+        views: guideViews,
+        ax: axHelper,
+        showPopover: () => (showPopover(), popover!),
+      })
+        .catch((e) => console.log("SETUP failed:", (e as Error).message))
+        .finally(() => app.quit());
+    }
   });
 }

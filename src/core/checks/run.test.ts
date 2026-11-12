@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { commandEnv, expand, pollInterval, runCheck, type CheckContext } from "./run.ts";
+import { compareVersions, knownDirs, mergePaths } from "./shellPath.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "px-check-"));
+const ctx = (vars: CheckContext["vars"] = {}): CheckContext => ({ vars, path: process.env.PATH ?? "", home: dir });
+
+test("templates fill {project}, {home} and ~, and report a missing value", () => {
+  assert.deepEqual(expand("{project}/package.json", ctx({ project: "/p" })), { text: "/p/package.json" });
+  assert.deepEqual(expand("~/x", ctx()), { text: `${dir}/x` });
+  assert.deepEqual(expand("{home}/y", ctx()), { text: `${dir}/y` });
+  assert.deepEqual(expand("https://api.github.com/users/{githubUser}", ctx()), { needs: "githubUser" });
+  assert.deepEqual(expand("u/{githubUser}", ctx({ githubUser: "a b/../c" })), { text: "u/a%20b%2F..%2Fc" }); // can't escape the URL path
+});
+
+test("command checks: exit code, output pattern, minimum version, missing program", async () => {
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "--version"], minVersion: "18" }, ctx())).ok);
+  const old = await runCheck({ kind: "command", argv: ["node", "--version"], minVersion: "999" }, ctx());
+  assert.ok(!old.ok && /older than 999/.test(old.detail));
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(3)"], exitCode: 3 }, ctx())).ok);
+  assert.ok(!(await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(1)"] }, ctx())).ok);
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "console.log('loggedIn: true')"], output: "loggedIn: true" }, ctx())).ok);
+  const quiet = await runCheck({ kind: "command", argv: ["node", "-e", "console.log(String.fromCharCode(115, 101, 99, 114, 101, 116))"], output: "nope" }, ctx());
+  assert.ok(!quiet.ok && !quiet.detail.includes("secret")); // output never leaks into the result
+  const missing = await runCheck({ kind: "command", argv: ["vercel", "--version"] }, { ...ctx(), path: "/nonexistent" });
+  assert.equal(missing.detail, "vercel isn't installed");
+  assert.ok(!(await runCheck({ kind: "command", argv: ["rm", "-rf", "/nope"] } as never, ctx())).ok);
+});
+
+test("checks run with a small environment that still says who the user is (Claude Code needs USER)", () => {
+  const env = commandEnv(ctx());
+  assert.ok(env.USER && env.USER === env.LOGNAME);
+  assert.equal(env.HOME, dir);
+  assert.ok(!Object.keys(env).some((k) => k.startsWith("ELECTRON")));
+});
+
+test("file checks: exists, must not exist, contains", async () => {
+  const p = join(dir, "proj");
+  mkdirSync(p, { recursive: true });
+  writeFileSync(join(p, "package.json"), '{ "name": "climb" }');
+  assert.ok((await runCheck({ kind: "file", path: "{project}/package.json", contains: '"name"' }, ctx({ project: p }))).ok);
+  assert.ok(!(await runCheck({ kind: "file", path: "{project}/package.json", contains: "next" }, ctx({ project: p }))).ok);
+  assert.ok(!(await runCheck({ kind: "file", path: "{project}/missing" }, ctx({ project: p }))).ok);
+  assert.ok((await runCheck({ kind: "file", path: "{project}/missing", exists: false }, ctx({ project: p }))).ok);
+  assert.equal((await runCheck({ kind: "file", path: "{project}" }, ctx())).needs, "project");
+});
+
+test("git checks: repo (the folder itself), commits, clean, remote, pushed", async () => {
+  const p = join(dir, "repo");
+  mkdirSync(join(p, "sub"), { recursive: true });
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: p, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", HOME: dir } });
+  const is = (what: "repo" | "hasCommits" | "clean" | "hasRemote" | "pushed", project = p) => runCheck({ kind: "git", is: what }, ctx({ project }));
+  assert.ok(!(await is("repo")).ok);
+  git("init", "-q");
+  assert.ok((await is("repo")).ok);
+  assert.ok(!(await is("repo", join(p, "sub"))).ok); // inside a repo isn't enough
+  assert.ok(!(await is("hasCommits")).ok);
+  writeFileSync(join(p, "a.txt"), "a");
+  assert.ok(!(await is("clean")).ok);
+  git("add", ".");
+  git("-c", "user.name=T", "-c", "user.email=t@t", "commit", "-qm", "first");
+  assert.ok((await is("hasCommits")).ok);
+  assert.ok((await is("clean")).ok);
+  assert.ok(!(await is("hasRemote")).ok);
+  assert.ok(!(await is("pushed")).ok);
+});
+
+test("http checks: status, contents, unreachable", async () => {
+  const server = createServer((req, res) => {
+    res.statusCode = req.url === "/users/octo" ? 200 : 404;
+    res.end(req.url === "/users/octo" ? '{"login":"octo"}' : "no");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as { port: number }).port;
+  const url = `http://127.0.0.1:${port}/users/{githubUser}`;
+  try {
+    assert.ok((await runCheck({ kind: "http", url, contains: "login" }, ctx({ githubUser: "octo" }))).ok);
+    assert.ok(!(await runCheck({ kind: "http", url }, ctx({ githubUser: "nobody" }))).ok);
+    assert.ok((await runCheck({ kind: "http", url, status: 404 }, ctx({ githubUser: "nobody" }))).ok);
+    assert.equal((await runCheck({ kind: "http", url }, ctx())).needs, "githubUser");
+  } finally {
+    server.close();
+  }
+  assert.ok(!(await runCheck({ kind: "http", url: "http://127.0.0.1:1/" }, { ...ctx(), timeoutMs: 1000 })).ok);
+});
+
+test("app checks look for .app bundles; all stops at the first failure; any takes the first success", async () => {
+  const apps = join(dir, "Applications");
+  mkdirSync(join(apps, "Cursor.app"), { recursive: true });
+  const c = { ...ctx(), appDirs: [apps] };
+  assert.equal((await runCheck({ kind: "app", names: ["Visual Studio Code", "Cursor"] }, c)).detail, "Cursor is installed");
+  assert.ok(!(await runCheck({ kind: "app", names: ["Visual Studio Code"] }, c)).ok);
+  const marker = join(dir, "should-not-run");
+  const all = await runCheck(
+    { kind: "all", checks: [{ kind: "file", path: "{home}/nope" }, { kind: "command", argv: ["node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`] }] },
+    c,
+  );
+  assert.ok(!all.ok);
+  assert.ok(!(await runCheck({ kind: "file", path: marker }, c)).ok); // the second check never ran
+  assert.ok((await runCheck({ kind: "any", checks: [{ kind: "file", path: "{home}/nope" }, { kind: "app", names: ["Cursor"] }] }, c)).ok);
+});
+
+test("polling: local checks fast, network checks back off to 30 s", () => {
+  assert.equal(pollInterval({ kind: "file", path: "x" }, 0, 5), 250);
+  assert.equal(pollInterval({ kind: "command", argv: ["claude", "auth", "status"] }, 3, 400), 800);
+  const http = { kind: "http" as const, url: "https://example.com" };
+  assert.equal(pollInterval(http, 0, 100), 2000);
+  assert.ok(pollInterval(http, 3, 100) > pollInterval(http, 1, 100));
+  assert.equal(pollInterval(http, 50, 100), 30_000);
+  assert.equal(pollInterval({ kind: "all", checks: [http] }, 0, 100), 2000);
+});
+
+test("PATH helpers: merge without repeats, versions compare by number", () => {
+  assert.equal(mergePaths("/a:/b", "/b:/c", undefined, ":/a:"), "/a:/b:/c");
+  assert.ok(knownDirs("/Users/x").includes("/Users/x/.local/bin"));
+  assert.equal(compareVersions("20.11.1", "20.9"), 1);
+  assert.equal(compareVersions("20.9", "20.9.0"), 0);
+  assert.equal(compareVersions("18.19.0", "20.9.0"), -1);
+});
