@@ -85,8 +85,8 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 
 | Step | State |
 |---|---|
-| 1 Skeleton | not started |
-| 2 Overlay + pointing | not started |
+| 1 Skeleton | done: menu bar app (tray icon, popover), Electron 44.9.3, typecheck + tests + launch smoke test |
+| 2 Overlay + pointing | overlay + AX helper built; waiting on Accessibility permission to measure |
 | 3 Data layer | not started |
 | 4 Step checker + milestone 0 | not started |
 

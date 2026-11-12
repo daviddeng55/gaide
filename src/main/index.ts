@@ -5,6 +5,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_NAME, MODEL_ID } from "../shared/config.ts";
 import type { AppStatus } from "../shared/ipc.ts";
+import { anchorPoint } from "../shared/pointing.ts";
+import { AxHelper } from "../core/ax.ts";
+import { TARGETS, type TargetName } from "../core/targets.ts";
+import { Overlay } from "./overlay.ts";
+import { runPointingBench } from "./pointing-bench.ts";
 import { showHere } from "./windows.ts";
 
 const ROOT = app.getAppPath(); // the project folder while developing
@@ -14,6 +19,8 @@ const preload = join(import.meta.dirname, "../preload/index.cjs");
 let tray: Tray;
 let popover: BrowserWindow | null = null;
 let popoverHiddenAt = 0;
+let overlay: Overlay;
+let ax: AxHelper | null = null;
 
 /** Development screenshots: PX_SMOKE=<dir> opens the popover, saves it as a PNG, and quits. */
 const SMOKE_DIR = process.env.PX_SMOKE;
@@ -86,6 +93,38 @@ function togglePopover() {
   showPopover();
 }
 
+// ---------- pointing ----------
+
+/** The accessibility helper, started on first use. Null (with a reason logged) if it isn't built. */
+function axHelper(): AxHelper | null {
+  if (ax) return ax;
+  try {
+    ax = new AxHelper();
+  } catch (e) {
+    console.error((e as Error).message);
+  }
+  return ax;
+}
+
+let hideTimer: NodeJS.Timeout | undefined;
+
+/** Finds a named target and points at it for a few seconds (menu bar "Try pointing"). */
+async function tryPointing(name: TargetName) {
+  const helper = axHelper();
+  if (!helper) return;
+  if (!(await helper.hasPermission())) {
+    await helper.requestPermission();
+    return;
+  }
+  const t = TARGETS[name];
+  const res = await helper.find(t.app, t.query, { limit: 1 }).catch(() => null);
+  const el = res?.elements[0];
+  if (!el?.frame) return void overlay.point(screen.getCursorScreenPoint(), `Couldn't find ${name} in ${t.appName}`);
+  await overlay.point(anchorPoint(el.frame, t.anchor), `${t.appName}: ${el.title || el.description || el.role}`);
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => overlay.hide(), 4000);
+}
+
 // ---------- IPC ----------
 
 function status(): AppStatus {
@@ -108,12 +147,48 @@ async function smoke(dir: string) {
   writeFileSync(join(dir, "popover.png"), png);
   console.log("SMOKE tray at", JSON.stringify(tray.getBounds()));
   console.log("SMOKE popover saved:", join(dir, "popover.png"), png.length, "bytes");
+  hidePopover();
+  // The overlay, without the accessibility helper: point at the menu bar icon, then at the bottom-right corner
+  // (the arrow and bubble must flip to stay on screen), screenshotting each with macOS's screencapture.
+  const { execFileSync } = await import("node:child_process");
+  const shoot = (name: string, p: { x: number; y: number }) =>
+    execFileSync("/usr/sbin/screencapture", ["-x", `-R${Math.round(p.x - 330)},${Math.max(0, Math.round(p.y - 120))},460,200`, join(dir, name)]);
+  const b = tray.getBounds();
+  const icon = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await overlay.point(icon, "This is the guide's menu bar icon");
+  await new Promise((r) => setTimeout(r, 900));
+  shoot("overlay-tray.png", icon);
+  const area = screen.getPrimaryDisplay().bounds;
+  const corner = { x: area.x + area.width - 20, y: area.y + area.height - 20 };
+  const t0 = performance.now();
+  await overlay.point(corner, "Near the corner, the bubble flips to stay on screen");
+  console.log("SMOKE overlay point() returned in", Math.round(performance.now() - t0), "ms");
+  await new Promise((r) => setTimeout(r, 900));
+  shoot("overlay-corner.png", { x: corner.x - 100, y: corner.y - 60 });
+  overlay.hide();
+  console.log("SMOKE overlay screenshots saved");
   app.quit();
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+/** PX_BENCH_POINTING=<dir> [PX_BENCH_ONLY=vscode,chrome.back]: measure pointing, then quit. */
+async function bench(dir: string) {
+  const helper = axHelper();
+  if (!helper || !(await helper.hasPermission())) {
+    console.log("BENCH no Accessibility permission for the app that launched this (System Settings → Privacy & Security → Accessibility)");
+    return app.quit();
+  }
+  const rows = await runPointingBench(helper, overlay, dir, process.env.PX_BENCH_ONLY?.split(","));
+  const on = rows.filter((r) => r.hit?.onTarget).length;
+  console.log(`BENCH done: ${on}/${rows.length} on target, ${rows.filter((r) => r.found).length} found`);
+  app.quit();
+}
+
+// Development screenshots and benchmarks run beside a normal copy of the app.
+const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING);
+if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
+  app.on("will-quit", () => ax?.close());
   void app.whenReady().then(() => {
     app.dock?.hide(); // menu bar only, no Dock icon
     if (process.env.PX_THEME === "light" || process.env.PX_THEME === "dark") nativeTheme.themeSource = process.env.PX_THEME;
@@ -122,8 +197,21 @@ else {
     icon.setTemplateImage(true);
     tray = new Tray(icon);
     tray.setToolTip(APP_NAME);
+    const byApp = new Map<string, TargetName[]>();
+    for (const name of Object.keys(TARGETS) as TargetName[]) {
+      const appName = TARGETS[name].appName;
+      byApp.set(appName, [...(byApp.get(appName) ?? []), name]);
+    }
     const menu = Menu.buildFromTemplate([
       { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
+      { type: "separator" },
+      {
+        label: "Try Pointing",
+        submenu: [...byApp].map(([appName, names]) => ({
+          label: appName,
+          submenu: names.map((n) => ({ label: n, click: () => void tryPointing(n) })),
+        })),
+      },
       { type: "separator" },
       { label: `Quit ${APP_NAME}`, role: "quit" },
     ]);
@@ -134,6 +222,9 @@ else {
       tray.popUpContextMenu(menu);
     });
     createPopover();
+    overlay = new Overlay(preload, load);
+    overlay.create();
     if (SMOKE_DIR) void smoke(SMOKE_DIR);
+    if (process.env.PX_BENCH_POINTING) void bench(process.env.PX_BENCH_POINTING);
   });
 }

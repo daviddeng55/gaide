@@ -71,3 +71,37 @@ body,
     color: var(--ink);
   }
 }
+
+/* The guide's arrow and bubble (Overlay.tsx). */
+.guide-arrow {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+  animation: guide-bob 1.8s ease-in-out infinite;
+}
+@keyframes guide-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 1.5px 1.5px;
+  }
+}
+.guide-bubble {
+  max-width: 280px;
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.12),
+    0 6px 20px -6px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-arrow {
+    animation: none;
+  }
+}

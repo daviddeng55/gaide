@@ -1,0 +1,54 @@
+// Named things the guide can point at, in the apps of the one supported stack (PRD §7).
+// Plan steps refer to these by name (or carry their own query). Labels were checked against the live
+// accessibility trees with `ax-helper dump`; see PLAN.md for how well each one points.
+import type { AxQuery, AppRef } from "./ax.ts";
+import type { Anchor } from "../shared/pointing.ts";
+
+export type Target = { app: AppRef; appName: string; query: AxQuery; anchor?: Anchor };
+
+export const APPS = {
+  vscode: { bundleId: "com.microsoft.VSCode" },
+  terminal: { bundleId: "com.apple.Terminal" },
+  chrome: { bundleId: "com.google.Chrome" },
+} satisfies Record<string, AppRef>;
+
+const vscode = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.vscode, appName: "VS Code", query, anchor });
+const terminal = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.terminal, appName: "Terminal", query, anchor });
+const chrome = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.chrome, appName: "Chrome", query, anchor });
+
+export const TARGETS = {
+  // VS Code: activity bar, layout controls, menu bar.
+  "vscode.explorer": vscode({ text: "Explorer", match: "prefix" }),
+  "vscode.search": vscode({ text: "Search", match: "prefix" }),
+  "vscode.sourceControl": vscode({ text: "Source Control", match: "prefix" }),
+  "vscode.runAndDebug": vscode({ text: "Run and Debug", match: "prefix" }),
+  "vscode.extensions": vscode({ text: "Extensions", match: "prefix" }),
+  "vscode.accounts": vscode({ text: "Accounts", match: "exact" }),
+  "vscode.manage": vscode({ text: "Manage", match: "exact" }),
+  "vscode.togglePanel": vscode({ text: "Toggle Panel", match: "prefix" }),
+  "vscode.menu.terminal": vscode({ role: "AXMenuBarItem", text: "Terminal", match: "exact", menuBar: true }),
+  "vscode.menu.file": vscode({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
+
+  // Terminal: where to type, its menus and window buttons.
+  "terminal.input": terminal({ role: "AXTextArea" }, "start"),
+  "terminal.menu.shell": terminal({ role: "AXMenuBarItem", text: "Shell", match: "exact", menuBar: true }),
+  "terminal.menu.edit": terminal({ role: "AXMenuBarItem", text: "Edit", match: "exact", menuBar: true }),
+  "terminal.close": terminal({ subrole: "AXCloseButton" }),
+  "terminal.minimize": terminal({ subrole: "AXMinimizeButton" }),
+  "terminal.zoom": terminal({ subrole: "AXFullScreenButton" }),
+
+  // Chrome: toolbar, tab strip, menu bar, page.
+  "chrome.address": chrome({ role: "AXTextField", text: "Address and search bar", match: "exact" }),
+  "chrome.back": chrome({ role: "AXButton", text: "Back", match: "exact" }),
+  "chrome.forward": chrome({ role: "AXButton", text: "Forward", match: "exact" }),
+  "chrome.reload": chrome({ role: "AXButton", text: "Reload", match: "exact" }),
+  "chrome.newTab": chrome({ role: "AXButton", text: "New Tab", match: "exact" }),
+  "chrome.bookmark": chrome({ text: "Bookmark this tab", match: "prefix" }),
+  "chrome.extensions": chrome({ role: "AXPopUpButton", text: "Extensions", match: "exact" }),
+  "chrome.menu.file": chrome({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
+  "chrome.page": chrome({ role: "AXWebArea" }, "start"),
+} satisfies Record<string, Target>;
+
+export type TargetName = keyof typeof TARGETS;
+
+export const isTargetName = (s: string): s is TargetName => Object.hasOwn(TARGETS, s);

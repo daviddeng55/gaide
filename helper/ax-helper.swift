@@ -1,0 +1,335 @@
+// ax-helper: reads the macOS accessibility tree (the AX API) so the guide can point at real buttons.
+// Node talks to it over stdin/stdout, one JSON object per line: {"id": 1, "cmd": "find", ...} → {"id": 1, "ok": true, ...}.
+// Coordinates are global points with the origin at the top-left of the main display — the same space Electron's
+// `screen` module uses, so a frame from here can be drawn on the overlay without conversion.
+// Build: npm run build:helper
+import AppKit
+import ApplicationServices
+
+setvbuf(stdout, nil, _IOLBF, 0)
+
+func send(_ obj: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: obj),
+          let line = String(data: data, encoding: .utf8) else {
+        print(#"{"ok":false,"error":"could not encode reply"}"#)
+        return
+    }
+    print(line)
+}
+
+struct HelperError: Error, CustomStringConvertible {
+    let description: String
+    init(_ d: String) { description = d }
+}
+
+// MARK: - Reading attributes
+
+/// Attributes read in one round trip per element (AXUIElementCopyMultipleAttributeValues).
+let BASIC_ATTRS = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXHelp", "AXIdentifier",
+                   "AXPosition", "AXSize", "AXChildren", "AXEnabled"] as [CFString]
+/// Roles whose value is short and names the element (a label, a field). A text area's value is its whole
+/// contents (a terminal's scrollback), so it's never read.
+let VALUE_ROLES: Set<String> = ["AXStaticText", "AXTextField", "AXComboBox", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"]
+
+struct Node {
+    let el: AXUIElement
+    var role = "", subrole = "", title = "", desc = "", help = "", ident = "", value = ""
+    var frame: CGRect? = nil
+    var enabled = true
+    var children: [AXUIElement] = []
+}
+
+func str(_ v: AnyObject?) -> String {
+    guard let v else { return "" }
+    if CFGetTypeID(v) == CFStringGetTypeID() { return v as! String }
+    return ""
+}
+
+func read(_ el: AXUIElement) -> Node {
+    var n = Node(el: el)
+    var raw: CFArray?
+    guard AXUIElementCopyMultipleAttributeValues(el, BASIC_ATTRS as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &raw) == .success,
+          let vals = raw as? [AnyObject], vals.count == BASIC_ATTRS.count else { return n }
+    // Missing attributes come back as an AXValue holding an error, which `str` ignores.
+    n.role = str(vals[0]); n.subrole = str(vals[1]); n.title = str(vals[2]); n.desc = str(vals[3])
+    n.help = str(vals[4]); n.ident = str(vals[5])
+    var p = CGPoint.zero, s = CGSize.zero
+    if CFGetTypeID(vals[6]) == AXValueGetTypeID(), CFGetTypeID(vals[7]) == AXValueGetTypeID(),
+       AXValueGetValue(vals[6] as! AXValue, .cgPoint, &p), AXValueGetValue(vals[7] as! AXValue, .cgSize, &s) {
+        n.frame = CGRect(origin: p, size: s)
+    }
+    if let kids = vals[8] as? [AXUIElement] { n.children = kids }
+    if CFGetTypeID(vals[9]) == CFBooleanGetTypeID() { n.enabled = (vals[9] as! Bool) }
+    if VALUE_ROLES.contains(n.role) {
+        var v: AnyObject?
+        if AXUIElementCopyAttributeValue(el, "AXValue" as CFString, &v) == .success { n.value = String(str(v).prefix(200)) }
+    }
+    return n
+}
+
+func frameJSON(_ r: CGRect?) -> Any {
+    guard let r else { return NSNull() }
+    return ["x": Double(r.minX), "y": Double(r.minY), "w": Double(r.width), "h": Double(r.height)]
+}
+
+func describe(_ n: Node) -> [String: Any] {
+    var d: [String: Any] = ["role": n.role, "frame": frameJSON(n.frame)]
+    if !n.subrole.isEmpty { d["subrole"] = n.subrole }
+    if !n.title.isEmpty { d["title"] = n.title }
+    if !n.desc.isEmpty { d["description"] = n.desc }
+    if !n.help.isEmpty { d["help"] = String(n.help.prefix(120)) }
+    if !n.ident.isEmpty { d["identifier"] = n.ident }
+    if !n.value.isEmpty { d["value"] = n.value }
+    if !n.enabled { d["enabled"] = false }
+    return d
+}
+
+/// Union of all screens, for "is this on screen at all".
+func screensUnion() -> CGRect {
+    // NSScreen frames have a bottom-left origin; AX uses top-left of the main display. Flip each.
+    let mainH = NSScreen.screens.first?.frame.height ?? 0
+    return NSScreen.screens.reduce(CGRect.null) { acc, s in
+        let f = s.frame
+        return acc.union(CGRect(x: f.minX, y: mainH - f.maxY, width: f.width, height: f.height))
+    }
+}
+
+// MARK: - Apps
+
+func runningApp(_ req: [String: Any]) throws -> NSRunningApplication {
+    if let bid = req["bundleId"] as? String,
+       let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first { return app }
+    if let name = req["app"] as? String,
+       let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName?.lowercased() == name.lowercased() }) { return app }
+    if let pid = req["pid"] as? Int, let app = NSRunningApplication(processIdentifier: pid_t(pid)) { return app }
+    throw HelperError("app not running")
+}
+
+/// Chromium and Electron apps (Chrome, VS Code) only build their accessibility tree once an assistive app asks.
+var enabledPids = Set<pid_t>()
+func appElement(_ app: NSRunningApplication) -> AXUIElement {
+    let el = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(el, 1.0)
+    if !enabledPids.contains(app.processIdentifier) {
+        enabledPids.insert(app.processIdentifier)
+        let manual = AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        if manual != .success {
+            _ = AXUIElementSetAttributeValue(el, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        }
+        // The tree is built asynchronously the first time; give it a moment.
+        usleep(manual == .success ? 250_000 : 400_000)
+    }
+    return el
+}
+
+// MARK: - Finding elements
+
+/// Elements returned by `find`, so `hitTest` can compare against the exact element later.
+var lastFound: [Int: AXUIElement] = [:]
+var nextRef = 1
+
+struct Query {
+    var role: String?
+    var subrole: String?
+    var text: String?
+    var match = "contains" // exact | prefix | contains
+    var inMenuBar = false
+
+    init(_ q: [String: Any]) {
+        role = q["role"] as? String
+        subrole = q["subrole"] as? String
+        text = (q["text"] as? String)?.lowercased()
+        match = q["match"] as? String ?? "contains"
+        inMenuBar = q["menuBar"] as? Bool ?? false
+    }
+
+    /// 0 = no match; higher = better (exact beats prefix beats contains).
+    func score(_ n: Node) -> Int {
+        if let role, role != n.role { return 0 }
+        if let subrole, subrole != n.subrole { return 0 }
+        guard let text else { return 1 }
+        var best = 0
+        for raw in [n.title, n.desc, n.value, n.ident, n.help] where !raw.isEmpty {
+            let s = raw.lowercased()
+            // VS Code adds the shortcut to labels: "Explorer (⇧⌘E)". Compare without it too.
+            let bare = s.replacingOccurrences(of: #"\s*\([^)]*\)\s*$"#, with: "", options: .regularExpression)
+            if s == text || bare == text { best = max(best, 3) }
+            else if match != "exact" && (s.hasPrefix(text) || bare.hasPrefix(text)) { best = max(best, 2) }
+            else if match == "contains" && s.contains(text) { best = max(best, 1) }
+        }
+        return best
+    }
+}
+
+func find(_ req: [String: Any]) throws -> [String: Any] {
+    let start = Date()
+    let app = try runningApp(req)
+    let root = appElement(app)
+    let q = Query(req["query"] as? [String: Any] ?? [:])
+    let maxNodes = req["maxNodes"] as? Int ?? 8000
+    let maxDepth = req["maxDepth"] as? Int ?? 60
+    let limit = req["limit"] as? Int ?? 5
+    let screens = screensUnion()
+
+    // Start from the windows, front to back (or the menu bar), breadth first.
+    var roots: [AXUIElement] = []
+    if q.inMenuBar {
+        var mb: AnyObject?
+        if AXUIElementCopyAttributeValue(root, "AXMenuBar" as CFString, &mb) == .success { roots = [mb as! AXUIElement] }
+    } else {
+        var wins: AnyObject?
+        if AXUIElementCopyAttributeValue(root, "AXWindows" as CFString, &wins) == .success, let w = wins as? [AXUIElement] { roots = w }
+    }
+    if roots.isEmpty { throw HelperError(q.inMenuBar ? "no menu bar" : "no windows (is the app open, and is Accessibility allowed?)") }
+
+    var queue: [(AXUIElement, Int, Int)] = roots.enumerated().map { ($0.element, 0, $0.offset) } // element, depth, window index
+    var head = 0
+    var visited = 0
+    var hits: [(score: Int, window: Int, area: Double, node: Node)] = []
+    while head < queue.count && visited < maxNodes {
+        let (el, depth, win) = queue[head]; head += 1
+        visited += 1
+        let n = read(el)
+        let s = q.score(n)
+        if s > 0, let f = n.frame, f.width >= 1, f.height >= 1, screens.intersects(f) {
+            hits.append((s, win, Double(f.width * f.height), n))
+        }
+        if depth < maxDepth { for c in n.children { queue.append((c, depth + 1, win)) } }
+    }
+    // Best text match first, then the frontmost window, then the smallest element (the most specific).
+    hits.sort { a, b in
+        a.score != b.score ? a.score > b.score : a.window != b.window ? a.window < b.window : a.area < b.area
+    }
+    lastFound.removeAll()
+    var out: [[String: Any]] = []
+    for h in hits.prefix(limit) {
+        let ref = nextRef; nextRef += 1
+        lastFound[ref] = h.node.el
+        var d = describe(h.node)
+        d["ref"] = ref
+        d["window"] = h.window
+        out.append(d)
+    }
+    return ["ok": true, "elements": out, "visited": visited, "truncated": head < queue.count,
+            "ms": Int(Date().timeIntervalSince(start) * 1000)]
+}
+
+// MARK: - Hit testing
+
+func parent(_ el: AXUIElement) -> AXUIElement? {
+    var p: AnyObject?
+    guard AXUIElementCopyAttributeValue(el, "AXParent" as CFString, &p) == .success, let p else { return nil }
+    return (p as! AXUIElement)
+}
+
+/// What's really at (x, y)? Optionally compared with an element from the last `find`:
+/// same = the element itself, inside = one of its descendants (e.g. the icon inside a button).
+func elementAt(_ req: [String: Any]) throws -> [String: Any] {
+    let x = Float(req["x"] as? Double ?? 0), y = Float(req["y"] as? Double ?? 0)
+    let system = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(system, 1.0)
+    var hitRef: AXUIElement?
+    let err = AXUIElementCopyElementAtPosition(system, x, y, &hitRef)
+    guard err == .success, let hit = hitRef else { throw HelperError("nothing at that point (\(err.rawValue))") }
+    var pid: pid_t = 0
+    AXUIElementGetPid(hit, &pid)
+    var out: [String: Any] = ["ok": true, "hit": describe(read(hit)), "pid": Int(pid),
+                              "app": NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""]
+    if let ref = req["ref"] as? Int, let target = lastFound[ref] {
+        var same = CFEqual(hit, target)
+        var inside = false
+        var el = hit
+        var steps = 0
+        while !same && !inside && steps < 30, let p = parent(el) {
+            if CFEqual(p, target) { inside = true }
+            el = p; steps += 1
+        }
+        // Some apps hand back a fresh element object for the same thing: fall back to identical role + frame.
+        if !same && !inside {
+            let a = read(hit), b = read(target)
+            if a.role == b.role && a.frame == b.frame { same = true }
+        }
+        out["same"] = same
+        out["inside"] = inside
+    }
+    return out
+}
+
+// MARK: - Debugging: print part of the tree
+
+func dump(_ req: [String: Any]) throws -> [String: Any] {
+    let app = try runningApp(req)
+    let root = appElement(app)
+    let maxDepth = req["maxDepth"] as? Int ?? 8
+    let maxNodes = req["maxNodes"] as? Int ?? 400
+    var lines: [String] = []
+    var count = 0
+    func walk(_ el: AXUIElement, _ depth: Int) {
+        guard count < maxNodes else { return }
+        count += 1
+        let n = read(el)
+        let f = n.frame.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))×\(Int($0.height))" } ?? "-"
+        let label = [n.title, n.desc, n.value, n.ident].filter { !$0.isEmpty }.map { "\"\(String($0.prefix(50)))\"" }.joined(separator: " ")
+        lines.append(String(repeating: "  ", count: depth) + "\(n.role)\(n.subrole.isEmpty ? "" : "/" + n.subrole) \(label) [\(f)]")
+        if depth < maxDepth { for c in n.children { walk(c, depth + 1) } }
+    }
+    var wins: AnyObject?
+    if req["menuBar"] as? Bool == true {
+        var mb: AnyObject?
+        if AXUIElementCopyAttributeValue(root, "AXMenuBar" as CFString, &mb) == .success { walk(mb as! AXUIElement, 0) }
+    } else if AXUIElementCopyAttributeValue(root, "AXWindows" as CFString, &wins) == .success, let w = wins as? [AXUIElement] {
+        for win in w { walk(win, 0) }
+    }
+    return ["ok": true, "tree": lines.joined(separator: "\n"), "nodes": count]
+}
+
+// MARK: - Commands
+
+func handle(_ req: [String: Any]) -> [String: Any] {
+    let cmd = req["cmd"] as? String ?? ""
+    do {
+        switch cmd {
+        case "permission":
+            return ["ok": true, "granted": AXIsProcessTrusted()]
+        case "requestPermission":
+            // Shows the system prompt and adds this program's responsible app to the Accessibility list.
+            let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+            return ["ok": true, "granted": AXIsProcessTrustedWithOptions(opts)]
+        case "apps":
+            let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.map {
+                ["name": $0.localizedName ?? "", "bundleId": $0.bundleIdentifier ?? "", "pid": Int($0.processIdentifier), "active": $0.isActive] as [String: Any]
+            }
+            return ["ok": true, "apps": apps]
+        case "frontmost":
+            guard let a = NSWorkspace.shared.frontmostApplication else { throw HelperError("no frontmost app") }
+            return ["ok": true, "name": a.localizedName ?? "", "bundleId": a.bundleIdentifier ?? "", "pid": Int(a.processIdentifier)]
+        case "activate":
+            let app = try runningApp(req)
+            return ["ok": true, "activated": app.activate(options: [])]
+        case "find":
+            guard AXIsProcessTrusted() else { throw HelperError("no permission") }
+            return try find(req)
+        case "elementAt":
+            guard AXIsProcessTrusted() else { throw HelperError("no permission") }
+            return try elementAt(req)
+        case "dump":
+            guard AXIsProcessTrusted() else { throw HelperError("no permission") }
+            return try dump(req)
+        default:
+            return ["ok": false, "error": "unknown command: \(cmd)"]
+        }
+    } catch {
+        return ["ok": false, "error": "\(error)"]
+    }
+}
+
+while let line = readLine() {
+    guard let data = line.data(using: .utf8),
+          let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        send(["ok": false, "error": "bad JSON"])
+        continue
+    }
+    var res = handle(req)
+    res["id"] = req["id"] ?? NSNull()
+    send(res)
+}
