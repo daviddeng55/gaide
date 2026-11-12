@@ -197,6 +197,8 @@ export type Api = {
     home: () => Promise<HomeView>;
     /** Makes it the active project (the one the guide follows). */
     open: (id: string) => Promise<void>;
+    /** Setup first (no AI needed): a project with only "Get your Mac ready". Resolves to its id. */
+    startSetup: () => Promise<string>;
     /** Removes it from Gaide. The project's folder on disk is left alone. */
     remove: (id: string) => Promise<void>;
     onChange: (callback: (view: HomeView) => void) => () => void;

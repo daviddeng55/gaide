@@ -16,6 +16,8 @@ import { currentStep, ProfileSchema, type Profile, type ProjectIdea } from "../s
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
+/** A project started with setup only (no idea yet): its idea is filled in when one is picked. */
+export const SETUP_ONLY_PITCH = "Getting your Mac ready. You'll pick what to build next.";
 
 /** The finish line's state for one project (kept while the app runs). */
 type Finish = { liveOk: boolean | null; liveNote: string; draft: WrapUp | null; saved: boolean };
@@ -174,6 +176,29 @@ export class ProjectService {
     }
   }
 
+  /** Setup first, no AI needed: a project with only milestone 0, which a picked idea fills in later. */
+  startSetupOnly(): string {
+    const existing = this.activeSetupOnly();
+    if (existing) return existing;
+    const id = this.db.createPlan({
+      idea: { title: "Your first project", pitch: SETUP_ONLY_PITCH, whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+      profile: { interests: ["(not chosen yet)"], dailyApps: [], hoursPerWeek: 3 },
+      projectDir: this.freeFolder("my-first-project"),
+      milestones: [setupMilestone()],
+    });
+    this.db.setState(ACTIVE, id);
+    this.changed(id);
+    this.push();
+    return id;
+  }
+
+  /** The active project, if it's a setup-only one still waiting for its idea. */
+  private activeSetupOnly(): string | null {
+    const id = this.activeId();
+    const plan = id ? this.db.getPlan(id) : null;
+    return plan && plan.idea.pitch === SETUP_ONLY_PITCH && !plan.milestones.some((m) => m.kind === "build") ? plan.id : null;
+  }
+
   // ---------- the picker ----------
 
   async ideasFor(profile: Profile, tweak?: string) {
@@ -201,8 +226,17 @@ export class ProjectService {
     const ok = await this.job("plan", async () => {
       const plan = await generatePlan(this.ai, idea, profile);
       dropped = plan.dropped;
-      id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), milestones: [setupMilestone(), ...plan.milestones] });
-      this.db.setState(ACTIVE, id);
+      const waiting = this.activeSetupOnly();
+      if (waiting) {
+        // Setup was done first: the idea and its plan go into that same project (and its folder, if already made).
+        const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
+        this.db.setIdea(waiting, idea, profile);
+        this.db.replaceMilestonesAfter(waiting, setup.id, plan.milestones);
+        id = waiting;
+      } else {
+        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), milestones: [setupMilestone(), ...plan.milestones] });
+        this.db.setState(ACTIVE, id);
+      }
       this.ideas = [];
       this.previousTitles = [];
       this.changed(id);

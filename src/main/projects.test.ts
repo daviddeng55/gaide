@@ -122,3 +122,25 @@ test("bad picker answers become a message, not an error", async () => {
   assert.match(t.plan().error, /at least one interest/);
   assert.equal(await t.svc.pick(5), null);
 });
+
+test("setup first (no AI needed): the picked idea then fills in that same project", async () => {
+  const t = setup();
+  const id = t.svc.startSetupOnly();
+  assert.equal(t.svc.startSetupOnly(), id, "asking twice doesn't make a second one");
+  const plan = t.db.getPlan(id)!;
+  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup"]);
+  assert.equal(plan.projectDir, join(t.projectsDir, "my-first-project"));
+  t.db.setStepStatus(plan.milestones[0].steps[0].id, "done"); // some setup done already
+  await t.svc.ideasFor(profile);
+  const picked = await t.svc.pick(0);
+  assert.equal(picked, id, "same project");
+  const after = t.db.getPlan(id)!;
+  assert.equal(after.idea.title, "Send Log");
+  assert.deepEqual(after.milestones.map((m) => m.kind), ["setup", "build", "build", "build"]);
+  assert.equal(after.milestones[0].steps[0].status, "done", "setup progress kept");
+  assert.equal(t.home().projects.length, 1);
+  // The next pick is a new project as usual.
+  await t.svc.ideasFor(profile);
+  assert.notEqual(await t.svc.pick(1), id);
+});
+

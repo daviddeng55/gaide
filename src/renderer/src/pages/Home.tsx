@@ -1,5 +1,5 @@
 // Home: continue where you left off, or start something new (PRD §5.1, §5.6).
-import { ArrowRight, FolderPlus, Hammer, MoreHorizontal, Rocket, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, FolderPlus, Hammer, MoreHorizontal, Rocket, Sparkles, Trash2, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { ProjectSummary } from "../../../shared/ipc.ts";
 import { useHome, type Route } from "../hooks.ts";
@@ -196,11 +196,21 @@ function FirstRun({ go }: { go: (r: Route | string) => void }) {
           </div>
         ))}
       </div>
-      <div className="mt-8 flex items-center gap-4 border-t border-line pt-6">
+      <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6">
         <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} onClick={() => go("new")}>
           Start your first project
         </Button>
-        <p className="text-[12.5px] text-muted">Takes about a minute. Gaide also checks your Mac is ready (Git, Node, VS Code, Claude Code).</p>
+        <Button
+          size="lg"
+          icon={<Wrench size={15} />}
+          onClick={async () => go({ page: "project", id: await window.api.projects.startSetup(), tab: "now" })}
+          title="Git, Node, VS Code, GitHub and Claude Code, checked and installed step by step. No AI needed."
+        >
+          Get my Mac ready first
+        </Button>
+        <p className="w-full text-[12.5px] text-muted">
+          Either way, Gaide checks your Mac has Git, Node, VS Code, GitHub and Claude Code, and walks you through anything missing.
+        </p>
       </div>
     </Card>
   );

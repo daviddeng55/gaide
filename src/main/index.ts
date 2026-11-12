@@ -237,6 +237,7 @@ function registerIpc() {
   ipcMain.handle("projects:home", () => projects.home());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));
   ipcMain.handle("projects:remove", (_e, id: unknown) => projects.remove(str(id, 100)));
+  ipcMain.handle("projects:start-setup", () => projects.startSetupOnly());
 
   ipcMain.handle("guide:view", () => guide.view());
   ipcMain.handle("guide:start", () => guide.resume());

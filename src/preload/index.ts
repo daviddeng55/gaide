@@ -20,6 +20,7 @@ const api: Api = {
     home: () => ipcRenderer.invoke("projects:home"),
     open: (id) => ipcRenderer.invoke("projects:open", id),
     remove: (id) => ipcRenderer.invoke("projects:remove", id),
+    startSetup: () => ipcRenderer.invoke("projects:start-setup"),
     onChange: (callback) => on<HomeView>("projects:home", callback),
   },
   guide: {

@@ -30,7 +30,9 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: "now" | "p
             Allow Gaide in System Settings → Privacy &amp; Security → Accessibility. Until then you’ll see the bubble without the arrow.
           </Banner>
         )}
-        {run.finished ? (
+        {run.finished && !run.hasBuild ? (
+          <MacReady />
+        ) : run.finished ? (
           <AllDone goTab={goTab} />
         ) : (
           <>
@@ -200,6 +202,24 @@ function AllDone({ goTab }: { goTab: (t: "now" | "plan" | "finish") => void }) {
       </div>
       <Button variant="primary" onClick={() => goTab("finish")}>
         Wrap it up
+      </Button>
+    </Card>
+  );
+}
+
+/** Setup done, nothing picked yet: on to choosing what to build. */
+function MacReady() {
+  return (
+    <Card className="flex items-center gap-5 p-6">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-good-soft text-good">
+        <CircleCheck size={22} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[16px] font-semibold">Your Mac is ready</h2>
+        <p className="mt-1 text-[13.5px] text-muted">Everything’s installed and your project folder is set up. Now pick what to build: it goes into this same project.</p>
+      </div>
+      <Button variant="primary" onClick={() => (location.hash = "#/new")}>
+        Pick a project
       </Button>
     </Card>
   );
