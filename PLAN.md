@@ -87,7 +87,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 |---|---|
 | 1 Skeleton | done: menu bar app (tray icon, popover), Electron 44.9.3, typecheck + tests + launch smoke test |
 | 2 Overlay + pointing | done: AX helper, click-through overlay (arrow + bubble), 27/27 targets on target |
-| 3 Data layer | not started |
+| 3 Data layer | done: plan format with `check` + `target` (zod), SQLite migrations, editing ops, event log with full-text search |
 | 4 Step checker + milestone 0 | not started |
 
 ## Pointing accuracy (step 2)

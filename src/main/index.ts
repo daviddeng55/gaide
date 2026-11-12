@@ -7,6 +7,7 @@ import { APP_NAME, MODEL_ID } from "../shared/config.ts";
 import type { AppStatus } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AxHelper } from "../core/ax.ts";
+import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
 import { Overlay } from "./overlay.ts";
 import { runPointingBench } from "./pointing-bench.ts";
@@ -20,6 +21,7 @@ let tray: Tray;
 let popover: BrowserWindow | null = null;
 let popoverHiddenAt = 0;
 let overlay: Overlay;
+let db: GuideDb;
 let ax: AxHelper | null = null;
 
 /** Development screenshots: PX_SMOKE=<dir> opens the popover, saves it as a PNG, and quits. */
@@ -152,6 +154,7 @@ async function smoke(dir: string) {
   const png = (await popover!.webContents.capturePage()).toPNG();
   writeFileSync(join(dir, "popover.png"), png);
   console.log("SMOKE tray at", JSON.stringify(tray.getBounds()));
+  console.log("SMOKE database version", db.version, "app_started events", db.events({ kinds: ["app_started"] }).length);
   console.log("SMOKE popover saved:", join(dir, "popover.png"), png.length, "bytes");
   hidePopover();
   // The overlay, without the accessibility helper: point at the menu bar icon, then at the bottom-right corner
@@ -194,10 +197,18 @@ const devRun = !!(SMOKE_DIR || process.env.PX_BENCH_POINTING);
 if (!devRun && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {}); // a menu bar app keeps running with no windows open
-  app.on("will-quit", () => ax?.close());
+  app.on("will-quit", () => {
+    ax?.close();
+    db?.close();
+  });
   void app.whenReady().then(() => {
     app.dock?.hide(); // menu bar only, no Dock icon
     if (process.env.PX_THEME === "light" || process.env.PX_THEME === "dark") nativeTheme.themeSource = process.env.PX_THEME;
+    // PX_DB=<file> uses a throwaway database (development checks).
+    const dataDir = app.getPath("userData");
+    mkdirSync(dataDir, { recursive: true });
+    db = new GuideDb(process.env.PX_DB ?? join(dataDir, "guide.db"));
+    db.logEvent({ kind: "app_started", data: { version: app.getVersion() } });
     registerIpc();
     const icon = nativeImage.createFromPath(fromRoot("resources", "trayTemplate.png"));
     icon.setTemplateImage(true);

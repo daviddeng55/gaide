@@ -1,0 +1,210 @@
+// The plan format: Buildpath's shapes (idea → milestones → steps) plus what this app needs on every step:
+// a `check` that plain code can run to know the step is done (PRD §4: no AI in step checks), and a `target`
+// the arrow points at. zod schemas validate everything read from the database or written by the AI.
+import { z } from "zod";
+
+// ---------- checks ----------
+
+/**
+ * Programs a `command` check may run. Plans are partly written by an AI, so a check can never run an
+ * arbitrary program or go through a shell: argv only, first word from this list.
+ */
+export const CHECK_PROGRAMS = ["node", "npm", "git", "gh", "claude", "code", "cursor", "vercel", "xcode-select", "brew"] as const;
+
+/** `{project}` (the project folder), `{home}`, `{githubUser}` are filled in when the check runs. */
+const Template = z.string().min(1).max(500);
+
+export const CommandCheckSchema = z.object({
+  kind: z.literal("command"),
+  argv: z
+    .array(z.string().max(200))
+    .min(1)
+    .max(12)
+    .refine((a) => (CHECK_PROGRAMS as readonly string[]).includes(a[0]), { message: "program not allowed in a check" }),
+  /** Where to run it. Default: the project folder if there is one, else home. */
+  cwd: z.enum(["project", "home"]).optional(),
+  /** Exit code that means success (default 0). */
+  exitCode: z.number().int().optional(),
+  /** Regex the output (stdout + stderr) must match. */
+  output: z.string().max(200).optional(),
+  /** The first version number in the output must be at least this (e.g. "20.0.0" for Node). */
+  minVersion: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
+});
+
+export const FileCheckSchema = z.object({
+  kind: z.literal("file"),
+  path: Template,
+  /** Default true. false = the file must NOT exist. */
+  exists: z.boolean().optional(),
+  /** Regex the file's text must match. */
+  contains: z.string().max(200).optional(),
+});
+
+export const HttpCheckSchema = z.object({
+  kind: z.literal("http"),
+  url: Template.refine((u) => /^https?:\/\//.test(u), { message: "http(s) URLs only" }),
+  status: z.number().int().min(100).max(599).optional(), // default 200
+  contains: z.string().max(200).optional(),
+});
+
+export const GitCheckSchema = z.object({
+  kind: z.literal("git"),
+  /** About the project folder's repository. */
+  is: z.enum(["repo", "hasCommits", "hasRemote", "clean", "pushed"]),
+});
+
+export const AppCheckSchema = z.object({
+  kind: z.literal("app"),
+  /** Installed if any of these .app bundles exist (in /Applications or ~/Applications). */
+  names: z.array(z.string().min(1).max(80)).min(1).max(4),
+});
+
+export type Check =
+  | z.infer<typeof CommandCheckSchema>
+  | z.infer<typeof FileCheckSchema>
+  | z.infer<typeof HttpCheckSchema>
+  | z.infer<typeof GitCheckSchema>
+  | z.infer<typeof AppCheckSchema>
+  | { kind: "all"; checks: Check[] }
+  | { kind: "any"; checks: Check[] };
+
+export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
+  z.discriminatedUnion("kind", [
+    CommandCheckSchema,
+    FileCheckSchema,
+    HttpCheckSchema,
+    GitCheckSchema,
+    AppCheckSchema,
+    z.object({ kind: z.literal("all"), checks: z.array(CheckSchema).min(1).max(6) }),
+    z.object({ kind: z.literal("any"), checks: z.array(CheckSchema).min(1).max(6) }),
+  ]),
+);
+
+// ---------- targets (what the arrow points at) ----------
+
+export const AxQuerySchema = z.object({
+  role: z.string().max(40).optional(),
+  subrole: z.string().max(40).optional(),
+  text: z.string().max(120).optional(),
+  match: z.enum(["exact", "prefix", "contains"]).optional(),
+  menuBar: z.boolean().optional(),
+});
+
+/** A named target from src/core/targets.ts, or a query of its own. */
+export const TargetRefSchema = z.union([
+  z.object({ name: z.string().min(1).max(60) }),
+  z.object({
+    bundleId: z.string().min(1).max(120),
+    query: AxQuerySchema,
+    anchor: z.enum(["center", "start"]).optional(),
+  }),
+]);
+export type TargetRef = z.infer<typeof TargetRefSchema>;
+
+// ---------- the plan ----------
+
+export const StepStatusSchema = z.enum(["todo", "done", "skipped"]);
+export type StepStatus = z.infer<typeof StepStatusSchema>;
+
+export const StepSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(120),
+  instructions: z.string().min(1).max(2000),
+  whyItMatters: z.string().max(1000),
+  doneWhen: z.string().min(1).max(500),
+  estimatedMinutes: z.number().positive().max(600),
+  searchTerms: z.array(z.string().min(1).max(80)).max(3),
+  /** Plain-code test that the step happened. Required on every step (PLAN.md decision 5). */
+  check: CheckSchema,
+  /** Where the arrow points while this step is current. None = no arrow, bubble near the cursor. */
+  target: TargetRefSchema.optional(),
+  /** The one short line in the bubble. */
+  bubble: z.string().min(1).max(140),
+  status: StepStatusSchema,
+  completedAt: z.string().optional(),
+});
+export type Step = z.infer<typeof StepSchema>;
+
+export const MilestoneSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(120),
+  goal: z.string().max(500),
+  /** "setup" = milestone 0, scripted (PRD §5.3). */
+  kind: z.enum(["setup", "build"]),
+  steps: z.array(StepSchema).max(20),
+});
+export type Milestone = z.infer<typeof MilestoneSchema>;
+
+/** PRD §5.1: two or three quick inputs. */
+export const ProfileSchema = z.object({
+  interests: z.array(z.string().min(1).max(60)).min(1).max(10),
+  dailyApps: z.array(z.string().min(1).max(60)).max(10),
+  hoursPerWeek: z.number().int().min(1).max(40),
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+/** One project card (PRD §5.1), from Buildpath's ProjectIdea. */
+export const ProjectIdeaSchema = z.object({
+  title: z.string().min(1).max(120),
+  pitch: z.string().min(1).max(300),
+  whyItFits: z.string().max(500),
+  skillsTaught: z.array(z.string().min(1).max(60)).max(8),
+  estimatedHours: z.number().positive().max(200),
+  finishedLooksLike: z.string().max(600),
+});
+export type ProjectIdea = z.infer<typeof ProjectIdeaSchema>;
+
+export const PlanSchema = z.object({
+  id: z.string().min(1),
+  idea: ProjectIdeaSchema,
+  profile: ProfileSchema,
+  /** The user's project folder, once setup made it. */
+  projectDir: z.string().optional(),
+  milestones: z.array(MilestoneSchema).max(12),
+  createdAt: z.string(),
+});
+export type Plan = z.infer<typeof PlanSchema>;
+
+/** The step to work on: the first one that isn't done or skipped, in plan order. */
+export function currentStep(plan: Pick<Plan, "milestones">): { milestone: Milestone; step: Step } | null {
+  for (const milestone of plan.milestones) {
+    for (const step of milestone.steps) if (step.status === "todo") return { milestone, step };
+  }
+  return null;
+}
+
+/** The step after `stepId` (for preparing it ahead of time). */
+export function nextStepAfter(plan: Pick<Plan, "milestones">, stepId: string): Step | null {
+  const all = plan.milestones.flatMap((m) => m.steps);
+  const i = all.findIndex((s) => s.id === stepId);
+  return all.slice(i + 1).find((s) => s.status === "todo") ?? null;
+}
+
+// ---------- the event log (the session record: memory and the wrap-up's README come from here) ----------
+
+export const EVENT_KINDS = [
+  "app_started",
+  "plan_created",
+  "plan_edited",
+  "step_started",
+  "step_done",
+  "step_skipped",
+  "check_failed",
+  "hint_shown",
+  "error_seen",
+  "question_asked",
+  "explanation_given",
+  "understanding",
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export type GuideEvent = {
+  seq: number;
+  projectId: string | null;
+  stepId: string | null;
+  at: string;
+  kind: EventKind;
+  /** Searchable words (full-text index): an error message, a question, a step title. */
+  text: string;
+  data: Record<string, unknown>;
+};
