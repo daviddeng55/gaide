@@ -211,6 +211,9 @@ function registerIpc() {
     if (what === "explanation" || what === "hint" || what === "explainBack" || what === "stuck") teach.dismiss(what);
   });
   ipcMain.handle("plan:view", () => planner.view());
+  ipcMain.handle("plan:live-url", (_e, url: string) => planner.setLiveUrl(String(url ?? "").slice(0, 300)));
+  ipcMain.handle("plan:wrapup", () => planner.draftWrapUp());
+  ipcMain.handle("plan:save-readme", (_e, overwrite: boolean) => planner.saveReadme(!!overwrite));
   ipcMain.handle("plan:ideas", (_e, profile, tweak) => planner.ideasFor(profile, typeof tweak === "string" ? tweak : undefined));
   ipcMain.handle("plan:pick", (_e, index: number) => planner.pick(Number(index)));
   ipcMain.handle("plan:new-ideas", () => planner.newIdeas());
@@ -361,6 +364,7 @@ else {
       aiReady: () => ai.ready(),
       send: sendPlanView,
       changed: (projectId) => void guide.planChanged(projectId),
+      setLiveUrl: (url) => guide.setLiveUrl(url),
     });
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: sendTeachView });
     asker = new AskService({

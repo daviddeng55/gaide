@@ -95,6 +95,7 @@ Observation channels beyond the PRD: **Claude Code hooks** in the learner's proj
 | 8 Teaching layer | built: explain each change (arrow on the file), Claude Code prompt per step, nudge → hint → show, predict, explain-back, dial, stuck detection (5 quiet minutes; the same error after a new attempt). Tried end to end with the pretend AI; **not yet with Gemini** |
 | 9 Memory + resume | done: guiding resumes at the same step after a restart; a rule-based memory (understood / found hard / needed most help / errors met) feeds every teaching prompt and shows in the plan window |
 | 10 Hotkey ask | done: ⌥G opens a panel by the cursor; the focused app's text (e.g. a Terminal error) goes to the AI with the question, nothing pasted; follow-ups keep the thread |
+| 11 Wrap-up | done: live link checked (and used for `{liveUrl}` checks), README + resume bullet drafted only from the session record, saved into the project (never overwriting without asking) |
 
 ## Pointing accuracy (step 2)
 
@@ -295,4 +296,14 @@ through (7 milestones / 18 steps with one step left out, and 3 milestones / 11 s
   the accessibility API when nothing is selected, so there the answer comes from the project context (and the
   latest Claude change).
 - Not done: OCR fallback for apps without readable text, voice (PRD: later), choosing another shortcut in Settings.
+
+## Wrap-up (step 11)
+
+- **Live link:** typed once (in the plan window's "Finish line", or in the popover when a step checks the live
+  site), cleaned up (https added, no trailing slash), checked that it answers, and saved per project as `{liveUrl}`.
+- **Session record** (`src/core/wrapup.ts`): build steps done vs skipped, the files Claude Code changed and in how
+  many turns, the project's dependencies, the GitHub repo (from `git remote`), hints and questions, what was
+  understood, the dates. The README and bullet are written from that alone: skipped steps aren't features, and the
+  help from Claude Code is stated plainly ("Built with Claude Code as an AI pair programmer").
+- **Save:** "Save to my project" writes README.md; an existing one is only replaced after confirming. Copy the bullet.
 

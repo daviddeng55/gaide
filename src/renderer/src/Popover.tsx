@@ -155,6 +155,7 @@ function Current({ run, view, prompt }: { run: RunnerView; view: GuideView; prom
       )}
       {prompt && <PromptCard v={prompt} />}
       {cur.needs === "githubUser" && <GithubUser initial={view.githubUser ?? ""} />}
+      {cur.needs === "liveUrl" && <LiveUrl initial={view.liveUrl ?? ""} />}
       {cur.detail && !cur.needs && <p className="text-[11px] text-muted">Waiting: {cur.detail}</p>}
       <div className="mt-1 flex gap-2">
         {!view.started || run.paused ? (
@@ -197,6 +198,30 @@ function GithubUser({ initial }: { initial: string }) {
   );
 }
 
+/** When a step checks the live site, the guide needs its address (once per project). */
+function LiveUrl({ initial }: { initial: string }) {
+  const [url, setUrl] = useState(initial);
+  const [ok, setOk] = useState<boolean | null>(null);
+  return (
+    <form
+      className="flex flex-col gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void window.api.plan.setLiveUrl(url).then(setOk);
+      }}
+    >
+      <label className="text-[12px] text-muted" htmlFor="live">
+        Your live link (Vercel shows it after deploying)
+      </label>
+      <div className="flex gap-2">
+        <input id="live" className="field flex-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" />
+        <button className="btn-primary">Check</button>
+      </div>
+      {ok === false && <p className="text-[11px] text-muted">Saved; it didn't load yet. Vercel can take a minute.</p>}
+    </form>
+  );
+}
+
 function Checklist({ run }: { run: RunnerView }) {
   return (
     <ol className="flex flex-col">
@@ -231,8 +256,8 @@ function Finished({ run, projectDir }: { run: RunnerView; projectDir: string | n
       <section className="card flex flex-col gap-2">
         <h2 className="text-[15px] font-semibold">Every step is done</h2>
         <p className="text-[13px] leading-snug text-muted">{run.title}: the whole plan is ticked off.</p>
-        <button className="btn-secondary self-start" onClick={() => void window.api.plan.open()}>
-          Open the plan
+        <button className="btn-primary self-start" onClick={() => void window.api.plan.open()}>
+          Wrap up: live link, README, resume bullet
         </button>
       </section>
     );

@@ -45,6 +45,7 @@ export type GuideView = {
   /** Guiding has been started (or continued) since the app opened. */
   started: boolean;
   githubUser: string | null;
+  liveUrl: string | null;
   projectDir: string | null;
   projectsDir: string;
   accessibility: boolean;
@@ -83,13 +84,23 @@ export type AiView = {
 export type PlanView = {
   profile: Profile | null;
   ideas: ProjectIdea[];
-  busy: "ideas" | "plan" | "replan" | null;
+  busy: "ideas" | "plan" | "replan" | "wrapup" | null;
   error: string;
   /** The active project's plan (setup milestone included). */
   plan: Plan | null;
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
+  /** Wrap-up (PRD §5.7). */
+  wrapup: {
+    liveUrl: string | null;
+    /** null = not checked yet. */
+    liveOk: boolean | null;
+    liveNote: string;
+    draft: { readme: string; bullet: string; note: string } | null;
+    readmeExists: boolean;
+    saved: boolean;
+  };
   /** What the guide remembers about the learner (src/core/memory.ts). */
   memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
 };
@@ -173,6 +184,9 @@ export type Api = {
     onView: (callback: (view: GuideView) => void) => () => void;
   };
   plan: {
+    setLiveUrl: (url: string) => Promise<boolean>;
+    draftWrapUp: () => Promise<void>;
+    saveReadme: (overwrite: boolean) => Promise<void>;
     view: () => Promise<PlanView>;
     ideas: (profile: Profile, tweak?: string) => Promise<void>;
     pick: (index: number) => Promise<void>;

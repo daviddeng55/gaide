@@ -114,7 +114,21 @@ export class GuideService {
   private vars() {
     const projectId = this.db.getState(ACTIVE);
     const plan = projectId ? this.db.getPlan(projectId) : null;
-    return { project: plan?.projectDir, githubUser: this.db.getState(GITHUB_USER) ?? undefined, home: homedir() };
+    return {
+      project: plan?.projectDir,
+      githubUser: this.db.getState(GITHUB_USER) ?? undefined,
+      liveUrl: (projectId && this.db.getState(`liveUrl:${projectId}`)) || undefined,
+      home: homedir(),
+    };
+  }
+
+  /** The deployed site's address for the active project ({liveUrl} in checks). Already cleaned up by the caller. */
+  setLiveUrl(url: string) {
+    const projectId = this.db.getState(ACTIVE);
+    if (!projectId) return;
+    this.db.setState(`liveUrl:${projectId}`, url);
+    this.runner?.recheck();
+    this.push();
   }
 
   private makeRunner(projectId: string): StepRunner {
@@ -146,6 +160,7 @@ export class GuideService {
       run: this.runner ? this.runner.view() : null,
       started: !!this.runner && this.started,
       githubUser: this.db.getState(GITHUB_USER),
+      liveUrl: this.vars().liveUrl ?? null,
       projectDir: this.vars().project ?? null,
       projectsDir: this.projectsDir,
       accessibility: this.accessibility,

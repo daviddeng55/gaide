@@ -47,7 +47,7 @@ export default function Plan() {
 }
 
 function Busy({ kind }: { kind: NonNullable<PlanView["busy"]> }) {
-  const text = { ideas: "Thinking of 3 projects…", plan: "Writing your plan…", replan: "Re-planning…" }[kind];
+  const text = { ideas: "Thinking of 3 projects…", plan: "Writing your plan…", replan: "Re-planning…", wrapup: "Writing your README…" }[kind];
   return (
     <span className="flex items-center gap-2 text-[12px] text-muted">
       <span className="spinner" aria-hidden /> {text}
@@ -191,6 +191,7 @@ function Editor({ view }: { view: PlanView }) {
       {plan.milestones.map((m, i) => (
         <MilestoneCard key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} />
       ))}
+      <WrapUp view={view} />
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -205,6 +206,86 @@ function Editor({ view }: { view: PlanView }) {
         </button>
       </form>
     </div>
+  );
+}
+
+/** PRD §5.7: confirm it's live, then an honest README and resume bullet from what actually happened. */
+function WrapUp({ view }: { view: PlanView }) {
+  const w = view.wrapup;
+  const plan = view.plan!;
+  const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+  const done = build.filter((s) => s.status !== "todo").length;
+  const [url, setUrl] = useState(w.liveUrl ?? "");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setUrl((u) => u || w.liveUrl || ""), [w.liveUrl]);
+  return (
+    <section className="card flex flex-col gap-3">
+      <div className="flex items-baseline">
+        <p className="eyebrow flex-1">Finish line</p>
+        <span className="text-[11px] text-muted tabular-nums">
+          {done} of {build.length} build steps done
+        </span>
+      </div>
+      <form
+        className="flex flex-col gap-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void window.api.plan.setLiveUrl(url);
+        }}
+      >
+        <label className="text-[12px] text-muted" htmlFor="live">
+          Your live link (from Vercel)
+        </label>
+        <div className="flex gap-2">
+          <input id="live" className="field flex-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" />
+          <button className="btn-secondary" disabled={!url.trim()}>
+            Check it
+          </button>
+        </div>
+        {w.liveNote && <p className={`text-[12px] ${w.liveOk ? "text-good" : "text-muted"}`}>{w.liveNote}</p>}
+      </form>
+      <div className="flex items-center gap-2">
+        <button className="btn-primary" disabled={!!view.busy || !view.aiReady || done === 0} onClick={() => void window.api.plan.draftWrapUp()}>
+          {w.draft ? "Write it again" : "Write my README and resume bullet"}
+        </button>
+        <span className="text-[11px] text-muted">{done === 0 ? "Finish a build step first: it's written from what you did." : "Only from what you actually did here."}</span>
+      </div>
+      {w.draft && (
+        <>
+          <div className="flex flex-col gap-1">
+            <p className="text-[12px] text-muted">Resume bullet</p>
+            <div className="flex items-start gap-2 rounded-md bg-hover p-2">
+              <p className="flex-1 text-[13px] leading-snug select-text">{w.draft.bullet}</p>
+              <button
+                className="btn-secondary shrink-0"
+                onClick={() => {
+                  void window.api.guide.copy(w.draft!.bullet);
+                  setCopied(true);
+                }}
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="text-[12px] text-muted">README.md</p>
+            <pre className="max-h-64 overflow-y-auto rounded-md bg-hover p-2 text-[11px] leading-snug whitespace-pre-wrap select-text">{w.draft.readme}</pre>
+            <div className="flex items-center gap-2">
+              <button className="btn-secondary" onClick={() => void window.api.plan.saveReadme(false)}>
+                Save to my project
+              </button>
+              {w.readmeExists && !w.saved && (
+                <button className="btn-ghost text-[12px]" onClick={() => confirm("Replace the README.md in your project?") && void window.api.plan.saveReadme(true)}>
+                  Replace it
+                </button>
+              )}
+              {w.saved && <span className="text-[12px] text-good">Saved. Commit and push it so it shows on GitHub.</span>}
+            </div>
+          </div>
+          {w.draft.note && <p className="text-[12px] text-muted">{w.draft.note}</p>}
+        </>
+      )}
+    </section>
   );
 }
 

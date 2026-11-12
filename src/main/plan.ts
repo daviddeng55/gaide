@@ -4,7 +4,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
 import type { GuideDb, NewStep } from "../core/db.ts";
+import { existsSync, writeFileSync } from "node:fs";
+import { runCheck } from "../core/checks/run.ts";
 import { memoryFor } from "../core/memory.ts";
+import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import type { PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -27,7 +30,21 @@ export class PlanService {
   private error = "";
   private projectsDir = process.env.PX_PROJECTS_DIR ?? join(homedir(), "Projects");
 
-  constructor(o: { db: GuideDb; ai: AiClient; aiReady: () => boolean; send: (v: PlanView) => void; changed: (projectId: string) => void }) {
+  private liveOk: boolean | null = null;
+  private liveNote = "";
+  private draft: WrapUp | null = null;
+  private saved = false;
+  private setGuideLiveUrl: (url: string) => void;
+
+  constructor(o: {
+    db: GuideDb;
+    ai: AiClient;
+    aiReady: () => boolean;
+    send: (v: PlanView) => void;
+    changed: (projectId: string) => void;
+    setLiveUrl: (url: string) => void;
+  }) {
+    this.setGuideLiveUrl = o.setLiveUrl;
     this.db = o.db;
     this.ai = o.ai;
     this.aiReady = o.aiReady;
@@ -52,6 +69,14 @@ export class PlanService {
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
       memory: plan ? memoryFor(this.db, plan.id) : null,
+      wrapup: {
+        liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
+        liveOk: this.liveOk,
+        liveNote: this.liveNote,
+        draft: this.draft,
+        readmeExists: !!plan?.projectDir && existsSync(join(plan.projectDir, "README.md")),
+        saved: this.saved,
+      },
     };
   }
 
@@ -131,6 +156,51 @@ export class PlanService {
       this.changed(id);
       this.droppedNote(dropped);
     });
+  }
+
+  // ---------- wrap-up (PRD §5.7) ----------
+
+  /** Saves the live link and checks that it answers. */
+  async setLiveUrl(raw: string): Promise<boolean> {
+    const url = cleanLiveUrl(raw);
+    if (!url) {
+      this.liveOk = false;
+      this.liveNote = "That isn't a web address. It looks like https://your-project.vercel.app";
+      this.push();
+      return false;
+    }
+    this.setGuideLiveUrl(url);
+    const r = await runCheck({ kind: "http", url }, { vars: {}, path: process.env.PATH ?? "", timeoutMs: 8000 });
+    this.liveOk = r.ok;
+    this.liveNote = r.ok ? "It's live: anyone can open it." : `Saved, but it didn't load yet (${r.detail}). Vercel can take a minute.`;
+    this.push();
+    return r.ok;
+  }
+
+  async draftWrapUp() {
+    const id = this.activeId();
+    if (!id) return;
+    await this.job("wrapup", async () => {
+      const plan = this.db.getPlan(id)!;
+      const record = await sessionRecord(this.db, plan, this.db.getState(`liveUrl:${id}`));
+      this.draft = await draftWrapUp(this.ai, record);
+      this.saved = false;
+    });
+  }
+
+  /** Writes the drafted README into the project. Never replaces an existing one unless asked. */
+  saveReadme(overwrite: boolean) {
+    const plan = this.activeId() ? this.db.getPlan(this.activeId()!) : null;
+    if (!plan?.projectDir || !this.draft || !existsSync(plan.projectDir)) return;
+    const path = join(plan.projectDir, "README.md");
+    if (existsSync(path) && !overwrite) {
+      this.error = "There's already a README.md in your project. Choose “Replace it” to overwrite it.";
+      return this.push();
+    }
+    writeFileSync(path, this.draft.readme.endsWith("\n") ? this.draft.readme : this.draft.readme + "\n");
+    this.saved = true;
+    this.error = "";
+    this.push();
   }
 
   /** One edit from the editor. Invalid edits (e.g. a step without a valid check) are refused with a message. */
