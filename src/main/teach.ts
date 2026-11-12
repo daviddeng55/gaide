@@ -262,7 +262,7 @@ export class TeachService {
     // PRD: "the same error twice triggers an explanation first".
     this.state.stuck = `The same problem came back: ${detail}`;
     this.log("error_seen", detail, { twice: true });
-    void this.guide.lendArrow(null, "Same problem twice: I explained it in the menu bar", 5000);
+    void this.guide.lendArrow(null, "Same problem twice: Gaide explains it in its window", 5000);
     void this.askHint("hint", undefined, { sameError: detail });
   }
 
@@ -270,7 +270,7 @@ export class TeachService {
     const r = this.stuck.tick();
     if (r?.kind !== "slow" || !this.stepId) return;
     this.state.stuck = `No progress for ${r.minutes} minutes. Want a nudge?`;
-    void this.guide.lendArrow(null, "Stuck? Click the guide in the menu bar for a nudge", 6000);
+    void this.guide.lendArrow(null, "Stuck? Open Gaide for a nudge", 6000);
     this.push();
   }
 
@@ -286,7 +286,7 @@ export class TeachService {
       const question = this.db.getCached<string>("explain-back", m.id) ?? (await explainBackQuestion(this.ai, plan, m));
       this.db.setCached("explain-back", m.id, question);
       this.state.explainBack = { milestoneId, milestone: m.title, question, loading: false };
-      void this.guide.lendArrow(null, `${m.title} is done! One quick question in the menu bar`, 5000);
+      void this.guide.lendArrow(null, `${m.title} is done! One quick question in Gaide`, 5000);
     } catch (e) {
       this.state.explainBack = { milestoneId, milestone: m.title, loading: false, error: (e as Error).message };
     }

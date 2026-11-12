@@ -1,5 +1,5 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
-// targets, the database keeps progress, and the popover shows the current step.
+// targets, the database keeps progress, and the project page shows the current step.
 import { screen } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -96,7 +96,7 @@ export class GuideService {
       },
       onTurn: (c) => this.claudeTurn(c),
     });
-    // Pick up the active project (paused) so the popover can offer "Continue".
+    // Pick up the active project (paused) so Home can offer "Continue".
     const active = db.getState(ACTIVE);
     if (active && db.getPlan(active)) this.runner = this.makeRunner(active);
     else if (active) db.setState(ACTIVE, null);

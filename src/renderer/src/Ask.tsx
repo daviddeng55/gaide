@@ -56,7 +56,7 @@ export default function Ask() {
         <kbd className="text-[11px] text-muted">esc</kbd>
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        {!view?.aiReady && <p className="text-[12px] text-muted">Set up the AI first: menu bar → Settings.</p>}
+        {!view?.aiReady && <p className="text-[12px] text-muted">Set up the AI first: Gaide → Settings (⌘,).</p>}
         {s && (
           <p className="mb-2 text-[11px] text-muted">
             Looking at {s.app}
