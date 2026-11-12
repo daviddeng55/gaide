@@ -1,6 +1,7 @@
 // The hotkey panel (PRD §5.8): one line to type a question, the answer streaming in below, follow-ups in the same place.
 import { useEffect, useRef, useState } from "react";
 import type { AskView } from "../../shared/ipc.ts";
+import { Kbd } from "./ui.tsx";
 
 export default function Ask() {
   const [view, setView] = useState<AskView | null>(null);
@@ -31,7 +32,7 @@ export default function Ask() {
   const s = view?.screen;
 
   return (
-    <div className="flex h-screen flex-col text-ink">
+    <div className="flex h-screen flex-col bg-panel text-ink">
       <form
         className="flex items-center gap-2 border-b border-line px-3 py-2.5"
         onSubmit={(e) => {
@@ -53,7 +54,7 @@ export default function Ask() {
           placeholder={view?.turns.length ? "Ask a follow-up…" : "Ask about what's on your screen…"}
           disabled={!view?.aiReady}
         />
-        <kbd className="text-[11px] text-muted">esc</kbd>
+        <Kbd>esc</Kbd>
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {!view?.aiReady && <p className="text-[12px] text-muted">Set up the AI first: Gaide → Settings (⌘,).</p>}
@@ -65,8 +66,8 @@ export default function Ask() {
           </p>
         )}
         {view?.turns.map((t, i) => (
-          <div key={i} className="mb-3 flex flex-col gap-1">
-            <p className="text-[12px] font-medium">{t.question}</p>
+          <div key={i} className={`flex flex-col gap-1.5 py-2.5 ${i > 0 ? "border-t border-line" : ""}`}>
+            <p className="text-[12.5px] font-semibold text-ink-2">{t.question}</p>
             {t.answer ? (
               <p className="text-[13px] leading-snug whitespace-pre-wrap select-text">{t.answer}</p>
             ) : (

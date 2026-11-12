@@ -10,6 +10,7 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --color-bg: var(--bg);
   --color-sidebar: var(--sidebar);
+  --color-panel: var(--panel);
   --color-surface: var(--surface);
   --color-well: var(--well);
   --color-ink: var(--ink);
@@ -38,6 +39,7 @@
 :root {
   --bg: #f6f6f7; /* the content area */
   --sidebar: rgb(236 236 239 / 0.72); /* tints the frosted sidebar; also what shows if the frost is off */
+  --panel: rgb(250 250 251 / 0.86); /* the ⌥G panel, same idea */
   --surface: #ffffff; /* cards */
   --well: #f1f1f3; /* inputs, code, insets */
   --ink: #18181b;
@@ -68,6 +70,7 @@
   :root {
     --bg: #19191b;
     --sidebar: rgb(30 30 33 / 0.78);
+    --panel: rgb(34 34 37 / 0.9);
     --surface: #212124;
     --well: #2a2a2e;
     --ink: #ededf0;
