@@ -1,0 +1,41 @@
+{
+  "name": "projectx",
+  "version": "0.1.0",
+  "description": "An on-screen guide that takes a beginner from an idea to a deployed project",
+  "productName": "ProjectX",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "author": "David Deng",
+  "license": "MIT",
+  "scripts": {
+    "build:helper": "mkdir -p bin && swiftc -O -swift-version 5 helper/ax-helper.swift -o bin/ax-helper",
+    "icons": "swift scripts/make-tray-icons.swift",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "test": "node --test 'src/**/*.test.ts'",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "~44.9.3",
+    "electron-vite": "^5.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.7"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "electron@44.9.3": true
+  }
+}
