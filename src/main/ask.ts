@@ -53,6 +53,7 @@ export const READABLE_APPS = [
   "com.postmanlabs.mac",
   "com.apple.iphonesimulator",
   "org.python.python", // a window their Python code opened
+  "com.apple.python3", // the same, from Apple's command line tools
   "org.godotengine.godot",
   "com.unity3d.UnityEditor5.x",
 ];

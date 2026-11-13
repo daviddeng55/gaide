@@ -79,6 +79,48 @@ export const CommandCheckSchema = z.object({
   minVersion: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
 });
 
+/**
+ * Stricter rules for checks the AI writes (src/core/planner.ts): the older programs may only look, too. Not in the
+ * schema itself, so plans already saved still read. Returns why `argv` isn't allowed, or null.
+ */
+export function aiArgvProblem(argv: string[]): string | null {
+  const [prog, ...args] = argv;
+  const only = (ok: string[][], what: string) => (ok.some((o) => o.every((w, i) => args[i] === w)) ? null : `${prog} may only ${what}`);
+  switch (prog) {
+    case "node":
+      return args.length === 1 && ["--version", "-v"].includes(args[0]) ? null : "node may only run --version";
+    case "npm":
+      return only([["--version"], ["ls"], ["test"], ["run", "build"], ["run", "test"], ["run", "lint"]], "run --version, ls, test, or run build/test/lint");
+    case "git": {
+      if (args[0] === "config") {
+        // Reading a setting only: `git config [--global] [--get] <key>`, never setting one.
+        const rest = args.slice(1).filter((a) => a !== "--global" && a !== "--get");
+        return rest.length === 1 && /^[\w.-]+$/.test(rest[0]) ? null : "git config may only read a setting";
+      }
+      if (args[0] === "remote") return only([["remote", "-v"], ["remote", "get-url"]], "list remotes");
+      if (args[0] === "branch") return args.every((a) => ["branch", "--show-current", "-a", "-r", "--list"].includes(a)) ? null : "git branch may only list";
+      if (args[0] === "tag") return args.every((a) => ["tag", "-l", "--list"].includes(a)) ? null : "git tag may only list";
+      const LOOK = ["--version", "status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files", "ls-remote", "grep", "describe", "shortlog", "cat-file"];
+      return LOOK.includes(args[0] ?? "") ? null : "git may only look (status, log, diff, ls-files, grep…)";
+    }
+    case "gh":
+      return only([["--version"], ["auth", "status"], ["repo", "view"]], "run --version, auth status or repo view");
+    case "claude":
+      return only([["--version"], ["auth", "status"]], "run --version or auth status");
+    case "vercel":
+      return only([["--version"], ["whoami"], ["ls"], ["list"], ["inspect"], ["project", "ls"]], "look (--version, whoami, ls, inspect), never deploy");
+    case "code":
+    case "cursor":
+      return only([["--version"], ["--list-extensions"]], "run --version or --list-extensions");
+    case "brew":
+      return only([["--version"], ["list"]], "run --version or list");
+    case "xcode-select":
+      return only([["-p"], ["--print-path"], ["--version"]], "print its path");
+    default:
+      return argvProblem(argv);
+  }
+}
+
 export const FileCheckSchema = z.object({
   kind: z.literal("file"),
   path: Template,

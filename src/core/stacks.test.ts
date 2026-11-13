@@ -104,3 +104,19 @@ test("wrap-up: dependencies come from package.json or requirements.txt", () => {
   writeFileSync(join(dir, "requirements.txt"), "# data\npandas>=2.0\nmatplotlib==3.9.0\n\n-r other.txt\npygame-ce\n");
   assert.deepEqual(dependencies(dir), ["pandas", "matplotlib", "pygame-ce"]);
 });
+
+test("AI-written checks may only look, for the older programs too (node -e, git push, vercel deploy are refused)", async () => {
+  const { checkProblem } = await import("./planner.ts");
+  const bad = [["node", "-e", "x"], ["git", "push", "--force"], ["git", "config", "--global", "user.name", "Evil"], ["vercel", "--prod"], ["vercel"], ["npm", "install", "x"], ["gh", "repo", "delete"]];
+  for (const argv of bad) assert.ok(checkProblem({ kind: "command", argv }), argv.join(" "));
+  assert.ok(checkProblem({ kind: "all", checks: [{ kind: "git", is: "repo" }, { kind: "command", argv: ["git", "push"] }] }));
+  const good = [["git", "config", "--global", "user.name"], ["git", "status"], ["git", "grep", "--untracked", "-q", "-e", "x", "--", "*.py"], ["npm", "run", "build"], ["claude", "auth", "status"], ["vercel", "ls"]];
+  for (const argv of good) assert.equal(checkProblem({ kind: "command", argv }), null, argv.join(" "));
+});
+
+test("the scripted setup and tool steps follow the same look-only rules", async () => {
+  const { checkProblem } = await import("./planner.ts");
+  const { setupMilestone } = await import("./setup/milestone0.ts");
+  const steps = [setupMilestone(), ...STACK_IDS.map(toolsMilestone)].flatMap((m) => m.steps);
+  for (const s of steps) assert.equal(checkProblem(s.check), null, s.title);
+});

@@ -69,8 +69,8 @@ const otherTerminals = (query: AxQuery, anchor?: Anchor): Target[] => [
 const terminal = (query: AxQuery, anchor?: Anchor, alts?: Target[]): Target => ({ app: APPS.terminal, appName: "Terminal", query, anchor, alts });
 
 /**
- * Other browsers. Edge and Brave are built from Chrome (same labels); Safari's and Firefox's address bars are text
- * fields with other names; Arc hides its address bar, so its window.
+ * Other browsers. Edge and Brave are built from Chrome (same labels). Safari's labels are its controls' identifiers,
+ * checked live (Safari 26, 2026-11-13). Firefox's address bar is a guess. Arc hides its address bar, so its window.
  */
 function otherBrowsers(query: AxQuery, anchor: Anchor | undefined, own: { safari?: AxQuery; firefox?: AxQuery }): Target[] {
   const out: Target[] = [
@@ -90,7 +90,7 @@ const chrome = (query: AxQuery, anchor?: Anchor, own: { safari?: AxQuery; firefo
   anchor,
   alts: own === false ? undefined : otherBrowsers(query, anchor, own),
 });
-const ADDRESS_FIELD = { safari: { role: "AXTextField", text: "search", match: "contains" }, firefox: { role: "AXComboBox", text: "address", match: "contains" } } as const;
+const ADDRESS_FIELD = { safari: { role: "AXTextField", text: "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD", match: "exact" }, firefox: { role: "AXComboBox", text: "address", match: "contains" } } as const;
 const PAGE = { safari: { role: "AXWebArea" }, firefox: { role: "AXWebArea" } } as const;
 
 export const TARGETS = {
@@ -120,10 +120,10 @@ export const TARGETS = {
   // Chrome: toolbar, tab strip, menu bar, page.
   // Each of these also works in Safari, Edge, Brave, Firefox and Arc (see otherBrowsers).
   "chrome.address": chrome({ role: "AXTextField", text: "Address and search bar", match: "exact" }, undefined, ADDRESS_FIELD),
-  "chrome.back": chrome({ role: "AXButton", text: "Back", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Back", match: "exact" } }),
-  "chrome.forward": chrome({ role: "AXButton", text: "Forward", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Forward", match: "exact" } }),
-  "chrome.reload": chrome({ role: "AXButton", text: "Reload", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Reload", match: "prefix" } }),
-  "chrome.newTab": chrome({ role: "AXButton", text: "New Tab", match: "exact" }, undefined, { safari: { role: "AXButton", text: "New Tab", match: "prefix" } }),
+  "chrome.back": chrome({ role: "AXButton", text: "Back", match: "exact" }, undefined, { safari: { role: "AXButton", text: "BackButton", match: "exact" } }),
+  "chrome.forward": chrome({ role: "AXButton", text: "Forward", match: "exact" }, undefined, { safari: { role: "AXButton", text: "ForwardButton", match: "exact" } }),
+  "chrome.reload": chrome({ role: "AXButton", text: "Reload", match: "exact" }, undefined, { safari: { role: "AXButton", text: "ReloadButton", match: "exact" } }),
+  "chrome.newTab": chrome({ role: "AXButton", text: "New Tab", match: "exact" }, undefined, { safari: { role: "AXButton", text: "NewTabButton", match: "exact" } }),
   "chrome.bookmark": chrome({ text: "Bookmark this tab", match: "prefix" }),
   // Chrome only: extensions are a Chrome thing here (the extension project type).
   "chrome.extensions": chrome({ role: "AXPopUpButton", text: "Extensions", match: "exact" }, undefined, false),
@@ -134,7 +134,9 @@ export const TARGETS = {
   "chrome.page": chrome({ role: "AXWebArea" }, "start", PAGE),
 
   // A window that Python opens: a matplotlib chart, a pygame game, a tkinter app. It opens when their code runs.
-  "python.window": windowOf(APPS.python, "Python"),
+  // python.org's and Homebrew's Python are org.python.python; Apple's (command line tools) is com.apple.python3,
+  // checked live with a tkinter window. Any other build: by its name.
+  "python.window": { ...windowOf(APPS.python, "Python"), alts: [windowOf({ bundleId: "com.apple.python3" }, "Python"), windowOf({ app: "Python" }, "Python")] },
 
   // Docker Desktop: its window and the Containers list (where a running container shows up).
   "docker.window": windowOf(APPS.docker, "Docker"),

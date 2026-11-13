@@ -2,7 +2,9 @@
 // copy text, and every check it writes must pass the same rules as a hand-written one (allowed programs only).
 import { z } from "zod";
 import {
+  aiArgvProblem,
   AppCheckSchema,
+  type Check,
   CheckSchema,
   FileCheckSchema,
   GitCheckSchema,
@@ -88,7 +90,15 @@ export function autoFix(c: LooseCheck): LooseCheck {
 /** Why a check isn't allowed, or null if it's fine. */
 export function checkProblem(c: unknown): string | null {
   const r = CheckSchema.safeParse(c);
-  return r.success ? null : (r.error.issues[0]?.message ?? "not a valid check");
+  if (!r.success) return r.error.issues[0]?.message ?? "not a valid check";
+  return commandProblem(r.data);
+}
+
+/** The AI's commands may only look: no running code, installing, pushing or deploying (aiArgvProblem). */
+function commandProblem(c: Check): string | null {
+  if (c.kind === "command") return aiArgvProblem(c.argv);
+  if (c.kind === "all" || c.kind === "any") return c.checks.map(commandProblem).find((p) => p) ?? null;
+  return null;
 }
 
 const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), check: LooseCheckSchema })).max(40) });
