@@ -258,6 +258,7 @@ function registerIpc() {
   ipcMain.handle("status:get", () => status());
   ipcMain.handle("app:accent", () => accent());
   ipcMain.handle("guide:assets", () => guideAssets());
+  ipcMain.on("overlay:zones", (e, zones: unknown) => overlay.setZones(e.sender, zones));
 
   ipcMain.handle("projects:home", () => projects.home());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));

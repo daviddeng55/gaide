@@ -369,6 +369,14 @@ select:focus {
 .guide-pop[data-on] {
   opacity: 1;
 }
+/* The cursor is on the bubble or the character: it turns see-through, so what's under it can be read and clicked. */
+.guide-peek {
+  transition: opacity 140ms ease-out;
+}
+.guide-peek[data-peek],
+.guide-pop[data-on][data-peek] {
+  opacity: 0.14;
+}
 /* Nothing on screen: stop every animation (no work while hidden). */
 :not([data-shown]) > .guide-stand *,
 :not([data-shown]) .guide-arrow {

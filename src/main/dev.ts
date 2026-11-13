@@ -182,6 +182,21 @@ async function smoke(c: DevContext, dir: string) {
     await wait(1600);
     shoot("character-opener.png", way.tip);
   }
+  // The cursor on the character: it turns see-through. The cursor can't be moved from here, so the guide is: first
+  // see where the character stands for a target, then pick the target that puts its body under the cursor.
+  const probe = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+  await c.overlay.point(probe, "Where the cursor is, the guide turns see-through");
+  await wait(1500);
+  const body = c.overlay.peeking.zones.guy;
+  if (body) {
+    const mouse = screen.getCursorScreenPoint();
+    const under = { x: probe.x + mouse.x - (area.x + body.x + body.w / 2), y: probe.y + mouse.y - (area.y + body.y + body.h / 2) };
+    await c.overlay.point(under, "Where the cursor is, the guide turns see-through");
+    await wait(1600);
+    const p = c.overlay.peeking;
+    console.log("SMOKE cursor on the character:", p.guy, "| on the bubble:", p.bubble);
+    shoot("character-see-through.png", mouse);
+  } else console.log("SMOKE see-through not checked (no character on screen)");
   // What the character costs while it just stands there (pointing relaxes to idle after 15 s), vs. nothing shown.
   await wait(6000);
   console.log("SMOKE character idle CPU %", await cpu(5000));

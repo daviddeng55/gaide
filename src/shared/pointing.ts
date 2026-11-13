@@ -52,6 +52,11 @@ export function place(tip: Point, display: Rect, bubble: { w: number; h: number 
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Whether `p` is on `r`, or within `margin` px of it. */
+export function within(p: Point, r: Rect | null, margin = 0): boolean {
+  return !!r && p.x >= r.x - margin && p.x <= r.x + r.w + margin && p.y >= r.y - margin && p.y <= r.y + r.h + margin;
+}
+
 /** Rough bubble size for one short line of text at 13 px (the overlay measures the real one). */
 export function estimateBubble(text: string): { w: number; h: number } {
   const w = Math.min(280, Math.max(60, Math.round(text.length * 6.6) + 24));

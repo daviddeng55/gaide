@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, place, stage, travel } from "./pointing.ts";
+import { anchorPoint, estimateBubble, place, stage, travel, within } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -134,4 +134,13 @@ test("pointing at where you type: the person and the bubble stay off that line",
   const low = stage({ x: 300, y: 880 }, display, { w: 220, h: 40 }, fig, { clearLine: 80 });
   const near = stage({ x: 300, y: 880 }, display, { w: 220, h: 40 }, fig);
   assert.ok(low.character.x - near.character.x >= 150);
+});
+
+test("within: on a rectangle, or close to it by a margin", () => {
+  const r = { x: 100, y: 100, w: 50, h: 20 };
+  assert.ok(within({ x: 100, y: 100 }, r));
+  assert.ok(within({ x: 150, y: 120 }, r));
+  assert.ok(!within({ x: 155, y: 110 }, r));
+  assert.ok(within({ x: 155, y: 110 }, r, 6));
+  assert.ok(!within({ x: 120, y: 110 }, null, 100));
 });

@@ -1,11 +1,23 @@
 // The overlay: a see-through, always-on-top, click-through window over one display. It draws only the arrow,
 // the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus and never receives clicks.
-import { BrowserWindow, screen } from "electron";
-import type { OverlayEvent } from "../shared/ipc.ts";
-import type { Point, Rect } from "../shared/pointing.ts";
+import { BrowserWindow, screen, type WebContents } from "electron";
+import type { OverlayEvent, OverlayZones } from "../shared/ipc.ts";
+import { within, type Point, type Rect } from "../shared/pointing.ts";
 
 /** How long a cheer plays when nothing comes next (matches CHEER_MS in Overlay.tsx). */
 const CHEER_MS = 1400;
+/** While the guide is on screen, the cursor's place is read this often (one cheap call; nothing is sent unless it matters). */
+const PEEK_MS = 100;
+/** The cursor counts as "on" a part from this close, and as "off" it only this far away (so the edge doesn't flicker). */
+const PEEK_IN = 2;
+const PEEK_OUT = 12;
+
+/** A rectangle from the overlay window, checked: four finite numbers, or nothing. */
+function rect(v: unknown): Rect | null {
+  const r = v as Partial<Rect> | null;
+  if (!r || typeof r !== "object") return null;
+  return [r.x, r.y, r.w, r.h].every((n) => typeof n === "number" && Number.isFinite(n)) ? { x: r.x!, y: r.y!, w: r.w!, h: r.h! } : null;
+}
 
 type Loader = (win: BrowserWindow, route: string) => void;
 
@@ -103,6 +115,54 @@ export class Overlay {
       this.live.showInactive();
       this.visible = true;
     }
+    this.watchCursor();
+  }
+
+  // ---------- see-through under the cursor ----------
+
+  private zones: OverlayZones = { bubble: null, guy: null };
+  private peek = { bubble: false, guy: false };
+  private peekTimer: NodeJS.Timeout | undefined;
+
+  /** The overlay window reports where its bubble and character are (only that window is listened to). */
+  setZones(from: WebContents, zones: unknown) {
+    if (from !== this.live?.webContents) return;
+    const z = (zones ?? {}) as Record<string, unknown>;
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy) };
+    this.watchCursor();
+  }
+
+  /** What the cursor is on right now (for development checks). */
+  get peeking() {
+    return { ...this.peek, zones: this.zones };
+  }
+
+  /** Watches the cursor only while the guide is on screen and has something that could be in the way. */
+  private watchCursor() {
+    if (this.visible && (this.zones.bubble || this.zones.guy)) {
+      this.peekTimer ??= setInterval(() => this.checkCursor(), PEEK_MS);
+      this.checkCursor();
+    } else {
+      clearInterval(this.peekTimer);
+      this.peekTimer = undefined;
+      this.setPeek(false, false);
+    }
+  }
+
+  private checkCursor() {
+    if (!this.display) return;
+    const c = screen.getCursorScreenPoint();
+    const p = { x: c.x - this.display.x, y: c.y - this.display.y };
+    this.setPeek(
+      within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
+      within(p, this.zones.guy, this.peek.guy ? PEEK_OUT : PEEK_IN),
+    );
+  }
+
+  private setPeek(bubble: boolean, guy: boolean) {
+    if (bubble === this.peek.bubble && guy === this.peek.guy) return;
+    this.peek = { bubble, guy };
+    this.send({ type: "peek", bubble, guy });
   }
 
   /** Fades the arrow out; the window stays (hidden) for next time. A cheer that's playing finishes first. */
@@ -110,6 +170,7 @@ export class Overlay {
     if (!this.visible) return;
     this.send({ type: "hide" });
     this.visible = false;
+    this.watchCursor();
     const cheering = Math.max(0, this.cheerUntil - performance.now());
     setTimeout(() => {
       if (!this.visible) this.live?.hide();

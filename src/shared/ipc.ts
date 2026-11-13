@@ -17,7 +17,15 @@ export type OverlayEvent =
   /** A step just passed: the guide character cheers (the next "point" may follow right away). */
   | { type: "celebrate" }
   /** The AI is (or has stopped) working on an answer: the character shows a thinking pose. */
-  | { type: "think"; on: boolean };
+  | { type: "think"; on: boolean }
+  /** The cursor is on the bubble or the character: that part turns see-through, so it doesn't hide your work. */
+  | { type: "peek"; bubble: boolean; guy: boolean };
+
+/**
+ * Overlay window → main: where the bubble and the character's body are (overlay coordinates; null = not shown).
+ * The overlay lets clicks through and gets no mouse events, so the main process watches the cursor for it.
+ */
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -201,6 +209,8 @@ export type Api = {
   /** The app menu asks the window to show a page (e.g. "#/new"). */
   onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;
+  /** The overlay says where its bubble and character are (see OverlayZones). */
+  overlayZones: (zones: OverlayZones) => void;
   /** The 3D guide character's model files (resources/guide), for the overlay. Empty until they're downloaded. */
   guideAssets: () => Promise<{ name: string; data: Uint8Array }[]>;
   projects: {

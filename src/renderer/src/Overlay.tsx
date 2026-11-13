@@ -33,8 +33,9 @@ type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean 
 type BubbleState = {
   text: string;
   at: Point;
-  /** Width in px: the widest line of the text plus the padding (0 = not measured yet). */
+  /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
+  h: number;
   shown: boolean;
   tail: "left" | "right" | "none";
   tailY: number;
@@ -100,7 +101,7 @@ export default function Overlay() {
   const fig = C.figure;
   const figH = fig.feet - fig.top;
   const [arrow, setArrow] = useState<ArrowState>({ at: { x: -100, y: -100 }, facing: "se", visible: false, glide: false });
-  const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, w: 0, shown: false, tail: "left", tailY: 18, tailOn: false });
+  const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, w: 0, h: 0, shown: false, tail: "left", tailY: 18, tailOn: false });
   const [guy, setGuy] = useState<GuyState>({
     at: { x: -200, y: -200 },
     turn: "left",
@@ -111,6 +112,8 @@ export default function Overlay() {
     visible: false,
     slide: false,
   });
+  // The cursor is on the bubble or the character (the main process watches it): that part turns see-through.
+  const [peek, setPeek] = useState({ bubble: false, guy: false });
   const measure = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   // Mirrors of state the event handler needs synchronously.
@@ -174,6 +177,7 @@ export default function Overlay() {
     };
 
     const off = window.api.onOverlay((ev: OverlayEvent) => {
+      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy });
       if (ev.type === "think") {
         thinking.current = ev.on;
         if (guyAt.current && !busy.current) setGuy((g) => ({ ...g, pose: settled() }));
@@ -215,7 +219,7 @@ export default function Overlay() {
 
       const was = guyAt.current;
       const sameSpot = !!was && Math.hypot(was.x - s.character.x, was.y - s.character.y) < 6;
-      const words: Words = { text: ev.text, at: s.bubble, w: size.w, tail: s.tail, tailY: s.tailY, tailOn: true };
+      const words: Words = { text: ev.text, at: s.bubble, ...size, tail: s.tail, tailY: s.tailY, tailOn: true };
       const relaxLater = (ms: number) =>
         later(ms, () => {
           if (n === seq.current && !thinking.current) setGuy((g) => (g.pose === "point" ? { ...g, pose: "idle" } : g));
@@ -296,7 +300,7 @@ export default function Overlay() {
       const p = place(ev.tip, ev.display, size);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
-      const words: Words = { text: ev.text, at: p.bubble, w: size.w, tail: "none", tailY: 18, tailOn: false };
+      const words: Words = { text: ev.text, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
       if (said.current === ev.text) setBubble({ ...words, shown: true });
       else say(n, words);
     }
@@ -306,6 +310,14 @@ export default function Overlay() {
       timers.forEach(clearTimeout);
     };
   }, [C, fig, figH]);
+
+  // Tell the main process where the bubble and the character's body are, whenever that changes.
+  const bubbleAt = { x: Math.round(bubble.at.x), y: Math.round(bubble.at.y) };
+  const zones = JSON.stringify({
+    bubble: bubble.shown ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
+    guy: guy.visible ? { x: Math.round(guy.at.x + fig.size.w / 2 - fig.bodyR), y: Math.round(guy.at.y + fig.top), w: fig.bodyR * 2, h: figH } : null,
+  });
+  useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
   const shown = arrow.visible || guy.visible;
   const View = C.View;
@@ -339,12 +351,12 @@ export default function Overlay() {
           transition: guy.slide ? `transform ${guy.move.ms}ms ${SLIDE[guy.move.kind]}` : "none",
         }}
       >
-        <div className="guide-pop" data-on={guy.visible ? "" : undefined}>
+        <div className="guide-pop" data-on={guy.visible ? "" : undefined} data-peek={peek.guy ? "" : undefined}>
           <View pose={guy.pose} target={guy.target} turn={guy.turn} move={guy.move} hop={guy.hop} visible={guy.visible} />
         </div>
       </div>
       {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
-      <div className="absolute left-0 top-0" style={{ transform: `translate(${Math.round(bubble.at.x)}px, ${Math.round(bubble.at.y)}px)` }}>
+      <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         <div
           className="guide-bubble guide-speech"
           data-tail={bubble.tail}
