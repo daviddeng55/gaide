@@ -273,8 +273,9 @@ func elementAt(_ req: [String: Any]) throws -> [String: Any] {
     guard err == .success, let hit = hitRef else { throw HelperError("nothing at that point (\(err.rawValue))") }
     var pid: pid_t = 0
     AXUIElementGetPid(hit, &pid)
+    let owner = NSRunningApplication(processIdentifier: pid)
     var out: [String: Any] = ["ok": true, "hit": describe(read(hit)), "pid": Int(pid),
-                              "app": NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""]
+                              "app": owner?.localizedName ?? "", "bundleId": owner?.bundleIdentifier ?? ""]
     if let ref = req["ref"] as? Int, let target = lastFound[ref] {
         var same = CFEqual(hit, target)
         var inside = false

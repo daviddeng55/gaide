@@ -40,7 +40,7 @@ export type AxElement = {
 };
 
 export type FindResult = { elements: AxElement[]; visited: number; truncated: boolean; ms: number };
-export type HitResult = { hit: Omit<AxElement, "ref" | "window">; app: string; pid: number; same?: boolean; inside?: boolean };
+export type HitResult = { hit: Omit<AxElement, "ref" | "window">; app: string; bundleId?: string; pid: number; same?: boolean; inside?: boolean };
 export type AppRef = { bundleId?: string; app?: string; pid?: number };
 export type Focused = { app: string; bundleId: string; window?: string; role?: string; label?: string; text?: string; selected?: string };
 

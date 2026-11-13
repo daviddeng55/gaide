@@ -20,15 +20,20 @@ export interface Pointer {
   celebrate?(): void;
 }
 
-export type Located = { tip: Point } | { missing: "app" | "element"; appName: string };
+/**
+ * Where a step's target is. `say` replaces the step's text while pointing somewhere else first (the button that
+ * opens a closed panel). Missing: "app" = not open; "element" = open but not showing; "covered" = showing, but
+ * another app's window is on top of it.
+ */
+export type Located = { tip: Point; say?: string } | { missing: "app" | "element" | "covered"; appName: string };
 
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string };
 
 export interface Locator {
   locate(target: TargetRef): Promise<Located>;
-  /** The way into `appName` when it isn't open. Optional: without it the bubble alone says how. */
-  opener?(appName: string): Promise<Opener | null>;
+  /** The way into `appName` when it isn't open (or to switch to it). Optional: without it the bubble alone says how. */
+  opener?(appName: string, why?: "open" | "switch"): Promise<Opener | null>;
 }
 
 export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
@@ -286,25 +291,28 @@ export class StepRunner {
   }
 
   /** What's on screen for the current step: "tip" (its target), "opener" (the way into its app) or "bubble". */
-  private shown: { kind: "tip" | "opener" | "bubble"; missing?: "app" | "element"; at?: Point } = { kind: "bubble" };
+  private shown: { kind: "tip" | "opener" | "bubble"; missing?: Exclude<Located, { tip: Point }>["missing"]; at?: Point; say?: string } = {
+    kind: "bubble",
+  };
 
   private async present(step: Step, located: Located | null, epoch: number) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
     if (located && "tip" in located) {
       this.targetFound = true;
-      this.shown = { kind: "tip", at: located.tip };
-      await this.o.pointer.point(located.tip, this.text(step));
+      this.shown = { kind: "tip", at: located.tip, say: located.say };
+      await this.o.pointer.point(located.tip, located.say ?? this.text(step));
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
     // The app isn't open: walk over to its Dock icon (or Spotlight) and point there, instead of a bubble by the cursor.
-    if (located?.missing === "app" && this.o.locator.opener) {
-      const way = await this.o.locator.opener(located.appName).catch(() => null);
+    // Or it's open but another window is on top: point at the same place, to switch to it.
+    if ((located?.missing === "app" || located?.missing === "covered") && this.o.locator.opener) {
+      const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
       if (epoch !== this.epoch) return;
       if (way) {
-        this.shown = { kind: "opener", missing: "app", at: way.tip };
+        this.shown = { kind: "opener", missing: located.missing, at: way.tip };
         await this.o.pointer.point(way.tip, way.text);
         this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
         return;
@@ -327,7 +335,7 @@ export class StepRunner {
     this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
-      if (at && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+      if (at && located.say === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
         return;
       }
@@ -339,7 +347,7 @@ export class StepRunner {
     const missing = located?.missing;
     if (missing !== this.shown.missing) return this.present(step, located, epoch);
     if (this.shown.kind === "opener" && located && this.o.locator.opener) {
-      const way = await this.o.locator.opener(located.appName).catch(() => null);
+      const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
       if (epoch !== this.epoch) return;
       const at = this.shown.at!;
       if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) return this.present(step, located, epoch);

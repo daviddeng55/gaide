@@ -146,6 +146,34 @@ test("a shown target that moves (window dragged, cursor down a line) is followed
   t.runner.stop();
 });
 
+test("a closed panel: the guide points at what opens it (with its own words), then at the target once it shows", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 40, y: 900 }, say: "First open the panel: click here" } };
+  const t = setup(["a"], targets);
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 40, y: 900 }, text: "First open the panel: click here" });
+  // The panel opens; the real target happens to be close by, but the words change: point again.
+  targets.a = { tip: { x: 44, y: 902 } };
+  await wait(2200);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 44, y: 902 }, text: "Do a in ~/p" });
+  t.runner.stop();
+});
+
+test("a target covered by another app's window: point at the way to switch to it, then at the target", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { missing: "covered", appName: "Terminal" } };
+  const asked: string[] = [];
+  const t = setup(["a"], targets, async (app, why) => {
+    asked.push(why ?? "open");
+    return { tip: { x: 600, y: 1000 }, text: `${why === "switch" ? "Switch to" : "Open"} ${app}: click its icon in the Dock` };
+  });
+  await t.runner.start();
+  assert.deepEqual(asked, ["switch"]);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Switch to Terminal: click its icon in the Dock" });
+  targets.a = { tip: { x: 1, y: 2 } };
+  await wait(1400);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
+  t.runner.stop();
+});
+
 test("no way in found (no Dock icon, no Spotlight): the open-app hint by the cursor, as before", async () => {
   const t = setup(["a"], { a: { missing: "app", appName: "Terminal" } }, async () => null);
   await t.runner.start();

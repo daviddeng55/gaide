@@ -4,7 +4,14 @@
 import type { AxQuery, AppRef } from "./ax.ts";
 import type { Anchor } from "../shared/pointing.ts";
 
-export type Target = { app: AppRef; appName: string; query: AxQuery; anchor?: Anchor };
+export type Target = {
+  app: AppRef;
+  appName: string;
+  query: AxQuery;
+  anchor?: Anchor;
+  /** When it isn't showing (a closed panel): the target that brings it up, and what to say while pointing there. */
+  reveal?: { name: string; say: string };
+};
 
 export const APPS = {
   vscode: { bundleId: "com.microsoft.VSCode" },
@@ -12,7 +19,15 @@ export const APPS = {
   chrome: { bundleId: "com.google.Chrome" },
 } satisfies Record<string, AppRef>;
 
-const vscode = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.vscode, appName: "VS Code", query, anchor });
+const vscode = (query: AxQuery, anchor?: Anchor, reveal?: Target["reveal"]): Target => ({
+  app: APPS.vscode,
+  appName: "VS Code",
+  query,
+  anchor,
+  reveal,
+});
+/** VS Code's terminal lives in the panel at the bottom, which can be closed. */
+const OPEN_PANEL = { name: "vscode.togglePanel", say: "First open VS Code's panel: click here (or press ⌘J)" };
 const terminal = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.terminal, appName: "Terminal", query, anchor });
 const chrome = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.chrome, appName: "Chrome", query, anchor });
 
@@ -26,8 +41,8 @@ export const TARGETS = {
   "vscode.accounts": vscode({ role: "AXPopUpButton", text: "Accounts", match: "exact" }),
   "vscode.manage": vscode({ role: "AXPopUpButton", text: "Manage", match: "prefix" }),
   "vscode.togglePanel": vscode({ role: "AXCheckBox", text: "Toggle Panel", match: "exact" }),
-  "vscode.panel.terminal": vscode({ role: "AXRadioButton", text: "Terminal", match: "exact" }),
-  "vscode.newTerminal": vscode({ role: "AXButton", text: "New Terminal", match: "prefix" }),
+  "vscode.panel.terminal": vscode({ role: "AXRadioButton", text: "Terminal", match: "exact" }, undefined, OPEN_PANEL),
+  "vscode.newTerminal": vscode({ role: "AXButton", text: "New Terminal", match: "prefix" }, undefined, OPEN_PANEL),
   "vscode.menu.terminal": vscode({ role: "AXMenuBarItem", text: "Terminal", match: "exact", menuBar: true }),
   "vscode.menu.file": vscode({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
 
@@ -76,9 +91,10 @@ export const SPOTLIGHT: Target = {
 };
 
 /** What the bubble says while the guide points at the way in. */
-export function openerText(appName: string, via: "dock" | "spotlight"): string {
+export function openerText(appName: string, via: "dock" | "spotlight", why: "open" | "switch" = "open"): string {
   const title = APP_TITLES[appName] ?? appName;
+  const verb = why === "open" ? "Open" : "Switch to";
   return via === "dock"
-    ? `Open ${appName}: click its icon in the Dock`
-    : `Open ${appName}: click Spotlight here (or press ⌘ Space), type ${title}, press Return`;
+    ? `${verb} ${appName}: click its icon in the Dock`
+    : `${verb} ${appName}: click Spotlight here (or press ⌘ Space), type ${title}, press Return`;
 }

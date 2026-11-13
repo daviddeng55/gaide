@@ -46,14 +46,24 @@ export class AxLocator implements Locator {
     return { app: { bundleId: ref.bundleId }, appName: appName ? names[appName] : ref.bundleId, query: ref.query, anchor: ref.anchor };
   }
 
-  async locate(ref: TargetRef): Promise<Located> {
+  async locate(ref: TargetRef, depth = 0): Promise<Located> {
     const t = this.resolve(ref);
     if (!t) return { missing: "element", appName: "" };
     const helper = this.ax();
     if (!helper) return { missing: "element", appName: t.appName };
     try {
       const el = (await helper.find(t.app, t.query, { limit: 1 })).elements[0];
-      return el?.frame ? { tip: anchorPoint(el.frame, t.anchor) } : { missing: "element", appName: t.appName };
+      if (el?.frame) {
+        const tip = anchorPoint(el.frame, t.anchor);
+        return (await this.covered(helper, t, tip, el.ref)) ? { missing: "covered", appName: t.appName } : { tip };
+      }
+      // Not showing (a closed panel): point at what brings it up, if we know.
+      if (t.reveal && depth < 2) {
+        const r = await this.locate({ name: t.reveal.name }, depth + 1);
+        if ("tip" in r) return { tip: r.tip, say: t.reveal.say };
+        if (r.missing === "covered") return r;
+      }
+      return { missing: "element", appName: t.appName };
     } catch (e) {
       // Not running, or no window on this desktop (macOS hides other desktops' windows).
       const app = /not running|no windows|no menu bar/.test((e as Error).message);
@@ -61,8 +71,19 @@ export class AxLocator implements Locator {
     }
   }
 
+  /**
+   * Whether another app's window covers `tip` (the element is found, but you couldn't see or click it). Gaide's own
+   * windows don't count: the overlay sits over everything and lets clicks through.
+   */
+  private async covered(helper: AxHelper, t: Target, tip: { x: number; y: number }, ref: number): Promise<boolean> {
+    const hit = await helper.elementAt(tip.x, tip.y, ref).catch(() => null);
+    if (!hit || hit.same || hit.inside || hit.pid === process.pid) return false;
+    if (t.app.bundleId) return !!hit.bundleId && hit.bundleId !== t.app.bundleId;
+    return false;
+  }
+
   /** The app's Dock icon if it's in the Dock, else the Spotlight icon in the menu bar. */
-  async opener(appName: string): Promise<Opener | null> {
+  async opener(appName: string, why: "open" | "switch" = "open"): Promise<Opener | null> {
     const helper = this.ax();
     if (!helper || !appName) return null;
     for (const [t, via] of [
@@ -73,7 +94,7 @@ export class AxLocator implements Locator {
         .find(t.app, t.query, { limit: 1 })
         .then((r) => r.elements[0])
         .catch(() => undefined);
-      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via) };
+      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via, why) };
     }
     return null;
   }
