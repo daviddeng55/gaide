@@ -5,7 +5,7 @@ import type { OverlayEvent } from "../shared/ipc.ts";
 import type { Point, Rect } from "../shared/pointing.ts";
 
 /** How long a cheer plays when nothing comes next (matches CHEER_MS in Overlay.tsx). */
-const CHEER_MS = 900;
+const CHEER_MS = 1400;
 
 type Loader = (win: BrowserWindow, route: string) => void;
 
@@ -47,6 +47,10 @@ export class Overlay {
       webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true },
     });
     win.setIgnoreMouseEvents(true); // clicks go straight through to the app underneath
+    // The overlay has no window to open dev tools in: its warnings and errors go to Gaide's log.
+    win.webContents.on("console-message", (e) => {
+      if (e.level === "warning" || e.level === "error") console.log(`[overlay ${e.level}] ${e.message}`);
+    });
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     this.ready = new Promise((resolve) => win.webContents.once("did-finish-load", () => resolve()));

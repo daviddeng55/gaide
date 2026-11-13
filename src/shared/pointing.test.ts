@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, place, stage } from "./pointing.ts";
+import { anchorPoint, estimateBubble, place, stage, travel } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -39,48 +39,73 @@ test("bubble estimate grows with text and wraps at 280 px", () => {
   assert.ok(estimateBubble("x".repeat(200)).h > estimateBubble("x").h);
 });
 
-const pip = { w: 48, h: 60 };
-const mouth = { x: 24, y: 34 };
-const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// A person about 250 px tall in a 280×330 box (drawn facing left), like the 3D guide.
+const fig = {
+  size: { w: 280, h: 330 },
+  hand: { x: 22, y: 128 },
+  mouth: { x: 136, y: 100 },
+  headR: 22,
+  top: 66,
+  feet: 318,
+  bodyR: 34,
+};
+const box = (s: { character: { x: number; y: number } }) => ({ x: s.character.x, y: s.character.y, ...fig.size });
 
-test("the character stands down-right of the tip, its bubble beyond it, facing the tip", () => {
-  const s = stage({ x: 200, y: 200 }, display, { w: 200, h: 40 }, pip, mouth);
+test("the character stands right of the tip, hand at the tip's height, bubble past its head", () => {
+  const s = stage({ x: 300, y: 300 }, display, { w: 200, h: 40 }, fig);
   assert.equal(s.facing, "se");
   assert.equal(s.turn, "left");
   assert.equal(s.tail, "left");
-  assert.ok(s.character.x > 200 && s.character.y > 200);
-  assert.ok(s.bubble.x >= s.character.x + pip.w); // the bubble doesn't cover the character
+  // Fingertip just right of the tip, at its height.
+  const hand = { x: s.character.x + fig.hand.x, y: s.character.y + fig.hand.y };
+  assert.ok(hand.x > 300 && hand.x - 300 < 30);
+  assert.equal(hand.y, 300);
+  // The bubble starts past the head, and the body is between the tip and the bubble.
+  assert.ok(s.bubble.x >= s.character.x + fig.mouth.x + fig.headR);
+  assert.ok(s.character.x + fig.size.w / 2 > 300);
 });
 
-test("near the right edge the character and bubble move to the left of the tip", () => {
-  const s = stage({ x: 1400, y: 200 }, display, { w: 200, h: 40 }, pip, mouth);
+test("near the right edge the character stands left of the tip, mirrored", () => {
+  const s = stage({ x: 1400, y: 300 }, display, { w: 200, h: 40 }, fig);
   assert.equal(s.facing, "sw");
   assert.equal(s.turn, "right");
   assert.equal(s.tail, "right");
-  assert.ok(s.character.x + pip.w < 1400);
-  assert.ok(s.bubble.x + 200 <= s.character.x);
+  const hand = s.character.x + fig.size.w - fig.hand.x;
+  assert.ok(hand < 1400 && 1400 - hand < 30);
+  assert.ok(s.bubble.x + 200 <= s.character.x + fig.size.w - fig.mouth.x - fig.headR);
 });
 
-test("near the bottom the character stands above the tip; everything stays on screen in a corner", () => {
-  const s = stage({ x: 1430, y: 890 }, display, { w: 200, h: 40 }, pip, mouth);
-  assert.equal(s.facing, "nw");
-  assert.ok(s.character.y + pip.h < 890);
-  for (const r of [{ ...s.character, ...pip }, { ...s.bubble, w: 200, h: 40 }]) {
-    assert.ok(r.x >= 8 && r.y >= 8 && r.x + r.w <= display.w - 8 && r.y + r.h <= display.h - 8);
+test("near the top and bottom the character stays on screen (and points up or down)", () => {
+  const high = stage({ x: 300, y: 20 }, display, { w: 200, h: 40 }, fig);
+  assert.ok(high.character.y + fig.top >= 8);
+  assert.ok(high.character.y + fig.hand.y > 20); // the hand is below the tip: it points up
+  const low = stage({ x: 300, y: 890 }, display, { w: 200, h: 40 }, fig);
+  assert.ok(low.character.y + fig.feet <= display.h - 8);
+  assert.equal(low.facing, "ne");
+});
+
+test("the bubble stays on screen and off the character's body wherever the tip is", () => {
+  for (const tip of [
+    { x: 10, y: 10 },
+    { x: 720, y: 450 },
+    { x: 1430, y: 10 },
+    { x: 1430, y: 890 },
+    { x: 10, y: 890 },
+  ]) {
+    const s = stage(tip, display, { w: 260, h: 58 }, fig);
+    assert.ok(s.bubble.x >= 8 && s.bubble.x + 260 <= display.w - 8, JSON.stringify(tip));
+    assert.ok(s.bubble.y >= 8 && s.bubble.y + 58 <= display.h - 8, JSON.stringify(tip));
+    const b = box(s);
+    const body = { x: b.x + fig.size.w / 2 - fig.bodyR, y: b.y + fig.top, w: fig.bodyR * 2, h: fig.feet - fig.top };
+    assert.ok(body.x >= 8 && body.x + body.w <= display.w - 8, JSON.stringify(tip));
   }
 });
 
-test("neither the character nor its bubble covers the tip", () => {
-  for (const tip of [{ x: 200, y: 200 }, { x: 1400, y: 200 }, { x: 200, y: 880 }, { x: 1430, y: 890 }, { x: 720, y: 30 }]) {
-    const s = stage(tip, display, { w: 260, h: 58 }, pip, mouth);
-    const target = { x: s.tip.x - 6, y: s.tip.y - 6, w: 12, h: 12 };
-    assert.ok(!overlaps({ ...s.character, ...pip }, target), `character covers ${tip.x},${tip.y}`);
-    assert.ok(!overlaps({ ...s.bubble, w: 260, h: 58 }, target), `bubble covers ${tip.x},${tip.y}`);
-  }
-});
-
-test("the bubble's tail aims at the character's mouth", () => {
-  const s = stage({ x: 200, y: 200 }, display, { w: 200, h: 58 }, pip, mouth);
-  assert.equal(s.bubble.y + s.tailY, s.character.y + mouth.y);
+test("short trips are walked, long ones are hopped, and neither drags on", () => {
+  assert.equal(travel(120, 250).kind, "walk");
+  assert.equal(travel(800, 250).kind, "jump");
+  assert.ok(travel(10, 250).ms >= 260);
+  assert.ok(travel(220, 250).ms <= 900);
+  assert.ok(travel(3000, 250).ms <= 900);
+  assert.ok(travel(400, 250).ms < travel(1200, 250).ms);
 });

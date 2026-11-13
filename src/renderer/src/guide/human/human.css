@@ -1,0 +1,57 @@
+/* The 3D guide's box. The canvas is see-through; only the person (and its soft shadow) shows. */
+.human {
+  position: relative;
+}
+.human canvas {
+  display: block;
+}
+/* Thinking: three dots in a small cloud, pulsing one after another. */
+.human-think {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 14px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.16),
+    0 4px 14px -4px rgb(0 0 0 / 0.3);
+  animation: human-think-in 220ms cubic-bezier(0.34, 1.4, 0.6, 1) both;
+}
+.human-think i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: human-dot 1.2s ease-in-out infinite;
+}
+.human-think i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.human-think i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes human-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 0.9;
+  }
+}
+@keyframes human-think-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .human-think,
+  .human-think i {
+    animation: none;
+  }
+}

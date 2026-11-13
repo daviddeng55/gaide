@@ -63,7 +63,26 @@ export function estimateBubble(text: string): { w: number; h: number } {
 
 export type Size = { w: number; h: number };
 
-/** Where the guide character stands next to the arrow, and where its speech bubble goes. All relative to the display. */
+/**
+ * A guide character's shape in its own box, drawn facing left (toward a target on its left). The overlay places the
+ * box so the fingertip lands just beside the target and the speech bubble sits next to the head.
+ */
+export type Figure = {
+  size: Size;
+  /** Where the fingertip is when pointing straight out at shoulder height. */
+  hand: Point;
+  /** The mouth: the bubble's tail aims here. */
+  mouth: Point;
+  /** Half the head's width: the bubble starts this far past the mouth. */
+  headR: number;
+  /** Top of the head and soles of the feet (y): these stay on screen. */
+  top: number;
+  feet: number;
+  /** Half the body's width around the box's centre line: the body stays on screen. */
+  bodyR: number;
+};
+
+/** Where the guide character stands, and where its speech bubble goes. All relative to the display. */
 export type Stage = {
   tip: Point;
   /** The arrow's facing: its body points toward the character, so the two read as one. */
@@ -78,35 +97,54 @@ export type Stage = {
   tailY: number;
 };
 
-/** Space between the arrow's tip and the character's box, and between the character and its bubble. */
-const STAND = { x: 16, y: 8 };
-const TALK = 6;
+/** Space between the fingertip and the tip, and between the head and the bubble. */
+const REACH_GAP = 14;
+const TALK = 8;
 const EDGE = 8;
 
 /**
- * Puts the character just beside the tip (down-right by default, like the arrow's body) with its speech bubble on
- * the far side, so neither covers the target. Flips left/up near the right/bottom edges. `tip` and `display` are
- * global points; `mouth` is where in the character's box (drawn facing left) the bubble's tail should aim.
+ * Stands the character beside the tip (to its right by default) with the pointing hand at the tip's height, and its
+ * speech bubble on the far side of its head, so neither covers the target. Moves to the left of the tip near the
+ * right edge; near the top or bottom the character stays on screen and points up or down instead.
+ * `tip` and `display` are global points.
  */
-export function stage(tip: Point, display: Rect, bubble: Size, character: Size, mouth: Point): Stage {
+export function stage(tip: Point, display: Rect, bubble: Size, fig: Figure): Stage {
   const local = { x: tip.x - display.x, y: tip.y - display.y };
-  const need = STAND.x + character.w + TALK + bubble.w;
+  const { w } = fig.size;
+  // Room needed on one side: from the tip, past the body and head, to the end of the bubble.
+  const need = REACH_GAP + (fig.mouth.x - fig.hand.x) + fig.headR + TALK + bubble.w;
   const roomRight = display.w - EDGE - local.x;
   const roomLeft = local.x - EDGE;
   const east = need <= roomRight || (need > roomLeft && roomRight >= roomLeft);
-  const south = local.y + STAND.y + character.h <= display.h - EDGE;
-  const cx = clamp(east ? local.x + STAND.x : local.x - STAND.x - character.w, EDGE, display.w - character.w - EDGE);
-  const cy = clamp(south ? local.y + STAND.y : local.y - STAND.y - character.h, EDGE, display.h - character.h - EDGE);
-  const bx = clamp(east ? cx + character.w + TALK : cx - TALK - bubble.w, EDGE, display.w - bubble.w - EDGE);
-  // The bubble's top lines up a little above the mouth, so short bubbles read as speech.
-  const by = clamp(cy + mouth.y - 14, EDGE, display.h - bubble.h - EDGE);
+  // Facing right mirrors the box: x -> w - x.
+  const hx = east ? fig.hand.x : w - fig.hand.x;
+  const mx = east ? fig.mouth.x : w - fig.mouth.x;
+  const cxRaw = east ? local.x + REACH_GAP - hx : local.x - REACH_GAP - hx;
+  const cx = clamp(cxRaw, EDGE - (w / 2 - fig.bodyR), display.w - EDGE - (w / 2 + fig.bodyR));
+  const cy = clamp(local.y - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet);
+  const bxRaw = east ? cx + mx + fig.headR + TALK : cx + mx - fig.headR - TALK - bubble.w;
+  const bx = clamp(bxRaw, EDGE, display.w - bubble.w - EDGE);
+  // The bubble's top lines up a little above the mouth, so it reads as speech.
+  const by = clamp(cy + fig.mouth.y - 18, EDGE, display.h - bubble.h - EDGE);
   return {
     tip: local,
-    facing: `${south ? "s" : "n"}${east ? "e" : "w"}` as Facing,
+    facing: `${local.y < display.h - 60 ? "s" : "n"}${east ? "e" : "w"}` as Facing,
     character: { x: cx, y: cy },
     turn: east ? "left" : "right",
     bubble: { x: bx, y: by },
     tail: east ? "left" : "right",
-    tailY: clamp(cy + mouth.y - by, 10, Math.max(10, bubble.h - 10)),
+    tailY: clamp(cy + fig.mouth.y - by, 10, Math.max(10, bubble.h - 10)),
   };
+}
+
+/** How the character gets from one spot to the next. */
+export type Travel = { kind: "walk" | "jump"; ms: number };
+
+/**
+ * Short trips are walked at a brisk pace (about one body height a second); longer ones are a single hop, so the
+ * character is never left far behind the arrow. `d` is the distance in px, `figH` the character's height in px.
+ */
+export function travel(d: number, figH: number): Travel {
+  if (d <= figH * 0.9) return { kind: "walk", ms: Math.round(Math.max(260, (d / figH) * 1000)) };
+  return { kind: "jump", ms: Math.round(Math.min(900, Math.max(620, 520 + d * 0.22))) };
 }

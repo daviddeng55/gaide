@@ -1,42 +1,49 @@
-// The guide on screen: a small arrow that glides from the cursor to its target, and the guide character standing
-// beside it, pointing, with the step as a speech bubble. The arrow is the source of truth (it marks the exact spot
-// and is never held up); the character follows it. The window is see-through and click-through.
+// The guide on screen: a small arrow that glides from the cursor to its target, and the guide character (a 3D person)
+// standing beside it, pointing, with the step as a speech bubble. The arrow is the source of truth (it marks the
+// exact spot and is never held up); the character walks or hops after it. The window is see-through and click-through.
+// If the character can't be shown (its files aren't downloaded yet), the arrow and bubble work on their own.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { OverlayEvent } from "../../shared/ipc.ts";
-import { stage, type Facing, type Point } from "../../shared/pointing.ts";
-import { character, type Pose } from "./guide/index.ts";
+import { place, stage, travel, type Facing, type Point } from "../../shared/pointing.ts";
+import { character, type Move, type Pose } from "./guide/index.ts";
 
 /** Arrow glide time. Short enough to feel instant, long enough that the eye follows it. */
 const GLIDE_MS = 380;
 /** The arrow's tip within its 22×22 drawing. */
 const TIP = 2;
 /** A cheer when nothing comes next (matches CHEER_MS in src/main/overlay.ts). */
-const CHEER_MS = 900;
-/** When the next step is ready, the character cheers at least this long, then hops on. */
-const CHEER_MIN = 340;
+const CHEER_MS = 1400;
+/** When the next step is ready, the character cheers at least this long, then moves on. */
+const CHEER_MIN = 450;
+/** The first time, the character walks in from this far off to the side. */
+const ENTER_PX = 110;
+/** A wave hello (a step with nothing to point at). */
+const WAVE_MS = 1700;
 /** After this long pointing, the character relaxes (the arrow keeps marking the spot). */
 const POINT_HOLD_MS = 6000;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 
 type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean };
-type BubbleState = { text: string; at: Point; shown: boolean; tail: "left" | "right"; tailY: number };
+type BubbleState = { text: string; at: Point; shown: boolean; tail: "left" | "right" | "none"; tailY: number };
 type GuyState = {
   at: Point;
   turn: "left" | "right";
   pose: Pose;
   target: Point | null;
-  moveMs: number;
+  move: Move;
   hop: number;
   visible: boolean;
   slide: boolean;
 };
 
-/** A hop's length: longer trips take a little longer, never more than the arrow's budget (~0.5 s). */
-const hopMs = (d: number) => Math.round(Math.min(460, Math.max(280, 240 + d * 0.12)));
+/** The slide that carries the box: steady for a walk, eased for a hop. */
+const SLIDE = { walk: "cubic-bezier(0.3, 0, 0.7, 1)", jump: "cubic-bezier(0.45, 0, 0.4, 1)" };
 
 export default function Overlay() {
   const C = character;
+  const fig = C.figure;
+  const figH = fig.feet - fig.top;
   const [arrow, setArrow] = useState<ArrowState>({ at: { x: -100, y: -100 }, facing: "se", visible: false, glide: false });
   const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, shown: false, tail: "left", tailY: 18 });
   const [guy, setGuy] = useState<GuyState>({
@@ -44,7 +51,7 @@ export default function Overlay() {
     turn: "left",
     pose: "idle",
     target: null,
-    moveMs: 300,
+    move: { kind: "walk", ms: 300, dir: "left", dist: 0 },
     hop: 0,
     visible: false,
     slide: false,
@@ -57,10 +64,18 @@ export default function Overlay() {
   const pointing = useRef(false); // the current step has a target (vs. bubble only)
   const thinking = useRef(false);
   const cheerStart = useRef(-Infinity);
-  const busy = useRef(false); // hopping or cheering: a "think" waits until it's done
+  const busy = useRef(false); // moving, waving or cheering: a "think" waits until it's done
+  // Whether the character can be shown: null while it loads (ahead of time, with the window hidden).
+  const ready = useRef<boolean | null>(null);
   // The handler reads the bubble's latest state through this ref.
   const bubbleRef = useRef(bubble);
   bubbleRef.current = bubble;
+
+  useEffect(() => {
+    void C.load().then((ok) => {
+      ready.current = ok;
+    });
+  }, [C]);
 
   useEffect(() => {
     const timers = new Set<number>();
@@ -115,36 +130,21 @@ export default function Overlay() {
       }
 
       // ---- point ----
-      // Measure the bubble with the real text, then stage arrow, character and bubble so all stay on screen.
       const m = measure.current!;
       m.textContent = ev.text;
       const size = { w: m.offsetWidth, h: m.offsetHeight };
-      const s = stage(ev.tip, ev.display, size, C.size, C.mouth);
+      if (!ready.current) return pointAlone(ev, size, n);
+
+      // Stage arrow, character and bubble so all stay on screen and nothing covers the target.
+      const s = stage(ev.tip, ev.display, size, fig);
       const target = ev.arrow ? { x: s.tip.x - s.character.x, y: s.tip.y - s.character.y } : null;
       pointing.current = ev.arrow;
-
-      // The arrow goes straight there, as before: nothing about the character slows it down.
-      if (!ev.arrow) {
-        arrowShown.current = false;
-        setArrow((a) => ({ ...a, visible: false }));
-      } else if (!arrowShown.current) {
-        // Appear at the cursor without animating, then glide on the next frame.
-        setArrow({ at: ev.from, facing: s.facing, visible: true, glide: false });
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (n === seq.current) setArrow({ at: s.tip, facing: s.facing, visible: true, glide: true });
-          }),
-        );
-        arrowShown.current = true;
-      } else {
-        setArrow({ at: s.tip, facing: s.facing, visible: true, glide: true });
-      }
+      showArrow(ev, s.tip, s.facing, n);
 
       const was = guyAt.current;
       const sameSpot = !!was && Math.hypot(was.x - s.character.x, was.y - s.character.y) < 6;
       const keepBubble = sameSpot && bubbleRef.current.shown && bubbleRef.current.text === ev.text;
-      const nextBubble = { text: ev.text, at: s.bubble, tail: s.tail, tailY: s.tailY };
-      setBubble((b) => ({ ...b, ...nextBubble, shown: keepBubble }));
+      setBubble((b) => ({ ...b, text: ev.text, at: s.bubble, tail: s.tail, tailY: s.tailY, shown: keepBubble }));
       const showBubble = (ms: number) => later(ms, () => n === seq.current && setBubble((b) => ({ ...b, shown: true })));
       const relaxLater = (ms: number) =>
         later(ms, () => {
@@ -153,7 +153,7 @@ export default function Overlay() {
       guyAt.current = s.character;
 
       if (sameSpot) {
-        // Same place (the target nudged a little, or the step was re-shown): turn and point again, no hop.
+        // Same place (the target nudged a little, or the step was re-shown): turn and point again, no trip.
         busy.current = false;
         setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target, slide: false, pose: settled() }));
         if (!keepBubble) showBubble(60);
@@ -161,36 +161,75 @@ export default function Overlay() {
         return;
       }
 
-      // Pop in beside the cursor the first time; afterwards hop over from where it stands.
-      const from = was ?? { x: ev.from.x - C.size.w / 2, y: ev.from.y - C.size.h / 2 };
       if (!was && !ev.arrow) {
-        // Bubble only (nothing to point at): appear in place.
-        busy.current = false;
-        setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target: null, visible: true, slide: false, pose: settled() }));
-        showBubble(40);
+        // Nothing to point at: appear in place and wave hello.
+        busy.current = true;
+        setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target: null, visible: true, slide: false, pose: "wave" }));
+        showBubble(250);
+        later(WAVE_MS, () => {
+          if (n !== seq.current) return;
+          busy.current = false;
+          setGuy((g) => ({ ...g, pose: settled() }));
+        });
         return;
       }
+
+      // The first time, fade in a short way off (on the far side from the target) and walk in; afterwards walk or
+      // hop over from where it stands.
+      const out = s.turn === "left" ? 1 : -1;
+      const from = was ?? { x: s.character.x + out * ENTER_PX, y: s.character.y };
       if (!was) setGuy((g) => ({ ...g, at: from, turn: s.turn, visible: true, slide: false, pose: "idle", target: null }));
-      const moveMs = hopMs(Math.hypot(from.x - s.character.x, from.y - s.character.y));
+      const dist = Math.hypot(from.x - s.character.x, from.y - s.character.y);
+      const trip = travel(dist, figH);
+      const move: Move = { ...trip, dir: s.character.x < from.x ? "left" : s.character.x > from.x ? "right" : s.turn, dist };
       const wait = Math.max(0, cheerStart.current + CHEER_MIN - now); // let a cheer play a moment first
       busy.current = true;
-      later(Math.max(wait, was ? 0 : 32), () => {
+      later(Math.max(wait, was ? 0 : 40), () => {
         if (n !== seq.current) return;
-        setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target, visible: true, slide: true, moveMs, hop: g.hop + 1, pose: "move" }));
-        later(moveMs, () => {
+        setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target, visible: true, slide: true, move, hop: g.hop + 1, pose: "move" }));
+        later(move.ms, () => {
           if (n !== seq.current) return;
           busy.current = false;
           setGuy((g) => ({ ...g, slide: false, pose: settled() }));
           relaxLater(POINT_HOLD_MS);
         });
-        showBubble(Math.max(0, moveMs - 70));
+        // The words show up just before it arrives, so reading starts while it settles.
+        showBubble(Math.max(0, move.ms - 250));
       });
     });
+
+    /** The arrow goes straight to the tip, as before: nothing about the character slows it down. */
+    function showArrow(ev: Extract<OverlayEvent, { type: "point" }>, tip: Point, facing: Facing, n: number) {
+      if (!ev.arrow) {
+        arrowShown.current = false;
+        setArrow((a) => ({ ...a, visible: false }));
+      } else if (!arrowShown.current) {
+        // Appear at the cursor without animating, then glide on the next frame.
+        setArrow({ at: ev.from, facing, visible: true, glide: false });
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (n === seq.current) setArrow({ at: tip, facing, visible: true, glide: true });
+          }),
+        );
+        arrowShown.current = true;
+      } else {
+        setArrow({ at: tip, facing, visible: true, glide: true });
+      }
+    }
+
+    /** No character (its files aren't there): the arrow and a bubble beside it, as before there was one. */
+    function pointAlone(ev: Extract<OverlayEvent, { type: "point" }>, size: { w: number; h: number }, n: number) {
+      const p = place(ev.tip, ev.display, size);
+      pointing.current = ev.arrow;
+      showArrow(ev, p.tip, p.facing, n);
+      setBubble((b) => ({ ...b, text: ev.text, at: p.bubble, tail: "none", tailY: 18, shown: true }));
+    }
+
     return () => {
       off();
       timers.forEach(clearTimeout);
     };
-  }, [C]);
+  }, [C, fig, figH]);
 
   const shown = arrow.visible || guy.visible;
   const View = C.View;
@@ -221,11 +260,11 @@ export default function Overlay() {
         className="guide-stand absolute left-0 top-0"
         style={{
           transform: `translate(${guy.at.x}px, ${guy.at.y}px)`,
-          transition: guy.slide ? `transform ${guy.moveMs}ms cubic-bezier(0.45, 0, 0.35, 1)` : "none",
+          transition: guy.slide ? `transform ${guy.move.ms}ms ${SLIDE[guy.move.kind]}` : "none",
         }}
       >
         <div className="guide-pop" data-on={guy.visible ? "" : undefined}>
-          <View pose={guy.pose} target={guy.target} turn={guy.turn} moveMs={guy.moveMs} hop={guy.hop} />
+          <View pose={guy.pose} target={guy.target} turn={guy.turn} move={guy.move} hop={guy.hop} visible={guy.visible} />
         </div>
       </div>
       <div
