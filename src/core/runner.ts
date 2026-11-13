@@ -47,6 +47,10 @@ export type RunnerOptions = {
   prefetchMaxAgeMs?: number;
 };
 
+/** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
+const TRACK_MS = 2000;
+const MOVED_PX = 12;
+
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
 /**
@@ -70,6 +74,8 @@ export class StepRunner {
   private pollSeq = 0;
   private timer: NodeJS.Timeout | undefined;
   private relocateTimer: NodeJS.Timeout | undefined;
+  /** How often a shown target is looked up again (slower for apps whose lookups are slow). */
+  private trackMs = TRACK_MS;
   private prefetched = new Map<string, { at: number; located: Located }>();
   private detail = "";
   private needs: keyof CheckVars | undefined;
@@ -283,10 +289,13 @@ export class StepRunner {
   private shown: { kind: "tip" | "opener" | "bubble"; missing?: "app" | "element"; at?: Point } = { kind: "bubble" };
 
   private async present(step: Step, located: Located | null, epoch: number) {
+    clearTimeout(this.relocateTimer); // one lookup loop per step
     if (located && "tip" in located) {
       this.targetFound = true;
       this.shown = { kind: "tip", at: located.tip };
       await this.o.pointer.point(located.tip, this.text(step));
+      // Keep following it: windows move and resize, and the text cursor drops a line after Return.
+      if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
@@ -311,9 +320,17 @@ export class StepRunner {
 
   private async relocate(step: Step, epoch: number) {
     if (epoch !== this.epoch) return;
+    const t0 = Date.now();
     const located = await this.o.locator.locate(step.target!).catch(() => null);
     if (epoch !== this.epoch) return;
+    // Lookups in big apps (Chrome, VS Code) can take a few hundred ms: then follow less often (at most ~10% busy).
+    this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);
     if (located && "tip" in located) {
+      const at = this.shown.kind === "tip" ? this.shown.at : undefined;
+      if (at && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+        this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
+        return;
+      }
       await this.present(step, located, epoch);
       this.emit();
       return;

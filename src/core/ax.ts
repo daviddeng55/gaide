@@ -22,6 +22,8 @@ export type AxQuery = {
   fromApp?: boolean;
   /** Search the menu bar's status icons (Spotlight, Wi-Fi, …) that the app owns. */
   extras?: boolean;
+  /** A text area: its frame is where the text cursor is (where you type), not the whole area. */
+  caret?: boolean;
 };
 
 export type AxElement = {

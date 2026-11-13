@@ -20,7 +20,7 @@ const ENTER_PX = 110;
 /** A wave hello (a step with nothing to point at). */
 const WAVE_MS = 1700;
 /** After this long pointing, the character relaxes (the arrow keeps marking the spot). */
-const POINT_HOLD_MS = 6000;
+const POINT_HOLD_MS = 15000;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 

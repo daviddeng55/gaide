@@ -178,7 +178,7 @@ async function smoke(c: DevContext, dir: string) {
     await wait(1600);
     shoot("character-opener.png", way.tip);
   }
-  // What the character costs while it just stands there (pointing relaxes to idle after 6 s), vs. nothing shown.
+  // What the character costs while it just stands there (pointing relaxes to idle after 15 s), vs. nothing shown.
   await wait(6000);
   console.log("SMOKE character idle CPU %", await cpu(5000));
   c.overlay.hide();

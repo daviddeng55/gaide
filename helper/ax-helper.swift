@@ -67,6 +67,23 @@ func read(_ el: AXUIElement) -> Node {
     return n
 }
 
+/// The text cursor's rectangle on screen (top-left origin), from the element's selection. nil if it has none.
+func caretRect(_ el: AXUIElement) -> CGRect? {
+    var sel: AnyObject?
+    guard AXUIElementCopyAttributeValue(el, "AXSelectedTextRange" as CFString, &sel) == .success, let sel else { return nil }
+    var range = CFRange()
+    guard AXValueGetValue(sel as! AXValue, .cfRange, &range) else { return nil }
+    // An empty selection has no bounds in some apps: measure the character before it (or after, at the very start).
+    var probe = CFRange(location: max(0, range.location - (range.length == 0 ? 1 : 0)), length: max(1, range.length))
+    guard let arg = AXValueCreate(.cfRange, &probe) else { return nil }
+    var out: AnyObject?
+    guard AXUIElementCopyParameterizedAttributeValue(el, "AXBoundsForRange" as CFString, arg, &out) == .success, let out else { return nil }
+    var r = CGRect.zero
+    guard AXValueGetValue(out as! AXValue, .cgRect, &r), r.height > 0 else { return nil }
+    // Just after that character, where the next one will be typed.
+    return range.length == 0 && range.location > 0 ? CGRect(x: r.maxX, y: r.minY, width: 2, height: r.height) : r
+}
+
 func frameJSON(_ r: CGRect?) -> Any {
     guard let r else { return NSNull() }
     return ["x": Double(r.minX), "y": Double(r.minY), "w": Double(r.width), "h": Double(r.height)]
@@ -136,6 +153,7 @@ struct Query {
     var inMenuBar = false
     var fromApp = false // search from the app itself, not its windows (the Dock's icons hang off the app)
     var inExtras = false // the menu bar's status icons (Spotlight, Wi-Fi, …), owned by system apps
+    var caret = false // a text area: return where the text cursor is (where you type), not the whole area
 
     init(_ q: [String: Any]) {
         role = q["role"] as? String
@@ -145,6 +163,7 @@ struct Query {
         inMenuBar = q["menuBar"] as? Bool ?? false
         fromApp = q["fromApp"] as? Bool ?? false
         inExtras = q["extras"] as? Bool ?? false
+        caret = q["caret"] as? Bool ?? false
     }
 
     /// 0 = no match; higher = better (exact beats prefix beats contains).
@@ -223,6 +242,10 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
         let ref = nextRef; nextRef += 1
         lastFound[ref] = h.node.el
         var d = describe(h.node)
+        if q.caret, let c = caretRect(h.node.el), screens.intersects(c) {
+            d["frame"] = frameJSON(c)
+            d["caret"] = true
+        }
         d["ref"] = ref
         d["window"] = h.window
         out.append(d)

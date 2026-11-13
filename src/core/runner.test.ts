@@ -127,6 +127,25 @@ test("a missing app: the guide points at its Dock icon, then walks to the target
   t.runner.stop();
 });
 
+test("a shown target that moves (window dragged, cursor down a line) is followed; small jitter is ignored", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 } } };
+  const t = setup(["a"], targets);
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 100, y: 100 });
+  const before = t.calls.length;
+  targets.a = { tip: { x: 104, y: 103 } };
+  await wait(2200);
+  assert.equal(t.calls.length, before); // 5 px: not worth moving the guide
+  targets.a = { tip: { x: 100, y: 118 } };
+  await wait(2200);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 100, y: 118 });
+  // The app is closed meanwhile: back to the way in (here: the hint by the cursor).
+  targets.a = { missing: "app", appName: "Terminal" };
+  await wait(2200);
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "Open Terminal" });
+  t.runner.stop();
+});
+
 test("no way in found (no Dock icon, no Spotlight): the open-app hint by the cursor, as before", async () => {
   const t = setup(["a"], { a: { missing: "app", appName: "Terminal" } }, async () => null);
   await t.runner.start();

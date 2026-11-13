@@ -32,7 +32,8 @@ export const TARGETS = {
   "vscode.menu.file": vscode({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
 
   // Terminal: where to type, its menus and window buttons.
-  "terminal.input": terminal({ role: "AXTextArea" }, "start"),
+  // Where you type: the text cursor after the prompt (the text area itself is the whole window, scrollback and all).
+  "terminal.input": terminal({ role: "AXTextArea", caret: true }, "center"),
   "terminal.menu.shell": terminal({ role: "AXMenuBarItem", text: "Shell", match: "exact", menuBar: true }),
   "terminal.menu.edit": terminal({ role: "AXMenuBarItem", text: "Edit", match: "exact", menuBar: true }),
   "terminal.close": terminal({ subrole: "AXCloseButton" }),
