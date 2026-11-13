@@ -149,8 +149,21 @@ async function smoke(c: DevContext, dir: string) {
   shoot("character-hop.png", { x: left.x + 330, y: left.y });
   await wait(900);
   shoot("character-point.png", { x: left.x + 330, y: left.y });
+  // What the character costs while it just stands there (pointing relaxes to idle after 6 s), vs. nothing shown.
+  await wait(6000);
+  console.log("SMOKE character idle CPU %", await cpu(5000));
   c.overlay.hide();
+  await wait(1500);
+  console.log("SMOKE overlay hidden CPU %", await cpu(5000));
   console.log("SMOKE overlay screenshots saved");
+}
+
+/** Average CPU (% of one core) over `ms`, for the GPU process and all renderers, from Electron's own metrics. */
+async function cpu(ms: number) {
+  app.getAppMetrics(); // starts the measuring window
+  await wait(ms);
+  const by = (type: string) => app.getAppMetrics().filter((m) => m.type === type).reduce((n, m) => n + m.cpu.percentCPUUsage, 0);
+  return { gpu: +by("GPU").toFixed(1), renderers: +by("Tab").toFixed(1), main: +by("Browser").toFixed(1) };
 }
 
 /** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (PLAN.md step 2). */

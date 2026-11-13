@@ -40,7 +40,7 @@ a temporary database) and never touches the Keychain.
 
 | Variable | Run |
 |---|---|
-| `GAIDE_SMOKE=<dir>` | Screenshots of Home, New project, Settings and the overlay |
+| `GAIDE_SMOKE=<dir>` | Screenshots of Home, New project, Settings, the overlay and the guide character (plus its idle CPU) |
 | `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
 | `GAIDE_SMOKE_TEACH=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |

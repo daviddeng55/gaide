@@ -352,3 +352,22 @@ skeleton loaders. It's rebuilt to look like it belongs next to Notes, Reminders 
   milestone, a step opening into label-and-field rows, moves and deletes in the "⋯" menu; Finish and Settings as
   grouped forms.
 - Checked with screenshots of every page and teaching state in light and dark.
+
+## Guide character (2026-11-12, `feat/guide-character`)
+
+David: make it feel like a person is beside you, not just text on screen. The overlay now has **Pip**, a small
+character that stands beside the arrow:
+
+- **What it does:** hops from the cursor (first time) or from where it stood to beside the next target, lands and
+  points at the arrow's tip with a few pokes, then relaxes to breathing after 6 s. When a step passes it cheers with
+  confetti (the next step waits at most 0.34 s for that). While a ⌥G answer or a hint is being written it thinks
+  (hand on chin, "…" above its head). The step's text is its speech bubble, tail aimed at its mouth.
+- **The arrow stays the source of truth:** it still glides to the exact spot in 0.38 s and is never held up; the
+  character reads the same position (`stage()` in `src/shared/pointing.ts`, tested: neither the character nor its
+  bubble covers the target, everything flips to stay on screen).
+- **Swappable:** `src/renderer/src/guide/character.ts` is the contract (poses idle / move / point / celebrate /
+  think, a target x/y, which way to face, a box size and where its mouth is). Pip is one implementation; swap the
+  import in `guide/index.ts`. No customisation UI yet.
+- **Cheap:** plain CSS shapes, every moving part animated with `transform`/`opacity` only (the compositor runs it,
+  no JavaScript per frame, no AI). Measured standing idle: GPU process 1% of a core, overlay renderer 0%; paused
+  when hidden. The window stays click-through.
