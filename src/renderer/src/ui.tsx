@@ -25,7 +25,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const VARIANT = {
-  primary: "bg-accent text-white shadow-control hover:bg-accent-hover",
+  primary: "bg-accent text-on-accent shadow-control hover:bg-accent-hover",
   secondary: "bg-elevated text-label shadow-control hover:brightness-[0.96] dark:hover:brightness-125",
   plain: "text-accent hover:bg-accent-soft",
   destructive: "bg-elevated text-red shadow-control hover:bg-red-soft",
@@ -419,7 +419,7 @@ export function MoreMenu({ label, items }: { label: string; items: { label: stri
               role="menuitem"
               disabled={it.disabled}
               className={cx(
-                "flex h-[22px] w-full items-center rounded-[4px] px-2 text-left text-[13px] whitespace-nowrap hover:bg-accent hover:text-white disabled:text-label-3 disabled:hover:bg-transparent",
+                "flex h-[22px] w-full items-center rounded-[4px] px-2 text-left text-[13px] whitespace-nowrap hover:bg-accent hover:text-on-accent disabled:text-label-3 disabled:hover:bg-transparent",
                 it.destructive && "text-red",
               )}
               onClick={(e) => {

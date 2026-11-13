@@ -1,13 +1,16 @@
 @import "tailwindcss";
 
 /*
- * Gaide should look like it belongs on a Mac, next to Notes, Reminders and System Settings: a white (or dark grey)
- * content area, grouped lists with hairline separators instead of floating cards, the macOS type scale (13 px body),
- * label colours that are black or white at different strengths, and the accent colour the person chose in
- * System Settings (set at runtime from the main process; system blue until then). Gaide's own blue (the arrow and
- * the logo) is "brand" and is used for nothing else.
+ * Two looks share this file.
+ * - The app window (`.app`, further down) is a dark drafting table: graphite, chalk-white ink, one acid green.
+ * - The guide on screen and the ⌥G panel sit over other Mac apps, so they use the colours below: the Mac's light or
+ *   dark mode, and the accent colour the person chose in System Settings (set at runtime from the main process;
+ *   system blue until then).
+ * Gaide's own blue (the arrow and the logo) is "brand" and is used for nothing else.
+ *
+ * `@theme inline`: a class such as `bg-accent` reads `--accent` at the element that uses it, so `.app` can change it.
  */
-@theme {
+@theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --color-bg: var(--bg);
@@ -24,6 +27,7 @@
   --color-field: var(--field);
   --color-field-border: var(--field-border);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-brand: var(--brand);
@@ -54,6 +58,7 @@
   --field: #ffffff;
   --field-border: rgb(0 0 0 / 0.16);
   --accent: #007aff;
+  --on-accent: #ffffff; /* text on the accent colour */
   --accent-hover: color-mix(in srgb, var(--accent) 86%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --brand: #2f6fed;
@@ -375,13 +380,13 @@ select:focus {
   min-height: 22px;
 }
 
-/* ---------- the home page (Home.tsx) ----------
- * Home is a drawing sheet on a dark drafting table: a graphite ground, chalk-white lines, and one acid green for
- * "you are here" and Continue. It is dark in light mode too; the colours are set on `.sheet`, so the
- * sidebar and the other pages keep theirs. Two layers: a faint, dense background
- * and a plain, high-contrast foreground. No gradients as colour (the only `linear-gradient`s draw the grid's hairlines).
+/* ---------- the app window: the drafting table ----------
+ * The whole app window (the sidebar and every page) has one set of colours: a graphite ground, chalk-white ink, and
+ * one acid green for the thing to do next. It is dark in light mode too. The colours are set on `.app` (App.tsx), so
+ * the two other windows, the guide on screen and the ⌥G panel, keep the system's colours. Home draws the full sheet
+ * (below); the other pages only get the ground and a very faint grid, so that forms and long text stay easy to read.
  */
-.sheet {
+.app {
   --ink: #e9e6de;
   --on-accent: #14170a;
   --faint: color-mix(in srgb, var(--ink) 11%, transparent);
@@ -409,12 +414,32 @@ select:focus {
   --red-soft: rgb(255 69 58 / 0.16);
   --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 14px 40px -8px rgb(0 0 0 / 0.7);
   --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 1px 1px rgb(0 0 0 / 0.3);
+  color: var(--label);
+  color-scheme: dark;
+}
+/* The grid under every page: hairlines, 10 px apart, with a stronger one every 100 px. It doesn't scroll. */
+.app-main {
+  --grid: color-mix(in srgb, var(--ink) 4.5%, transparent);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:
+    100px 100px,
+    100px 100px,
+    10px 10px,
+    10px 10px;
+  background-position: 18px 18px;
+}
+
+/* ---------- the home page (Home.tsx) ----------
+ * Home is the full drawing sheet, in the app's colours (above). Two layers: a faint, dense background and a plain,
+ * high-contrast foreground. No gradients as colour (the only `linear-gradient`s draw the grid's hairlines).
+ */
+.sheet {
   display: flex;
   min-height: 100%;
   flex-direction: column;
   background: var(--bg);
-  color: var(--label);
-  color-scheme: dark;
 }
 
 

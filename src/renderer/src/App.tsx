@@ -27,9 +27,10 @@ export default function App() {
     if (route.page === "home" || route.page === "new") void window.api.guide.pause();
   }, [route.page]);
   return (
-    <div className="flex h-screen">
+    // `app`: the app window's own colours, the drafting table (index.css).
+    <div className="app flex h-screen">
       <Sidebar route={route} go={go} />
-      <main className="flex min-w-0 flex-1 flex-col bg-bg">
+      <main className="app-main flex min-w-0 flex-1 flex-col bg-bg">
         <div className="min-h-0 flex-1 overflow-y-auto" key={route.page === "project" ? `project-${route.id}` : route.page}>
           {route.page === "home" && <Home go={go} />}
           {route.page === "new" && <NewProject go={go} />}

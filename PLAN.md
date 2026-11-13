@@ -418,3 +418,13 @@ This replaces the apple.com look. David picked "dark drafting table" from three 
 - **Logic:** not changed. Same data (`useHome`, `useGuide`) and the same actions.
 - **Files:** `src/renderer/src/pages/Home.tsx`, `src/renderer/src/index.css`, `PRODUCT.md`.
 - **Not done yet:** David has not looked at it in the running app.
+
+### The whole app window is on the drafting table (2026-11-13, `design/app-pages`)
+
+- **Why:** next to the new Home, the other pages looked plain.
+- **Colours:** the graphite, chalk and acid green moved from `.sheet` (Home) to `.app` (the app window's root). The sidebar, New Project, the project page and Settings all use them. Dark in light mode too.
+- **Grid:** a very faint grid behind every page (`.app-main`). Home still draws the full sheet on top.
+- **Not changed:** the guide on screen and the ⌥G panel. They keep the Mac's colours and accent.
+- **Fix:** `@theme inline` in `index.css`. Before, classes such as `text-label-2` read the Mac's colours, so Home was hard to read in light mode.
+- **Buttons:** text on the accent colour is `text-on-accent` (dark on the green, white on system blue).
+- **Files:** `src/renderer/src/index.css`, `src/renderer/src/App.tsx`, `src/renderer/src/ui.tsx`.
