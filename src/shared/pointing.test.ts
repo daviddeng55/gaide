@@ -109,3 +109,17 @@ test("short trips are walked, long ones are hopped, and neither drags on", () =>
   assert.ok(travel(3000, 250).ms <= 900);
   assert.ok(travel(400, 250).ms < travel(1200, 250).ms);
 });
+
+test("a target down in the Dock or up in the menu bar is pointed at on a slant, not straight down or up", () => {
+  for (const tip of [
+    { x: 700, y: 880 }, // a Dock icon
+    { x: 1300, y: 12 }, // a menu bar icon
+  ]) {
+    const s = stage(tip, display, { w: 220, h: 40 }, fig);
+    const handX = s.turn === "left" ? s.character.x + fig.hand.x : s.character.x + fig.size.w - fig.hand.x;
+    const hand = { x: handX, y: s.character.y + fig.hand.y };
+    const slope = Math.abs(tip.y - hand.y) / Math.abs(tip.x - hand.x);
+    assert.ok(slope < 1.3, `${JSON.stringify(tip)}: slope ${slope.toFixed(2)}`); // under ~52° from level
+    assert.ok(s.character.y + fig.feet <= display.h - 8 && s.character.y + fig.top >= 8);
+  }
+});

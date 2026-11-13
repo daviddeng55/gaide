@@ -12,7 +12,7 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { AiService } from "./ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
 import type { AskService } from "./ask.ts";
-import type { GuideService } from "./guide.ts";
+import { AxLocator, type GuideService } from "./guide.ts";
 import type { Overlay } from "./overlay.ts";
 import { smokePlan } from "./plan-smoke.ts";
 import type { ProjectService } from "./projects.ts";
@@ -170,6 +170,14 @@ async function smoke(c: DevContext, dir: string) {
   await c.overlay.point(near, "Nothing to click this time: it waves hello", { arrow: false });
   await wait(700);
   shoot("character-wave.png", near);
+  // An app that isn't open: the guide goes to the way in (its Dock icon, or Spotlight when the Dock is hidden).
+  const way = await new AxLocator(c.ax).opener("Terminal");
+  console.log("SMOKE way into Terminal:", way ? `${way.text} at ${Math.round(way.tip.x)},${Math.round(way.tip.y)}` : "none (no Accessibility?)");
+  if (way) {
+    await c.overlay.point(way.tip, way.text);
+    await wait(1600);
+    shoot("character-opener.png", way.tip);
+  }
   // What the character costs while it just stands there (pointing relaxes to idle after 6 s), vs. nothing shown.
   await wait(6000);
   console.log("SMOKE character idle CPU %", await cpu(5000));
