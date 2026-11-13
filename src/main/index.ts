@@ -398,7 +398,7 @@ else {
     const sendAccent = () => broadcast("app:accent", accent());
     systemPreferences.on("accent-color-changed", sendAccent);
     nativeTheme.on("updated", sendAccent);
-    if (!isDevRun || process.env.GAIDE_SMOKE_RESUME) setTimeout(() => void guide.resumeIfGuiding(), 800);
+    // At launch the guide stays idle: guiding starts only when the person clicks Start or Continue.
     if (isDevRun) {
       runDevChecks({
         db,

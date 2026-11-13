@@ -22,6 +22,10 @@ function useSystemAccent() {
 export default function App() {
   const [route, go] = useRoute();
   useSystemAccent();
+  // Leaving the project for Home (or a new project) puts the guide back to idle.
+  useEffect(() => {
+    if (route.page === "home" || route.page === "new") void window.api.guide.pause();
+  }, [route.page]);
   return (
     <div className="flex h-screen">
       <Sidebar route={route} go={go} />

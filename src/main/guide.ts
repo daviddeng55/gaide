@@ -349,13 +349,6 @@ export class GuideService {
     this.db.setState(GUIDING, null);
   }
 
-  /** At launch: carry on where they left off if they were being guided when the app quit. */
-  async resumeIfGuiding(): Promise<boolean> {
-    if (!this.runner || this.db.getState(GUIDING) !== "1") return false;
-    await this.begin();
-    return true;
-  }
-
   /** The plan editor changed the active project (or picked one before setup). */
   async planChanged(projectId: string) {
     if (!this.runner || this.runner.view().projectId !== projectId) {

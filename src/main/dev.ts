@@ -71,7 +71,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_BENCH_POINTING) done("BENCH", bench(c, env.GAIDE_BENCH_POINTING));
   if (env.GAIDE_SMOKE_RESUME) setTimeout(() => {
     const v = c.guide.view();
-    console.log("RESUME started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
+    console.log("RESUME (should stay idle) started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
     app.quit();
   }, 5000);
   if (env.GAIDE_SMOKE_SPEED === "ollama") {
