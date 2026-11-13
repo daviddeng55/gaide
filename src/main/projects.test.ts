@@ -59,6 +59,14 @@ function setup() {
 
 const profile = { interests: ["climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 };
 
+test("answers saved before the skills field read back with no skills (not missing, which crashed New Project)", () => {
+  const t = setup();
+  t.db.setState("picker.profile", JSON.stringify({ interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 }));
+  assert.deepEqual(t.svc.view().profile?.skills, []);
+  t.db.setState("picker.profile", "not json");
+  assert.equal(t.svc.view().profile, null);
+});
+
 test("picking an idea makes a new project (setup first, then the plan) and makes it the active one", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);

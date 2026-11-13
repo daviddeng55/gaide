@@ -17,6 +17,16 @@ import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type Projec
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
 
+/** Last time's answers, read through the schema so answers saved before a new field (like `skills`) get its default. */
+function savedProfile(saved: string | null | undefined): Profile | null {
+  if (!saved) return null;
+  try {
+    return ProfileSchema.safeParse(JSON.parse(saved)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 
 /** The finish line's state for one project (kept while the app runs). */
 type Finish = { liveOk: boolean | null; liveNote: string; draft: WrapUp | null; saved: boolean };
@@ -98,7 +108,7 @@ export class ProjectService {
     const saved = this.db.getState(PROFILE);
     const f = id ? this.finishFor(id) : noFinish();
     return {
-      profile: saved ? (JSON.parse(saved) as Profile) : null,
+      profile: savedProfile(saved),
       ideas: this.ideas,
       busy: this.busy,
       error: this.error,
@@ -217,9 +227,8 @@ export class ProjectService {
   /** Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. */
   async pick(index: number): Promise<string | null> {
     const idea = this.ideas[index];
-    const saved = this.db.getState(PROFILE);
-    if (!idea || !saved) return null;
-    const profile = JSON.parse(saved) as Profile;
+    const profile = savedProfile(this.db.getState(PROFILE));
+    if (!idea || !profile) return null;
     let id: string | null = null;
     let dropped: string[] = [];
     const ok = await this.job("plan", async () => {
