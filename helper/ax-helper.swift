@@ -134,6 +134,8 @@ struct Query {
     var text: String?
     var match = "contains" // exact | prefix | contains
     var inMenuBar = false
+    var fromApp = false // search from the app itself, not its windows (the Dock's icons hang off the app)
+    var inExtras = false // the menu bar's status icons (Spotlight, Wi-Fi, …), owned by system apps
 
     init(_ q: [String: Any]) {
         role = q["role"] as? String
@@ -141,6 +143,8 @@ struct Query {
         text = (q["text"] as? String)?.lowercased()
         match = q["match"] as? String ?? "contains"
         inMenuBar = q["menuBar"] as? Bool ?? false
+        fromApp = q["fromApp"] as? Bool ?? false
+        inExtras = q["extras"] as? Bool ?? false
     }
 
     /// 0 = no match; higher = better (exact beats prefix beats contains).
@@ -178,7 +182,12 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
 
     // Start from the windows, front to back (or the menu bar), breadth first.
     var roots: [AXUIElement] = []
-    if q.inMenuBar {
+    if q.fromApp {
+        roots = [root]
+    } else if q.inExtras {
+        var mb: AnyObject?
+        if AXUIElementCopyAttributeValue(root, "AXExtrasMenuBar" as CFString, &mb) == .success { roots = [mb as! AXUIElement] }
+    } else if q.inMenuBar {
         var mb: AnyObject?
         if AXUIElementCopyAttributeValue(root, "AXMenuBar" as CFString, &mb) == .success { roots = [mb as! AXUIElement] }
     } else {
@@ -318,7 +327,12 @@ func dump(_ req: [String: Any]) throws -> [String: Any] {
         if depth < maxDepth { for c in n.children { walk(c, depth + 1) } }
     }
     var wins: AnyObject?
-    if req["menuBar"] as? Bool == true {
+    if req["fromApp"] as? Bool == true {
+        walk(root, 0)
+    } else if req["extras"] as? Bool == true {
+        var mb: AnyObject?
+        if AXUIElementCopyAttributeValue(root, "AXExtrasMenuBar" as CFString, &mb) == .success { walk(mb as! AXUIElement, 0) }
+    } else if req["menuBar"] as? Bool == true {
         var mb: AnyObject?
         if AXUIElementCopyAttributeValue(root, "AXMenuBar" as CFString, &mb) == .success { walk(mb as! AXUIElement, 0) }
     } else if AXUIElementCopyAttributeValue(root, "AXWindows" as CFString, &wins) == .success, let w = wins as? [AXUIElement] {

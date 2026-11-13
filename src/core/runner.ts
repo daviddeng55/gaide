@@ -22,8 +22,13 @@ export interface Pointer {
 
 export type Located = { tip: Point } | { missing: "app" | "element"; appName: string };
 
+/** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
+export type Opener = { tip: Point; text: string };
+
 export interface Locator {
   locate(target: TargetRef): Promise<Located>;
+  /** The way into `appName` when it isn't open. Optional: without it the bubble alone says how. */
+  opener?(appName: string): Promise<Opener | null>;
 }
 
 export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
@@ -271,14 +276,34 @@ export class StepRunner {
   private async show(step: Step, epoch: number) {
     const located = await this.locate(step);
     if (epoch !== this.epoch) return;
+    await this.present(step, located, epoch);
+  }
+
+  /** What's on screen for the current step: "tip" (its target), "opener" (the way into its app) or "bubble". */
+  private shown: { kind: "tip" | "opener" | "bubble"; missing?: "app" | "element"; at?: Point } = { kind: "bubble" };
+
+  private async present(step: Step, located: Located | null, epoch: number) {
     if (located && "tip" in located) {
       this.targetFound = true;
+      this.shown = { kind: "tip", at: located.tip };
       await this.o.pointer.point(located.tip, this.text(step));
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
+    // The app isn't open: walk over to its Dock icon (or Spotlight) and point there, instead of a bubble by the cursor.
+    if (located?.missing === "app" && this.o.locator.opener) {
+      const way = await this.o.locator.opener(located.appName).catch(() => null);
+      if (epoch !== this.epoch) return;
+      if (way) {
+        this.shown = { kind: "opener", missing: "app", at: way.tip };
+        await this.o.pointer.point(way.tip, way.text);
+        this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+        return;
+      }
+    }
     const hint = located && located.missing === "app" ? this.o.openAppHint?.[located.appName] : undefined;
     const where = located?.appName ? `In ${located.appName}: ` : "";
+    this.shown = { kind: "bubble", missing: located?.missing };
     await this.o.pointer.point(null, hint ?? `${where}${this.text(step)}`);
     // Keep looking: the user may open or switch to the app.
     if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
@@ -289,12 +314,20 @@ export class StepRunner {
     const located = await this.o.locator.locate(step.target!).catch(() => null);
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
-      this.targetFound = true;
-      await this.o.pointer.point(located.tip, this.text(step));
+      await this.present(step, located, epoch);
       this.emit();
-    } else {
-      this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+      return;
     }
+    // Still not there. If the app has opened (but the spot isn't showing yet), or the way in moved, say so again.
+    const missing = located?.missing;
+    if (missing !== this.shown.missing) return this.present(step, located, epoch);
+    if (this.shown.kind === "opener" && located && this.o.locator.opener) {
+      const way = await this.o.locator.opener(located.appName).catch(() => null);
+      if (epoch !== this.epoch) return;
+      const at = this.shown.at!;
+      if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) return this.present(step, located, epoch);
+    }
+    this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
   }
 
   private repointIfMoved(step: Step, was: Located, now: Located) {

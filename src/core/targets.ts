@@ -54,3 +54,30 @@ export const TARGETS = {
 export type TargetName = keyof typeof TARGETS;
 
 export const isTargetName = (s: string): s is TargetName => Object.hasOwn(TARGETS, s);
+
+// ---------- ways into an app that isn't open ----------
+
+/** Each app's full name, as shown in the Dock and typed into Spotlight. */
+export const APP_TITLES: Record<string, string> = { "VS Code": "Visual Studio Code", Terminal: "Terminal", Chrome: "Google Chrome" };
+
+/** The app's icon in the Dock (only there if it's kept in the Dock or running). */
+export const dockIcon = (appName: string): Target => ({
+  app: { bundleId: "com.apple.dock" },
+  appName: "Dock",
+  query: { role: "AXDockItem", text: APP_TITLES[appName] ?? appName, match: "exact", fromApp: true },
+});
+
+/** The Spotlight icon in the menu bar: works for any app. */
+export const SPOTLIGHT: Target = {
+  app: { bundleId: "com.apple.Spotlight" },
+  appName: "Spotlight",
+  query: { role: "AXMenuBarItem", text: "Spotlight", match: "exact", extras: true },
+};
+
+/** What the bubble says while the guide points at the way in. */
+export function openerText(appName: string, via: "dock" | "spotlight"): string {
+  const title = APP_TITLES[appName] ?? appName;
+  return via === "dock"
+    ? `Open ${appName}: click its icon in the Dock`
+    : `Open ${appName}: click Spotlight here (or press ⌘ Space), type ${title}, press Return`;
+}

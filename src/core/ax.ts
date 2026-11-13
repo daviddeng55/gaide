@@ -18,6 +18,10 @@ export type AxQuery = {
   match?: "exact" | "prefix" | "contains";
   /** Search the app's menu bar instead of its windows. */
   menuBar?: boolean;
+  /** Search from the app itself instead of its windows (the Dock's icons hang off the app). */
+  fromApp?: boolean;
+  /** Search the menu bar's status icons (Spotlight, Wi-Fi, …) that the app owns. */
+  extras?: boolean;
 };
 
 export type AxElement = {

@@ -5,12 +5,12 @@ import type { Point } from "../shared/pointing.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { cheap, StepRunner, type Located, type RunnerView } from "./runner.ts";
+import { cheap, StepRunner, type Located, type Locator, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
-function setup(names: string[], targets: Record<string, Located | "throws"> = {}) {
+function setup(names: string[], targets: Record<string, Located | "throws"> = {}, opener?: Locator["opener"]) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
@@ -48,6 +48,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
         if (v === "throws") throw new Error("helper died");
         return v;
       },
+      opener,
     },
     checker: async (c: Check): Promise<CheckResult> => {
       const name = c.kind === "file" ? c.path : "";
@@ -101,6 +102,36 @@ test("finishing the last step hides the arrow and reports finished", async () =>
   assert.equal(t.runner.view().finished, true);
   assert.equal(t.runner.view().current, null);
   assert.ok(t.hidden() >= 1);
+});
+
+test("a missing app: the guide points at its Dock icon, then walks to the target once the app opens", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
+  let dock = { x: 600, y: 1000 };
+  const t = setup(["a"], targets, async (app) => ({ tip: dock, text: `Open ${app}: click its icon in the Dock` }));
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Open Terminal: click its icon in the Dock" });
+  assert.equal(t.runner.view().current?.targetFound, false);
+  // The Dock icon moves (another app was added to the Dock): the guide follows it.
+  dock = { x: 660, y: 1000 };
+  await wait(1400);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 660, y: 1000 });
+  // Terminal opens but its window isn't showing yet: the bubble says what to do there.
+  targets.a = { missing: "element", appName: "Terminal" };
+  await wait(1400);
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "In Terminal: Do a in ~/p" });
+  // Then the window appears: point at the spot in it.
+  targets.a = { tip: { x: 1, y: 2 } };
+  await wait(1400);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
+  assert.equal(t.runner.view().current?.targetFound, true);
+  t.runner.stop();
+});
+
+test("no way in found (no Dock icon, no Spotlight): the open-app hint by the cursor, as before", async () => {
+  const t = setup(["a"], { a: { missing: "app", appName: "Terminal" } }, async () => null);
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "Open Terminal" });
+  t.runner.stop();
 });
 
 test("a missing app shows the open-app hint near the cursor, then points once the app appears", async () => {

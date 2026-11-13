@@ -7,9 +7,9 @@ import type { AxHelper } from "../core/ax.ts";
 import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
-import { StepRunner, type Located, type Locator, type Pointer } from "../core/runner.ts";
+import { StepRunner, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
-import { APPS, isTargetName, TARGETS, type Target } from "../core/targets.ts";
+import { APPS, dockIcon, isTargetName, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { TargetRef } from "../shared/plan.ts";
 import { anchorPoint } from "../shared/pointing.ts";
@@ -59,6 +59,23 @@ export class AxLocator implements Locator {
       const app = /not running|no windows|no menu bar/.test((e as Error).message);
       return { missing: app ? "app" : "element", appName: t.appName };
     }
+  }
+
+  /** The app's Dock icon if it's in the Dock, else the Spotlight icon in the menu bar. */
+  async opener(appName: string): Promise<Opener | null> {
+    const helper = this.ax();
+    if (!helper || !appName) return null;
+    for (const [t, via] of [
+      [dockIcon(appName), "dock"],
+      [SPOTLIGHT, "spotlight"],
+    ] as const) {
+      const el = await helper
+        .find(t.app, t.query, { limit: 1 })
+        .then((r) => r.elements[0])
+        .catch(() => undefined);
+      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via) };
+    }
+    return null;
   }
 }
 
