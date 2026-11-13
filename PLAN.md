@@ -428,3 +428,31 @@ This replaces the apple.com look. David picked "dark drafting table" from three 
 - **Fix:** `@theme inline` in `index.css`. Before, classes such as `text-label-2` read the Mac's colours, so Home was hard to read in light mode.
 - **Buttons:** text on the accent colour is `text-on-accent` (dark on the green, white on system blue).
 - **Files:** `src/renderer/src/index.css`, `src/renderer/src/App.tsx`, `src/renderer/src/ui.tsx`.
+
+### The guide on screen: cleaner bubble, quicker words, out of the way (2026-11-13, `feat/guide-polish`)
+
+David: make the buddy more efficient and more usable, and make its text box look cleaner.
+
+- **Bubble look:** only as wide as its text. Lines of even length (no single word on the last line). A clear
+  hairline edge, so it does not melt into dark apps. Text sits on whole pixels (sharper). The blur filter is gone:
+  it did nothing on a see-through window.
+- **Commands and keys:** a command shows in the code font, a key as a key cap. Plain rules, no AI
+  (`src/shared/bubble.ts`, tested). Text between backticks is a command. The runner marks the step's `copyText`
+  where the bubble quotes it ("Type `git init` and press Return").
+- **Quicker words:** the words show at once, where the character will stand. Before, they waited for its walk or
+  hop (up to about 1 s after a step passed). The tail shows when the character gets there. Old words fade out in
+  place first (0.13 s), so nothing slides.
+- **Out of the way:** when the cursor is on the character's body or on the bubble, that part fades to 14%. You can
+  read and click what is under it. The overlay gets no mouse events, so it tells the main process where its parts
+  are (`overlay:zones`), and the main process reads the cursor's place 10 times a second while the guide shows.
+- **Less work while you wait:** the step check runs every 250 ms for 2 minutes after anything happens. After
+  that, a check that starts a program runs about a third as often (`claude auth status`: every 0.9 s, not 0.3 s).
+  After 10 quiet minutes every check slows (at most every 4 s). A file change, a Claude turn or "Check" brings
+  the fast pace back at once. Cost: after a long quiet, with no file change, the guide can notice up to about
+  1 s later (4 s after 10 minutes).
+- **Measured** (`GAIDE_SMOKE`, this Mac): standing on screen, GPU 0.3–0.4% and overlay 0.3–0.5% of one core (before:
+  0.6% and 0.4%). Hidden: 0%. The picture was already cheap; the saving is in the checks.
+- **Files:** `src/renderer/src/Overlay.tsx`, `src/renderer/src/index.css`, `src/shared/bubble.ts`,
+  `src/shared/pointing.ts`, `src/main/overlay.ts`, `src/core/runner.ts`, `src/core/checks/run.ts`.
+- **Not done yet:** David has not tried it in a real session. The see-through check ran with the cursor still; it
+  has not been tried with a second display.
