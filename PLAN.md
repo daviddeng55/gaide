@@ -486,6 +486,12 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   any app.
 - **Change explainer:** Python, Swift, notebooks, Dockerfiles and the like count as code. Their lockfiles are
   skipped. Snapshots leave out `.venv`, `node_modules` and build folders, even when there is no `.gitignore`.
-- **Not done yet:** only the VS Code, Terminal and Chrome labels were checked live. The Safari, Firefox, Docker and
-  Xcode labels are guesses. If a guess misses, the guide points at the app's window. No real plan was made with
-  Gemini for the new kinds yet. `node -e` and any `git` subcommand are still allowed in checks, as before.
+- **Tested after (same day):**
+  - Safari's labels checked live. Five now match by Safari's own identifiers: the address field, back, forward,
+    reload and new tab. The Python window is found live, also from Apple's Python (`com.apple.python3`).
+  - AI-written checks may now only look, for the older programs too: no `node -e`, `git push`, git config writes,
+    `npm install` or `vercel` deploys (`aiArgvProblem`). Saved plans still read.
+  - One hand-written plan per kind (`src/core/plans.test.ts`) goes through the real pipeline with no repair. Its
+    new checks (`git grep --untracked`, the `.xcodeproj` lookup, the commit message) were run on a real repository.
+- **Still not done:** Firefox, Docker Desktop and Xcode aren't installed here, so their labels are still guesses
+  (they fall back to the app's window). No plan was made by Gemini or by the local model yet.
