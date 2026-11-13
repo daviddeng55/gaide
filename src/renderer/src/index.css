@@ -70,6 +70,7 @@
   --red-soft: rgb(255 59 48 / 0.11);
   --bubble: rgb(255 255 255 / 0.97);
   --bubble-ink: rgb(0 0 0 / 0.86);
+  --bubble-edge: rgb(0 0 0 / 0.14); /* the hairline around the guide's bubble */
   --shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 0.16), 0 10px 32px -6px rgb(0 0 0 / 0.24);
   --shadow-control: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 1px 1.5px rgb(0 0 0 / 0.07);
   --knob: #ffffff; /* slider knobs */
@@ -103,6 +104,7 @@
     --red-soft: rgb(255 69 58 / 0.16);
     --bubble: rgb(44 44 46 / 0.97);
     --bubble-ink: rgb(255 255 255 / 0.88);
+    --bubble-edge: rgb(255 255 255 / 0.18);
     --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 14px 40px -8px rgb(0 0 0 / 0.7);
     --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 1px 1px rgb(0 0 0 / 0.3);
     --knob: #c9c9cc;
@@ -268,21 +270,61 @@ select:focus {
     translate: 1.5px 1.5px;
   }
 }
+/* The bubble: the guide's words. Sized to its text (Overlay.tsx measures the widest line), lines of even length. */
 .guide-bubble {
-  max-width: 280px;
+  max-width: 300px;
   width: max-content;
-  padding: 6px 10px;
-  border-radius: 9px;
+  padding: 8px 12px 9px;
+  border-radius: 13px;
   background: var(--bubble);
   color: var(--bubble-ink);
   font-size: 13px;
-  line-height: 18px;
+  line-height: 19px;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.16),
-    0 8px 24px -6px rgb(0 0 0 / 0.3);
-  backdrop-filter: blur(14px);
+    0 0 0 0.5px var(--bubble-edge),
+    0 1px 3px rgb(0 0 0 / 0.14),
+    0 10px 28px -8px rgb(0 0 0 / 0.4);
 }
-/* The character's speech bubble: a tail on the side facing the character, aimed at its mouth. */
+/* A command: set apart in the code font, so it's clear what to type. */
+.guide-code {
+  padding: 1.5px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bubble-ink) 10%, transparent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* A key to press: a small key cap. */
+.guide-key {
+  padding: 1px 5.5px 1.5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--bubble-ink) 26%, transparent),
+    0 1px 0 0 color-mix(in srgb, var(--bubble-ink) 20%, transparent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* The bubble on screen: pops in where it stands; a tail on the side facing the character, aimed at its mouth. */
+.guide-speech {
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 130ms ease-out,
+    transform 180ms cubic-bezier(0.3, 1.3, 0.6, 1);
+}
+.guide-speech[data-shown] {
+  opacity: 1;
+  transform: none;
+}
 .guide-speech[data-tail="left"] {
   transform-origin: 0 var(--tail-y);
 }
@@ -297,15 +339,21 @@ select:focus {
   height: 10px;
   background: var(--bubble);
   transform: rotate(45deg);
-  border-radius: 2px;
+  border-radius: 2.5px;
+  /* The tail shows once the character stands beside the bubble. */
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.guide-speech[data-tail-on]::before {
+  opacity: 1;
 }
 .guide-speech[data-tail="left"]::before {
   left: -4px;
-  box-shadow: -0.5px 0.5px 0 0 rgb(0 0 0 / 0.16);
+  box-shadow: -0.5px 0.5px 0 0 var(--bubble-edge);
 }
 .guide-speech[data-tail="right"]::before {
   right: -4px;
-  box-shadow: 0.5px -0.5px 0 0 rgb(0 0 0 / 0.16);
+  box-shadow: 0.5px -0.5px 0 0 var(--bubble-edge);
 }
 .guide-speech[data-tail="none"]::before {
   display: none;
@@ -329,6 +377,9 @@ select:focus {
 @media (prefers-reduced-motion: reduce) {
   .guide-arrow {
     animation: none;
+  }
+  .guide-speech {
+    transform: none;
   }
 }
 

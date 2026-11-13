@@ -7,6 +7,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
 import { currentStep, fillText, nextStepAfter, type Check, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
+import { markCode } from "../shared/bubble.ts";
 import type { Point } from "../shared/pointing.ts";
 import type { RunnerView } from "../shared/ipc.ts";
 
@@ -280,8 +281,10 @@ export class StepRunner {
     }
   }
 
+  /** The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. */
   private text(step: Step) {
-    return fillText(step.bubble, this.o.vars());
+    const vars = this.o.vars();
+    return markCode(fillText(step.bubble, vars), step.copyText && fillText(step.copyText, vars));
   }
 
   private async show(step: Step, epoch: number) {

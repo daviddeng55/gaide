@@ -4,6 +4,7 @@
 // If the character can't be shown (its files aren't downloaded yet), the arrow and bubble work on their own.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { OverlayEvent } from "../../shared/ipc.ts";
+import { bubbleParts } from "../../shared/bubble.ts";
 import { place, stage, travel, type Facing, type Point } from "../../shared/pointing.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
 
@@ -23,11 +24,63 @@ const TYPING_CLEAR = 80;
 const WAVE_MS = 1700;
 /** After this long pointing, the character relaxes (the arrow keeps marking the spot). */
 const POINT_HOLD_MS = 15000;
+/** New words: the old ones fade out this long first (matches .guide-speech's opacity time in index.css). */
+const BUBBLE_OUT_MS = 130;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 
 type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean };
-type BubbleState = { text: string; at: Point; shown: boolean; tail: "left" | "right" | "none"; tailY: number };
+type BubbleState = {
+  text: string;
+  at: Point;
+  /** Width in px: the widest line of the text plus the padding (0 = not measured yet). */
+  w: number;
+  shown: boolean;
+  tail: "left" | "right" | "none";
+  tailY: number;
+  /** The character stands beside the bubble, so the tail has a mouth to aim at. */
+  tailOn: boolean;
+};
+type Words = Omit<BubbleState, "shown">;
+
+const PART_TAG = { code: "code", key: "kbd" } as const;
+const PART_CLASS = { code: "guide-code", key: "guide-key" } as const;
+
+/** The bubble's words, with commands and keys set apart (src/shared/bubble.ts). */
+function BubbleWords({ text }: { text: string }) {
+  return bubbleParts(text).map((p, i) => {
+    if (p.kind === "text") return p.text;
+    const Tag = PART_TAG[p.kind];
+    return (
+      <Tag key={i} className={PART_CLASS[p.kind]}>
+        {p.text}
+      </Tag>
+    );
+  });
+}
+
+/**
+ * The size the bubble will have with `text`: drawn in the hidden copy `m`, then made only as wide as its widest
+ * line (the lines are of even length, so a box at the full width would have empty space on the right).
+ */
+function measureBubble(m: HTMLElement, text: string): { w: number; h: number } {
+  const words = document.createElement("span");
+  words.replaceChildren(
+    ...bubbleParts(text).map((p) => {
+      if (p.kind === "text") return p.text;
+      const el = document.createElement(PART_TAG[p.kind]);
+      el.className = PART_CLASS[p.kind];
+      el.textContent = p.text;
+      return el;
+    }),
+  );
+  m.replaceChildren(words);
+  const style = getComputedStyle(m);
+  const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const w = Math.min(m.offsetWidth, Math.ceil(words.getBoundingClientRect().width + pad) + 1);
+  return { w, h: m.offsetHeight };
+}
+
 type GuyState = {
   at: Point;
   turn: "left" | "right";
@@ -47,7 +100,7 @@ export default function Overlay() {
   const fig = C.figure;
   const figH = fig.feet - fig.top;
   const [arrow, setArrow] = useState<ArrowState>({ at: { x: -100, y: -100 }, facing: "se", visible: false, glide: false });
-  const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, shown: false, tail: "left", tailY: 18 });
+  const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, w: 0, shown: false, tail: "left", tailY: 18, tailOn: false });
   const [guy, setGuy] = useState<GuyState>({
     at: { x: -200, y: -200 },
     turn: "left",
@@ -69,9 +122,9 @@ export default function Overlay() {
   const busy = useRef(false); // moving, waving or cheering: a "think" waits until it's done
   // Whether the character can be shown: null while it loads (ahead of time, with the window hidden).
   const ready = useRef<boolean | null>(null);
-  // The handler reads the bubble's latest state through this ref.
-  const bubbleRef = useRef(bubble);
-  bubbleRef.current = bubble;
+  // The bubble: the words on screen (null = none), and when words that are fading out will be gone.
+  const said = useRef<string | null>(null);
+  const bubbleClear = useRef(0);
 
   useEffect(() => {
     void C.load().then((ok) => {
@@ -91,13 +144,32 @@ export default function Overlay() {
     /** The pose to settle in once a move or cheer is over. */
     const settled = (): Pose => (thinking.current ? "think" : pointing.current ? "point" : "idle");
 
+    /** Fades the bubble out where it is. */
+    const hush = () => {
+      if (said.current !== null) bubbleClear.current = performance.now() + BUBBLE_OUT_MS;
+      said.current = null;
+      setBubble((b) => ({ ...b, shown: false }));
+    };
+    /**
+     * Shows new words at once: they don't wait for the character, which may still be on its way. Words already on
+     * screen fade out first, so nothing is seen sliding or changing.
+     */
+    const say = (n: number, words: Words) => {
+      hush();
+      later(Math.max(0, bubbleClear.current - performance.now()), () => {
+        if (n !== seq.current) return;
+        said.current = words.text;
+        setBubble({ ...words, shown: true });
+      });
+    };
+
     const hideAll = (instant: boolean) => {
       arrowShown.current = false;
       guyAt.current = null;
       pointing.current = false;
       busy.current = false;
       setArrow((a) => ({ ...a, visible: false, glide: instant ? false : a.glide }));
-      setBubble((b) => ({ ...b, shown: false }));
+      hush();
       setGuy((g) => ({ ...g, visible: false, slide: false, pose: "idle" }));
     };
 
@@ -121,7 +193,7 @@ export default function Overlay() {
         if (!guyAt.current) return;
         cheerStart.current = now;
         busy.current = true;
-        setBubble((b) => ({ ...b, shown: false }));
+        hush();
         setGuy((g) => ({ ...g, pose: "celebrate", slide: false }));
         later(CHEER_MS, () => {
           if (n !== seq.current) return;
@@ -132,9 +204,7 @@ export default function Overlay() {
       }
 
       // ---- point ----
-      const m = measure.current!;
-      m.textContent = ev.text;
-      const size = { w: m.offsetWidth, h: m.offsetHeight };
+      const size = measureBubble(measure.current!, ev.text);
       if (!ready.current) return pointAlone(ev, size, n);
 
       // Stage arrow, character and bubble so all stay on screen and nothing covers the target.
@@ -145,9 +215,7 @@ export default function Overlay() {
 
       const was = guyAt.current;
       const sameSpot = !!was && Math.hypot(was.x - s.character.x, was.y - s.character.y) < 6;
-      const keepBubble = sameSpot && bubbleRef.current.shown && bubbleRef.current.text === ev.text;
-      setBubble((b) => ({ ...b, text: ev.text, at: s.bubble, tail: s.tail, tailY: s.tailY, shown: keepBubble }));
-      const showBubble = (ms: number) => later(ms, () => n === seq.current && setBubble((b) => ({ ...b, shown: true })));
+      const words: Words = { text: ev.text, at: s.bubble, w: size.w, tail: s.tail, tailY: s.tailY, tailOn: true };
       const relaxLater = (ms: number) =>
         later(ms, () => {
           if (n === seq.current && !thinking.current) setGuy((g) => (g.pose === "point" ? { ...g, pose: "idle" } : g));
@@ -158,7 +226,9 @@ export default function Overlay() {
         // Same place (the target nudged a little, or the step was re-shown): turn and point again, no trip.
         busy.current = false;
         setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target, slide: false, pose: settled() }));
-        if (!keepBubble) showBubble(60);
+        // The same words stay up (they only follow a small nudge); other words take their place.
+        if (said.current === ev.text) setBubble({ ...words, shown: true });
+        else say(n, words);
         relaxLater(POINT_HOLD_MS);
         return;
       }
@@ -167,7 +237,7 @@ export default function Overlay() {
         // Nothing to point at: appear in place and wave hello.
         busy.current = true;
         setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target: null, visible: true, slide: false, pose: "wave" }));
-        showBubble(250);
+        say(n, words);
         later(WAVE_MS, () => {
           if (n !== seq.current) return;
           busy.current = false;
@@ -186,6 +256,9 @@ export default function Overlay() {
       const move: Move = { ...trip, dir: s.character.x < from.x ? "left" : s.character.x > from.x ? "right" : s.turn, dist };
       const wait = Math.max(0, cheerStart.current + CHEER_MIN - now); // let a cheer play a moment first
       busy.current = true;
+      // The words go up now, where the character will stand: reading starts while it's on its way. The tail comes
+      // when it gets there.
+      say(n, { ...words, tailOn: false });
       later(Math.max(wait, was ? 0 : 40), () => {
         if (n !== seq.current) return;
         setGuy((g) => ({ ...g, at: s.character, turn: s.turn, target, visible: true, slide: true, move, hop: g.hop + 1, pose: "move" }));
@@ -193,10 +266,9 @@ export default function Overlay() {
           if (n !== seq.current) return;
           busy.current = false;
           setGuy((g) => ({ ...g, slide: false, pose: settled() }));
+          setBubble((b) => ({ ...b, tailOn: true }));
           relaxLater(POINT_HOLD_MS);
         });
-        // The words show up just before it arrives, so reading starts while it settles.
-        showBubble(Math.max(0, move.ms - 250));
       });
     });
 
@@ -224,7 +296,9 @@ export default function Overlay() {
       const p = place(ev.tip, ev.display, size);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
-      setBubble((b) => ({ ...b, text: ev.text, at: p.bubble, tail: "none", tailY: 18, shown: true }));
+      const words: Words = { text: ev.text, at: p.bubble, w: size.w, tail: "none", tailY: 18, tailOn: false };
+      if (said.current === ev.text) setBubble({ ...words, shown: true });
+      else say(n, words);
     }
 
     return () => {
@@ -269,19 +343,17 @@ export default function Overlay() {
           <View pose={guy.pose} target={guy.target} turn={guy.turn} move={guy.move} hop={guy.hop} visible={guy.visible} />
         </div>
       </div>
-      <div
-        className="guide-bubble guide-speech absolute left-0 top-0"
-        data-tail={bubble.tail}
-        style={
-          {
-            "--tail-y": `${bubble.tailY}px`,
-            transform: `translate(${bubble.at.x}px, ${bubble.at.y}px) scale(${bubble.shown ? 1 : 0.92})`,
-            opacity: bubble.shown ? 1 : 0,
-            transition: "opacity 150ms ease-out, transform 180ms cubic-bezier(0.34, 1.4, 0.6, 1)",
-          } as CSSProperties
-        }
-      >
-        {bubble.text}
+      {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
+      <div className="absolute left-0 top-0" style={{ transform: `translate(${Math.round(bubble.at.x)}px, ${Math.round(bubble.at.y)}px)` }}>
+        <div
+          className="guide-bubble guide-speech"
+          data-tail={bubble.tail}
+          data-tail-on={bubble.tailOn ? "" : undefined}
+          data-shown={bubble.shown ? "" : undefined}
+          style={{ "--tail-y": `${bubble.tailY}px`, width: bubble.w || undefined } as CSSProperties}
+        >
+          <BubbleWords text={bubble.text} />
+        </div>
       </div>
       {/* Invisible copy used to measure the bubble before placing it. */}
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />

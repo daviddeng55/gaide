@@ -163,7 +163,7 @@ async function smoke(c: DevContext, dir: string) {
   await wait(1200);
   shoot("character-point-2.png", near);
   // Where you type (a text cursor): the guide stands below the line, so the text isn't covered.
-  await c.overlay.point(near, "Type the command here and press Return", { typing: true });
+  await c.overlay.point(near, "Type `npm run dev` here and press Return", { typing: true });
   await wait(1500);
   shoot("character-typing.png", near);
   const high = { x: area.x + 420, y: area.y + 30 };
