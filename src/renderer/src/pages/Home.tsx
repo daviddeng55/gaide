@@ -1,6 +1,7 @@
 // Home: continue where you left off, or start something new (PRD §5.1, §5.6). The page is a drawing sheet on a dark
 // drafting table. The project you're on is the figure: each milestone is a plate, each step is a peg on it, and the
-// stack is drawn taken apart. The plan beside it is the parts list.
+// stack is drawn taken apart. The plan beside it is the parts list. Two layers: a faint, dense background (grid,
+// dimension lines, small notes, stippled shading) and a plain foreground (the name, the step, one Continue button).
 import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
@@ -59,6 +60,7 @@ export default function Home({ go }: { go: Go }) {
         </div>
       )}
       <div className="sheet-body">
+        <Backdrop sheets={home.projects.length} rev={current?.done ?? 0} />
         {!hasProjects ? (
           <Welcome go={go} />
         ) : (
@@ -180,7 +182,7 @@ function Sheet({
         </section>
 
         <div className="sheet-fig">
-          <Figure parts={parts} label={`${project.title}: ${project.done} of ${project.total} steps done`} />
+          <Figure parts={parts} label={`${project.title}: ${project.done} of ${project.total} steps done`} note={`${plural(total, "step")}, start to finish`} />
           <p className="caps sheet-figcap">Fig. 1 · {project.title}, taken apart. Solid parts are built.</p>
         </div>
 
@@ -365,6 +367,9 @@ function PartsList({ parts }: { parts: Part[] }) {
           })}
         </tbody>
       </table>
+      <p className="sheet-note" aria-hidden>
+        {"Notes\n1. One step at a time.\n2. Parts fit in order, from 1 up.\n3. Broken lines: not built yet."}
+      </p>
     </section>
   );
 }
@@ -406,12 +411,27 @@ function pegSpots(count: number): [number, number][] {
  * The project, taken apart: a plate for each milestone, a peg for each step. Built parts are solid, the step you're on
  * is in the accent colour with its flag, and parts not started are broken lines.
  */
-function Figure({ parts, label }: { parts: Part[]; label: string }) {
+function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: string }) {
   const L = figureLayout(parts.length);
+  const mid = L.height / 2;
+  const radius = Math.min(196, mid - 8);
   let flag: ReactNode = null;
   return (
     <div className="fig" style={{ aspectRatio: `${FIG_W} / ${L.height}` }}>
       <svg viewBox={`0 0 ${FIG_W} ${L.height}`} role="img" aria-label={label}>
+        {/* construction lines: faint, behind the parts */}
+        <g className="fig-faint">
+          <circle cx={CX} cy={mid} r={radius} />
+          <circle cx={CX} cy={mid} r={radius * 0.72} strokeDasharray="3 5" />
+          <path d={`M${CX - radius - 14} ${mid} H${CX + radius + 14}`} />
+          {parts.length > 1 && <path d={`M${CX - PW} ${L.cy(parts.length - 1)} V${L.cy(0)} M${CX + PW} ${L.cy(parts.length - 1)} V${L.cy(0)}`} strokeDasharray="2 3" />}
+          <path d={`M22 ${L.cy(parts.length - 1) - L.ph} V${L.cy(0) + L.ph + PT} M17 ${L.cy(parts.length - 1) - L.ph} h10 M17 ${L.cy(0) + L.ph + PT} h10`} />
+          {note && (
+            <text transform={`translate(15 ${mid}) rotate(-90)`} textAnchor="middle">
+              {note}
+            </text>
+          )}
+        </g>
         <path className="fig-axis" d={`M${CX} 22 V${L.height - 8}`} />
 
         {parts.map((m, i) => {
@@ -458,6 +478,43 @@ function Figure({ parts, label }: { parts: Part[]; label: string }) {
         ))}
         {flag}
       </svg>
+    </div>
+  );
+}
+
+// ---------- the background ----------
+
+/**
+ * The faint layer under everything: a fine grid, the sheet's border with its zone letters and numbers, dimension
+ * lines and small notes. Decoration only (hidden from screen readers).
+ */
+function Backdrop({ sheets, rev }: { sheets: number; rev: number }) {
+  return (
+    <div className="sheet-bg" aria-hidden>
+      <div className="sheet-grid" />
+      <div className="sheet-border" />
+      {"ABCDEFGH".split("").map((c, i) => (
+        <span key={c} className="sheet-zone" style={{ left: `${6 + i * 12.5}%`, top: 5 }}>
+          {c}
+        </span>
+      ))}
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="sheet-zone" style={{ left: 6, top: `${n * 18 - 6}%` }}>
+          {n}
+        </span>
+      ))}
+      <span className="sheet-anno" style={{ left: 34, top: 26 }}>
+        Gaide / Home / Sheet 1 of {Math.max(1, sheets)}
+      </span>
+      <span className="sheet-anno" style={{ right: 34, top: 26 }}>
+        Dwg GD-0001 · Rev {rev}
+      </span>
+      <span className="sheet-dim" style={{ left: 56, top: 44, width: "min(330px, 30%)" }} />
+      <span className="sheet-dim" style={{ right: 44, top: 44, width: "min(280px, 24%)" }} />
+      <span className="sheet-cross" style={{ right: 70, bottom: 150 }} />
+      <span className="sheet-anno" style={{ right: 60, bottom: 104 }}>
+        {"Detail B\nScale 4 : 1"}
+      </span>
     </div>
   );
 }
