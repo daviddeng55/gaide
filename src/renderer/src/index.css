@@ -56,6 +56,7 @@
   --accent: #007aff;
   --accent-hover: color-mix(in srgb, var(--accent) 86%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-2: oklch(from var(--accent) calc(l + 0.05) c calc(h + 48)); /* the accent, turned toward its neighbour colour: the far end of the home page's one gradient */
   --brand: #2f6fed;
   --green: #248a3d;
   --green-soft: rgb(52 199 89 / 0.15);
@@ -373,4 +374,76 @@ select:focus {
 .wf-table,
 .wf-card {
   min-height: 22px;
+}
+
+/* ---------- the home page (Home.tsx) ----------
+ * Home borrows from apple.com: a big, tight headline, round buttons, flat rounded tiles and one gradient. The layout
+ * is Tailwind classes in Home.tsx; here is only what classes can't say. Colours still come from the variables above,
+ * so the system accent and dark mode work as everywhere else.
+ */
+
+/* The parts of the page come in one after the other (`--i` is the place in that order). `backwards` only: once a
+   part is in, nothing of the animation stays on it. */
+.home-rise {
+  animation: home-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The one gradient: the big number. (The ring beside it draws the same two colours.) */
+.home-ink {
+  background: linear-gradient(100deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* The step you're on is a paler accent (started, not done) that breathes, and the arrow bobs at it (toward `--bob`),
+   as the guide's arrow does on screen. Both move a few times when the page opens and then rest, so an open window
+   costs nothing. They move again while the pointer is on their tile (the same keyframes under a second name, so
+   they start from rest). */
+.home-now {
+  opacity: 0.45;
+  animation: home-breathe 2.4s ease-in-out 1s 4;
+}
+.home-arrow {
+  animation: home-bob 1.8s ease-in-out 1s 5;
+}
+.home-tile:hover .home-now {
+  animation: home-breathe-again 2.4s ease-in-out infinite;
+}
+.home-tile:hover .home-arrow {
+  animation: home-bob-again 1.8s ease-in-out infinite;
+}
+@keyframes home-breathe {
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes home-breathe-again {
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes home-bob {
+  50% {
+    translate: var(--bob, 1.5px 1.5px);
+  }
+}
+@keyframes home-bob-again {
+  50% {
+    translate: var(--bob, 1.5px 1.5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-rise,
+  .home-now,
+  .home-arrow {
+    animation: none !important;
+  }
 }

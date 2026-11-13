@@ -19,7 +19,8 @@ export function Logo({ size = 20 }: { size?: number }) {
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "plain" | "destructive";
-  size?: "small" | "regular" | "large";
+  /** `pill` is the big round button on the home page; the rest are macOS push buttons. */
+  size?: "small" | "regular" | "large" | "pill";
   busy?: boolean;
 };
 
@@ -33,6 +34,7 @@ const SIZE = {
   small: "h-[22px] px-2 text-[12px] rounded-[5px] gap-1",
   regular: "h-7 px-3 text-[13px] rounded-[6px] gap-1.5",
   large: "h-8 px-4 text-[13px] rounded-[7px] gap-1.5",
+  pill: "h-9 px-[18px] text-[14px] rounded-full gap-1.5",
 };
 
 export function Button({ variant = "secondary", size = "regular", busy, children, className, disabled, ...rest }: ButtonProps) {
