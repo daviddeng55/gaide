@@ -56,12 +56,13 @@ export class AxLocator implements Locator {
       if (el?.frame) {
         const tip = anchorPoint(el.frame, t.anchor);
         if (await this.covered(helper, t, tip, el.ref)) return { missing: "covered", appName: t.appName };
-        return t.query.caret ? { tip, typing: true } : { tip };
+        const area = { x: el.frame.x, y: el.frame.y, w: el.frame.w, h: el.frame.h };
+        return t.query.caret ? { tip, typing: true, area } : { tip, area };
       }
       // Not showing (a closed panel): point at what brings it up, if we know.
       if (t.reveal && depth < 2) {
         const r = await this.locate({ name: t.reveal.name }, depth + 1);
-        if ("tip" in r) return { tip: r.tip, say: t.reveal.say };
+        if ("tip" in r) return { tip: r.tip, say: t.reveal.say, area: r.area };
         if (r.missing === "covered") return r;
       }
       return { missing: "element", appName: t.appName };
@@ -95,7 +96,7 @@ export class AxLocator implements Locator {
         .find(t.app, t.query, { limit: 1 })
         .then((r) => r.elements[0])
         .catch(() => undefined);
-      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via, why) };
+      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via, why), area: { x: el.frame.x, y: el.frame.y, w: el.frame.w, h: el.frame.h } };
     }
     return null;
   }
@@ -143,7 +144,7 @@ export class GuideService {
 
   private pointer: Pointer = {
     point: async (tip, text, opts) => {
-      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing });
+      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area });
       // Nothing to point at: the bubble alone, just below-right of the cursor.
       const c = screen.getCursorScreenPoint();
       return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false });

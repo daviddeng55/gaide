@@ -11,7 +11,7 @@ export type AppStatus = {
 /** Main → overlay window. Coordinates are relative to the overlay (= the display it covers). */
 export type OverlayEvent =
   /** `typing`: the tip is where you type (a text cursor): the guide keeps that line clear. */
-  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean }
+  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null }
   | { type: "hide" }
   | { type: "reset" }
   /** A step just passed: the guide character cheers (the next "point" may follow right away). */

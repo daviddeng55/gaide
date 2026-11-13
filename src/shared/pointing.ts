@@ -34,20 +34,33 @@ export type Placement = {
 export const ARROW_SIZE = 22;
 const GAP = 6;
 
-/** `tip` and `display` in global points; `bubble` is the bubble's expected size. */
-export function place(tip: Point, display: Rect, bubble: { w: number; h: number }): Placement {
+/**
+ * `tip` and `display` in global points; `bubble` is the bubble's expected size. With `area` (the target element,
+ * display-relative), a side where the bubble covers less of it wins over the usual down-right.
+ */
+export function place(tip: Point, display: Rect, bubble: { w: number; h: number }, area?: Rect | null): Placement {
   const local = { x: tip.x - display.x, y: tip.y - display.y };
   const reach = { x: ARROW_SIZE * 0.7 + GAP, y: ARROW_SIZE + GAP };
   const fitsRight = local.x + reach.x + bubble.w <= display.w - 8;
   const fitsBelow = local.y + reach.y + bubble.h <= display.h - 8;
-  const facing: Facing = `${fitsBelow ? "s" : "n"}${fitsRight ? "e" : "w"}` as Facing;
-  const bx = fitsRight ? local.x + reach.x : local.x - reach.x - bubble.w;
-  const by = fitsBelow ? local.y + reach.y - 4 : local.y - reach.y - bubble.h + 4;
-  return {
-    tip: local,
-    facing,
-    bubble: { x: clamp(bx, 8, display.w - bubble.w - 8), y: clamp(by, 8, display.h - bubble.h - 8) },
+  const at = (south: boolean, east: boolean): Placement => {
+    const bx = east ? local.x + reach.x : local.x - reach.x - bubble.w;
+    const by = south ? local.y + reach.y - 4 : local.y - reach.y - bubble.h + 4;
+    return {
+      tip: local,
+      facing: `${south ? "s" : "n"}${east ? "e" : "w"}` as Facing,
+      bubble: { x: clamp(bx, 8, display.w - bubble.w - 8), y: clamp(by, 8, display.h - bubble.h - 8) },
+    };
   };
+  const first = at(fitsBelow, fitsRight);
+  if (!area) return first;
+  const keep = grow(keepClear(area, local), CLEAR);
+  const covers = (p: Placement) => overlap({ ...p.bubble, ...bubble }, keep);
+  let best = first;
+  for (const p of [at(fitsBelow, !fitsRight), at(!fitsBelow, fitsRight), at(!fitsBelow, !fitsRight)]) {
+    if (covers(p) < covers(best)) best = p;
+  }
+  return best;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -109,30 +122,121 @@ const SLANT = 0.9;
 const TALK = 8;
 const EDGE = 8;
 
+/** What the guide must not cover, besides the tip. `area`: the target element, display-relative. */
+export type StageOpts = { clearLine?: number; area?: Rect | null };
+
+/** Targets bigger than this (a text area, a page): only this much around the tip is kept clear, so the guide stays close. */
+const AREA_KEEP = { w: 480, h: 240 };
+/** Space kept between the guide and the target. */
+const CLEAR = 8;
+
+/** The part of `area` the guide keeps clear: each side whole if it's not too long, else the part around the tip. */
+export function keepClear(area: Rect, tip: Point): Rect {
+  const span = (a0: number, len: number, t: number, max: number): [number, number] => {
+    if (len <= max) return [a0, a0 + len];
+    const lo = clamp(t - max / 2, a0, a0 + len - max);
+    return [lo, lo + max];
+  };
+  const [x0, x1] = span(area.x, area.w, tip.x, AREA_KEEP.w);
+  const [y0, y1] = span(area.y, area.h, tip.y, AREA_KEEP.h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** How many px² two rectangles share. */
+export function overlap(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+const grow = (r: Rect, m: number): Rect => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+
+/** The character's body and the bubble, as rectangles. */
+function footprint(s: Stage, bubble: Size, fig: Figure): Rect[] {
+  const { w } = fig.size;
+  return [
+    { x: s.character.x + w / 2 - fig.bodyR, y: s.character.y + fig.top, w: fig.bodyR * 2, h: fig.feet - fig.top },
+    { x: s.bubble.x, y: s.bubble.y, ...bubble },
+  ];
+}
+
 /**
  * Stands the character beside the tip (to its right by default) with the pointing hand at the tip's height, and its
  * speech bubble on the far side of its head, so neither covers the target. Moves to the left of the tip near the
  * right edge; near the top or bottom the character stays on screen and points up or down instead.
- * `tip` and `display` are global points.
+ * With `area` (the whole target element), it tries other spots too (further aside, below or above the element) and
+ * takes the one that covers the least of it, then the closest.
+ * `tip` and `display` are global points; `area` is display-relative.
  */
-export function stage(tip: Point, display: Rect, bubble: Size, fig: Figure, opts: { clearLine?: number } = {}): Stage {
+export function stage(tip: Point, display: Rect, bubble: Size, fig: Figure, opts: StageOpts = {}): Stage {
   const local = { x: tip.x - display.x, y: tip.y - display.y };
+  const first = stageAt(local, display, bubble, fig, opts.clearLine ?? 0, null, 0, null);
+  const keep = opts.area ? grow(keepClear(opts.area, local), CLEAR) : null;
+  // The tip itself always stays clear (the arrow marks it).
+  const dot = { x: local.x - 14, y: local.y - 14, w: 28, h: 28 };
+  const cost = (s: Stage) => {
+    let c = 0;
+    for (const r of footprint(s, bubble, fig)) c += overlap(r, dot) * 50 + (keep ? overlap(r, keep) : 0);
+    return c;
+  };
+  if (!keep && cost(first) === 0) return first;
+
+  const k = keep ?? dot;
+  const tries: Stage[] = [first];
+  for (const east of [first.turn === "left", first.turn !== "left"]) {
+    for (const cy of [null, k.y + k.h - fig.top, k.y - fig.feet]) {
+      const s = stageAt(local, display, bubble, fig, opts.clearLine ?? 0, east, 0, cy);
+      tries.push(s);
+      // Push the whole guide sideways until it's past the area's edge.
+      const [body, b] = footprint(s, bubble, fig);
+      const push = east ? k.x + k.w - Math.min(body.x, b.x) : Math.max(body.x + body.w, b.x + b.w) - k.x;
+      if (push > 0) tries.push(stageAt(local, display, bubble, fig, opts.clearLine ?? 0, east, push, cy));
+    }
+  }
+  // Least covered first; then the shortest reach from the hand to the tip (and the first choice wins a tie).
+  const reach = (s: Stage) => {
+    const hx = s.turn === "left" ? s.character.x + fig.hand.x : s.character.x + fig.size.w - fig.hand.x;
+    return Math.hypot(hx - local.x, s.character.y + fig.hand.y - local.y);
+  };
+  let best = first;
+  let bestScore = Infinity;
+  for (const s of tries) {
+    const score = cost(s) * 10 + reach(s) + (s === first ? 0 : 1);
+    if (score < bestScore) [best, bestScore] = [s, score];
+  }
+  return best;
+}
+
+/**
+ * One spot for the guide. `east`: stand right of the tip (null = choose by room). `extra`: px further aside.
+ * `standY`: the character box's top (null = hand at the tip's height).
+ */
+function stageAt(
+  local: Point,
+  display: Rect,
+  bubble: Size,
+  fig: Figure,
+  clearLine: number,
+  eastPick: boolean | null,
+  extra: number,
+  standY: number | null,
+): Stage {
   const { w } = fig.size;
   // Where the hand goes (up/down): at the tip's height, or `clearLine` px below it (where you type: the line stays
   // clear). The body always stays on screen.
-  const cy = clamp(local.y + (opts.clearLine ?? 0) - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet);
+  const cy = clamp(standY ?? local.y + clearLine - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet);
   // A target well above or below the hand (the Dock, the menu bar, a typing line): stand further off to the side, so
   // the arm points at a clear slant instead of straight up or down past the body.
   const drop = Math.abs(local.y - (cy + fig.hand.y));
   // No room below a typing line (it's at the bottom of the screen): stand further along it instead.
   const below = cy + fig.hand.y - local.y;
-  const along = opts.clearLine && below < opts.clearLine * 0.8 ? 200 : 0;
-  const aside = drop * SLANT + along;
+  const along = clearLine && below < clearLine * 0.8 ? 200 : 0;
+  const aside = drop * SLANT + along + extra;
   // Room needed on one side: from the tip, past the body and head, to the end of the bubble.
   const need = REACH_GAP + aside + (fig.mouth.x - fig.hand.x) + fig.headR + TALK + bubble.w;
   const roomRight = display.w - EDGE - local.x;
   const roomLeft = local.x - EDGE;
-  const east = need <= roomRight || (need > roomLeft && roomRight >= roomLeft);
+  const east = eastPick ?? (need <= roomRight || (need > roomLeft && roomRight >= roomLeft));
   // Facing right mirrors the box: x -> w - x.
   const hx = east ? fig.hand.x : w - fig.hand.x;
   const mx = east ? fig.mouth.x : w - fig.mouth.x;

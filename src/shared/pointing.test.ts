@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, place, stage, travel, within } from "./pointing.ts";
+import { anchorPoint, estimateBubble, keepClear, overlap, place, stage, travel, within, type Rect } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -143,4 +143,54 @@ test("within: on a rectangle, or close to it by a margin", () => {
   assert.ok(!within({ x: 155, y: 110 }, r));
   assert.ok(within({ x: 155, y: 110 }, r, 6));
   assert.ok(!within({ x: 120, y: 110 }, null, 100));
+});
+
+/** The body and the bubble of a stage, as rectangles. */
+const parts = (s: ReturnType<typeof stage>, b: { w: number; h: number }): Rect[] => [
+  { x: s.character.x + fig.size.w / 2 - fig.bodyR, y: s.character.y + fig.top, w: fig.bodyR * 2, h: fig.feet - fig.top },
+  { x: s.bubble.x, y: s.bubble.y, ...b },
+];
+
+test("the guide never stands on the target: wide buttons, fields and Dock icons, all over the screen", () => {
+  const b = { w: 240, h: 58 };
+  let n = 0;
+  for (const size of [
+    { w: 44, h: 44 }, // a Dock icon
+    { w: 320, h: 28 }, // a wide text field
+    { w: 140, h: 32 }, // a button
+    { w: 300, h: 110 }, // a panel
+  ]) {
+    for (let x = 0; x + size.w <= display.w; x += 97) {
+      for (let y = 0; y + size.h <= display.h; y += 83) {
+        const area = { x, y, ...size };
+        const tip = anchorPoint(area);
+        const s = stage(tip, display, b, fig, { area });
+        for (const r of parts(s, b)) assert.equal(overlap(r, area), 0, `${JSON.stringify(area)} ${JSON.stringify(r)}`);
+        n++;
+      }
+    }
+  }
+  assert.ok(n > 300);
+});
+
+test("a big area (a page, an editor) keeps only the part around the tip clear, and the guide stays close", () => {
+  const area = { x: 100, y: 100, w: 1200, h: 700 };
+  const tip = anchorPoint(area);
+  const keep = keepClear(area, tip);
+  assert.ok(keep.w <= 480 && keep.h <= 240);
+  const b = { w: 240, h: 58 };
+  const s = stage(tip, display, b, fig, { area });
+  for (const r of parts(s, b)) assert.equal(overlap(r, keep), 0);
+  assert.ok(Math.hypot(s.character.x - tip.x, s.character.y - tip.y) < 700);
+});
+
+test("with no target box, nothing changes", () => {
+  const tip = { x: 300, y: 300 };
+  assert.deepEqual(stage(tip, display, { w: 200, h: 40 }, fig, { area: null }), stage(tip, display, { w: 200, h: 40 }, fig));
+});
+
+test("without the character, the bubble goes to a side that leaves the target clear", () => {
+  const area = { x: 200, y: 200, w: 300, h: 160 }; // the tip is near its top-left, so down-right would cover it
+  const p = place(anchorPoint(area), display, { w: 200, h: 40 }, area);
+  assert.equal(overlap({ ...p.bubble, w: 200, h: 40 }, area), 0);
 });

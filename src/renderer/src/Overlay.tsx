@@ -212,7 +212,7 @@ export default function Overlay() {
       if (!ready.current) return pointAlone(ev, size, n);
 
       // Stage arrow, character and bubble so all stay on screen and nothing covers the target.
-      const s = stage(ev.tip, ev.display, size, fig, { clearLine: ev.typing ? TYPING_CLEAR : 0 });
+      const s = stage(ev.tip, ev.display, size, fig, { clearLine: ev.typing ? TYPING_CLEAR : 0, area: ev.area });
       const target = ev.arrow ? { x: s.tip.x - s.character.x, y: s.tip.y - s.character.y } : null;
       pointing.current = ev.arrow;
       showArrow(ev, s.tip, s.facing, n);
@@ -297,7 +297,7 @@ export default function Overlay() {
 
     /** No character (its files aren't there): the arrow and a bubble beside it, as before there was one. */
     function pointAlone(ev: Extract<OverlayEvent, { type: "point" }>, size: { w: number; h: number }, n: number) {
-      const p = place(ev.tip, ev.display, size);
+      const p = place(ev.tip, ev.display, size, ev.area);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
       const words: Words = { text: ev.text, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
