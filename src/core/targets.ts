@@ -1,6 +1,7 @@
-// Named things the guide can point at, in the apps of the one supported stack (PRD §7).
-// Plan steps refer to these by name (or carry their own query). Labels were checked against the live
-// accessibility trees with `ax-helper dump`; see PLAN.md for how well each one points.
+// Named things the guide can point at, in the apps the project types use (PRD §7).
+// Plan steps refer to these by name (or carry their own query, or name any app to point at its window). Labels of
+// the VS Code, Terminal and Chrome targets were checked against the live accessibility trees with `ax-helper dump`;
+// see PLAN.md for how well each one points. Other apps' targets are best guesses that fall back to the app's window.
 import type { AxQuery, AppRef } from "./ax.ts";
 import type { Anchor } from "../shared/pointing.ts";
 
@@ -11,25 +12,86 @@ export type Target = {
   anchor?: Anchor;
   /** When it isn't showing (a closed panel): the target that brings it up, and what to say while pointing there. */
   reveal?: { name: string; say: string };
+  /**
+   * The same thing in other apps that do the same job (iTerm for Terminal, Safari for Chrome, Cursor for VS Code).
+   * The app in front is tried first, then the others in order, so the guide follows the app the learner uses.
+   */
+  alts?: Target[];
 };
 
 export const APPS = {
   vscode: { bundleId: "com.microsoft.VSCode" },
+  cursor: { bundleId: "com.todesktop.230313mzl4w4u92" },
   terminal: { bundleId: "com.apple.Terminal" },
+  iterm: { bundleId: "com.googlecode.iterm2" },
+  warp: { bundleId: "dev.warp.Warp-Stable" },
+  ghostty: { bundleId: "com.mitchellh.ghostty" },
   chrome: { bundleId: "com.google.Chrome" },
+  safari: { bundleId: "com.apple.Safari" },
+  arc: { bundleId: "company.thebrowser.Browser" },
+  edge: { bundleId: "com.microsoft.edgemac" },
+  brave: { bundleId: "com.brave.Browser" },
+  firefox: { bundleId: "org.mozilla.firefox" },
+  python: { bundleId: "org.python.python" },
+  docker: { bundleId: "com.docker.docker" },
+  xcode: { bundleId: "com.apple.dt.Xcode" },
+  simulator: { bundleId: "com.apple.iphonesimulator" },
+  finder: { bundleId: "com.apple.finder" },
 } satisfies Record<string, AppRef>;
 
+/** An app's front window: what the arrow points at when nothing more exact is known or found. */
+const WINDOW: AxQuery = { role: "AXWindow" };
+const windowOf = (app: AppRef, appName: string): Target => ({ app, appName, query: WINDOW, anchor: "center" });
+/** A best-guess label (not checked against the live tree yet): if it isn't found, the app's window. */
+const orWindow = (t: Target): Target => ({ ...t, alts: [windowOf(t.app, t.appName)] });
+
+/** VS Code's twin: Cursor is built from VS Code, so the same labels work there. */
+const cursorToo = (query: AxQuery, anchor?: Anchor): Target[] => [{ app: APPS.cursor, appName: "Cursor", query, anchor }];
 const vscode = (query: AxQuery, anchor?: Anchor, reveal?: Target["reveal"]): Target => ({
   app: APPS.vscode,
   appName: "VS Code",
   query,
   anchor,
   reveal,
+  alts: cursorToo(query, anchor),
 });
 /** VS Code's terminal lives in the panel at the bottom, which can be closed. */
 const OPEN_PANEL = { name: "vscode.togglePanel", say: "First open VS Code's panel: click here (or press ⌘J)" };
-const terminal = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.terminal, appName: "Terminal", query, anchor });
-const chrome = (query: AxQuery, anchor?: Anchor): Target => ({ app: APPS.chrome, appName: "Chrome", query, anchor });
+
+/** Other terminals: iTerm and Ghostty show a text area like Terminal's; Warp draws its own, so its window. */
+const otherTerminals = (query: AxQuery, anchor?: Anchor): Target[] => [
+  { app: APPS.iterm, appName: "iTerm", query, anchor },
+  windowOf(APPS.iterm, "iTerm"),
+  { app: APPS.ghostty, appName: "Ghostty", query, anchor },
+  windowOf(APPS.ghostty, "Ghostty"),
+  windowOf(APPS.warp, "Warp"),
+];
+const terminal = (query: AxQuery, anchor?: Anchor, alts?: Target[]): Target => ({ app: APPS.terminal, appName: "Terminal", query, anchor, alts });
+
+/**
+ * Other browsers. Edge and Brave are built from Chrome (same labels); Safari's and Firefox's address bars are text
+ * fields with other names; Arc hides its address bar, so its window.
+ */
+function otherBrowsers(query: AxQuery, anchor: Anchor | undefined, own: { safari?: AxQuery; firefox?: AxQuery }): Target[] {
+  const out: Target[] = [
+    { app: APPS.edge, appName: "Edge", query, anchor },
+    { app: APPS.brave, appName: "Brave", query, anchor },
+  ];
+  if (own.safari) out.push({ app: APPS.safari, appName: "Safari", query: own.safari, anchor });
+  out.push(windowOf(APPS.safari, "Safari"));
+  if (own.firefox) out.push({ app: APPS.firefox, appName: "Firefox", query: own.firefox, anchor });
+  out.push(windowOf(APPS.firefox, "Firefox"), windowOf(APPS.arc, "Arc"));
+  return out;
+}
+const chrome = (query: AxQuery, anchor?: Anchor, own: { safari?: AxQuery; firefox?: AxQuery } | false = {}): Target => ({
+  app: APPS.chrome,
+  appName: "Chrome",
+  query,
+  anchor,
+  alts: own === false ? undefined : otherBrowsers(query, anchor, own),
+});
+const ADDRESS_FIELD = { safari: { role: "AXTextField", text: "search", match: "contains" }, firefox: { role: "AXComboBox", text: "address", match: "contains" } } as const;
+const PAGE = { safari: { role: "AXWebArea" }, firefox: { role: "AXWebArea" } } as const;
 
 export const TARGETS = {
   // VS Code: activity bar, layout controls, the panel's terminal, menu bar.
@@ -48,7 +110,7 @@ export const TARGETS = {
 
   // Terminal: where to type, its menus and window buttons.
   // Where you type: the text cursor after the prompt (the text area itself is the whole window, scrollback and all).
-  "terminal.input": terminal({ role: "AXTextArea", caret: true }, "center"),
+  "terminal.input": terminal({ role: "AXTextArea", caret: true }, "center", otherTerminals({ role: "AXTextArea", caret: true }, "center")),
   "terminal.menu.shell": terminal({ role: "AXMenuBarItem", text: "Shell", match: "exact", menuBar: true }),
   "terminal.menu.edit": terminal({ role: "AXMenuBarItem", text: "Edit", match: "exact", menuBar: true }),
   "terminal.close": terminal({ subrole: "AXCloseButton" }),
@@ -56,25 +118,58 @@ export const TARGETS = {
   "terminal.zoom": terminal({ subrole: "AXFullScreenButton" }),
 
   // Chrome: toolbar, tab strip, menu bar, page.
-  "chrome.address": chrome({ role: "AXTextField", text: "Address and search bar", match: "exact" }),
-  "chrome.back": chrome({ role: "AXButton", text: "Back", match: "exact" }),
-  "chrome.forward": chrome({ role: "AXButton", text: "Forward", match: "exact" }),
-  "chrome.reload": chrome({ role: "AXButton", text: "Reload", match: "exact" }),
-  "chrome.newTab": chrome({ role: "AXButton", text: "New Tab", match: "exact" }),
+  // Each of these also works in Safari, Edge, Brave, Firefox and Arc (see otherBrowsers).
+  "chrome.address": chrome({ role: "AXTextField", text: "Address and search bar", match: "exact" }, undefined, ADDRESS_FIELD),
+  "chrome.back": chrome({ role: "AXButton", text: "Back", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Back", match: "exact" } }),
+  "chrome.forward": chrome({ role: "AXButton", text: "Forward", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Forward", match: "exact" } }),
+  "chrome.reload": chrome({ role: "AXButton", text: "Reload", match: "exact" }, undefined, { safari: { role: "AXButton", text: "Reload", match: "prefix" } }),
+  "chrome.newTab": chrome({ role: "AXButton", text: "New Tab", match: "exact" }, undefined, { safari: { role: "AXButton", text: "New Tab", match: "prefix" } }),
   "chrome.bookmark": chrome({ text: "Bookmark this tab", match: "prefix" }),
-  "chrome.extensions": chrome({ role: "AXPopUpButton", text: "Extensions", match: "exact" }),
-  "chrome.menu.file": chrome({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }),
-  "chrome.page": chrome({ role: "AXWebArea" }, "start"),
+  // Chrome only: extensions are a Chrome thing here (the extension project type).
+  "chrome.extensions": chrome({ role: "AXPopUpButton", text: "Extensions", match: "exact" }, undefined, false),
+  "chrome.menu.file": chrome({ role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true }, undefined, {
+    safari: { role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true },
+    firefox: { role: "AXMenuBarItem", text: "File", match: "exact", menuBar: true },
+  }),
+  "chrome.page": chrome({ role: "AXWebArea" }, "start", PAGE),
+
+  // A window that Python opens: a matplotlib chart, a pygame game, a tkinter app. It opens when their code runs.
+  "python.window": windowOf(APPS.python, "Python"),
+
+  // Docker Desktop: its window and the Containers list (where a running container shows up).
+  "docker.window": windowOf(APPS.docker, "Docker"),
+  "docker.containers": orWindow({ app: APPS.docker, appName: "Docker", query: { text: "Containers", match: "exact" } }),
+
+  // Xcode: the Run button (builds and opens the app in the Simulator), its window, and the Simulator.
+  "xcode.run": orWindow({ app: APPS.xcode, appName: "Xcode", query: { role: "AXButton", text: "Run", match: "prefix" } }),
+  "xcode.window": windowOf(APPS.xcode, "Xcode"),
+  "simulator.window": windowOf(APPS.simulator, "Simulator"),
+
+  // Finder: for files they find, open or drag (a downloaded installer, the project folder).
+  "finder.window": windowOf(APPS.finder, "Finder"),
 } satisfies Record<string, Target>;
 
 export type TargetName = keyof typeof TARGETS;
 
 export const isTargetName = (s: string): s is TargetName => Object.hasOwn(TARGETS, s);
 
+/** Any app's front window, by the app's name as macOS shows it ("Docker", "Postman", "Godot"). */
+export const appWindow = (name: string): Target => windowOf({ app: name }, name);
+
+/** Apps that open by themselves when the learner's code runs: no Dock icon or Spotlight to point at. */
+export const OPENED_BY_CODE = new Set(["Python", "Simulator"]);
+
 // ---------- ways into an app that isn't open ----------
 
 /** Each app's full name, as shown in the Dock and typed into Spotlight. */
-export const APP_TITLES: Record<string, string> = { "VS Code": "Visual Studio Code", Terminal: "Terminal", Chrome: "Google Chrome" };
+export const APP_TITLES: Record<string, string> = {
+  "VS Code": "Visual Studio Code",
+  Terminal: "Terminal",
+  Chrome: "Google Chrome",
+  Docker: "Docker",
+  Xcode: "Xcode",
+  Finder: "Finder",
+};
 
 /** The app's icon in the Dock (only there if it's kept in the Dock or running). */
 export const dockIcon = (appName: string): Target => ({

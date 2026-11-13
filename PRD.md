@@ -63,10 +63,23 @@ It confirms the project is deployed with a live link, and drafts an honest READM
 - Text only in v1. Voice comes later with macOS built-in speech, never paid voice APIs.
 
 ## 6. Out of scope for v1
-Windows and Linux, paid voice, the guide clicking or typing for the user, multiple stacks, accounts and login, payments, and sharing.
+Windows and Linux, paid voice, the guide clicking or typing for the user, accounts and login, payments, and sharing.
 
-## 7. First supported stack
-VS Code (or Cursor), Terminal, Chrome or Safari, Claude Code, GitHub, Vercel. A web project such as Next.js. One stack only.
+## 7. Supported kinds of project
+Every project: VS Code (or Cursor), a terminal (Terminal, iTerm, Warp, Ghostty), a browser (Chrome, Safari, Edge,
+Brave, Firefox, Arc), Claude Code, Git and GitHub. Each idea picks one kind (`src/shared/stacks.ts`, `src/core/stacks.ts`):
+- **Website:** Next.js, deployed on Vercel.
+- **Python program:** a terminal program.
+- **Data and charts:** pandas and matplotlib in a Jupyter notebook.
+- **Data web app:** Streamlit, deployed on Streamlit Community Cloud.
+- **Game:** pygame, in its own window.
+- **Server in Docker:** FastAPI in a container, with Docker Desktop.
+- **iPhone app:** SwiftUI in Xcode and the Simulator.
+- **Chrome extension:** plain JavaScript, loaded unpacked.
+
+Each kind has its own scripted tool steps after the common setup (Node, Python, Docker Desktop, Xcode, Chrome), its own
+check rules and its own arrow targets. The arrow can also point at any app's window by its name. All kinds stay free:
+no paid APIs, keys or developer accounts.
 
 ## 8. Tech
 - Electron + TypeScript Mac app: one window (Home, New project, the project, Settings) plus the on-screen arrow and bubble.

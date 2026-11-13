@@ -2,6 +2,7 @@
 // and what Gaide remembers about how you learned (PRD §5.6).
 import { useEffect, useState } from "react";
 import type { PlanView } from "../../../../shared/ipc.ts";
+import { SHARE } from "../../../../shared/stacks.ts";
 import { Button, Confirm, CopyButton, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
 
 export default function Finish({ view }: { view: PlanView }) {
@@ -10,6 +11,7 @@ export default function Finish({ view }: { view: PlanView }) {
   const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
   const done = build.filter((s) => s.status !== "todo").length;
   const [url, setUrl] = useState(w.liveUrl ?? "");
+  const share = SHARE[plan.idea.stack];
   const [checking, setChecking] = useState(false);
   const [replace, setReplace] = useState(false);
   useEffect(() => setUrl((u) => u || w.liveUrl || ""), [w.liveUrl]);
@@ -33,7 +35,7 @@ export default function Finish({ view }: { view: PlanView }) {
       {view.error && <Notice tone="bad">{view.error}</Notice>}
 
       <Group
-        title="Live Link"
+        title={share.host ? "Live Link" : "Project Link"}
         footer={
           w.liveNote ? (
             <span className="flex items-center gap-1.5">
@@ -46,7 +48,9 @@ export default function Finish({ view }: { view: PlanView }) {
               )}
             </span>
           ) : (
-            "Paste the link Vercel gave you. Gaide checks that anyone can open it."
+            share.host
+              ? `Paste the link ${share.host} gave you. Gaide checks that anyone can open it.`
+              : "Paste your public GitHub repository's link. Gaide checks that anyone can open it."
           )
         }
       >
@@ -59,7 +63,7 @@ export default function Finish({ view }: { view: PlanView }) {
             setChecking(false);
           }}
         >
-          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" aria-label="Your live link" />
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={share.example} aria-label="Your project's link" />
           <Button type="submit" busy={checking} disabled={!url.trim()}>
             Check
           </Button>

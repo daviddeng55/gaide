@@ -1,15 +1,13 @@
 // Milestone 0 (PRD §5.3): get a beginner's Mac ready. Scripted, no AI, every step checked by plain code.
-// Order: Apple's command line tools first (they bring Git), then Node, VS Code, GitHub, Git's identity,
-// Claude Code, and the project folder.
+// Order: Apple's command line tools first (they bring Git), then VS Code, GitHub, Git's identity, Claude Code, and
+// the project folder. What only one kind of project needs (Node, Python, Docker, Xcode) comes later, with its plan
+// (src/core/setup/tools.ts).
 import type { Check } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
 
 /** Apple's /usr/bin/git opens an "install the command line tools" dialog when they're missing. Any check that
  *  runs git must confirm they're installed first (`all` stops at the first failure). */
-const withTools = (...checks: Check[]): Check => ({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, ...checks] });
-
-/** Next.js 16 needs Node 20.9 or newer. */
-export const MIN_NODE = "20.9.0";
+export const withTools = (...checks: Check[]): Check => ({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, ...checks] });
 
 const STEPS: NewStep[] = [
   {
@@ -26,18 +24,6 @@ const STEPS: NewStep[] = [
     copyText: "xcode-select --install",
   },
   {
-    title: "Install Node.js",
-    instructions: "Go to nodejs.org, download the **LTS** installer for macOS, open it and click through. Then come back here.",
-    whyItMatters: "Node runs JavaScript outside the browser. Your project's tools (Next.js, npm) need it.",
-    doneWhen: `\`node --version\` prints ${MIN_NODE.split(".")[0]} or newer.`,
-    estimatedMinutes: 5,
-    searchTerms: ["node.js LTS download"],
-    check: { kind: "command", argv: ["node", "--version"], cwd: "home", minVersion: MIN_NODE },
-    target: { name: "chrome.address" },
-    bubble: "Go to nodejs.org and download the LTS installer",
-    copyText: "https://nodejs.org/en/download",
-  },
-  {
     title: "Install VS Code",
     instructions: "Go to code.visualstudio.com, download VS Code, and drag it into your Applications folder. (Cursor works too.)",
     whyItMatters: "This is where you'll see and edit your project's files.",
@@ -52,7 +38,7 @@ const STEPS: NewStep[] = [
   {
     title: "Create a GitHub account",
     instructions: "Go to github.com/signup and make a free account. Then type your username in Gaide (below) so it can check.",
-    whyItMatters: "GitHub stores your code online. Vercel deploys your site from it, and it's where people see your work.",
+    whyItMatters: "GitHub stores your code online. It's where people see your work, and where it's put online from.",
     doneWhen: "github.com/<your username> exists.",
     estimatedMinutes: 5,
     searchTerms: ["github sign up"],
@@ -153,4 +139,9 @@ export const OPEN_APP_HINT: Record<string, string> = {
   Terminal: "Open Terminal: press ⌘ Space, type Terminal, press Return",
   Chrome: "Open Chrome (or switch to it)",
   "VS Code": "Open VS Code (or switch to it)",
+  Python: "Run your code: its window opens by itself",
+  Simulator: "Press Run in Xcode: the Simulator opens by itself",
+  Docker: "Open Docker Desktop (or switch to it)",
+  Xcode: "Open Xcode (or switch to it)",
+  Finder: "Open Finder: click the smiling face in the Dock",
 };

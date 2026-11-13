@@ -456,3 +456,36 @@ David: make the buddy more efficient and more usable, and make its text box look
   `src/shared/pointing.ts`, `src/main/overlay.ts`, `src/core/runner.ts`, `src/core/checks/run.ts`.
 - **Not done yet:** David has not tried it in a real session. The see-through check ran with the cursor still; it
   has not been tried with a second display.
+
+### Every kind of project, every app (2026-11-13, `feat/any-project-type`)
+
+David: make the agent work for any app the learner could be in (the terminal, matplotlib, Docker…), whatever the
+project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
+
+- **Kinds of project:** each idea now has a `stack`: web, python, data, streamlit, game, docker, ios, extension
+  (`src/shared/stacks.ts`). The idea writer picks one from what the person wants to learn. Old ideas read as web.
+  The card shows the kind.
+- **What the AI is told:** `src/core/stacks.ts` holds, per kind, the tools, scope, first and last milestone, check
+  examples, arrow targets, and the README's "built with" and "run it" lines. The plan, teach, Ask and wrap-up prompts
+  take it from there, not from one fixed text.
+- **Tools:** after the common setup comes a scripted "Get the tools for this project" milestone
+  (`src/core/setup/tools.ts`). Node moved there from milestone 0 (only the web kind needs it). Others: Python 3.10+
+  from python.org, the VS Code Python and Jupyter extensions, Docker Desktop and its engine, Xcode and
+  `xcode-select`, Chrome.
+- **Checks:** new programs: `python3`, `.venv/bin/python`, `docker`, `xcodebuild`, `swift`. Plain-code rules allow
+  only looking (`--version`, `-m pip show/list`, `pytest`, `docker ps/info/compose ps`…), never installing, deleting
+  or running inline code (`argvProblem` in `src/shared/plan.ts`). `git grep --untracked` checks "some file contains
+  X" when a path isn't known (Xcode). Docker, tests and Xcode builds run only for the current step.
+- **Any app:** targets now have stand-ins. Terminal → iTerm, Ghostty, Warp. Chrome → Edge, Brave, Safari, Firefox,
+  Arc. VS Code → Cursor. The app in front is tried first. New targets: `python.window` (matplotlib or pygame
+  window), `docker.window`, `docker.containers`, `xcode.run`, `xcode.window`, `simulator.window`, `finder.window`.
+  A plan step can also say `app:<Name>` to point at any app's front window. The Python and Simulator windows open
+  when code runs, so the guide doesn't point at the Dock for them.
+- **Ask:** reads text from many more developer apps (more terminals, editors, JetBrains IDEs, Xcode, browsers,
+  Docker Desktop, Postman, Godot…). Other apps still give their name only. The prompt says the learner can be in
+  any app.
+- **Change explainer:** Python, Swift, notebooks, Dockerfiles and the like count as code. Their lockfiles are
+  skipped. Snapshots leave out `.venv`, `node_modules` and build folders, even when there is no `.gitignore`.
+- **Not done yet:** only the VS Code, Terminal and Chrome labels were checked live. The Safari, Firefox, Docker and
+  Xcode labels are guesses. If a guess misses, the guide points at the app's window. No real plan was made with
+  Gemini for the new kinds yet. `node -e` and any `git` subcommand are still allowed in checks, as before.

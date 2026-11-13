@@ -9,7 +9,7 @@ import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { StepRunner, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
-import { APPS, dockIcon, isTargetName, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
+import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { TargetRef } from "../shared/plan.ts";
 import { anchorPoint } from "../shared/pointing.ts";
@@ -41,9 +41,10 @@ export class AxLocator implements Locator {
 
   private resolve(ref: TargetRef): Target | null {
     if ("name" in ref) return isTargetName(ref.name) ? TARGETS[ref.name] : null;
+    if ("app" in ref) return appWindow(ref.app);
     const appName = Object.entries(APPS).find(([, a]) => a.bundleId === ref.bundleId)?.[0];
     const names: Record<string, string> = { vscode: "VS Code", terminal: "Terminal", chrome: "Chrome" };
-    return { app: { bundleId: ref.bundleId }, appName: appName ? names[appName] : ref.bundleId, query: ref.query, anchor: ref.anchor };
+    return { app: { bundleId: ref.bundleId }, appName: appName ? (names[appName] ?? appName) : ref.bundleId, query: ref.query, anchor: ref.anchor };
   }
 
   async locate(ref: TargetRef, depth = 0): Promise<Located> {
@@ -51,6 +52,21 @@ export class AxLocator implements Locator {
     if (!t) return { missing: "element", appName: "" };
     const helper = this.ax();
     if (!helper) return { missing: "element", appName: t.appName };
+    if (!t.alts?.length) return this.locateIn(helper, t, depth);
+    // The same job in other apps (iTerm, Safari, Cursor…): the app in front first, so the guide follows the learner's choice.
+    const front = (await helper.frontmost().catch(() => null))?.bundleId;
+    const all = [t, ...t.alts];
+    const order = [...all.filter((c) => c.app.bundleId === front), ...all.filter((c) => c.app.bundleId !== front)];
+    let open: Located | null = null;
+    for (const c of order) {
+      const r = await this.locateIn(helper, c, depth);
+      if ("tip" in r) return r;
+      if (r.missing !== "app") open ??= r; // running, but covered or without the element: say so for that app
+    }
+    return open ?? { missing: "app", appName: t.appName };
+  }
+
+  private async locateIn(helper: AxHelper, t: Target, depth: number): Promise<Located> {
     try {
       const el = (await helper.find(t.app, t.query, { limit: 1 })).elements[0];
       if (el?.frame) {
@@ -87,7 +103,8 @@ export class AxLocator implements Locator {
   /** The app's Dock icon if it's in the Dock, else the Spotlight icon in the menu bar. */
   async opener(appName: string, why: "open" | "switch" = "open"): Promise<Opener | null> {
     const helper = this.ax();
-    if (!helper || !appName) return null;
+    // A Python or Simulator window opens when their code runs: there's nothing to click to open it.
+    if (!helper || !appName || OPENED_BY_CODE.has(appName)) return null;
     for (const [t, via] of [
       [dockIcon(appName), "dock"],
       [SPOTLIGHT, "spotlight"],

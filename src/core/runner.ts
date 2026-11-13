@@ -64,13 +64,17 @@ const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
 /**
  * Checks fast and light enough to run for steps the learner isn't on yet: files, Git, installed apps, version
- * commands. Not `npm …` or `vercel …` (builds, tests, deploys can take minutes and heat the laptop): those only
- * run for the current step.
+ * commands. Not builds, tests, deploys or Docker (they can take minutes and heat the laptop): those only run for
+ * the current step.
  */
 export function cheap(c: Check): boolean {
   if (c.kind === "all" || c.kind === "any") return c.checks.every(cheap);
   if (c.kind !== "command") return true;
-  return !["npm", "vercel"].includes(c.argv[0]);
+  const [prog, ...args] = c.argv;
+  if (["npm", "vercel", "docker"].includes(prog)) return false;
+  if (prog === "xcodebuild") return args[0] === "-version";
+  if (prog === "python3" || prog === ".venv/bin/python") return !["pytest", "unittest"].includes(args[1] ?? "");
+  return true;
 }
 
 export class StepRunner {

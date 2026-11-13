@@ -20,7 +20,7 @@ for (let i = 0; i < trials; i++) {
   const project = join(root, `p${i}`);
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
-    idea: { title: "Bench", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    idea: { title: "Bench", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
     profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 1 },
     projectDir: project,
     milestones: [

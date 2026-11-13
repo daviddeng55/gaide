@@ -5,6 +5,7 @@ import {
   type IdeaMock,
   type ProjectIdea,
 } from "../../../shared/plan.ts";
+import { STACK_LABEL } from "../../../shared/stacks.ts";
 import { usePlan, type Route } from "../hooks.ts";
 import {
   arrowKeys,
@@ -21,15 +22,17 @@ import {
   Toolbar,
 } from "../ui.tsx";
 
-/** Skills to pick from (like Buildpath's SKILL_OPTIONS), kept to what a free Next.js web app can teach. */
+/** Skills to pick from (like Buildpath's SKILL_OPTIONS), across the kinds of project Gaide guides (shared/stacks.ts). */
 const SKILL_PRESETS = [
   "Building websites",
   "React",
-  "TypeScript",
-  "Design and layout",
+  "Python",
+  "Data and charts",
+  "Making games",
+  "iPhone apps",
+  "Docker",
+  "Browser extensions",
   "Saving data",
-  "Charts and data",
-  "Using free APIs",
   "Git and GitHub",
   "Putting it online",
   "Coding with AI",
@@ -345,7 +348,7 @@ function IdeaTile({
           {idea.skillsTaught.join(" · ")}
         </p>
         <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">
-          About {idea.estimatedHours} hours
+          {STACK_LABEL[idea.stack]} · About {idea.estimatedHours} hours
         </p>
       </div>
     </div>

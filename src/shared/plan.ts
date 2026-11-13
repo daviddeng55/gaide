@@ -2,6 +2,7 @@
 // a `check` that plain code can run to know the step is done (PRD §4: no AI in step checks), and a `target`
 // the arrow points at. zod schemas validate everything read from the database or written by the AI.
 import { z } from "zod";
+import { STACK_IDS } from "./stacks.ts";
 
 // ---------- checks ----------
 
@@ -9,7 +10,50 @@ import { z } from "zod";
  * Programs a `command` check may run. Plans are partly written by an AI, so a check can never run an
  * arbitrary program or go through a shell: argv only, first word from this list.
  */
-export const CHECK_PROGRAMS = ["node", "npm", "git", "gh", "claude", "code", "cursor", "vercel", "xcode-select", "brew"] as const;
+export const CHECK_PROGRAMS = [
+  "node",
+  "npm",
+  "git",
+  "gh",
+  "claude",
+  "code",
+  "cursor",
+  "vercel",
+  "xcode-select",
+  "brew",
+  "python3",
+  // The project's own Python (its virtual environment), run from the project folder.
+  ".venv/bin/python",
+  "docker",
+  "xcodebuild",
+  "swift",
+] as const;
+
+/** Python modules a check may run with `-m`. pip only to look (show, list), never to install. */
+const PY_MODULES = ["pip", "pytest", "unittest", "py_compile"];
+const PIP_LOOK = ["show", "list", "--version", "check"];
+/** Docker: only commands that look, never ones that start, stop or delete anything. */
+const DOCKER_LOOK = [["info"], ["version"], ["ps"], ["images"], ["compose", "ps"], ["compose", "ls"], ["compose", "config"], ["image", "ls"], ["image", "inspect"], ["container", "ls"], ["container", "inspect"], ["inspect"]];
+
+/**
+ * Plain-code rules for the newer programs, which can run any code or change the machine with the wrong arguments.
+ * Returns why `argv` isn't allowed, or null. (The first word is checked against CHECK_PROGRAMS separately.)
+ */
+export function argvProblem(argv: string[]): string | null {
+  const [prog, ...args] = argv;
+  if (prog === "python3" || prog === ".venv/bin/python") {
+    if (args.length === 1 && ["--version", "-V"].includes(args[0])) return null;
+    if (args[0] !== "-m" || !PY_MODULES.includes(args[1] ?? "")) return `${prog} may only run --version or -m ${PY_MODULES.join("/")}`;
+    if (args[1] === "pip" && !PIP_LOOK.includes(args[2] ?? "")) return "pip may only show or list packages";
+    return null;
+  }
+  if (prog === "docker") {
+    return DOCKER_LOOK.some((d) => d.every((w, i) => args[i] === w)) ? null : "docker may only look (info, ps, images, compose ps…)";
+  }
+  if (prog === "xcodebuild") return args[0] === "-version" || args[0] === "-list" ? null : "xcodebuild may only run -version or -list";
+  if (prog === "swift") return args.length === 1 && args[0] === "--version" ? null : "swift may only run --version";
+  return null;
+}
 
 /** `{project}` (the project folder), `{home}`, `{githubUser}`, `{liveUrl}` are filled in when the check runs. */
 const Template = z.string().min(1).max(500);
@@ -20,7 +64,11 @@ export const CommandCheckSchema = z.object({
     .array(z.string().max(200))
     .min(1)
     .max(12)
-    .refine((a) => (CHECK_PROGRAMS as readonly string[]).includes(a[0]), { message: "program not allowed in a check" }),
+    .refine((a) => (CHECK_PROGRAMS as readonly string[]).includes(a[0]), { message: "program not allowed in a check" })
+    .superRefine((a, ctx) => {
+      const problem = argvProblem(a);
+      if (problem) ctx.addIssue({ code: "custom", message: problem });
+    }),
   /** Where to run it. Default: the project folder if there is one, else home. */
   cwd: z.enum(["project", "home"]).optional(),
   /** Exit code that means success (default 0). */
@@ -91,9 +139,10 @@ export const AxQuerySchema = z.object({
   menuBar: z.boolean().optional(),
 });
 
-/** A named target from src/core/targets.ts, or a query of its own. */
+/** A named target from src/core/targets.ts, any app's front window (by the app's name), or a query of its own. */
 export const TargetRefSchema = z.union([
   z.object({ name: z.string().min(1).max(60) }),
+  z.object({ app: z.string().regex(/^[\w .+&'-]{1,60}$/) }),
   z.object({
     bundleId: z.string().min(1).max(120),
     query: AxQuerySchema,
@@ -166,6 +215,8 @@ export const ProjectIdeaSchema = z.object({
   estimatedHours: z.number().positive().max(200),
   finishedLooksLike: z.string().max(600),
   mock: IdeaMockSchema.optional(),
+  /** The kind of project (src/shared/stacks.ts). Ideas saved before there was a choice are web apps. */
+  stack: z.enum(STACK_IDS).default("web"),
 });
 export type ProjectIdea = z.infer<typeof ProjectIdeaSchema>;
 

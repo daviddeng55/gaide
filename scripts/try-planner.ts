@@ -39,6 +39,7 @@ const fixed: ProjectIdea = {
   skillsTaught: ["forms", "saving data to localStorage", "lists"],
   estimatedHours: 8,
   finishedLooksLike: "A page where you add routes with a date and see your upcoming and finished climbs.",
+  stack: "web",
 };
 console.log(planOnly ? "Plan only (fixed idea)" : `Ideas from ${model}…`);
 const ideas = planOnly ? [fixed] : await generateIdeas(ai, profile);

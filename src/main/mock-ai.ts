@@ -23,6 +23,7 @@ const IDEAS = {
       skillsTaught: ["React state", "saving in the browser", "charts"],
       estimatedHours: 10,
       finishedLooksLike: "A page where you add a climb (route, grade, date) and see a chart of sends per week.",
+      stack: "web",
       mock: { blocks: [{ kind: "header", label: "Send Log" }, { kind: "input", label: "Route, grade, date" }, { kind: "button", label: "Add send" }, { kind: "chart", label: "Sends per week" }, { kind: "list", label: "Recent climbs" }] },
     },
     {
@@ -32,6 +33,7 @@ const IDEAS = {
       skillsTaught: ["forms", "lists and filters", "deploying to Vercel"],
       estimatedHours: 8,
       finishedLooksLike: "A board of your rolls by stage, with notes per roll.",
+      stack: "web",
       mock: { blocks: [{ kind: "header", label: "Roll Counter" }, { kind: "tabs", label: "Loaded · Shot · At lab" }, { kind: "card", label: "Portra 400, roll 12" }, { kind: "button", label: "New roll" }] },
     },
     {
@@ -41,6 +43,7 @@ const IDEAS = {
       skillsTaught: ["fetching data", "components", "layout"],
       estimatedHours: 12,
       finishedLooksLike: "A list of your crags with this weekend's forecast and a dry/wet badge.",
+      stack: "web",
       mock: { blocks: [{ kind: "header", label: "Crag Weather" }, { kind: "list", label: "Your crags" }, { kind: "card", label: "Sat: dry, 14°" }, { kind: "image", label: "Map" }] },
     },
   ],

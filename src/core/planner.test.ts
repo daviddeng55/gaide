@@ -7,7 +7,7 @@ import { GuideDb } from "./db.ts";
 import { autoFix, checkProblem, generateIdeas, generatePlan, PlanOutputSchema, replan } from "./planner.ts";
 import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planSystem, replanPrompt } from "./prompts/plan.ts";
-import { hoursBudget } from "./prompts/shared.ts";
+import { hoursBudget, parseTarget } from "./prompts/shared.ts";
 import { setupMilestone } from "./setup/milestone0.ts";
 import { currentStep, ProfileSchema, type ProjectIdea } from "../shared/plan.ts";
 
@@ -20,6 +20,7 @@ const idea = (title: string): ProjectIdea => ({
   skillsTaught: ["React state", "localStorage"],
   estimatedHours: 10,
   finishedLooksLike: "A page with your climbs and a chart.",
+  stack: "web",
   mock: { blocks: [{ kind: "header", label: "Climbing log" }, { kind: "chart", label: "Sends per week" }] },
 });
 
@@ -106,17 +107,22 @@ test("plan: obvious slips are fixed in code; {liveUrl} (the deployed site) is al
   assert.equal((await generatePlan(ai, idea("X"), profile)).milestones[0].steps.length, 2);
 });
 
-test("plan: an unknown arrow target is refused", async () => {
+test("plan: an unknown arrow target means no arrow; app:<name> points at any app's window", async () => {
   const m = milestone("A");
   m.steps[0] = step("x", { target: "vscode.secretButton" });
-  const r = PlanOutputSchema.safeParse({ milestones: [m, milestone("B"), milestone("C")] });
-  assert.ok(!r.success);
+  m.steps[1] = step("y", { target: "app:Docker" });
+  const { ai } = client([JSON.stringify({ milestones: [m, milestone("B"), milestone("C")] })]);
+  const ms = (await generatePlan(ai, idea("X"), profile)).milestones;
+  assert.equal(ms[0].steps[0].target, undefined);
+  assert.deepEqual(ms[0].steps[1].target, { app: "Docker" });
+  assert.deepEqual(parseTarget("python.window"), { name: "python.window" });
+  assert.equal(parseTarget("app:rm -rf /; x"), undefined);
 });
 
 test("picking an idea: setup stays, the plan follows it, and the runner continues into it", async () => {
   const db = new GuideDb(":memory:");
   const id = db.createPlan({
-    idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
     profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 3 },
     milestones: [setupMilestone()],
   });
@@ -148,7 +154,7 @@ test("prompts: the time budget scales with hours per week, and the plan prompt l
   assert.deepEqual(hoursBudget({ ...profile, hoursPerWeek: 5 }), { min: 6, max: 15 });
   assert.deepEqual(hoursBudget({ ...profile, hoursPerWeek: 1 }), { min: 6, max: 6 });
   assert.equal(hoursBudget({ ...profile, hoursPerWeek: 40 }).max, 30);
-  assert.match(planSystem(), /"vscode\.sourceControl"/);
+  assert.match(planSystem("web"), /"vscode\.sourceControl"/);
   assert.match(ideasPrompt(profile), /between 6 and 15 hours/);
 });
 

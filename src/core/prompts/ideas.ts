@@ -1,14 +1,19 @@
 // Three project cards from two or three quick inputs (PRD §5.1). Adapted from Buildpath's lib/prompts/ideas.ts.
 import type { Profile } from "../../shared/plan.ts";
-import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, hoursBudget, SCOPE_RULES, STACK } from "./shared.ts";
+import { stackMenu } from "../stacks.ts";
+import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, HOW_THEY_BUILD, hoursBudget, SCOPE_RULES } from "./shared.ts";
 
-export const IDEAS_SYSTEM = `You suggest projects for an app that takes a beginner from "I'm into X" to a finished, deployed project they understand.
+export const IDEAS_SYSTEM = `You suggest projects for an app that takes a beginner from "I'm into X" to a finished, shared project they understand.
 
 ${AUDIENCE}
 
-${STACK}
+${HOW_THEY_BUILD}
 
 ${SCOPE_RULES}
+
+Every idea is ONE of these kinds of project ("stack"):
+${stackMenu()}
+Pick the kind that fits the idea and the person best: what they want to learn first (e.g. "Python" or "data" → a Python kind, "iPhone apps" → "ios", "Docker" or "servers" → "docker"), then their interests. With no hint, mix kinds; "web" is a good default.
 
 Suggest exactly 3 project ideas for ONE person.
 
@@ -19,8 +24,9 @@ Rules for every idea:
 - "skillsTaught": 2 to 4 things they'll learn, in plain words (e.g. "React state", "saving data in the browser", "deploying to Vercel"). Put the skills they asked for first, in their own words.
 - "estimatedHours" must fit the time budget in the request.
 - "finishedLooksLike": what they'll see and be able to do when it's done, concretely.
-- "mock": a wireframe of the main screen, 3 to 6 blocks from top to bottom. Each block has a "kind" (header, text, input, button, list, card, image, chart, table, tabs) and a short "label" saying what it shows (e.g. {"kind": "chart", "label": "Sends per week"}).
-- The 3 ideas must be genuinely different kinds of app, not three versions of the same thing.
+- "stack": the kind of project, one of the ids above.
+- "mock": a wireframe of the main screen (for a terminal program: what it prints; for data: the notebook's main chart and table), 3 to 6 blocks from top to bottom. Each block has a "kind" (header, text, input, button, list, card, image, chart, table, tabs) and a short "label" saying what it shows (e.g. {"kind": "chart", "label": "Sends per week"}).
+- The 3 ideas must be genuinely different, not three versions of the same thing. Use more than one kind unless their skills clearly point to one.
 - Small enough to finish: a finished small project beats an abandoned big one.
 - Friendly, encouraging tone. No ids.
 

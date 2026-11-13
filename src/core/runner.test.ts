@@ -13,7 +13,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function setup(names: string[], targets: Record<string, Located | "throws"> = {}, opener?: Locator["opener"]) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
-    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
     profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
     milestones: [
       {
@@ -287,7 +287,7 @@ test("only cheap checks run for steps the learner isn't on (never npm builds in 
 test("a build step whose check is already true is never ticked off ahead of time (it has to change first)", async () => {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
-    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
     profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
     milestones: [
       { title: "Build", goal: "", kind: "build", steps: ["now", "commit", "later"].map((n) => step(n, { check: { kind: "file", path: n }, bubble: n })) },

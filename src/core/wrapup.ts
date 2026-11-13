@@ -5,14 +5,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Plan } from "../shared/plan.ts";
+import { SHARE, STACK_LABEL, type StackId } from "../shared/stacks.ts";
 import type { AiClient } from "./ai/client.ts";
 import type { GuideDb } from "./db.ts";
 import { memoryFor, type Memory } from "./memory.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS } from "./prompts/shared.ts";
+import { STACKS } from "./stacks.ts";
 
 export type SessionRecord = {
   title: string;
   pitch: string;
+  /** The kind of project (older records: a website). */
+  stack?: StackId;
   liveUrl: string | null;
   repoUrl: string | null;
   stepsDone: { milestone: string; step: string; at?: string }[];
@@ -37,6 +41,30 @@ export function webRepoUrl(remote: string): string | null {
   return m ? `https://github.com/${m[1]}/${m[2]}` : null;
 }
 
+/** The project's packages, from package.json (Node) or requirements.txt (Python). Plain parsing, at most 15. */
+export function dependencies(dir: string): string[] {
+  const out: string[] = [];
+  try {
+    if (existsSync(join(dir, "package.json"))) {
+      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+      out.push(...Object.keys(pkg.dependencies ?? {}));
+    }
+  } catch {
+    /* unreadable package.json: none from it */
+  }
+  try {
+    if (existsSync(join(dir, "requirements.txt"))) {
+      for (const line of readFileSync(join(dir, "requirements.txt"), "utf8").split("\n")) {
+        const name = line.replace(/#.*/, "").trim().match(/^[A-Za-z0-9][A-Za-z0-9._-]*/)?.[0];
+        if (name) out.push(name);
+      }
+    }
+  } catch {
+    /* unreadable requirements.txt: none from it */
+  }
+  return [...new Set(out)].slice(0, 15);
+}
+
 export async function sessionRecord(db: GuideDb, plan: Plan, liveUrl: string | null): Promise<SessionRecord> {
   const events = db.events({ projectId: plan.id, limit: 5000 });
   const build = plan.milestones.filter((m) => m.kind === "build");
@@ -46,21 +74,14 @@ export async function sessionRecord(db: GuideDb, plan: Plan, liveUrl: string | n
     turns++;
     for (const f of (e.data.files as { path: string }[] | undefined) ?? []) files.add(f.path);
   }
-  let deps: string[] = [];
   const dir = plan.projectDir;
-  if (dir && existsSync(join(dir, "package.json"))) {
-    try {
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
-      deps = Object.keys(pkg.dependencies ?? {}).slice(0, 15);
-    } catch {
-      /* unreadable package.json: no dependencies listed */
-    }
-  }
+  const deps = dir ? dependencies(dir) : [];
   const remote = dir && existsSync(dir) ? await git(dir, ["remote", "get-url", "origin"]) : "";
   const days = events.map((e) => e.at.slice(0, 10)).sort();
   return {
     title: plan.idea.title,
     pitch: plan.idea.pitch,
+    stack: plan.idea.stack,
     liveUrl,
     repoUrl: webRepoUrl(remote),
     stepsDone: build.flatMap((m) => m.steps.filter((s) => s.status === "done").map((s) => ({ milestone: m.title, step: s.title, at: s.completedAt }))),
@@ -92,8 +113,8 @@ Honesty rules (most important):
 - They built it with Claude Code (an AI coding tool) writing much of the code while they planned, prompted, reviewed, tested, fixed and deployed. Say so plainly in the README ("Built with Claude Code as an AI pair programmer") and make the bullet about what THEY did.
 - Skipped steps are not done. Don't describe them as features.
 
-"readme": Markdown. A title, one-line description, the live link and repo link if known, "What it does" (from the done steps), "Built with" (from the dependencies, plus Next.js and Vercel), "How I built it" (3 to 5 honest bullets: planning, prompting Claude Code, reviewing its changes, fixing problems, deploying), and "Run it locally" (npm install, npm run dev). No badges, no emoji.
-"bullet": one resume line, under 200 characters, starting with a strong verb, honest about the AI help (e.g. "Built and deployed … using Next.js and Claude Code …").
+"readme": Markdown. A title, one-line description, the live link and repo link if known, "What it does" (from the done steps), "Built with" (from the dependencies, plus what the KIND line says it's built with), "How I built it" (3 to 5 honest bullets: planning, prompting Claude Code, reviewing its changes, fixing problems, sharing it), and "Run it locally" (the steps the KIND line gives, as commands in a code block). No badges, no emoji.
+"bullet": one resume line, under 200 characters, starting with a strong verb, honest about the AI help (e.g. "Built and deployed … using Next.js and Claude Code …", "Built … in Python with pandas and Claude Code …").
 "note": one sentence telling the learner anything they should check or add themselves (e.g. a screenshot).
 
 ${DATA_NOT_INSTRUCTIONS}`;
@@ -101,6 +122,7 @@ ${DATA_NOT_INSTRUCTIONS}`;
 export function wrapUpPrompt(r: SessionRecord): string {
   return [
     `PROJECT: ${r.title}. ${r.pitch}`,
+    kindLine(r.stack ?? "web"),
     `LIVE LINK: ${r.liveUrl ?? "(not given)"}\nREPO: ${r.repoUrl ?? "(not on GitHub yet)"}`,
     `STEPS DONE\n${r.stepsDone.map((s) => `- [${s.milestone}] ${s.step}`).join("\n") || "(none)"}`,
     r.stepsSkipped.length ? `SKIPPED (not done)\n${r.stepsSkipped.map((s) => `- ${s}`).join("\n")}` : "",
@@ -111,6 +133,11 @@ export function wrapUpPrompt(r: SessionRecord): string {
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+function kindLine(stack: StackId): string {
+  const s = STACKS[stack];
+  return `KIND: ${STACK_LABEL[stack]}. Built with ${s.builtWith}${SHARE[stack].host ? `, deployed on ${SHARE[stack].host}` : ""}. Run it locally: ${s.run}.`;
 }
 
 export function draftWrapUp(ai: AiClient, r: SessionRecord): Promise<WrapUp> {

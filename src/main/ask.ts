@@ -10,16 +10,51 @@ import type { AskView, Dial } from "../shared/ipc.ts";
 import type { Plan, Step } from "../shared/plan.ts";
 import { showHere } from "./windows.ts";
 
-/** Apps whose on-screen text the guide may read: the stack's terminal, editor and browser (PRD §7), plus common terminals. */
+/**
+ * Apps whose on-screen text the guide may read: developer tools for every kind of project (PRD §7). Any other app
+ * (mail, chat, banking…) gives its name only, so the guide never reads someone's private messages.
+ */
 export const READABLE_APPS = [
+  // terminals
   "com.apple.Terminal",
   "com.googlecode.iterm2",
   "com.mitchellh.ghostty",
   "dev.warp.Warp-Stable",
+  "net.kovidgoyal.kitty",
+  "com.github.wez.wezterm",
+  "org.alacritty",
+  "co.zeit.hyper",
+  // editors and IDEs
   "com.microsoft.VSCode",
+  "com.microsoft.VSCodeInsiders",
   "com.todesktop.230313mzl4w4u92", // Cursor
+  "com.exafunction.windsurf",
+  "dev.zed.Zed",
+  "com.sublimetext.4",
+  "com.panic.Nova",
+  "com.jetbrains.pycharm",
+  "com.jetbrains.pycharm.ce",
+  "com.jetbrains.intellij",
+  "com.jetbrains.intellij.ce",
+  "com.jetbrains.WebStorm",
+  "com.google.android.studio",
+  "com.apple.dt.Xcode",
+  "org.python.IDLE",
+  // browsers (localhost pages, Jupyter, GitHub, Vercel, error pages)
   "com.google.Chrome",
   "com.apple.Safari",
+  "company.thebrowser.Browser", // Arc
+  "com.microsoft.edgemac",
+  "com.brave.Browser",
+  "org.mozilla.firefox",
+  // other developer tools
+  "com.docker.docker",
+  "com.github.GitHubClient",
+  "com.postmanlabs.mac",
+  "com.apple.iphonesimulator",
+  "org.python.python", // a window their Python code opened
+  "org.godotengine.godot",
+  "com.unity3d.UnityEditor5.x",
 ];
 
 const SIZE = { width: 440, height: 340 };

@@ -4,7 +4,7 @@ import { existsSync, watch, type FSWatcher } from "node:fs";
 import { basename, join } from "node:path";
 
 /** Folders whose changes never matter to a step (and change constantly: installs, builds, Git's object store). */
-const IGNORED = /(^|\/)(node_modules|\.next|\.vercel|\.turbo|dist|out|\.git\/objects|\.git\/logs)(\/|$)/;
+const IGNORED = /(^|\/)(node_modules|\.next|\.vercel|\.turbo|dist|out|\.git\/objects|\.git\/logs|\.venv|venv|__pycache__|\.pytest_cache|\.ipynb_checkpoints|\.streamlit\/cache|DerivedData|xcuserdata|\.build|build|target)(\/|$)/;
 
 export type ProjectChange = { files: string[]; git: boolean };
 

@@ -10,6 +10,7 @@ import type { GuideDb, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
+import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
@@ -191,7 +192,7 @@ export class ProjectService {
     const existing = this.activeSetupOnly();
     if (existing) return existing;
     const id = this.db.createPlan({
-      idea: { title: "Your first project", pitch: SETUP_ONLY_PITCH, whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+      idea: { title: "Your first project", pitch: SETUP_ONLY_PITCH, whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
       profile: { interests: ["(not chosen yet)"], dailyApps: [], skills: [], hoursPerWeek: 3 },
       projectDir: this.freeFolder("my-first-project"),
       milestones: [setupMilestone()],
@@ -235,15 +236,17 @@ export class ProjectService {
     const ok = await this.job("plan", async () => {
       const plan = await generatePlan(this.ai, idea, profile);
       dropped = plan.dropped;
+      // The tools this kind of project needs (scripted), then the AI's plan.
+      const after = [toolsMilestone(idea.stack), ...plan.milestones];
       const waiting = this.activeSetupOnly();
       if (waiting) {
         // Setup was done first: the idea and its plan go into that same project (and its folder, if already made).
         const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
         this.db.setIdea(waiting, idea, profile);
-        this.db.replaceMilestonesAfter(waiting, setup.id, plan.milestones);
+        this.db.replaceMilestonesAfter(waiting, setup.id, after);
         id = waiting;
       } else {
-        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), milestones: [setupMilestone(), ...plan.milestones] });
+        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), milestones: [setupMilestone(), ...after] });
         this.db.setState(ACTIVE, id);
       }
       this.ideas = [];
@@ -338,13 +341,13 @@ export class ProjectService {
     const f = this.finishFor(id);
     const url = cleanLiveUrl(raw);
     if (!url) {
-      Object.assign(f, { liveOk: false, liveNote: "That isn't a web address. It looks like https://your-project.vercel.app" });
+      Object.assign(f, { liveOk: false, liveNote: "That isn't a web address. It starts with https://" });
       this.push();
       return false;
     }
     this.setGuideLiveUrl(url);
     const r = await runCheck({ kind: "http", url }, { vars: {}, path: process.env.PATH ?? "", timeoutMs: 8000 });
-    Object.assign(f, { liveOk: r.ok, liveNote: r.ok ? "It's live: anyone can open it." : `Saved, but it didn't load yet (${r.detail}). Vercel can take a minute.` });
+    Object.assign(f, { liveOk: r.ok, liveNote: r.ok ? "It's live: anyone can open it." : `Saved, but it didn't load yet (${r.detail}). A new deploy can take a minute.` });
     this.push();
     return r.ok;
   }

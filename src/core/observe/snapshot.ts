@@ -20,12 +20,19 @@ function git(dir: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<
   });
 }
 
+/**
+ * Folders never put in a snapshot, even without a .gitignore: installed packages and build output (a Python
+ * virtual environment alone is thousands of files).
+ */
+export const HEAVY_DIRS = ["node_modules", ".venv", "venv", "__pycache__", ".ipynb_checkpoints", ".pytest_cache", "DerivedData", ".build", ".next"];
+const EXCLUDE = HEAVY_DIRS.map((d) => `:(exclude,glob)**/${d}/**`);
+
 /** The project's current contents as a Git tree id, or null if it isn't a Git repository. */
 export async function snapshot(dir: string): Promise<string | null> {
   const tmp = mkdtempSync(join(tmpdir(), "gaide-index-"));
   const env = { GIT_INDEX_FILE: join(tmp, "index") };
   try {
-    if ((await git(dir, ["add", "-A", "--", "."], env)).code !== 0) return null;
+    if ((await git(dir, ["add", "-A", "--", ".", ...EXCLUDE], env)).code !== 0) return null;
     const tree = await git(dir, ["write-tree"], env);
     return tree.code === 0 ? tree.out.trim() : null;
   } finally {
@@ -36,7 +43,7 @@ export async function snapshot(dir: string): Promise<string | null> {
 const STATUS: Record<string, FileChange["status"]> = { A: "added", M: "modified", D: "deleted", R: "renamed", C: "added", T: "modified" };
 
 /** Lockfiles: thousands of machine-written lines. Listed, never quoted. */
-const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
+const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|uv\.lock|Pipfile\.lock|Package\.resolved|Cargo\.lock|go\.sum)$|\.(pbxproj|xcuserstate)$/;
 
 /**
  * What to show the AI first: the learner's code, then config and docs, then assets and generated files. Lockfiles
@@ -44,9 +51,9 @@ const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm
  */
 export function diffPriority(path: string): 0 | 1 | 2 | 3 {
   if (LOCKFILE.test(path)) return 3;
-  if (/(^|\/)next-env\.d\.ts$|\.(map|min\.js|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf)$/i.test(path)) return 2;
+  if (/(^|\/)next-env\.d\.ts$|(^|\/)Contents\.json$|\.(map|min\.js|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|wav|mp3|ogg|csv|tsv|parquet|xcscheme|storyboard|plist)$/i.test(path)) return 2;
   if (/(^|\/)[^/]*\.config\.[cm]?[jt]s$/.test(path)) return 1;
-  if (/\.(tsx?|jsx?|[cm]js|css|scss|sass|html|vue|svelte)$/i.test(path)) return 0;
+  if (/\.(tsx?|jsx?|[cm]js|css|scss|sass|html|vue|svelte|py|ipynb|swift|go|rs|java|kt|rb|c|cpp|h|gd|cs|sql)$|(^|\/)(Dockerfile|compose\.ya?ml|docker-compose\.ya?ml|manifest\.json)$/i.test(path)) return 0;
   return 1;
 }
 

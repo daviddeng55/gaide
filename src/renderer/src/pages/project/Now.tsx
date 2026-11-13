@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import type { GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import type { Plan } from "../../../../shared/plan.ts";
+import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, StepMark } from "../../ui.tsx";
 import { ExplainBack, Explanation, Help, Predict, PromptBox } from "./Teach.tsx";
@@ -56,7 +57,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       ) : (
         <>
           {!guiding && <GuideOff started={guide.started} />}
-          {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} />}
+          {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} stack={plan.idea.stack} />}
         </>
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
@@ -117,7 +118,7 @@ function GuideOff({ started }: { started: boolean }) {
 const STARTERS = /^(The|A|An|Your|You|There|It|Its|This|That|These|Every|Everything|Each|All|Some|One|Running|Opening)\b/;
 const midSentence = (s: string) => (STARTERS.test(s) ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
 
-function CurrentStep({ run, guide, guiding }: { run: RunnerView; guide: GuideView; guiding: boolean }) {
+function CurrentStep({ run, guide, guiding, stack }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId }) {
   const cur = run.current!;
   const teach = useTeach();
   const index = run.steps.findIndex((s) => s.id === cur.id);
@@ -142,7 +143,7 @@ function CurrentStep({ run, guide, guiding }: { run: RunnerView; guide: GuideVie
         </div>
       )}
       {cur.needs === "githubUser" && <GithubUser initial={guide.githubUser ?? ""} />}
-      {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} />}
+      {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} stack={stack} />}
 
       <div className="mt-5 flex items-center gap-2 border-t border-sep pt-3">
         {guiding ? (
@@ -191,8 +192,9 @@ function GithubUser({ initial }: { initial: string }) {
   );
 }
 
-function LiveUrl({ initial }: { initial: string }) {
+function LiveUrl({ initial, stack }: { initial: string; stack: StackId }) {
   const [url, setUrl] = useState(initial);
+  const host = SHARE[stack].host ?? "GitHub";
   const [ok, setOk] = useState<boolean | null>(null);
   return (
     <form
@@ -202,11 +204,11 @@ function LiveUrl({ initial }: { initial: string }) {
         void window.api.plan.setLiveUrl(url).then(setOk);
       }}
     >
-      <Group footer={ok === false ? "Saved, but it didn’t load yet. Vercel can take a minute." : "Vercel shows it when the deploy finishes."}>
+      <Group footer={ok === false ? `Saved, but it didn’t load yet. ${host} can take a minute.` : `${host} shows it when it’s ready.`}>
         <FormRow label="Live link">
           {(id) => (
             <div className="flex gap-2">
-              <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-project.vercel.app" />
+              <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={SHARE[stack].example} />
               <Button type="submit">Save</Button>
             </div>
           )}

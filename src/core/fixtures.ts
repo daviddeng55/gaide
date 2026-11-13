@@ -28,6 +28,7 @@ export function samplePlan(): NewPlan {
       skillsTaught: ["Next.js", "forms"],
       estimatedHours: 8,
       finishedLooksLike: "A page listing your climbs with grades.",
+      stack: "web",
     },
     profile: { interests: ["climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 4 },
     milestones: [milestone("Setup", ["Install Node", "Install Git"], "setup"), milestone("First page", ["Create app", "Edit page", "Run dev server"]), milestone("Deploy", ["Push", "Vercel"])],

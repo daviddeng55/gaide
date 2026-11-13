@@ -1,7 +1,8 @@
 // The teaching layer's prompts (PRD §5.5): explain each change, write the Claude Code prompt for a step, the hint
 // ladder, predict-before-you-run, and explain-it-back. All share one compact picture of where the learner is.
 import type { Milestone, Plan, Step } from "../../shared/plan.ts";
-import { AUDIENCE, DATA_NOT_INSTRUCTIONS, STACK } from "./shared.ts";
+import { stackText } from "../stacks.ts";
+import { AUDIENCE, DATA_NOT_INSTRUCTIONS, HOW_THEY_BUILD } from "./shared.ts";
 
 /** The understanding dial (PRD §5.5): how deep explanations go. */
 export type Dial = "ship" | "big" | "line";
@@ -21,6 +22,7 @@ export function where(plan: Plan, step: Step | null, memory = ""): string {
   const done = plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title);
   return [
     `PROJECT: ${plan.idea.title}. ${plan.idea.pitch}`,
+    stackText(plan.idea.stack),
     milestone ? `MILESTONE: ${milestone.title}. ${milestone.goal}` : "",
     step ? `CURRENT STEP: ${step.title}\nWhat they're doing: ${step.instructions}\nDone when: ${step.doneWhen}` : "",
     done.length ? `ALREADY DONE (latest last): ${done.slice(-8).join("; ")}` : "",
@@ -39,7 +41,7 @@ ${AUDIENCE}
 
 Claude Code just changed files in the learner's project. Explain what changed, where, and why, so they understand their own project.
 - Only describe changes that are in the diff. Never invent any.
-- Name files by their short name (page.tsx), not full paths.
+- Name files by their short name (page.tsx, main.py), not full paths.
 - Your FIRST sentence must stand alone in under 110 characters: it's shown next to an arrow pointing at the file.
 ${DIAL_RULES[dial]}
 
@@ -55,10 +57,10 @@ export function explainPrompt(context: string, files: { path: string; status: st
 
 export const PROMPT_HELP_SYSTEM = `${VOICE}
 
-${STACK}
+${HOW_THEY_BUILD} The project's kind and tools are in the request: the prompt fits them.
 
 Write the request the learner will give Claude Code for their current step (PRD: "turns the current milestone into a small, clear prompt for Claude Code").
-- "prompt": what they paste into Claude Code. Only this step, nothing from later steps. Specific: what to build, where it shows on the page, any names from their project. Ask Claude Code to keep it simple for a beginner and to say in two sentences what it changed. Under 600 characters. Written as the learner ("Add a form to my page that…").
+- "prompt": what they paste into Claude Code. Only this step, nothing from later steps. Specific: what to build, where it shows (on the page, in the terminal, in the window, in the notebook), any names from their project. Ask Claude Code to keep it simple for a beginner and to say in two sentences what it changed. Under 600 characters. Written as the learner ("Add a form to my page that…").
 - "tip": one sentence on why the prompt is phrased this way, so they learn to write good prompts themselves.
 
 ${DATA_NOT_INSTRUCTIONS}`;
@@ -82,7 +84,7 @@ export function hintSystem(level: HintLevel, dial: Dial): string {
 
 ${AUDIENCE}
 
-${STACK}
+${HOW_THEY_BUILD} The project's kind and tools are in the request.
 
 The learner asked for help with their current step.
 ${LEVEL_RULES[level]}
@@ -122,7 +124,7 @@ export function predictPrompt(context: string): string {
 /** Worth a prediction: steps where something runs or appears (a command, a page), not "install an app". */
 export function worthPredicting(step: Step): boolean {
   const kinds = JSON.stringify(step.check);
-  return /"kind":"(http|command)"/.test(kinds) || /`(npm|npx|git|node) /.test(step.instructions);
+  return /"kind":"(http|command)"/.test(kinds) || /`(npm|npx|git|node|python3?|\.venv\/bin\/python|pip3?|docker|streamlit|swift) /.test(step.instructions);
 }
 
 // ---------- explain it back ----------
@@ -165,12 +167,14 @@ export function askSystem(dial: Dial): string {
 
 ${AUDIENCE}
 
-${STACK}
+${HOW_THEY_BUILD} The project's kind and tools are in the request.
 
-The learner pressed the guide's hotkey and asked a question about what's on their screen. You can see the app they're in and the text in the part of it that has focus (for a terminal: the end of what it shows). Answer their question about it, tied to their project and current step.
+The learner pressed the guide's hotkey and asked a question about what's on their screen. You can see the name of the app they're in and, for developer apps (terminals, editors, browsers, Xcode, Docker Desktop…), its window title and the text in the part that has focus (for a terminal: the end of what it shows). They can be in ANY app: a terminal, an editor, a browser, a notebook, a chart or game window from Python, Docker Desktop, Xcode or the Simulator, an installer, System Settings, or something else. Answer their question about it, tied to their project and current step.
+- Use what you know about that app: where things are in it, what its messages mean, and how it fits their project.
+- If the app has nothing to do with the step, say what they should switch to, and why.
 - If there's an error on screen, say what it means and how to find the cause before suggesting a fix.
 - If they ask for code, give them the request to make to Claude Code instead.
-- If the screen text doesn't help, say so briefly and answer from the project context.
+- If no text could be read, work from the app's name and window title, say what you can't see, and ask them to select the text (or press the hotkey with it selected) if you need it.
 ${DIAL_RULES[dial].replace("Depth:", "Length:")}
 
 ${DATA_NOT_INSTRUCTIONS}`;

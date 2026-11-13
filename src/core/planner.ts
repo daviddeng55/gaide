@@ -16,12 +16,13 @@ import type { AiClient } from "./ai/client.ts";
 import type { NewMilestone, NewStep } from "./db.ts";
 import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planPrompt, planSystem, replanPrompt } from "./prompts/plan.ts";
-import { TARGET_NAMES } from "./prompts/shared.ts";
+import { parseTarget } from "./prompts/shared.ts";
+import { STACK_IDS, type StackId } from "../shared/stacks.ts";
 
 // ---------- what the AI must return ----------
 
 export const IdeasOutputSchema = z.object({
-  ideas: z.array(ProjectIdeaSchema.extend({ mock: IdeaMockSchema })).length(3),
+  ideas: z.array(ProjectIdeaSchema.extend({ mock: IdeaMockSchema, stack: z.enum(STACK_IDS) })).length(3),
 });
 
 /**
@@ -53,7 +54,8 @@ const AiStepSchema = z.object({
   estimatedMinutes: z.number().positive().max(600),
   searchTerms: z.array(z.string().min(1).max(80)).max(3),
   check: LooseCheckSchema,
-  target: z.enum(["none", ...TARGET_NAMES]),
+  /** A target name, "app:<App Name>" or "none": made safe by parseTarget (anything else means no arrow). */
+  target: z.string().max(80),
   bubble: z.string().min(1).max(140),
 });
 type AiStep = z.infer<typeof AiStepSchema>;
@@ -97,7 +99,7 @@ export type PlanResult = { milestones: NewMilestone[]; dropped: string[] };
  * Validates every step's check. Bad ones go back to the AI once, in one small request; a step whose check still
  * isn't allowed is left out (and named), rather than losing the whole plan.
  */
-export async function settleChecks(ai: AiClient, ms: AiMilestone[]): Promise<PlanResult> {
+export async function settleChecks(ai: AiClient, ms: AiMilestone[], stack: StackId): Promise<PlanResult> {
   const steps = ms.flatMap((m) => m.steps);
   steps.forEach((s) => (s.check = autoFix(s.check)));
   const bad = steps.map((s, id) => ({ id, s, problem: checkProblem(s.check) })).filter((b) => b.problem);
@@ -105,7 +107,7 @@ export async function settleChecks(ai: AiClient, ms: AiMilestone[]): Promise<Pla
     try {
       const out = await ai.json({
         label: "plan-repair",
-        system: planSystem(),
+        system: planSystem(stack),
         prompt: `These steps have checks that aren't allowed. Give each one a valid check that proves the step is done.\n\n${bad
           .map((b) => `id ${b.id}: "${b.s.title}" (done when: ${b.s.doneWhen})\n  check: ${JSON.stringify(b.s.check)}\n  problem: ${b.problem}`)
           .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "check": …}]}.`,
@@ -141,7 +143,7 @@ export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
         estimatedMinutes: s.estimatedMinutes,
         searchTerms: s.searchTerms,
         check: CheckSchema.parse(s.check),
-        target: s.target === "none" ? undefined : { name: s.target },
+        target: parseTarget(s.target),
         bubble: s.bubble,
       }),
     ),
@@ -158,13 +160,15 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
   return out.ideas;
 }
 
+/** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
-  const out = await ai.json({ label: "plan", system: planSystem(), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
-  return settleChecks(ai, out.milestones);
+  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
+  return settleChecks(ai, out.milestones, idea.stack);
 }
 
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
 export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<PlanResult> {
-  const out = await ai.json({ label: "replan", system: planSystem(), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
-  return settleChecks(ai, out.milestones);
+  const stack = plan.idea.stack;
+  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
+  return settleChecks(ai, out.milestones, stack);
 }

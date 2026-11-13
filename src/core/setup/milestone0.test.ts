@@ -14,7 +14,6 @@ test("milestone 0 covers the PRD's setup list, in order", () => {
     m.steps.map((s) => s.title),
     [
       "Install Apple's command line tools",
-      "Install Node.js",
       "Install VS Code",
       "Create a GitHub account",
       "Tell Git your name and email",
@@ -62,11 +61,11 @@ test("folder names are safe in a shell command", () => {
 test("milestone 0 saves to the database and reads back with its copy text", () => {
   const db = new GuideDb(":memory:");
   const id = db.createPlan({
-    idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
+    idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
     profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 3 },
     milestones: [setupMilestone()],
   });
   const steps = db.getPlan(id)!.milestones[0].steps;
-  assert.equal(steps.length, 9);
+  assert.equal(steps.length, 8);
   assert.equal(steps[0].copyText, "xcode-select --install");
 });
