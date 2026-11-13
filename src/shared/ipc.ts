@@ -190,6 +190,8 @@ export type ProjectSummary = {
   /** The step they're on (null when every step is done). */
   currentStep: string | null;
   currentMilestone: string | null;
+  /** Every step in plan order, so Home can draw the stack (a plate per milestone) when the guide is not running. */
+  steps: { title: string; status: Step["status"]; milestone: string }[];
   updatedAt: string;
   active: boolean;
   /** The project's folder, with ~ for the home folder. */

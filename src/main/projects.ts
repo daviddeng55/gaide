@@ -94,6 +94,7 @@ export class ProjectService {
         total: p.total,
         currentStep: cur?.step.title ?? null,
         currentMilestone: cur?.milestone.title ?? null,
+        steps: plan ? plan.milestones.flatMap((m) => m.steps.map((s) => ({ title: s.title, status: s.status, milestone: m.title }))) : [],
         updatedAt: p.updatedAt,
         active: p.id === active,
         folder: plan?.projectDir ? plan.projectDir.replace(homedir(), "~") : null,

@@ -102,19 +102,17 @@ type Seg = "done" | "skipped" | "now" | "todo";
 /** One milestone: a plate in the figure, a row in the parts list. A step's title is null when only the counts are known. */
 type Part = { title: string; steps: { title: string | null; seg: Seg }[] };
 
-/** The plan, milestone by milestone. Without the step list (the guide follows another project): one part, from the counts. */
+/** The plan, milestone by milestone: from the guide's live step list when it runs this project, else from the saved plan. */
 function partsOf(p: ProjectSummary, run: RunnerView | null): Part[] {
-  if (!run?.steps.length) {
-    const now = p.currentStep ? p.done : -1;
-    const steps = Array.from({ length: p.total }, (_, i) => ({ title: i === now ? p.currentStep : null, seg: (i === now ? "now" : i < p.done ? "done" : "todo") as Seg }));
-    return steps.length ? [{ title: p.currentMilestone ?? "The plan", steps }] : [];
-  }
-  const nowId = run.current?.id ?? run.steps.find((s) => s.status === "todo")?.id;
+  const live = run?.steps.length ? run.steps : null;
+  const steps = live ?? p.steps;
+  const at = live && run?.current ? live.findIndex((s) => s.id === run.current!.id) : -1;
+  const now = at >= 0 ? at : steps.findIndex((s) => s.status === "todo");
   const parts: Part[] = [];
-  for (const s of run.steps) {
+  steps.forEach((s, i) => {
     if (parts.at(-1)?.title !== s.milestone) parts.push({ title: s.milestone, steps: [] });
-    parts.at(-1)!.steps.push({ title: s.title, seg: s.id === nowId ? "now" : s.status });
-  }
+    parts.at(-1)!.steps.push({ title: s.title, seg: i === now ? "now" : s.status });
+  });
   return parts;
 }
 

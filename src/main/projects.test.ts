@@ -80,6 +80,9 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   assert.equal(t.plan().ideas.length, 0, "the picker is cleared");
   assert.equal(t.home().projects[0].active, true);
   assert.equal(t.home().projects[0].currentStep, "Install Apple's command line tools");
+  const steps = t.home().projects[0].steps;
+  assert.equal(steps.length, t.home().projects[0].total, "Home gets every step, for the stack");
+  assert.deepEqual([...new Set(steps.map((s) => s.milestone))], plan.milestones.map((m) => m.title), "one plate per milestone, in order");
 });
 
 test("a second project with the same name gets its own folder, also when the folder already exists on disk", async () => {
