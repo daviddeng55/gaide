@@ -394,3 +394,13 @@ David: Pip looked wrong; the guide should be a realistic person who moves like o
 - **Swappable:** the contract in `guide/character.ts` (poses idle / move / point / celebrate / think / wave, a target
   x/y, a facing, the trip, a `Figure` describing hand, mouth, head and feet, and `load()`). A cartoon version is
   another `Character`.
+
+### Home borrows from apple.com (2026-11-12, `feat/home-redesign`)
+
+- **Top:** a big headline with round buttons.
+- **Tiles:** the plan as a row of steps, with the arrow at the step you are on. Progress as a big number and a ring.
+  The ⌥G keys. A new-project tile.
+- **Projects:** each project is a card.
+- **No projects yet:** a picture of the guide at work, and the three stages (pick, build, finish).
+- **Files:** `src/renderer/src/pages/Home.tsx`, `src/renderer/src/index.css`, `src/renderer/src/ui.tsx`.
+- **Not done yet:** David has not looked at it in the running app (`npm run dev`).
