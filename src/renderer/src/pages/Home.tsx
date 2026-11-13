@@ -3,7 +3,7 @@
 // stack is drawn taken apart. The plan beside it is the parts list. Two layers: a faint, dense background (grid,
 // dimension lines, small notes, stippled shading) and a plain foreground (the name, the step, one Continue button).
 import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
 import { useGuide, useHome, type Route } from "../hooks.ts";
 import { Button, Confirm, cx, Dot, MoreMenu, Toolbar } from "../ui.tsx";
@@ -33,6 +33,8 @@ const press = (run: () => void) => ({
     run();
   },
 });
+
+const reducedMotion = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function Home({ go }: { go: Go }) {
   const home = useHome();
@@ -148,6 +150,8 @@ function Sheet({
   const at = parts.findIndex(isCurrent);
   const before = at < 0 ? 0 : parts.slice(0, at).reduce((n, m) => n + m.steps.length, 0) + parts[at].steps.findIndex((s) => s.seg === "now");
   const pct = project.total > 0 ? Math.round((Math.min(project.done, project.total) / project.total) * 100) : 0;
+  const shownPct = useCountUp(pct);
+  const shownDone = useCountUp(project.done);
   const size = project.title.length <= 12 ? "sheet-title-l" : project.title.length <= 26 ? "sheet-title-m" : "sheet-title-s";
   return (
     <>
@@ -223,7 +227,7 @@ function Sheet({
         <div>
           <p className="caps">Progress</p>
           <div className="flex items-center gap-3">
-            <b>{pct}%</b>
+            <b>{shownPct}%</b>
             {project.total > 0 && project.total <= 80 && (
               <span className="sheet-ticks" aria-hidden>
                 {Array.from({ length: project.total }, (_, i) => (
@@ -236,7 +240,7 @@ function Sheet({
         <div>
           <p className="caps">Steps done</p>
           <b>
-            {project.done} <small>of {project.total}</small>
+            {shownDone} <small>of {project.total}</small>
           </b>
         </div>
         <div>
@@ -409,7 +413,8 @@ function pegSpots(count: number): [number, number][] {
 
 /**
  * The project, taken apart: a plate for each milestone, a peg for each step. Built parts are solid, the step you're on
- * is in the accent colour with its flag, and parts not started are broken lines.
+ * is in the accent colour with its flag, and parts not started are broken lines. When the page opens the stack comes
+ * apart once (CSS, `.fig-part`), and then nothing moves.
  */
 function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: string }) {
   const L = figureLayout(parts.length);
@@ -440,7 +445,7 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
           const spots = pegSpots(m.steps.length);
           const r = spots.length > 6 && m.steps.length <= 7 ? 6 : m.steps.length > 7 ? 5.5 : 7;
           return (
-            <g key={i} className="fig-part" data-s={isNext(m) ? "next" : "built"}>
+            <g key={i} className="fig-part" data-s={isNext(m) ? "next" : "built"} style={{ "--from": `${i * L.gap * 0.86}px` } as CSSProperties}>
               <path className="fig-plate" d={`M${CX - PW} ${y} L${CX} ${y + L.ph} V${y + L.ph + PT} L${CX - PW} ${y + PT} Z`} />
               <path className="fig-plate" d={`M${CX + PW} ${y} L${CX} ${y + L.ph} V${y + L.ph + PT} L${CX + PW} ${y + PT} Z`} />
               <path className="fig-plate" d={`M${CX} ${y - L.ph} L${CX + PW} ${y} L${CX} ${y + L.ph} L${CX - PW} ${y} Z`} />
@@ -448,7 +453,7 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
                 const [px, py] = L.at(i, spots[k][0], spots[k][1]);
                 if (s.seg === "now")
                   flag = (
-                    <g className="fig-flag fig-mark">
+                    <g className="fig-flag fig-mark" style={{ "--from": `${i * L.gap * 0.86}px` } as CSSProperties}>
                       <path d={`M${px} ${py - 12} V${py - 44} H${px + 14}`} />
                       <rect x={px + 14} y={py - 54} width={104} height={20} />
                       <text x={px + 23} y={py - 40.5}>
@@ -488,6 +493,8 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
 const TAU = Math.PI * 2;
 const ALPHA_LEVELS = [0.16, 0.28, 0.42, 0.58, 0.74, 0.9];
 const RADII = [0.5, 0.72, 0.95]; // in CSS pixels, so dots are 1 to 2 px wide
+const SETTLE_MS = 1500;
+const STAGGER = 0.45; // how much later the top plate's dots start than the bottom plate's
 
 /** A seeded random number generator: the same sequence every time, so the picture is the same on every visit. */
 function makeRandom(seed: number) {
@@ -504,11 +511,13 @@ function makeRandom(seed: number) {
 function gaussian(random: () => number) {
   return Math.sqrt(-2 * Math.log(Math.max(random(), 1e-9))) * Math.cos(TAU * random());
 }
+const smootherstep = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
 /**
  * The shading under the figure, in dots: the shadow each plate throws, its darker left face, and a loose cloud where
- * the parts aren't built yet. `weights` has one number for each plate (1 = built, less = fainter). Drawn once, and
- * again when the figure changes size.
+ * the parts aren't built yet. `weights` has one number for each plate (1 = built, less = fainter). When the page opens
+ * the dots drift into place once (about 1.5 s) and the canvas is then still: no frames are drawn after that, and none
+ * at all while the window is hidden or when the system asks for less motion.
  */
 function Stipple({ weights }: { weights: number[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -519,55 +528,104 @@ function Stipple({ weights }: { weights: number[] }) {
     if (!canvas || !ctx) return;
     const L = figureLayout(weights.length);
     const random = makeRandom(7);
-    // For each dot: where it is (x, y), its opacity and its radius.
+    // For each dot: where it rests (x, y), where it starts, its opacity, its radius, and how late it starts (0..1).
     const dots: number[] = [];
-    const add = (x: number, y: number, strength: number) => dots.push(x, y, ALPHA_LEVELS[Math.floor(random() * 6)] * strength, RADII[Math.floor(random() * 3)]);
+    const add = (x: number, y: number, strength: number, late: number) =>
+      dots.push(x, y, x + gaussian(random) * 80, y + gaussian(random) * 80, ALPHA_LEVELS[Math.floor(random() * 6)] * strength, RADII[Math.floor(random() * 3)], late);
     weights.forEach((w, i) => {
+      const late = weights.length > 1 ? i / (weights.length - 1) : 0;
       for (let n = 0; n < 1500 * w; n++) {
         const u = random() * 2 - 1;
         const v = random() * 2 - 1;
         if (random() > Math.pow((v - u + 2) / 4, 1.6)) continue; // more dots toward the left corner
         const [x, y] = L.at(i, u, v);
-        add(x - 6, y + L.ph * 0.78 + gaussian(random) * 3, 0.55);
+        add(x - 6, y + L.ph * 0.78 + gaussian(random) * 3, 0.55, late);
       }
       for (let n = 0; n < 260 * w; n++) {
         const a = random();
-        add(CX - PW + a * PW, L.cy(i) + a * L.ph + random() * PT, 0.6);
+        add(CX - PW + a * PW, L.cy(i) + a * L.ph + random() * PT, 0.6, late);
       }
     });
     const open = weights.map((w, i) => (w < 0.5 ? i : -1)).filter((i) => i >= 0);
     if (open.length) {
       const centre = open.reduce((sum, i) => sum + L.cy(i), 0) / open.length;
-      for (let n = 0; n < 220 * open.length; n++) add(CX + gaussian(random) * 120, centre + gaussian(random) * (40 + open.length * 22), 0.28);
+      for (let n = 0; n < 220 * open.length; n++) add(CX + gaussian(random) * 120, centre + gaussian(random) * (40 + open.length * 22), 0.28, 1);
     }
 
-    const draw = () => {
+    const draw = (p: number) => {
       const scale = (canvas.clientWidth / FIG_W) * devicePixelRatio;
-      canvas.width = Math.round(FIG_W * scale);
-      canvas.height = Math.round(L.height * scale);
+      const w = Math.round(FIG_W * scale);
+      const h = Math.round(L.height * scale);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, FIG_W, L.height);
       ctx.fillStyle = getComputedStyle(canvas).color;
-      for (let d = 0; d < dots.length; d += 4) {
-        ctx.globalAlpha = dots[d + 2];
+      for (let d = 0; d < dots.length; d += 7) {
+        const e = smootherstep(Math.min(1, Math.max(0, p * (1 + STAGGER) - dots[d + 6] * STAGGER)));
+        ctx.globalAlpha = dots[d + 4] * e;
         ctx.beginPath();
-        ctx.arc(dots[d], dots[d + 1], dots[d + 3], 0, TAU);
+        ctx.arc(dots[d + 2] + (dots[d] - dots[d + 2]) * e, dots[d + 3] + (dots[d + 1] - dots[d + 3]) * e, dots[d + 5], 0, TAU);
         ctx.fill();
       }
     };
-    draw();
-    const resize = new ResizeObserver(draw);
+
+    let frame = 0;
+    let settled = reducedMotion();
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / SETTLE_MS);
+      draw(p);
+      if (p < 1) frame = requestAnimationFrame(tick);
+      else settled = true;
+    };
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      settled = true;
+      draw(1);
+    };
+    if (settled) draw(1);
+    else frame = requestAnimationFrame(tick);
+    const onHide = () => document.hidden && !settled && settle();
+    document.addEventListener("visibilitychange", onHide);
+    // A new size: draw the finished picture again (no motion).
+    const resize = new ResizeObserver(() => settled && draw(1));
     resize.observe(canvas);
-    return () => resize.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", onHide);
+      resize.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return <canvas ref={ref} aria-hidden />;
+}
+
+/** A number that counts up to its value once (0.8 s) when the page opens, like a meter settling. */
+function useCountUp(to: number) {
+  const [shown, setShown] = useState(to);
+  useEffect(() => {
+    if (reducedMotion() || to <= 0) return setShown(to);
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 800);
+      setShown(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [to]);
+  return shown;
 }
 
 // ---------- the background ----------
 
 /**
  * The faint layer under everything: a fine grid, the sheet's border with its zone letters and numbers, dimension
- * lines and small notes. Decoration only (hidden from screen readers).
+ * lines and small notes. Decoration only (hidden from screen readers). The lines draw in once; nothing loops.
  */
 function Backdrop({ sheets, rev }: { sheets: number; rev: number }) {
   return (
@@ -591,7 +649,7 @@ function Backdrop({ sheets, rev }: { sheets: number; rev: number }) {
         Dwg GD-0001 · Rev {rev}
       </span>
       <span className="sheet-dim" style={{ left: 56, top: 44, width: "min(330px, 30%)" }} />
-      <span className="sheet-dim" style={{ right: 44, top: 44, width: "min(280px, 24%)" }} />
+      <span className="sheet-dim" style={{ right: 44, top: 44, width: "min(280px, 24%)", "--i": 1 } as CSSProperties} />
       <span className="sheet-cross" style={{ right: 70, bottom: 150 }} />
       <span className="sheet-anno" style={{ right: 60, bottom: 104 }}>
         {"Detail B\nScale 4 : 1"}
