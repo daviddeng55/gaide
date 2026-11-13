@@ -89,6 +89,8 @@ export class StepRunner {
   private paused = false;
   private running = false;
   private lastAdvanceMs: number | undefined;
+  /** When something last happened (a step was shown, a file changed, "Check" was pressed): after a long quiet the check runs less often. */
+  private activeAt = 0;
   /**
    * Steps whose check has been seen failing. Some checks are true long before their step ("everything is
    * committed" in a fresh repo), so a build step is only ticked off ahead of time once it went from false to true.
@@ -169,7 +171,7 @@ export class StepRunner {
       this.reload();
       this.emit();
     }
-    this.recheck(); // the current step: through the normal path, so it advances (and times it) as usual
+    this.pollNow(); // the current step: through the normal path, so it advances (and times it) as usual
     return ticked;
   }
 
@@ -185,8 +187,14 @@ export class StepRunner {
     await this.advance();
   }
 
-  /** Check again right now (e.g. the user just typed their GitHub username). */
+  /** Something happened (a file changed, the user typed their GitHub username or pressed Check): check again right now, and keep checking fast. */
   recheck() {
+    this.activeAt = performance.now();
+    this.pollNow();
+  }
+
+  /** Checks the current step right now. The regular sweep uses this: it isn't a sign that anything happened. */
+  private pollNow() {
     if (!this.step || this.paused) return;
     clearTimeout(this.timer);
     void this.poll(this.epoch, 0, ++this.pollSeq);
@@ -254,6 +262,7 @@ export class StepRunner {
     // While the user works on this step: find where the next step's arrow goes, and watch this step's check.
     const next = nextStepAfter(this.plan, step.id);
     if (next?.target) void this.prefetch(next);
+    this.activeAt = performance.now();
     void this.poll(epoch, 0, ++this.pollSeq);
   }
 
@@ -382,6 +391,6 @@ export class StepRunner {
       this.needs = r.needs;
       this.emit();
     }
-    this.timer = setTimeout(() => void this.poll(epoch, attempt + 1, seq), pollInterval(step.check, attempt, r.ms));
+    this.timer = setTimeout(() => void this.poll(epoch, attempt + 1, seq), pollInterval(step.check, attempt, r.ms, performance.now() - this.activeAt));
   }
 }

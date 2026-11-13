@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commandEnv, expand, pollInterval, runCheck, shortPath, type CheckContext } from "./run.ts";
+import { commandEnv, expand, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, shortPath, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
@@ -114,6 +114,23 @@ test("polling: local checks fast, network checks back off to 30 s", () => {
   assert.ok(pollInterval(http, 3, 100) > pollInterval(http, 1, 100));
   assert.equal(pollInterval(http, 50, 100), 30_000);
   assert.equal(pollInterval({ kind: "all", checks: [http] }, 0, 100), 2000);
+});
+
+test("polling: after a long quiet, local checks ease off (more for checks that cost more)", () => {
+  const file = { kind: "file" as const, path: "x" };
+  const claude = { kind: "command" as const, argv: ["claude", "auth", "status"] };
+  // Fast while things happen: nothing changes for the first two minutes.
+  assert.equal(pollInterval(file, 9, 1, QUIET_MS - 1), 250);
+  assert.equal(pollInterval(claude, 9, 150, QUIET_MS - 1), 300);
+  // Quiet: a check that only looks at a file stays fast; one that starts a program runs a third as often.
+  assert.equal(pollInterval(file, 9, 1, QUIET_MS), 250);
+  assert.equal(pollInterval(claude, 9, 150, QUIET_MS), 900);
+  // A long quiet: every check slows down, within limits.
+  assert.equal(pollInterval(file, 9, 1, LONG_QUIET_MS), 500);
+  assert.equal(pollInterval(claude, 9, 150, LONG_QUIET_MS), 1800);
+  assert.equal(pollInterval(claude, 9, 900, LONG_QUIET_MS), 4000);
+  // A very slow check (a build) keeps its own pace: never more often than before.
+  assert.equal(pollInterval({ kind: "command", argv: ["npm", "run", "build"] }, 2, 5000, LONG_QUIET_MS), 10_000);
 });
 
 test("PATH helpers: merge without repeats, versions compare by number", () => {

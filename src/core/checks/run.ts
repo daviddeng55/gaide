@@ -205,10 +205,22 @@ export async function runCheck(c: Check, ctx: CheckContext): Promise<CheckResult
   return { ...r, ms: Math.round(performance.now() - t0) };
 }
 
-/** How often to re-run a check while waiting for it. Network checks back off so they can't hit rate limits. */
-export function pollInterval(c: Check, attempt: number, lastMs: number): number {
+/** After this long with nothing happening, checks are run less often (see pollInterval). */
+export const QUIET_MS = 2 * 60_000;
+export const LONG_QUIET_MS = 10 * 60_000;
+
+/**
+ * How often to re-run a check while waiting for it. Network checks back off so they can't hit rate limits.
+ * `quietMs`: how long since anything happened (the step was shown, a file changed, the learner pressed Check).
+ */
+export function pollInterval(c: Check, attempt: number, lastMs: number, quietMs = 0): number {
   const network = JSON.stringify(c).includes('"kind":"http"');
   if (network) return Math.min(30_000, 2000 * 1.5 ** Math.min(attempt, 10));
   // Local checks: fast, but never more than half the time spent running the check.
-  return Math.max(250, lastMs * 2);
+  const fast = Math.max(250, lastMs * 2);
+  if (quietMs < QUIET_MS) return fast;
+  // A long quiet (the learner is reading, signing in somewhere, or away): ease off, more for a check that costs
+  // more (one that starts a program each time). Anything happening brings the fast pace back at once.
+  if (quietMs < LONG_QUIET_MS) return Math.max(fast, Math.min(2000, lastMs * 6));
+  return Math.max(500, fast, Math.min(4000, lastMs * 12));
 }
