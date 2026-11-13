@@ -3,7 +3,7 @@
 // stack is drawn taken apart. The plan beside it is the parts list. Two layers: a faint, dense background (grid,
 // dimension lines, small notes, stippled shading) and a plain foreground (the name, the step, one Continue button).
 import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
 import { useGuide, useHome, type Route } from "../hooks.ts";
 import { Button, Confirm, cx, Dot, MoreMenu, Toolbar } from "../ui.tsx";
@@ -418,6 +418,7 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
   let flag: ReactNode = null;
   return (
     <div className="fig" style={{ aspectRatio: `${FIG_W} / ${L.height}` }}>
+      <Stipple weights={parts.map((m) => (isBuilt(m) ? 1 : isNext(m) ? 0.35 : 0.8))} />
       <svg viewBox={`0 0 ${FIG_W} ${L.height}`} role="img" aria-label={label}>
         {/* construction lines: faint, behind the parts */}
         <g className="fig-faint">
@@ -480,6 +481,86 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
       </svg>
     </div>
   );
+}
+
+// ---------- stippled shading (the dots are from Buildpath's StippleHero) ----------
+
+const TAU = Math.PI * 2;
+const ALPHA_LEVELS = [0.16, 0.28, 0.42, 0.58, 0.74, 0.9];
+const RADII = [0.5, 0.72, 0.95]; // in CSS pixels, so dots are 1 to 2 px wide
+
+/** A seeded random number generator: the same sequence every time, so the picture is the same on every visit. */
+function makeRandom(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** A random number from a bell curve (mostly near 0, rarely far). */
+function gaussian(random: () => number) {
+  return Math.sqrt(-2 * Math.log(Math.max(random(), 1e-9))) * Math.cos(TAU * random());
+}
+
+/**
+ * The shading under the figure, in dots: the shadow each plate throws, its darker left face, and a loose cloud where
+ * the parts aren't built yet. `weights` has one number for each plate (1 = built, less = fainter). Drawn once, and
+ * again when the figure changes size.
+ */
+function Stipple({ weights }: { weights: number[] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const key = weights.join(",");
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const L = figureLayout(weights.length);
+    const random = makeRandom(7);
+    // For each dot: where it is (x, y), its opacity and its radius.
+    const dots: number[] = [];
+    const add = (x: number, y: number, strength: number) => dots.push(x, y, ALPHA_LEVELS[Math.floor(random() * 6)] * strength, RADII[Math.floor(random() * 3)]);
+    weights.forEach((w, i) => {
+      for (let n = 0; n < 1500 * w; n++) {
+        const u = random() * 2 - 1;
+        const v = random() * 2 - 1;
+        if (random() > Math.pow((v - u + 2) / 4, 1.6)) continue; // more dots toward the left corner
+        const [x, y] = L.at(i, u, v);
+        add(x - 6, y + L.ph * 0.78 + gaussian(random) * 3, 0.55);
+      }
+      for (let n = 0; n < 260 * w; n++) {
+        const a = random();
+        add(CX - PW + a * PW, L.cy(i) + a * L.ph + random() * PT, 0.6);
+      }
+    });
+    const open = weights.map((w, i) => (w < 0.5 ? i : -1)).filter((i) => i >= 0);
+    if (open.length) {
+      const centre = open.reduce((sum, i) => sum + L.cy(i), 0) / open.length;
+      for (let n = 0; n < 220 * open.length; n++) add(CX + gaussian(random) * 120, centre + gaussian(random) * (40 + open.length * 22), 0.28);
+    }
+
+    const draw = () => {
+      const scale = (canvas.clientWidth / FIG_W) * devicePixelRatio;
+      canvas.width = Math.round(FIG_W * scale);
+      canvas.height = Math.round(L.height * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.fillStyle = getComputedStyle(canvas).color;
+      for (let d = 0; d < dots.length; d += 4) {
+        ctx.globalAlpha = dots[d + 2];
+        ctx.beginPath();
+        ctx.arc(dots[d], dots[d + 1], dots[d + 3], 0, TAU);
+        ctx.fill();
+      }
+    };
+    draw();
+    const resize = new ResizeObserver(draw);
+    resize.observe(canvas);
+    return () => resize.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return <canvas ref={ref} aria-hidden />;
 }
 
 // ---------- the background ----------
