@@ -495,6 +495,8 @@ const ALPHA_LEVELS = [0.16, 0.28, 0.42, 0.58, 0.74, 0.9];
 const RADII = [0.5, 0.72, 0.95]; // in CSS pixels, so dots are 1 to 2 px wide
 const SETTLE_MS = 1500;
 const STAGGER = 0.45; // how much later the top plate's dots start than the bottom plate's
+const WANDER_SPEED = 0.45; // radians a second: one slow loop takes about 14 s
+const FRAME_MS = 1000 / 30; // the dots are redrawn 30 times a second, which is enough for slow motion
 
 /** A seeded random number generator: the same sequence every time, so the picture is the same on every visit. */
 function makeRandom(seed: number) {
@@ -516,8 +518,10 @@ const smootherstep = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 /**
  * The shading under the figure, in dots: the shadow each plate throws, its darker left face, and a loose cloud where
  * the parts aren't built yet. `weights` has one number for each plate (1 = built, less = fainter). When the page opens
- * the dots drift into place once (about 1.5 s) and the canvas is then still: no frames are drawn after that, and none
- * at all while the window is hidden or when the system asks for less motion.
+ * the dots drift into place (about 1.5 s). After that each dot wanders slowly around its own spot, on its own path
+ * (two slow waves, as the dots in Buildpath do), so the shading is alive but keeps its shape. Drawn about 30 times a
+ * second. No frames are drawn while the window is hidden or the figure is scrolled out of view, and with "reduce
+ * motion" on the picture is still.
  */
 function Stipple({ weights }: { weights: number[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -528,10 +532,24 @@ function Stipple({ weights }: { weights: number[] }) {
     if (!canvas || !ctx) return;
     const L = figureLayout(weights.length);
     const random = makeRandom(7);
-    // For each dot: where it rests (x, y), where it starts, its opacity, its radius, and how late it starts (0..1).
+    // For each dot (11 numbers): where it rests (x, y), where it starts, its opacity, its radius, how late it starts
+    // (0..1), and its wander: how far (px), how fast (radians a second) and two phases.
+    const N = 11;
     const dots: number[] = [];
-    const add = (x: number, y: number, strength: number, late: number) =>
-      dots.push(x, y, x + gaussian(random) * 80, y + gaussian(random) * 80, ALPHA_LEVELS[Math.floor(random() * 6)] * strength, RADII[Math.floor(random() * 3)], late);
+    const add = (x: number, y: number, strength: number, late: number, wander: number) =>
+      dots.push(
+        x,
+        y,
+        x + gaussian(random) * 80,
+        y + gaussian(random) * 80,
+        ALPHA_LEVELS[Math.floor(random() * 6)] * strength,
+        RADII[Math.floor(random() * 3)],
+        late,
+        wander * (0.5 + random()),
+        WANDER_SPEED * (0.5 + random()),
+        random() * TAU,
+        random() * TAU,
+      );
     weights.forEach((w, i) => {
       const late = weights.length > 1 ? i / (weights.length - 1) : 0;
       for (let n = 0; n < 1500 * w; n++) {
@@ -539,20 +557,21 @@ function Stipple({ weights }: { weights: number[] }) {
         const v = random() * 2 - 1;
         if (random() > Math.pow((v - u + 2) / 4, 1.6)) continue; // more dots toward the left corner
         const [x, y] = L.at(i, u, v);
-        add(x - 6, y + L.ph * 0.78 + gaussian(random) * 3, 0.55, late);
+        add(x - 6, y + L.ph * 0.78 + gaussian(random) * 3, 0.55, late, 4);
       }
       for (let n = 0; n < 260 * w; n++) {
         const a = random();
-        add(CX - PW + a * PW, L.cy(i) + a * L.ph + random() * PT, 0.6, late);
+        add(CX - PW + a * PW, L.cy(i) + a * L.ph + random() * PT, 0.6, late, 1.5);
       }
     });
     const open = weights.map((w, i) => (w < 0.5 ? i : -1)).filter((i) => i >= 0);
     if (open.length) {
       const centre = open.reduce((sum, i) => sum + L.cy(i), 0) / open.length;
-      for (let n = 0; n < 220 * open.length; n++) add(CX + gaussian(random) * 120, centre + gaussian(random) * (40 + open.length * 22), 0.28, 1);
+      for (let n = 0; n < 220 * open.length; n++) add(CX + gaussian(random) * 120, centre + gaussian(random) * (40 + open.length * 22), 0.28, 1, 14);
     }
 
-    const draw = (p: number) => {
+    /** `p`: how far the dots are on their way in (0..1). `time`: seconds, for the wander. */
+    const draw = (p: number, time: number) => {
       const scale = (canvas.clientWidth / FIG_W) * devicePixelRatio;
       const w = Math.round(FIG_W * scale);
       const h = Math.round(L.height * scale);
@@ -563,39 +582,60 @@ function Stipple({ weights }: { weights: number[] }) {
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, FIG_W, L.height);
       ctx.fillStyle = getComputedStyle(canvas).color;
-      for (let d = 0; d < dots.length; d += 7) {
+      for (let d = 0; d < dots.length; d += N) {
         const e = smootherstep(Math.min(1, Math.max(0, p * (1 + STAGGER) - dots[d + 6] * STAGGER)));
+        const far = dots[d + 7];
+        const a = time * dots[d + 8];
+        const x = dots[d + 2] + (dots[d] - dots[d + 2]) * e + far * (Math.sin(a + dots[d + 9]) + 0.5 * Math.sin(a * 2.3 + dots[d + 10]));
+        const y = dots[d + 3] + (dots[d + 1] - dots[d + 3]) * e + far * (Math.cos(a * 0.8 + dots[d + 10]) + 0.5 * Math.cos(a * 1.7 + dots[d + 9]));
         ctx.globalAlpha = dots[d + 4] * e;
         ctx.beginPath();
-        ctx.arc(dots[d + 2] + (dots[d] - dots[d + 2]) * e, dots[d + 3] + (dots[d + 1] - dots[d + 3]) * e, dots[d + 5], 0, TAU);
+        ctx.arc(x, y, dots[d + 5], 0, TAU);
         ctx.fill();
       }
     };
 
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
-    let settled = reducedMotion();
-    const start = performance.now();
+    let running = false;
+    let inView = true;
+    let clock = 0; // milliseconds of motion so far (it stops while the loop is stopped, so nothing jumps)
+    let last = 0;
+    let drawn = -FRAME_MS;
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / SETTLE_MS);
-      draw(p);
-      if (p < 1) frame = requestAnimationFrame(tick);
-      else settled = true;
+      clock += Math.min(100, now - last);
+      last = now;
+      if (clock - drawn >= FRAME_MS) {
+        drawn = clock;
+        draw(Math.min(1, clock / SETTLE_MS), clock / 1000);
+      }
+      frame = requestAnimationFrame(tick);
     };
-    const settle = () => {
+    /** Runs the loop only while there is something to see. */
+    const sync = () => {
+      const want = !still && inView && !document.hidden;
+      if (want === running) return;
+      running = want;
       cancelAnimationFrame(frame);
-      settled = true;
-      draw(1);
+      if (!want) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
     };
-    if (settled) draw(1);
-    else frame = requestAnimationFrame(tick);
-    const onHide = () => document.hidden && !settled && settle();
-    document.addEventListener("visibilitychange", onHide);
-    // A new size: draw the finished picture again (no motion).
-    const resize = new ResizeObserver(() => settled && draw(1));
+    if (still) draw(1, 0);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    const seen = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      sync();
+    });
+    seen.observe(canvas);
+    // A new size: draw again at once (the loop would do it, but it may be stopped).
+    const resize = new ResizeObserver(() => draw(still ? 1 : Math.min(1, clock / SETTLE_MS), clock / 1000));
     resize.observe(canvas);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", onHide);
+      document.removeEventListener("visibilitychange", sync);
+      seen.disconnect();
       resize.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -793,8 +793,9 @@ select:focus {
   font: 600 9.5px var(--font-mono);
   letter-spacing: 0.1em;
 }
-/* The one moment of motion: when the page opens the stack comes apart, from pressed together on its base (`--from`
-   is how far a plate has to travel). The numbers and the flag come in after. It runs once; nothing loops. */
+/* When the page opens the stack comes apart, from pressed together on its base (`--from` is how far a plate has to
+   travel). The numbers and the flag come in after. It runs once. The only thing that keeps moving is the dots
+   (Stipple, Home.tsx). */
 .fig-part {
   animation: fig-apart 1100ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards;
 }
