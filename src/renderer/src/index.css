@@ -56,7 +56,6 @@
   --accent: #007aff;
   --accent-hover: color-mix(in srgb, var(--accent) 86%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
-  --accent-2: oklch(from var(--accent) calc(l + 0.05) c calc(h + 48)); /* the accent, turned toward its neighbour colour: the far end of the home page's one gradient */
   --brand: #2f6fed;
   --green: #248a3d;
   --green-soft: rgb(52 199 89 / 0.15);
@@ -377,73 +376,498 @@ select:focus {
 }
 
 /* ---------- the home page (Home.tsx) ----------
- * Home borrows from apple.com: a big, tight headline, round buttons, flat rounded tiles and one gradient. The layout
- * is Tailwind classes in Home.tsx; here is only what classes can't say. Colours still come from the variables above,
- * so the system accent and dark mode work as everywhere else.
+ * Home is a drawing sheet on a dark drafting table: a graphite ground, chalk-white lines, and one acid green for
+ * "you are here" and Continue. It is dark in light mode too; the colours are set on `.sheet`, so the
+ * sidebar and the other pages keep theirs. Two layers: a faint, dense background
+ * and a plain, high-contrast foreground. No gradients as colour (the only `linear-gradient`s draw the grid's hairlines).
  */
+.sheet {
+  --ink: #e9e6de;
+  --on-accent: #14170a;
+  --faint: color-mix(in srgb, var(--ink) 11%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 24%, transparent);
+  --bg: #151719;
+  --sidebar: #101214;
+  --elevated: #24272a;
+  --fill: color-mix(in srgb, var(--ink) 5%, transparent);
+  --fill-2: color-mix(in srgb, var(--ink) 9%, transparent);
+  --fill-3: color-mix(in srgb, var(--ink) 14%, transparent);
+  --label: var(--ink);
+  --label-2: color-mix(in srgb, var(--ink) 64%, transparent);
+  --label-3: color-mix(in srgb, var(--ink) 52%, transparent);
+  --sep: color-mix(in srgb, var(--ink) 13%, transparent);
+  --field: color-mix(in srgb, var(--ink) 5%, transparent);
+  --field-border: color-mix(in srgb, var(--ink) 16%, transparent);
+  --accent: #c5f236;
+  --accent-hover: #d6fb5c;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --green: #c5f236;
+  --green-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --orange: #ff9f0a;
+  --orange-soft: rgb(255 159 10 / 0.16);
+  --red: #ff6257;
+  --red-soft: rgb(255 69 58 / 0.16);
+  --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 14px 40px -8px rgb(0 0 0 / 0.7);
+  --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 1px 1px rgb(0 0 0 / 0.3);
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--label);
+  color-scheme: dark;
+}
 
-/* The parts of the page come in one after the other (`--i` is the place in that order). `backwards` only: once a
-   part is in, nothing of the animation stays on it. */
-.home-rise {
-  animation: home-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms);
+
+.sheet-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  container-type: inline-size;
+  overflow: hidden;
 }
-@keyframes home-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+/* Small labels: monospace capitals, as on a drawing. */
+.caps {
+  font: 500 10px/1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+.sheet-num {
+  font: 400 11px/1.45 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.sheet-main {
+  position: relative;
+  display: grid;
+  max-width: 1240px;
+  grid-template-columns: minmax(270px, 350px) minmax(320px, 1fr) minmax(236px, 290px);
+  grid-template-areas:
+    "lead fig parts"
+    "list fig parts";
+  gap: 36px 28px;
+  width: 100%;
+  padding: 64px 44px 36px 56px;
+}
+.sheet-lead {
+  grid-area: lead;
+  min-width: 0;
+}
+.sheet-fig {
+  grid-area: fig;
+  min-width: 0;
+}
+.sheet-parts {
+  grid-area: parts;
+  min-width: 0;
+}
+.sheet-list {
+  grid-area: list;
+  align-self: end;
+  min-width: 0;
+}
+@container (max-width: 1000px) {
+  .sheet-main {
+    grid-template-columns: minmax(250px, 1fr) minmax(300px, 1.1fr);
+    grid-template-areas:
+      "lead fig"
+      "parts fig"
+      "list list";
+    padding-inline: 44px 36px;
+  }
+  .sheet-list {
+    align-self: start;
+  }
+}
+@container (max-width: 680px) {
+  .sheet-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "lead" "fig" "parts" "list";
   }
 }
 
-/* The one gradient: the big number. (The ring beside it draws the same two colours.) */
-.home-ink {
-  background: linear-gradient(100deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.sheet-title {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.sheet-title-l {
+  font-size: clamp(36px, 4.6cqw, 46px);
+}
+.sheet-title-m {
+  font-size: clamp(28px, 3.5cqw, 36px);
+}
+.sheet-title-s {
+  font-size: clamp(22px, 2.8cqw, 28px);
+  line-height: 1.12;
+}
+.sheet-pitch {
+  margin-top: 12px;
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+/* "You are here": a hairline in the accent colour with a dot at its top, like a leader line. */
+.sheet-here {
+  position: relative;
+  margin-top: 32px;
+  padding-left: 16px;
+  border-left: 1px solid var(--accent);
+}
+.sheet-here::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sheet-here-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.sheet-step {
+  margin-top: 7px;
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.sheet-where {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+/* The one button. */
+.sheet-go {
+  display: inline-flex;
+  height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px 0 22px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 120ms;
+}
+.sheet-go:hover {
+  background: var(--accent-hover);
+}
+.sheet-go:active {
+  transform: translateY(1px);
+}
+.sheet-go svg {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-go:hover svg {
+  transform: translateX(3px);
+}
+.sheet-go-2 {
+  padding-inline: 20px;
+  background: none;
+  color: var(--label);
+  box-shadow: inset 0 0 0 1px var(--label-2);
+}
+.sheet-go-2:hover {
+  background: var(--fill-2);
+}
+.sheet-link {
+  border-radius: 2px;
+  font-size: 13.5px;
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--label-3);
+  text-underline-offset: 4px;
+}
+.sheet-link:hover {
+  text-decoration-color: var(--accent);
 }
 
-/* The step you're on is a paler accent (started, not done) that breathes, and the arrow bobs at it (toward `--bob`),
-   as the guide's arrow does on screen. Both move a few times when the page opens and then rest, so an open window
-   costs nothing. They move again while the pointer is on their tile (the same keyframes under a second name, so
-   they start from rest). */
-.home-now {
-  opacity: 0.45;
-  animation: home-breathe 2.4s ease-in-out 1s 4;
+/* the figure */
+.fig {
+  position: relative;
+  width: min(100%, 420px);
+  margin-inline: auto;
 }
-.home-arrow {
-  animation: home-bob 1.8s ease-in-out 1s 5;
+.fig svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.home-tile:hover .home-now {
-  animation: home-breathe-again 2.4s ease-in-out infinite;
+.fig svg {
+  overflow: visible;
 }
-.home-tile:hover .home-arrow {
-  animation: home-bob-again 1.8s ease-in-out infinite;
+.fig-axis {
+  fill: none;
+  stroke: var(--label-2);
+  stroke-width: 0.8;
+  stroke-dasharray: 14 3 2 3;
 }
-@keyframes home-breathe {
-  50% {
-    opacity: 1;
+.fig-plate {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.fig-part[data-s="next"] .fig-plate {
+  stroke: var(--label-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.fig-peg * {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 1.1;
+}
+.fig-peg[data-s="done"] * {
+  fill: var(--ink);
+}
+.fig-peg[data-s="skipped"] * {
+  stroke: var(--label-3);
+}
+.fig-peg[data-s="now"] * {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.fig-part[data-s="next"] .fig-peg * {
+  stroke: var(--label-2);
+  stroke-dasharray: 2 2;
+}
+.fig-num path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.9;
+}
+.fig-num circle {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+.fig-num text {
+  fill: var(--ink);
+  font: 600 11px var(--font-mono);
+  text-anchor: middle;
+}
+.fig-num[data-s="now"] circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.fig-num[data-s="now"] text {
+  fill: var(--on-accent);
+}
+.fig-flag path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.3;
+}
+.fig-flag rect {
+  fill: var(--accent);
+}
+.fig-flag text {
+  fill: var(--on-accent);
+  font: 600 9.5px var(--font-mono);
+  letter-spacing: 0.1em;
+}
+.sheet-figcap {
+  margin-top: 14px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* the parts list */
+.sheet-parts table {
+  width: 100%;
+  margin-top: 9px;
+  border-collapse: collapse;
+  border-top: 1.5px solid var(--ink);
+}
+.sheet-parts th {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ink);
+  font: 500 9px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+.sheet-parts td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--soft);
+  font-size: 13.5px;
+  line-height: 1.3;
+  vertical-align: top;
+}
+.sheet-parts td:first-child {
+  width: 34px;
+  font: 500 11px/1.6 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+.sheet-parts :is(td, th):nth-child(3) {
+  padding-left: 10px;
+  text-align: right;
+  font: 400 11px/1.6 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--label-2);
+}
+.sheet-parts th:nth-child(3) {
+  font-size: 9px;
+}
+.sheet-parts tr[data-s="todo"] td {
+  color: var(--label-2);
+}
+.sheet-parts tr[data-s="now"]:not(.sheet-sub) td {
+  font-weight: 600;
+  color: var(--label);
+}
+.sheet-parts tr[data-open] td {
+  padding-bottom: 4px;
+  border-bottom-color: transparent;
+}
+.sheet-parts .sheet-sub td {
+  padding-block: 4px;
+  border-bottom-color: transparent;
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.sheet-parts .sheet-sub td:first-child {
+  font-size: 10px;
+}
+.sheet-parts .sheet-sub[data-s="now"] td {
+  font-weight: 600;
+  color: var(--label);
+}
+.sheet-parts .sheet-sub[data-s="now"] td:nth-child(3) {
+  color: var(--accent);
+}
+.sheet-parts .sheet-sub[data-last] td {
+  padding-bottom: 10px;
+  border-bottom-color: var(--soft);
+}
+
+/* all projects */
+.sheet-list ul {
+  margin: 7px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+  list-style: none;
+}
+.sheet-list li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--soft);
+  transition: background-color 120ms;
+}
+.sheet-list li:hover {
+  background: var(--fill);
+}
+.sheet-list li[aria-current] .caps {
+  color: var(--accent);
+}
+.sheet-list li:last-child {
+  grid-template-columns: 58px 1fr;
+  min-height: 40px;
+}
+.sheet-list li:last-child:hover {
+  color: var(--label);
+}
+
+/* the title block: progress as a spec sheet */
+.sheet-block {
+  position: relative;
+  display: grid;
+  max-width: 1204px;
+  grid-template-columns: 1.6fr 0.8fr 1.2fr 0.9fr 1.5fr;
+  width: calc(100% - 36px);
+  margin: auto 18px 18px;
+  border: 1px solid var(--ink);
+  background: var(--bg);
+}
+.sheet-block > div {
+  min-width: 0;
+  padding: 9px 14px 11px;
+  border-right: 1px solid var(--ink);
+}
+.sheet-block > div:last-child {
+  border-right: 0;
+}
+.sheet-block .caps {
+  font-size: 8.5px;
+}
+.sheet-block b {
+  display: block;
+  margin-top: 5px;
+  font: 600 17px/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.sheet-block b small {
+  font: 400 11.5px var(--font-sans);
+  letter-spacing: 0;
+  color: var(--label-2);
+}
+.sheet-ticks {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  margin-top: 5px;
+}
+.sheet-ticks i {
+  min-width: 1px;
+  max-width: 5px;
+  height: 14px;
+  flex: 1;
+  box-shadow: inset 0 0 0 1px var(--label-3);
+}
+.sheet-ticks i[data-s="done"] {
+  background: var(--ink);
+  box-shadow: none;
+}
+.sheet-ticks i[data-s="now"] {
+  background: var(--accent);
+  box-shadow: none;
+}
+.sheet kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--label-2);
+  border-radius: 3px;
+  font: 500 12px var(--font-mono);
+}
+@container (max-width: 860px) {
+  .sheet-block {
+    grid-template-columns: 1fr 1fr;
   }
-}
-@keyframes home-breathe-again {
-  50% {
-    opacity: 1;
+  .sheet-block > div {
+    border-bottom: 1px solid var(--ink);
   }
-}
-@keyframes home-bob {
-  50% {
-    translate: var(--bob, 1.5px 1.5px);
+  .sheet-block > div:nth-child(even) {
+    border-right: 0;
   }
-}
-@keyframes home-bob-again {
-  50% {
-    translate: var(--bob, 1.5px 1.5px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-rise,
-  .home-now,
-  .home-arrow {
-    animation: none !important;
+  .sheet-block > div:last-child {
+    grid-column: 1 / -1;
+    border-bottom: 0;
   }
 }
