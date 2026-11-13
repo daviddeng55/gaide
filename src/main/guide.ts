@@ -110,6 +110,7 @@ export class GuideService {
       return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false });
     },
     hide: () => this.overlay.hide(),
+    celebrate: () => this.overlay.celebrate(),
   };
 
   /** A project's folder never changes once it's made: looked up once, not on every check (several a second). */

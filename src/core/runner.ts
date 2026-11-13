@@ -16,6 +16,8 @@ export interface Pointer {
   /** Arrow at `tip` with `text`; `tip` null = bubble only, near the cursor. */
   point(tip: Point | null, text: string): Promise<void>;
   hide(): void;
+  /** A step just passed (optional: the guide character cheers). Never delays the next point. */
+  celebrate?(): void;
 }
 
 export type Located = { tip: Point } | { missing: "app" | "element"; appName: string };
@@ -309,6 +311,7 @@ export class StepRunner {
     if (r.ok) {
       const passedAt = performance.now();
       this.o.db.setStepStatus(step.id, "done", { checkMs: r.ms, attempts: attempt + 1 });
+      this.o.pointer.celebrate?.();
       await this.advance(passedAt);
       return;
     }

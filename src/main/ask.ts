@@ -41,6 +41,8 @@ export class AskService {
     plan: () => Plan | null;
     step: () => Step | null;
     dial: () => Dial;
+    /** The AI started/finished an answer (the guide character thinks meanwhile). */
+    thinking?: (on: boolean) => void;
   };
 
   constructor(o: AskService["o"]) {
@@ -132,6 +134,7 @@ export class AskService {
     this.push();
     this.o.db.logEvent({ projectId: plan?.id ?? null, stepId: step?.id ?? null, kind: "question_asked", text: q, data: { app: s.app, screenText: !!s.text } });
     let timer: NodeJS.Timeout | undefined;
+    this.o.thinking?.(true);
     try {
       const r = await askAboutScreen(this.o.ai, {
         plan,
@@ -158,6 +161,7 @@ export class AskService {
     } catch (e) {
       turn.error = (e as Error).message;
     } finally {
+      this.o.thinking?.(false);
       clearTimeout(timer);
       turn.done = true;
       this.push();

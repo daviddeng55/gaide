@@ -26,6 +26,7 @@ export default function Overlay() {
     const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
 
     const off = window.api.onOverlay((ev: OverlayEvent) => {
+      if (ev.type === "celebrate" || ev.type === "think") return; // drawn by the guide character (next commit)
       const n = ++seq.current;
       if (ev.type === "reset") {
         visible.current = false;

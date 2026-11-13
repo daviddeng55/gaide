@@ -29,8 +29,18 @@ export class TeachService {
   private stepId: string | null = null;
   private pushTimer: NodeJS.Timeout | undefined;
   private tickTimer: NodeJS.Timeout;
+  private thinking: (on: boolean) => void;
 
-  constructor(o: { db: GuideDb; ai: AiClient; aiReady: () => boolean; guide: GuideService; send: (v: TeachView) => void }) {
+  constructor(o: {
+    db: GuideDb;
+    ai: AiClient;
+    aiReady: () => boolean;
+    guide: GuideService;
+    send: (v: TeachView) => void;
+    /** The AI started/finished a hint (the guide character thinks meanwhile). */
+    thinking?: (on: boolean) => void;
+  }) {
+    this.thinking = o.thinking ?? (() => {});
     this.db = o.db;
     this.ai = o.ai;
     this.aiReady = o.aiReady;
@@ -228,6 +238,7 @@ export class TeachService {
     const current = { level, question: question?.trim() || undefined, text: "", done: false, auto: !!auto };
     this.state.hint = current;
     this.push();
+    this.thinking(true);
     try {
       await hint(this.ai, {
         plan: ps.plan,
@@ -250,6 +261,8 @@ export class TeachService {
       this.log("hint_shown", current.text, { level, question: current.question ?? null, auto: !!auto });
     } catch (e) {
       Object.assign(current, { done: true, error: (e as Error).message });
+    } finally {
+      this.thinking(false);
     }
     this.push();
   }

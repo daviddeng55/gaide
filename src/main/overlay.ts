@@ -1,8 +1,11 @@
-// The overlay: a see-through, always-on-top, click-through window over one display. It draws only the arrow
-// and the bubble (src/renderer/src/Overlay.tsx). It never takes focus and never receives clicks.
+// The overlay: a see-through, always-on-top, click-through window over one display. It draws only the arrow,
+// the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus and never receives clicks.
 import { BrowserWindow, screen } from "electron";
 import type { OverlayEvent } from "../shared/ipc.ts";
 import type { Point, Rect } from "../shared/pointing.ts";
+
+/** How long a cheer plays when nothing comes next (matches CHEER_MS in Overlay.tsx). */
+const CHEER_MS = 900;
 
 type Loader = (win: BrowserWindow, route: string) => void;
 
@@ -96,15 +99,35 @@ export class Overlay {
     }
   }
 
-  /** Fades the arrow out; the window stays (hidden) for next time. */
+  /** Fades the arrow out; the window stays (hidden) for next time. A cheer that's playing finishes first. */
   hide() {
     if (!this.visible) return;
     this.send({ type: "hide" });
     this.visible = false;
+    const cheering = Math.max(0, this.cheerUntil - performance.now());
     setTimeout(() => {
       if (!this.visible) this.live?.hide();
-    }, 220);
+    }, cheering + 220);
   }
+
+  private cheerUntil = 0;
+
+  /** A step passed: the character cheers where it stands. Fire-and-forget; the next point() isn't held up. */
+  celebrate() {
+    if (!this.visible) return;
+    this.cheerUntil = performance.now() + CHEER_MS;
+    this.send({ type: "celebrate" });
+  }
+
+  /** The AI started (true) or finished (false) an answer: the character thinks meanwhile (only while shown). */
+  think(on: boolean) {
+    // Counted: a hint and a ⌥G question can overlap; the pose ends when the last one does.
+    const was = this.thinking > 0;
+    this.thinking = Math.max(0, this.thinking + (on ? 1 : -1));
+    if (was !== this.thinking > 0) this.send({ type: "think", on: this.thinking > 0 });
+  }
+
+  private thinking = 0;
 
   get pid(): number | null {
     return this.live?.webContents.getOSProcessId() ?? null;

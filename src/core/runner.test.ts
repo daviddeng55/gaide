@@ -29,6 +29,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
   const calls: { tip: Point | null; text: string }[] = [];
   let hidden = 0;
   let locates = 0;
+  let cheers = 0;
   const vars: CheckVars & { home?: string } = { project: "/Users/a/p", home: "/Users/a" };
   const views: RunnerView[] = [];
   const runner = new StepRunner({
@@ -37,6 +38,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
     pointer: {
       point: async (tip, text) => void calls.push({ tip, text }),
       hide: () => void hidden++,
+      celebrate: () => void cheers++,
     },
     locator: {
       locate: async (t: TargetRef) => {
@@ -56,7 +58,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
   });
-  return { db, projectId, runner, done, needs, calls, views, vars, hidden: () => hidden, locates: () => locates };
+  return { db, projectId, runner, done, needs, calls, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -64,6 +66,7 @@ test("steps already done are ticked off at start; the arrow goes to the first on
   t.done.add("a");
   await t.runner.start();
   const v = t.runner.view();
+  assert.equal(t.cheers(), 0); // nothing to cheer for: it was done before guiding started
   assert.deepEqual(v.steps.map((s) => s.status), ["done", "todo", "todo"]);
   assert.equal(v.current?.title, "bb");
   assert.deepEqual(t.calls.at(-1), { tip: { x: 20, y: 5 }, text: "Do bb in ~/p" });
@@ -83,6 +86,7 @@ test("when a check passes, the next arrow shows fast, using the prefetched targe
   assert.equal(v.current?.title, "bb");
   assert.deepEqual(t.calls.at(-1)?.tip, { x: 20, y: 5 });
   assert.ok(v.lastAdvanceMs !== undefined && v.lastAdvanceMs < 50, `advance took ${v.lastAdvanceMs} ms`);
+  assert.equal(t.cheers(), 1); // the character cheers once for the step that passed
   const started = t.db.events({ projectId: t.projectId, kinds: ["step_started"] })[0];
   assert.equal(typeof started.data.advanceMs, "number");
   assert.ok(t.locates() - before <= 2); // the prefetched spot, plus one background confirmation

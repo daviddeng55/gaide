@@ -372,7 +372,7 @@ else {
       removed: () => guide.reset(),
       setLiveUrl: (url) => guide.setLiveUrl(url),
     });
-    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v) });
+    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on) });
     asker = new AskService({
       preload,
       load,
@@ -386,6 +386,7 @@ else {
         return guide.activePlan()?.milestones.flatMap((m) => m.steps).find((s) => s.id === id) ?? null;
       },
       dial: () => teach.dial(),
+      thinking: (on) => overlay.think(on),
     });
     if (!globalShortcut.register(ASK_SHORTCUT, () => void asker.toggle())) console.error(`Couldn't register ${ASK_SHORTCUT} (another app uses it)`);
 

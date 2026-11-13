@@ -12,7 +12,11 @@ export type AppStatus = {
 export type OverlayEvent =
   | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean }
   | { type: "hide" }
-  | { type: "reset" };
+  | { type: "reset" }
+  /** A step just passed: the guide character cheers (the next "point" may follow right away). */
+  | { type: "celebrate" }
+  /** The AI is (or has stopped) working on an answer: the character shows a thinking pose. */
+  | { type: "think"; on: boolean };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
