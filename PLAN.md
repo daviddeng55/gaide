@@ -404,3 +404,17 @@ David: Pip looked wrong; the guide should be a realistic person who moves like o
 - **No projects yet:** a picture of the guide at work, and the three stages (pick, build, finish).
 - **Files:** `src/renderer/src/pages/Home.tsx`, `src/renderer/src/index.css`, `src/renderer/src/ui.tsx`.
 - **Not done yet:** David has not looked at it in the running app (`npm run dev`).
+
+### Home is a drawing sheet (2026-11-13, `design/home-page`)
+
+This replaces the apple.com look. David picked "dark drafting table" from three mockups.
+
+- **Look:** graphite ground, chalk-white lines, one acid green. Dark in light mode too. The colours are set on `.sheet`, so the sidebar and the other pages do not change.
+- **The figure:** the current project, taken apart. One plate for each milestone, one peg for each step. Solid = built, green = the step you are on, broken lines = not started. Part 1 is at the bottom.
+- **Parts list:** the plan as a table. The current milestone shows all its steps, with full names.
+- **Title block:** progress, steps done, folder, last worked on, ⌥G.
+- **Background:** grid, border with zone marks, dimension lines, small notes. The dots are from Buildpath's `StippleHero`.
+- **Motion:** once, when the page opens (the stack comes apart, the dots settle, the numbers count up). Nothing loops. Nothing runs when the window is hidden.
+- **Logic:** not changed. Same data (`useHome`, `useGuide`) and the same actions.
+- **Files:** `src/renderer/src/pages/Home.tsx`, `src/renderer/src/index.css`, `PRODUCT.md`.
+- **Not done yet:** David has not looked at it in the running app.
