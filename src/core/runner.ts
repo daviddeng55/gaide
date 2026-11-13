@@ -13,8 +13,8 @@ import type { RunnerView } from "../shared/ipc.ts";
 export type { RunnerView };
 
 export interface Pointer {
-  /** Arrow at `tip` with `text`; `tip` null = bubble only, near the cursor. */
-  point(tip: Point | null, text: string): Promise<void>;
+  /** Arrow at `tip` with `text`; `tip` null = bubble only, near the cursor. `typing`: it's where you type (keep the line clear). */
+  point(tip: Point | null, text: string, opts?: { typing?: boolean }): Promise<void>;
   hide(): void;
   /** A step just passed (optional: the guide character cheers). Never delays the next point. */
   celebrate?(): void;
@@ -25,7 +25,7 @@ export interface Pointer {
  * opens a closed panel). Missing: "app" = not open; "element" = open but not showing; "covered" = showing, but
  * another app's window is on top of it.
  */
-export type Located = { tip: Point; say?: string } | { missing: "app" | "element" | "covered"; appName: string };
+export type Located = { tip: Point; say?: string; typing?: boolean } | { missing: "app" | "element" | "covered"; appName: string };
 
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string };
@@ -300,7 +300,7 @@ export class StepRunner {
     if (located && "tip" in located) {
       this.targetFound = true;
       this.shown = { kind: "tip", at: located.tip, say: located.say };
-      await this.o.pointer.point(located.tip, located.say ?? this.text(step));
+      await this.o.pointer.point(located.tip, located.say ?? this.text(step), { typing: located.typing });
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
       return;

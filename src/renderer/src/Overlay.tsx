@@ -17,6 +17,8 @@ const CHEER_MS = 1400;
 const CHEER_MIN = 450;
 /** The first time, the character walks in from this far off to the side. */
 const ENTER_PX = 110;
+/** Where you type, the guide stands this far below the line, so your text isn't covered. */
+const TYPING_CLEAR = 80;
 /** A wave hello (a step with nothing to point at). */
 const WAVE_MS = 1700;
 /** After this long pointing, the character relaxes (the arrow keeps marking the spot). */
@@ -136,7 +138,7 @@ export default function Overlay() {
       if (!ready.current) return pointAlone(ev, size, n);
 
       // Stage arrow, character and bubble so all stay on screen and nothing covers the target.
-      const s = stage(ev.tip, ev.display, size, fig);
+      const s = stage(ev.tip, ev.display, size, fig, { clearLine: ev.typing ? TYPING_CLEAR : 0 });
       const target = ev.arrow ? { x: s.tip.x - s.character.x, y: s.tip.y - s.character.y } : null;
       pointing.current = ev.arrow;
       showArrow(ev, s.tip, s.facing, n);

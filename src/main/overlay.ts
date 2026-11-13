@@ -84,8 +84,9 @@ export class Overlay {
   /**
    * Glides the arrow (from the cursor, or from where it was) to `tip` (global points) and shows `text`.
    * `arrow: false` shows only the bubble, at `tip` (used near the cursor when there's nothing to point at).
+   * `typing`: `tip` is where you type, so the guide stands clear of that line.
    */
-  async point(tip: Point, text: string, opts: { arrow?: boolean } = {}) {
+  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean } = {}) {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
@@ -96,6 +97,7 @@ export class Overlay {
       display: { x: 0, y: 0, w: display.w, h: display.h },
       text,
       arrow: opts.arrow !== false,
+      typing: !!opts.typing,
     });
     if (!this.visible && this.live) {
       this.live.showInactive();

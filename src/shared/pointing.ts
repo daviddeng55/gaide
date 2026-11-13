@@ -110,24 +110,27 @@ const EDGE = 8;
  * right edge; near the top or bottom the character stays on screen and points up or down instead.
  * `tip` and `display` are global points.
  */
-export function stage(tip: Point, display: Rect, bubble: Size, fig: Figure): Stage {
+export function stage(tip: Point, display: Rect, bubble: Size, fig: Figure, opts: { clearLine?: number } = {}): Stage {
   const local = { x: tip.x - display.x, y: tip.y - display.y };
   const { w } = fig.size;
-  // Room needed on one side: from the tip, past the body and head, to the end of the bubble (plus the step aside
-  // when the target is far below or above the hand).
-  const reachY = clamp(local.y - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet) + fig.hand.y;
-  const need = REACH_GAP + Math.abs(local.y - reachY) * SLANT + (fig.mouth.x - fig.hand.x) + fig.headR + TALK + bubble.w;
+  // Where the hand goes (up/down): at the tip's height, or `clearLine` px below it (where you type: the line stays
+  // clear). The body always stays on screen.
+  const cy = clamp(local.y + (opts.clearLine ?? 0) - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet);
+  // A target well above or below the hand (the Dock, the menu bar, a typing line): stand further off to the side, so
+  // the arm points at a clear slant instead of straight up or down past the body.
+  const drop = Math.abs(local.y - (cy + fig.hand.y));
+  // No room below a typing line (it's at the bottom of the screen): stand further along it instead.
+  const below = cy + fig.hand.y - local.y;
+  const along = opts.clearLine && below < opts.clearLine * 0.8 ? 200 : 0;
+  const aside = drop * SLANT + along;
+  // Room needed on one side: from the tip, past the body and head, to the end of the bubble.
+  const need = REACH_GAP + aside + (fig.mouth.x - fig.hand.x) + fig.headR + TALK + bubble.w;
   const roomRight = display.w - EDGE - local.x;
   const roomLeft = local.x - EDGE;
   const east = need <= roomRight || (need > roomLeft && roomRight >= roomLeft);
   // Facing right mirrors the box: x -> w - x.
   const hx = east ? fig.hand.x : w - fig.hand.x;
   const mx = east ? fig.mouth.x : w - fig.mouth.x;
-  const cy = clamp(local.y - fig.hand.y, EDGE - fig.top, display.h - EDGE - fig.feet);
-  // A target well above or below shoulder height (the Dock, the menu bar): stand further off to the side, so the arm
-  // points at a clear slant instead of straight up or down past the body.
-  const drop = Math.abs(local.y - (cy + fig.hand.y));
-  const aside = drop * SLANT;
   const cxRaw = east ? local.x + REACH_GAP + aside - hx : local.x - REACH_GAP - aside - hx;
   const cx = clamp(cxRaw, EDGE - (w / 2 - fig.bodyR), display.w - EDGE - (w / 2 + fig.bodyR));
   const bxRaw = east ? cx + mx + fig.headR + TALK : cx + mx - fig.headR - TALK - bubble.w;

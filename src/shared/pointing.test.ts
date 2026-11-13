@@ -123,3 +123,15 @@ test("a target down in the Dock or up in the menu bar is pointed at on a slant, 
     assert.ok(s.character.y + fig.feet <= display.h - 8 && s.character.y + fig.top >= 8);
   }
 });
+
+test("pointing at where you type: the person and the bubble stay off that line", () => {
+  const caret = { x: 300, y: 200 };
+  const s = stage(caret, display, { w: 220, h: 40 }, fig, { clearLine: 80 });
+  const line = { y0: caret.y - 10, y1: caret.y + 10 }; // the line of text, from the cursor to the right edge
+  assert.ok(s.character.y + fig.top > line.y1, "the head is below the line");
+  assert.ok(s.bubble.y > line.y1, "the bubble is below the line");
+  // At the bottom of the screen there's no room below: the person stands well along the line instead.
+  const low = stage({ x: 300, y: 880 }, display, { w: 220, h: 40 }, fig, { clearLine: 80 });
+  const near = stage({ x: 300, y: 880 }, display, { w: 220, h: 40 }, fig);
+  assert.ok(low.character.x - near.character.x >= 150);
+});
