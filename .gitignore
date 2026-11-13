@@ -30,3 +30,7 @@ bin/
 .vscode/
 .idea/
 *.log
+
+# The guide character's model files (Mixamo: may ship inside the app, not as raw files). See resources/guide/README.md.
+resources/guide/*.fbx
+resources/guide/*.glb

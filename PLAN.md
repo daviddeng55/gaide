@@ -371,3 +371,26 @@ character that stands beside the arrow:
 - **Cheap:** plain CSS shapes, every moving part animated with `transform`/`opacity` only (the compositor runs it,
   no JavaScript per frame, no AI). Measured standing idle: GPU process 1% of a core, overlay renderer 0%; paused
   when hidden. The window stays click-through.
+
+### A realistic 3D person replaces Pip (2026-11-12, `feat/guide-character`)
+
+David: Pip looked wrong; the guide should be a realistic person who moves like one. Cartoon characters come later.
+
+- **The person:** a rigged human from Mixamo drawn with three.js in a 280×330 transparent canvas (250 px tall),
+  physically based materials, a soft room light plus a warm key and cool rim, a contact shadow under the feet. The
+  files aren't in git (Mixamo's terms: ship inside the app, don't hand out raw files): `resources/guide/README.md`
+  lists exactly what to download. Without them the arrow and bubble work on their own.
+- **What it does:** walks in from the side the first time; afterwards walks short trips (under ~0.9 body heights)
+  and hops longer ones (`travel()` in `src/shared/pointing.ts`, at most 0.9 s); faces the way it's going, then turns
+  three-quarters toward the target and points. Waves when there's nothing to point at, cheers when a step passes,
+  thinks while the AI answers, shifts its weight now and then while standing.
+- **Exact pointing:** after each animation frame the upper arm is turned about the shoulder so the
+  shoulder→fingertip line passes through the target (and rolled so the palm faces down); index finger out, the rest
+  curled; neck, head and eyes turn to look at it (`guide/human/aim.ts`, tested to 1e-4 rad). Placement puts the
+  fingertip just beside the arrow's tip at shoulder height (`stage()`, tested).
+- **Cheap:** frames only while something moves; 30 fps while it just stands and breathes; nothing while hidden.
+  three.js loads only in the overlay (its own chunk). Measured (smoke run, stand-in model): standing on screen,
+  overlay renderer 0.4% and GPU 0.8% of a core; hidden 0%. The arrow still leaves at once (`point()` 0 ms).
+- **Swappable:** the contract in `guide/character.ts` (poses idle / move / point / celebrate / think / wave, a target
+  x/y, a facing, the trip, a `Figure` describing hand, mouth, head and feet, and `load()`). A cartoon version is
+  another `Character`.

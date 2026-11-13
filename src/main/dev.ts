@@ -121,34 +121,55 @@ async function smoke(c: DevContext, dir: string) {
   await shotPage(c, dir, "settings", "settings");
   console.log("SMOKE database version", c.db.version, "app_started events", c.db.events({ kinds: ["app_started"] }).length);
   console.log("SMOKE pages saved in", dir);
-  // The overlay: near the top of the screen, then in a corner (the arrow and bubble flip to stay on screen).
-  const shoot = (name: string, p: { x: number; y: number }) =>
-    execFileSync("/usr/sbin/screencapture", ["-x", `-R${Math.round(p.x - 330)},${Math.max(0, Math.round(p.y - 120))},460,200`, join(dir, name)]);
+  // The overlay: near the top of the screen, then in a corner (arrow, character and bubble flip to stay on screen).
+  // Each shot is a 760×460 area around the target, big enough for the character beside it.
   const area = screen.getPrimaryDisplay().bounds;
-  const top = { x: area.x + area.width / 2, y: area.y + 140 };
+  const shoot = (name: string, p: { x: number; y: number }) => {
+    const x = Math.max(area.x, Math.min(area.x + area.width - 760, Math.round(p.x - 380)));
+    const y = Math.max(area.y, Math.min(area.y + area.height - 460, Math.round(p.y - 200)));
+    execFileSync("/usr/sbin/screencapture", ["-x", `-R${x},${y},760,460`, join(dir, name)]);
+  };
+  const top = { x: area.x + area.width / 2, y: area.y + 200 };
   await c.overlay.point(top, "This is the guide on your screen");
-  await wait(900);
+  await wait(250);
+  shoot("character-walk-in.png", top);
+  await wait(1300);
   shoot("overlay-top.png", top);
   const corner = { x: area.x + area.width - 20, y: area.y + area.height - 20 };
   const t0 = performance.now();
   await c.overlay.point(corner, "Near the corner, the bubble flips to stay on screen");
   console.log("SMOKE overlay point() returned in", Math.round(performance.now() - t0), "ms");
-  await wait(900);
-  shoot("overlay-corner.png", { x: corner.x - 100, y: corner.y - 60 });
+  await wait(1400);
+  shoot("overlay-corner.png", corner);
   // The guide character: thinking, cheering for a passed step, then hopping on to the next target.
   c.overlay.think(true);
-  await wait(500);
-  shoot("character-think.png", { x: corner.x - 100, y: corner.y - 60 });
+  await wait(700);
+  shoot("character-think.png", corner);
   c.overlay.think(false);
   c.overlay.celebrate();
-  await wait(220);
-  shoot("character-cheer.png", { x: corner.x - 100, y: corner.y - 60 });
-  const left = { x: area.x + 260, y: area.y + 300 };
+  await wait(500);
+  shoot("character-cheer.png", corner);
+  const left = { x: area.x + 260, y: area.y + 320 };
   await c.overlay.point(left, "Then it hops over to the next thing");
-  await wait(240);
-  shoot("character-hop.png", { x: left.x + 330, y: left.y });
-  await wait(900);
-  shoot("character-point.png", { x: left.x + 330, y: left.y });
+  await wait(550);
+  shoot("character-hop.png", left);
+  await wait(1300);
+  shoot("character-point.png", left);
+  // A short trip is walked; then pointing up at something high on the screen.
+  const near = { x: left.x + 160, y: left.y + 40 };
+  await c.overlay.point(near, "A short way: it walks");
+  await wait(300);
+  shoot("character-walk.png", near);
+  await wait(1200);
+  shoot("character-point-2.png", near);
+  const high = { x: area.x + 420, y: area.y + 30 };
+  await c.overlay.point(high, "Something at the very top");
+  await wait(1600);
+  shoot("character-point-up.png", high);
+  console.log("SMOKE character pointing CPU %", await cpu(3000));
+  await c.overlay.point(near, "Nothing to click this time: it waves hello", { arrow: false });
+  await wait(700);
+  shoot("character-wave.png", near);
   // What the character costs while it just stands there (pointing relaxes to idle after 6 s), vs. nothing shown.
   await wait(6000);
   console.log("SMOKE character idle CPU %", await cpu(5000));
@@ -162,8 +183,9 @@ async function smoke(c: DevContext, dir: string) {
 async function cpu(ms: number) {
   app.getAppMetrics(); // starts the measuring window
   await wait(ms);
-  const by = (type: string) => app.getAppMetrics().filter((m) => m.type === type).reduce((n, m) => n + m.cpu.percentCPUUsage, 0);
-  return { gpu: +by("GPU").toFixed(1), renderers: +by("Tab").toFixed(1), main: +by("Browser").toFixed(1) };
+  const out: Record<string, number> = {};
+  for (const m of app.getAppMetrics()) out[m.type] = +((out[m.type] ?? 0) + m.cpu.percentCPUUsage).toFixed(1);
+  return out;
 }
 
 /** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (PLAN.md step 2). */
