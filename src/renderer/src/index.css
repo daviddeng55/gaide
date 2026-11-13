@@ -277,6 +277,52 @@ select:focus {
     0 8px 24px -6px rgb(0 0 0 / 0.3);
   backdrop-filter: blur(14px);
 }
+/* The character's speech bubble: a tail on the side facing the character, aimed at its mouth. */
+.guide-speech[data-tail="left"] {
+  transform-origin: 0 var(--tail-y);
+}
+.guide-speech[data-tail="right"] {
+  transform-origin: 100% var(--tail-y);
+}
+.guide-speech::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--tail-y) - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--bubble);
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.guide-speech[data-tail="left"]::before {
+  left: -4px;
+  box-shadow: -0.5px 0.5px 0 0 rgb(0 0 0 / 0.16);
+}
+.guide-speech[data-tail="right"]::before {
+  right: -4px;
+  box-shadow: 0.5px -0.5px 0 0 rgb(0 0 0 / 0.16);
+}
+.guide-stand {
+  will-change: transform;
+}
+/* The character pops in from its feet and fades out. */
+.guide-pop {
+  opacity: 0;
+  transform: scale(0.5);
+  transform-origin: 24px 58px;
+  transition:
+    opacity 160ms ease-out,
+    transform 220ms cubic-bezier(0.34, 1.5, 0.6, 1);
+}
+.guide-pop[data-on] {
+  opacity: 1;
+  transform: scale(1);
+}
+/* Nothing on screen: stop every animation (no work while hidden). */
+:not([data-shown]) > .guide-stand *,
+:not([data-shown]) .guide-arrow {
+  animation-play-state: paused !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .guide-arrow {
     animation: none;

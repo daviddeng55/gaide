@@ -135,6 +135,20 @@ async function smoke(c: DevContext, dir: string) {
   console.log("SMOKE overlay point() returned in", Math.round(performance.now() - t0), "ms");
   await wait(900);
   shoot("overlay-corner.png", { x: corner.x - 100, y: corner.y - 60 });
+  // The guide character: thinking, cheering for a passed step, then hopping on to the next target.
+  c.overlay.think(true);
+  await wait(500);
+  shoot("character-think.png", { x: corner.x - 100, y: corner.y - 60 });
+  c.overlay.think(false);
+  c.overlay.celebrate();
+  await wait(220);
+  shoot("character-cheer.png", { x: corner.x - 100, y: corner.y - 60 });
+  const left = { x: area.x + 260, y: area.y + 300 };
+  await c.overlay.point(left, "Then it hops over to the next thing");
+  await wait(240);
+  shoot("character-hop.png", { x: left.x + 330, y: left.y });
+  await wait(900);
+  shoot("character-point.png", { x: left.x + 330, y: left.y });
   c.overlay.hide();
   console.log("SMOKE overlay screenshots saved");
 }
