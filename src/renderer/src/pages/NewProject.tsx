@@ -1,13 +1,49 @@
 // New project (PRD §5.1): a few answers, then three suggestions to choose from (like a template chooser), then a plan.
 import { useEffect, useState, type CSSProperties } from "react";
-import { isSetupOnly, type IdeaMock, type ProjectIdea } from "../../../shared/plan.ts";
+import {
+  isSetupOnly,
+  type IdeaMock,
+  type ProjectIdea,
+} from "../../../shared/plan.ts";
 import { usePlan, type Route } from "../hooks.ts";
-import { arrowKeys, Button, cx, FormRow, Group, Input, Notice, Page, Spinner, TagInput, Toolbar } from "../ui.tsx";
+import {
+  arrowKeys,
+  Button,
+  ChipPicker,
+  cx,
+  FormRow,
+  Group,
+  Input,
+  Notice,
+  Page,
+  Spinner,
+  TagInput,
+  Toolbar,
+} from "../ui.tsx";
 
-export default function NewProject({ go }: { go: (r: Route | string) => void }) {
+/** Skills to pick from (like Buildpath's SKILL_OPTIONS), kept to what a free Next.js web app can teach. */
+const SKILL_PRESETS = [
+  "Building websites",
+  "React",
+  "TypeScript",
+  "Design and layout",
+  "Saving data",
+  "Charts and data",
+  "Using free APIs",
+  "Git and GitHub",
+  "Putting it online",
+  "Coding with AI",
+];
+
+export default function NewProject({
+  go,
+}: {
+  go: (r: Route | string) => void;
+}) {
   const view = usePlan();
   const [interests, setInterests] = useState<string[]>([]);
   const [apps, setApps] = useState<string[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
   const [hours, setHours] = useState(5);
   const [tweak, setTweak] = useState("");
   const [chosen, setChosen] = useState<number | null>(null);
@@ -16,8 +52,11 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
   const saved = view?.profile;
   useEffect(() => {
     if (!saved) return;
-    setInterests((v) => (v.length ? v : saved.interests.filter((i) => i !== "(not chosen yet)")));
+    setInterests((v) =>
+      v.length ? v : saved.interests.filter((i) => i !== "(not chosen yet)"),
+    );
     setApps((v) => (v.length ? v : saved.dailyApps));
+    setSkills((v) => (v.length ? v : saved.skills));
     setHours(saved.hoursPerWeek);
   }, [saved]);
 
@@ -28,11 +67,12 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
   const toolbar = <Toolbar title="New Project" />;
   if (!view) return toolbar;
 
-  const profile = { interests, dailyApps: apps, hoursPerWeek: hours };
+  const profile = { interests, dailyApps: apps, skills, hoursPerWeek: hours };
   const canAsk = interests.length > 0 && view.aiReady && !view.busy;
   const filling = view.plan && isSetupOnly(view.plan) ? view.plan : null;
   const hasIdeas = view.ideas.length > 0;
-  const suggest = () => canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
+  const suggest = () =>
+    canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
   const create = async (i: number) => {
     if (view.busy) return;
     const id = await window.api.plan.pick(i);
@@ -46,10 +86,13 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
         <Page>
           <div className="mx-auto mt-24 flex max-w-[340px] flex-col items-center text-center">
             <Spinner size={18} />
-            <h2 className="mt-4 text-[15px] font-semibold">Writing your plan…</h2>
+            <h2 className="mt-4 text-[15px] font-semibold">
+              Writing your plan…
+            </h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-label-2">
-              Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. This can take a
-              minute.
+              Milestones that each end in something you can see working, and a
+              check for every step so Gaide knows when it’s done. This can take
+              a minute.
             </p>
           </div>
         </Page>
@@ -62,11 +105,22 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
       <Page className="max-w-[880px]">
         <div className="mb-6 flex flex-col gap-2 empty:hidden">
           {!view.aiReady && (
-            <Notice action={<Button size="small" onClick={() => go("settings")}>Open Settings</Button>}>
+            <Notice
+              action={
+                <Button size="small" onClick={() => go("settings")}>
+                  Open Settings
+                </Button>
+              }
+            >
               Connect an AI in Settings to get project suggestions.
             </Notice>
           )}
-          {filling && <Notice>The project you choose goes into “{filling.idea.title}”, after its setup steps, in the same folder.</Notice>}
+          {filling && (
+            <Notice>
+              The project you choose goes into “{filling.idea.title}”, after its
+              setup steps, in the same folder.
+            </Notice>
+          )}
           {view.error && <Notice tone="bad">{view.error}</Notice>}
         </div>
 
@@ -76,32 +130,85 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
             suggest();
           }}
         >
-          <Group footer="Press Return after each one. Gaide suggests three projects you could finish in two or three weeks at this pace.">
-            <FormRow label="Interests">{(id) => <TagInput id={id} value={interests} onChange={setInterests} placeholder="climbing, film photos, F1" />}</FormRow>
-            <FormRow label="Apps you use daily">{(id) => <TagInput id={id} value={apps} onChange={setApps} placeholder="Strava, Spotify" />}</FormRow>
-            <FormRow label="Time each week">
-              {(id) => (
-                <div className="flex items-center gap-3">
-                  <input
+          <div className="flex flex-col gap-6">
+            <Group
+              title="About you"
+              footer="Press Return after each one. Your project should feel like yours."
+            >
+              <FormRow label="Interests">
+                {(id) => (
+                  <TagInput
                     id={id}
-                    type="range"
-                    min={1}
-                    max={20}
-                    value={hours}
-                    onChange={(e) => setHours(Number(e.target.value))}
-                    className="slider w-full max-w-[280px]"
-                    style={{ "--pct": `${((hours - 1) / 19) * 100}%` } as CSSProperties}
+                    value={interests}
+                    onChange={setInterests}
+                    placeholder="climbing, film photos, F1"
                   />
-                  <span className="text-[12.5px] text-label-2 tabular-nums">
-                    {hours} {hours === 1 ? "hour" : "hours"}
-                  </span>
-                </div>
-              )}
-            </FormRow>
-          </Group>
+                )}
+              </FormRow>
+              <FormRow label="Apps you use daily">
+                {(id) => (
+                  <TagInput
+                    id={id}
+                    value={apps}
+                    onChange={setApps}
+                    placeholder="Strava, Spotify"
+                  />
+                )}
+              </FormRow>
+            </Group>
+            <Group
+              title="What you want to learn"
+              footer="Pick a few, or add your own. Every suggestion practises at least one of them."
+            >
+              <FormRow label="Skills" align="start">
+                {(id) => (
+                  <ChipPicker
+                    id={id}
+                    presets={SKILL_PRESETS}
+                    value={skills}
+                    onChange={setSkills}
+                    placeholder="Add your own, like “animations”"
+                  />
+                )}
+              </FormRow>
+            </Group>
+            <Group
+              title="Your time"
+              footer="Gaide suggests three projects you could finish in two or three weeks at this pace."
+            >
+              <FormRow label="Time each week">
+                {(id) => (
+                  <div className="flex items-center gap-3">
+                    <input
+                      id={id}
+                      type="range"
+                      min={1}
+                      max={20}
+                      value={hours}
+                      onChange={(e) => setHours(Number(e.target.value))}
+                      className="slider w-full max-w-[280px]"
+                      style={
+                        {
+                          "--pct": `${((hours - 1) / 19) * 100}%`,
+                        } as CSSProperties
+                      }
+                    />
+                    <span className="text-[12.5px] text-label-2 tabular-nums">
+                      {hours} {hours === 1 ? "hour" : "hours"}
+                    </span>
+                  </div>
+                )}
+              </FormRow>
+            </Group>
+          </div>
           {!hasIdeas && (
             <div className="mt-4 flex justify-end">
-              <Button type="submit" variant="primary" disabled={!canAsk} busy={view.busy === "ideas"}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!canAsk}
+                busy={view.busy === "ideas"}
+              >
                 Suggest Projects
               </Button>
             </div>
@@ -120,7 +227,10 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
             <div
               role="radiogroup"
               aria-label="Suggested projects"
-              className={cx("grid grid-cols-3 gap-3 transition-opacity", view.busy === "ideas" && "opacity-50")}
+              className={cx(
+                "grid grid-cols-3 gap-3 transition-opacity",
+                view.busy === "ideas" && "opacity-50",
+              )}
               onKeyDown={(e) =>
                 arrowKeys(
                   e,
@@ -151,12 +261,26 @@ export default function NewProject({ go }: { go: (r: Route | string) => void }) 
                   suggest();
                 }}
               >
-                <Input value={tweak} onChange={(e) => setTweak(e.target.value)} placeholder="Not quite right? Say what to change, like “more about photos”" aria-label="What to change" />
-                <Button type="submit" disabled={!canAsk} busy={view.busy === "ideas"}>
+                <Input
+                  value={tweak}
+                  onChange={(e) => setTweak(e.target.value)}
+                  placeholder="Not quite right? Say what to change, like “more about photos”"
+                  aria-label="What to change"
+                />
+                <Button
+                  type="submit"
+                  disabled={!canAsk}
+                  busy={view.busy === "ideas"}
+                >
                   Suggest Again
                 </Button>
               </form>
-              <Button variant="primary" className="ml-6" disabled={chosen === null || !!view.busy} onClick={() => chosen !== null && void create(chosen)}>
+              <Button
+                variant="primary"
+                className="ml-6"
+                disabled={chosen === null || !!view.busy}
+                onClick={() => chosen !== null && void create(chosen)}
+              >
                 {filling ? "Use This Project" : "Create Project"}
               </Button>
             </div>
@@ -203,16 +327,26 @@ function IdeaTile({
       }}
       className={cx(
         "flex flex-col overflow-hidden rounded-[10px] bg-bg",
-        selected ? "shadow-[0_0_0_2.5px_var(--accent)]" : "shadow-[0_0_0_1px_var(--sep)]",
+        selected
+          ? "shadow-[0_0_0_2.5px_var(--accent)]"
+          : "shadow-[0_0_0_1px_var(--sep)]",
       )}
     >
       {idea.mock && <Wireframe mock={idea.mock} />}
       <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3.5">
-        <h3 className="text-[13.5px] leading-snug font-semibold">{idea.title}</h3>
+        <h3 className="text-[13.5px] leading-snug font-semibold">
+          {idea.title}
+        </h3>
         <p className="mt-1 text-[12.5px] leading-snug">{idea.pitch}</p>
-        <p className="mt-1.5 text-[12px] leading-snug text-label-2">{idea.whyItFits}</p>
-        <p className="mt-auto pt-3 text-[11.5px] leading-snug text-label-2">{idea.skillsTaught.join(" · ")}</p>
-        <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">About {idea.estimatedHours} hours</p>
+        <p className="mt-1.5 text-[12px] leading-snug text-label-2">
+          {idea.whyItFits}
+        </p>
+        <p className="mt-auto pt-3 text-[11.5px] leading-snug text-label-2">
+          {idea.skillsTaught.join(" · ")}
+        </p>
+        <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">
+          About {idea.estimatedHours} hours
+        </p>
       </div>
     </div>
   );
@@ -221,7 +355,11 @@ function IdeaTile({
 /** "A picture or mock of the finished thing": the AI's blocks, drawn as a small grey window sketch. */
 function Wireframe({ mock }: { mock: IdeaMock }) {
   return (
-    <div className="bg-fill px-3 pt-3" aria-label="Sketch of the finished app" role="img">
+    <div
+      className="bg-fill px-3 pt-3"
+      aria-label="Sketch of the finished app"
+      role="img"
+    >
       <div className="overflow-hidden rounded-t-[6px] bg-bg shadow-control">
         <div className="flex items-center gap-1 px-2 py-1.5">
           {[0, 1, 2].map((i) => (
@@ -234,9 +372,16 @@ function Wireframe({ mock }: { mock: IdeaMock }) {
             <div key={i} className={`wf wf-${b.kind}`}>
               <span className="truncate">{b.label}</span>
               {b.kind === "chart" && (
-                <span className="ml-auto flex h-5 items-end gap-0.5" aria-hidden>
+                <span
+                  className="ml-auto flex h-5 items-end gap-0.5"
+                  aria-hidden
+                >
                   {[5, 8, 4, 9, 6, 10, 7].map((h, j) => (
-                    <span key={j} className="w-1.5 rounded-[1px] bg-label-3" style={{ height: `${h * 10}%` }} />
+                    <span
+                      key={j}
+                      className="w-1.5 rounded-[1px] bg-label-3"
+                      style={{ height: `${h * 10}%` }}
+                    />
                   ))}
                 </span>
               )}

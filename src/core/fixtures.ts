@@ -29,7 +29,7 @@ export function samplePlan(): NewPlan {
       estimatedHours: 8,
       finishedLooksLike: "A page listing your climbs with grades.",
     },
-    profile: { interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 4 },
+    profile: { interests: ["climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 4 },
     milestones: [milestone("Setup", ["Install Node", "Install Git"], "setup"), milestone("First page", ["Create app", "Edit page", "Run dev server"]), milestone("Deploy", ["Push", "Vercel"])],
   };
 }

@@ -138,10 +138,11 @@ export const MilestoneSchema = z.object({
 });
 export type Milestone = z.infer<typeof MilestoneSchema>;
 
-/** PRD §5.1: two or three quick inputs. */
+/** PRD §5.1: a few quick inputs. `skills` (what they want to learn) came later, so profiles saved before it read as []. */
 export const ProfileSchema = z.object({
   interests: z.array(z.string().min(1).max(60)).min(1).max(10),
   dailyApps: z.array(z.string().min(1).max(60)).max(10),
+  skills: z.array(z.string().min(1).max(60)).max(10).default([]),
   hoursPerWeek: z.number().int().min(1).max(40),
 });
 export type Profile = z.infer<typeof ProfileSchema>;

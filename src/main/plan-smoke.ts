@@ -21,7 +21,7 @@ export async function smokePlan(o: { dir: string; projects: ProjectService; guid
   await wait(1500);
   await shot("home-empty");
   await shot("new-empty", "new");
-  await o.projects.ideasFor({ interests: ["rock climbing", "film photography"], dailyApps: ["Strava", "Spotify"], hoursPerWeek: 5 });
+  await o.projects.ideasFor({ interests: ["rock climbing", "film photography"], dailyApps: ["Strava", "Spotify"], skills: [], hoursPerWeek: 5 });
   log("ideas:", o.projects.view().ideas.map((i) => i.title).join(" | "));
   await shot("new-ideas");
   const id = await o.projects.pick(0);
@@ -60,7 +60,7 @@ export async function smokePlan(o: { dir: string; projects: ProjectService; guid
   await shot("project-finish", `project/${id}/finish`);
 
   // A second project with the same idea gets its own folder; home lists both.
-  await o.projects.ideasFor({ interests: ["rock climbing"], dailyApps: [], hoursPerWeek: 3 });
+  await o.projects.ideasFor({ interests: ["rock climbing"], dailyApps: [], skills: [], hoursPerWeek: 3 });
   const id2 = await o.projects.pick(0);
   const dir2 = o.projects.view().plan!.projectDir;
   log("second project folder:", dir2?.split("/").pop(), "| home lists:", o.projects.home().projects.length);

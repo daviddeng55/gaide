@@ -29,7 +29,7 @@ const ai = new AiClient({
   model: () => model,
   onTiming: (label, t) => console.log(`  [${label}] ${(t.totalMs / 1000).toFixed(1)} s, ${t.chars} chars`),
 });
-const profile = { interests: ["rock climbing", "film photography"], dailyApps: ["Strava", "Spotify"], hoursPerWeek: 5 };
+const profile = { interests: ["rock climbing", "film photography"], dailyApps: ["Strava", "Spotify"], skills: [], hoursPerWeek: 5 };
 
 const planOnly = process.argv.includes("--plan-only");
 const fixed: ProjectIdea = {

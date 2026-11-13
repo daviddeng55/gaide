@@ -63,7 +63,7 @@ test("milestone 0 saves to the database and reads back with its copy text", () =
   const db = new GuideDb(":memory:");
   const id = db.createPlan({
     idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 3 },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 3 },
     milestones: [setupMilestone()],
   });
   const steps = db.getPlan(id)!.milestones[0].steps;

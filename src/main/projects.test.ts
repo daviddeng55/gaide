@@ -57,7 +57,7 @@ function setup() {
   return { db, svc, projectsDir, changed, removed, home: () => lastHome!, plan: () => lastPlan! };
 }
 
-const profile = { interests: ["climbing"], dailyApps: ["Strava"], hoursPerWeek: 5 };
+const profile = { interests: ["climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 };
 
 test("picking an idea makes a new project (setup first, then the plan) and makes it the active one", async () => {
   const t = setup();
@@ -118,7 +118,7 @@ test("the finish line is kept per project (a README draft never shows up in anot
 
 test("bad picker answers become a message, not an error", async () => {
   const t = setup();
-  await t.svc.ideasFor({ interests: [], dailyApps: [], hoursPerWeek: 5 });
+  await t.svc.ideasFor({ interests: [], dailyApps: [], skills: [], hoursPerWeek: 5 });
   assert.match(t.plan().error, /at least one interest/);
   assert.equal(await t.svc.pick(5), null);
 });

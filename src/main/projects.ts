@@ -181,7 +181,7 @@ export class ProjectService {
     if (existing) return existing;
     const id = this.db.createPlan({
       idea: { title: "Your first project", pitch: SETUP_ONLY_PITCH, whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-      profile: { interests: ["(not chosen yet)"], dailyApps: [], hoursPerWeek: 3 },
+      profile: { interests: ["(not chosen yet)"], dailyApps: [], skills: [], hoursPerWeek: 3 },
       projectDir: this.freeFolder("my-first-project"),
       milestones: [setupMilestone()],
     });

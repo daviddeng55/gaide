@@ -15,7 +15,8 @@ Suggest exactly 3 project ideas for ONE person.
 Rules for every idea:
 - Connect it clearly to their interests, and where you can to an app they use every day ("like Strava, but for…"). "whyItFits" says how, speaking to them as "you", naming their actual interests or apps.
 - "pitch" is ONE sentence that makes it sound fun and useful.
-- "skillsTaught": 2 to 4 things they'll learn, in plain words (e.g. "React state", "saving data in the browser", "deploying to Vercel").
+- If they named skills they want to learn, every idea practises at least one of them (from Buildpath). Each idea can practise different ones.
+- "skillsTaught": 2 to 4 things they'll learn, in plain words (e.g. "React state", "saving data in the browser", "deploying to Vercel"). Put the skills they asked for first, in their own words.
 - "estimatedHours" must fit the time budget in the request.
 - "finishedLooksLike": what they'll see and be able to do when it's done, concretely.
 - "mock": a wireframe of the main screen, 3 to 6 blocks from top to bottom. Each block has a "kind" (header, text, input, button, list, card, image, chart, table, tabs) and a short "label" saying what it shows (e.g. {"kind": "chart", "label": "Sends per week"}).

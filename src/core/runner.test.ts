@@ -14,7 +14,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 2 },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
     milestones: [
       {
         title: "Setup",
@@ -288,7 +288,7 @@ test("a build step whose check is already true is never ticked off ahead of time
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 2 },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
     milestones: [
       { title: "Build", goal: "", kind: "build", steps: ["now", "commit", "later"].map((n) => step(n, { check: { kind: "file", path: n }, bubble: n })) },
     ],

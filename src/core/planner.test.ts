@@ -9,9 +9,9 @@ import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planSystem, replanPrompt } from "./prompts/plan.ts";
 import { hoursBudget } from "./prompts/shared.ts";
 import { setupMilestone } from "./setup/milestone0.ts";
-import { currentStep, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, ProfileSchema, type ProjectIdea } from "../shared/plan.ts";
 
-const profile = { interests: ["climbing", "photography"], dailyApps: ["Strava"], hoursPerWeek: 5 };
+const profile = { interests: ["climbing", "photography"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 };
 
 const idea = (title: string): ProjectIdea => ({
   title,
@@ -117,7 +117,7 @@ test("picking an idea: setup stays, the plan follows it, and the runner continue
   const db = new GuideDb(":memory:");
   const id = db.createPlan({
     idea: { title: "My first project", pitch: "x", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" },
-    profile: { interests: ["x"], dailyApps: [], hoursPerWeek: 3 },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 3 },
     milestones: [setupMilestone()],
   });
   const setupId = db.getPlan(id)!.milestones[0].id;
@@ -150,6 +150,13 @@ test("prompts: the time budget scales with hours per week, and the plan prompt l
   assert.equal(hoursBudget({ ...profile, hoursPerWeek: 40 }).max, 30);
   assert.match(planSystem(), /"vscode\.sourceControl"/);
   assert.match(ideasPrompt(profile), /between 6 and 15 hours/);
+});
+
+test("prompts: the skills they want to learn reach the ideas prompt; old saved profiles read as no skills", () => {
+  assert.match(ideasPrompt({ ...profile, skills: ["React", "Charts and data"] }), /Skills they want to learn: React, Charts and data/);
+  assert.match(ideasPrompt(profile), /Skills they want to learn: \(not given\)/);
+  const { skills: _, ...old } = profile;
+  assert.deepEqual(ProfileSchema.parse(old).skills, []);
 });
 
 test("the plan schema sent to Gemini has no oneOf or const (Gemini doesn't take them)", () => {
