@@ -12,6 +12,7 @@ import { anchorPoint } from "../shared/pointing.ts";
 import { AiService } from "./ai.ts";
 import { AskService } from "./ask.ts";
 import { eventsFile, isDevRun, runDevChecks, throwawayDb } from "./dev.ts";
+import { guideAssets } from "./guide-assets.ts";
 import { GuideService } from "./guide.ts";
 import { Overlay } from "./overlay.ts";
 import { ProjectService } from "./projects.ts";
@@ -256,6 +257,7 @@ function registerIpc() {
   const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
   ipcMain.handle("status:get", () => status());
   ipcMain.handle("app:accent", () => accent());
+  ipcMain.handle("guide:assets", () => guideAssets());
 
   ipcMain.handle("projects:home", () => projects.home());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));

@@ -200,6 +200,8 @@ export type Api = {
   /** The app menu asks the window to show a page (e.g. "#/new"). */
   onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;
+  /** The 3D guide character's model files (resources/guide), for the overlay. Empty until they're downloaded. */
+  guideAssets: () => Promise<{ name: string; data: Uint8Array }[]>;
   projects: {
     home: () => Promise<HomeView>;
     /** Makes it the active project (the one the guide follows). */
