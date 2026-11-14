@@ -38,9 +38,9 @@ export function hoursBudget(p: Profile): { min: number; max: number } {
 
 /** What the arrow can point at, for the plan writer. Kept short: name + what it is. */
 const TARGET_HELP: Partial<Record<TargetName, string>> = {
-  "terminal.input": "the terminal (Terminal, iTerm…), where they type commands (and run `claude`)",
-  "vscode.explorer": "VS Code's file list",
-  "vscode.sourceControl": "VS Code's Source Control (commit and push)",
+  "terminal.input": "the terminal (Terminal, iTerm…), where they type commands, and where they ask Claude Code for things (it runs there): use it for every \"Ask Claude Code to …\" step",
+  "vscode.explorer": "VS Code's file list (to find or open a file; not for asking Claude Code)",
+  "vscode.sourceControl": "VS Code's Source Control (commit and push; not for asking Claude Code)",
   "vscode.extensions": "VS Code's Extensions",
   "vscode.panel.terminal": "the terminal inside VS Code",
   "vscode.newTerminal": "VS Code's 'new terminal' button",

@@ -4,6 +4,7 @@
 // see PLAN.md for how well each one points. Other apps' targets are best guesses that fall back to the app's window.
 import type { AxQuery, AppRef } from "./ax.ts";
 import type { Anchor } from "../shared/pointing.ts";
+import type { TargetRef } from "../shared/plan.ts";
 
 export type Target = {
   app: AppRef;
@@ -154,6 +155,22 @@ export const TARGETS = {
 export type TargetName = keyof typeof TARGETS;
 
 export const isTargetName = (s: string): s is TargetName => Object.hasOwn(TARGETS, s);
+
+/** VS Code's sidebar views: where you look at files and changes, not where you type to Claude Code. */
+const SIDEBAR = new Set(["vscode.explorer", "vscode.search", "vscode.sourceControl", "vscode.extensions", "vscode.runAndDebug"]);
+/** A step whose words start "Ask Claude…": they type that to Claude Code. */
+const ASKS_CLAUDE = /^\W*ask claude\b/i;
+
+/**
+ * Where the arrow points for a step. Plans (the AI's, saved ones too) often aim "Ask Claude Code to …" steps at VS
+ * Code's file list or Source Control; the learner types that request where Claude Code runs, so those point at the
+ * terminal instead. Everything else is the step's own target.
+ */
+export function targetFor(step: { bubble: string; instructions: string; target?: TargetRef }): TargetRef | undefined {
+  const t = step.target;
+  if (t && "name" in t && SIDEBAR.has(t.name) && (ASKS_CLAUDE.test(step.bubble) || ASKS_CLAUDE.test(step.instructions))) return { name: "terminal.input" };
+  return t;
+}
 
 /** Any app's front window, by the app's name as macOS shows it ("Docker", "Postman", "Godot"). */
 export const appWindow = (name: string): Target => windowOf({ app: name }, name);

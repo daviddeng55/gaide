@@ -13,6 +13,7 @@ import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 import type { Point, Rect } from "../shared/pointing.ts";
 import type { RunnerView } from "../shared/ipc.ts";
+import { targetFor } from "./targets.ts";
 
 export type { RunnerView };
 
@@ -285,7 +286,7 @@ export class StepRunner {
 
   private async prefetch(step: Step) {
     try {
-      this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate(step.target!) });
+      this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate(targetFor(step)!) });
     } catch {
       /* located again when shown */
     }
@@ -297,11 +298,11 @@ export class StepRunner {
     this.prefetched.delete(step.id);
     if (hit && "tip" in hit.located && Date.now() - hit.at <= (this.o.prefetchMaxAgeMs ?? 5000)) {
       // Use it now; confirm it in the background in case the window moved since.
-      void this.o.locator.locate(step.target).then((fresh) => this.repointIfMoved(step, hit.located, fresh));
+      void this.o.locator.locate(targetFor(step)!).then((fresh) => this.repointIfMoved(step, hit.located, fresh));
       return hit.located;
     }
     try {
-      return await this.o.locator.locate(step.target);
+      return await this.o.locator.locate(targetFor(step)!);
     } catch {
       return { missing: "element", appName: "" };
     }
@@ -373,7 +374,7 @@ export class StepRunner {
   private async relocate(step: Step, epoch: number) {
     if (epoch !== this.epoch) return;
     const t0 = Date.now();
-    const located = await this.o.locator.locate(step.target!).catch(() => null);
+    const located = await this.o.locator.locate(targetFor(step)!).catch(() => null);
     if (epoch !== this.epoch) return;
     // Lookups in big apps (Chrome, VS Code) can take a few hundred ms: then follow less often (at most ~10% busy).
     this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);

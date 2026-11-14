@@ -9,6 +9,7 @@ import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planSystem, replanPrompt } from "./prompts/plan.ts";
 import { hoursBudget, parseTarget } from "./prompts/shared.ts";
 import { setupMilestone } from "./setup/milestone0.ts";
+import { targetFor } from "./targets.ts";
 import { currentStep, ProfileSchema, type ProjectIdea } from "../shared/plan.ts";
 
 const profile = { interests: ["climbing", "photography"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 };
@@ -188,4 +189,19 @@ test("plan: the GitHub username or home folder written another way is fixed; any
   assert.match(checkProblem({ kind: "http", url: "https://github.com/{repo_name}" })!, /unknown \{repo_name\}/);
   assert.match(checkProblem({ kind: "file", path: "{project_dir}/main.py" })!, /unknown \{project_dir\}/);
   assert.match(checkProblem({ kind: "command", argv: ["git", "log", "{branch}"] })!, /unknown \{branch\}/);
+});
+
+test("\"Ask Claude Code to …\" steps point at the terminal, even when a plan aimed them at VS Code's sidebar", () => {
+  const step = (bubble: string, name: string, instructions = "Do it.") => ({ bubble, instructions, target: { name } });
+  assert.deepEqual(targetFor(step("Ask Claude Code to add the form", "vscode.sourceControl")), { name: "terminal.input" });
+  assert.deepEqual(targetFor(step("Ask Claude to build the card table UI", "vscode.explorer")), { name: "terminal.input" });
+  assert.deepEqual(targetFor(step("Add the questions", "vscode.explorer", "Ask Claude Code: 'Add a list of questions.'")), { name: "terminal.input" });
+  // Committing in Source Control, opening a file, or Claude Code in VS Code's own terminal: as written.
+  assert.deepEqual(targetFor(step("Commit your UI changes", "vscode.sourceControl")), { name: "vscode.sourceControl" });
+  assert.deepEqual(targetFor(step("Open page.tsx to see what Claude changed", "vscode.explorer")), { name: "vscode.explorer" });
+  assert.deepEqual(targetFor(step("Ask Claude Code to add tests", "vscode.panel.terminal")), { name: "vscode.panel.terminal" });
+  assert.deepEqual(targetFor({ bubble: "Ask Claude Code to add tests", instructions: "x", target: { app: "Ghostty" } }), { app: "Ghostty" });
+  assert.equal(targetFor({ bubble: "Ask Claude", instructions: "x" }), undefined);
+  // The plan writer is told so.
+  assert.match(planSystem("web"), /"terminal\.input": [^\n]*Ask Claude Code/);
 });

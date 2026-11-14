@@ -535,3 +535,9 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   do, which also fixes saved plans. A GitHub username written another way (`{your-username}`, `{username}`,
   `{github_user}`…) becomes `{githubUser}`, and `/Users/{name}` becomes `{home}`; any other unknown placeholder counts
   as a check problem, so the AI repairs it (or the step is left out) instead of saving a check that can't pass.
+- **"Ask Claude Code" steps point at the terminal (`fix/claude-steps-point-at-terminal`):** in David's three saved
+  plans (made by Gemini), 14 steps said "Ask Claude Code to …" while the arrow pointed at VS Code's Source Control or
+  Explorer icon. The learner types that request where Claude Code runs, so such steps now point at the terminal
+  (`targetFor` in `src/core/targets.ts`, plain code, used when the guide looks for the target, so saved plans get it
+  too). Commit steps, opening files, and Claude Code in VS Code's own terminal keep their target. The plan prompt now
+  says this too.
