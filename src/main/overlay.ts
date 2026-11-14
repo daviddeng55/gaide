@@ -2,6 +2,7 @@
 // the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus. It takes a click
 // in one place only: the bubble's Copy button, while the cursor is on it. Clicks everywhere else go to the apps below.
 import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
+import type { Copyable } from "../shared/bubble.ts";
 import type { OverlayEvent, OverlayZones } from "../shared/ipc.ts";
 import { within, type Point, type Rect } from "../shared/pointing.ts";
 
@@ -107,11 +108,11 @@ export class Overlay {
    * `area`: the whole target element (global points), so the guide stands clear of it.
    * `copy`: the step's command (or link): the bubble gets a Copy button that puts it on the clipboard.
    */
-  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect; copy?: string } = {}) {
+  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect; copy?: Copyable } = {}) {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
-    this.copyText = opts.copy || null;
+    this.copyText = opts.copy?.text || null;
     this.send({
       type: "point",
       tip: { x: tip.x - display.x, y: tip.y - display.y },
@@ -121,7 +122,7 @@ export class Overlay {
       arrow: opts.arrow !== false,
       typing: !!opts.typing,
       area: opts.area ? { x: opts.area.x - display.x, y: opts.area.y - display.y, w: opts.area.w, h: opts.area.h } : null,
-      copy: this.copyText,
+      copy: this.copyText ? { text: this.copyText, prompt: opts.copy?.prompt } : null,
     });
     if (!this.visible && this.live) {
       this.live.showInactive();

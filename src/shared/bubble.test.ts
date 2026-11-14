@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bubbleParts, copyNote, markCode } from "./bubble.ts";
+import { bubbleParts, commandToCopy, copyNote, markCode } from "./bubble.ts";
 
 const kinds = (text: string) => bubbleParts(text).map((p) => `${p.kind}:${p.text}`);
 
@@ -56,4 +56,34 @@ test("the Copy button shows what it copies, unless the words already show it", (
   assert.equal(copyNote("Go there", "cd ~/"), "cd ~/");
   // A command quoted only in part is still shown.
   assert.equal(copyNote("Type `git` and then the rest", "git init"), "git init");
+});
+
+test("a terminal step's one command gets the Copy button; git commands in a row are joined", () => {
+  const t = { name: "terminal.input" };
+  const step = (instructions: string, bubble = "Run it here", title = "Start it", target: { name: string } | { app: string } = t) => ({ title, instructions, bubble, target });
+  assert.equal(commandToCopy(step("In the terminal, run `npm run dev` and open `http://localhost:3000`.")), "npm run dev");
+  assert.equal(commandToCopy(step("Run `cd {project}`.")), "cd {project}");
+  assert.equal(commandToCopy(step("Run `python3 -m venv .venv`, then look in `.venv`.")), "python3 -m venv .venv");
+  // The same command twice is still one.
+  assert.equal(commandToCopy(step("Run `npm run dev`.", "Type `npm run dev` here")), "npm run dev");
+  // git: in the order the instructions give, even when the bubble names the last one first.
+  assert.equal(
+    commandToCopy(step('Save a point: run `git add .` then `git commit -m "Add the card table"`.', 'Run `git commit -m "Add the card table"`')),
+    'git add . && git commit -m "Add the card table"',
+  );
+});
+
+test("no Copy button for a step that isn't in a terminal, asks Claude Code, names two different commands or has a part to fill in", () => {
+  const step = (instructions: string, target: { name: string } | { app: string } | undefined = { name: "terminal.input" }, title = "Do it") => ({ title, instructions, bubble: "Do it", target });
+  assert.equal(commandToCopy(step("Run `npm run dev`.", { name: "chrome.address" })), undefined);
+  assert.equal(commandToCopy({ title: "Start it", instructions: "Run `npm run dev`.", bubble: "Run it" }), undefined); // no target
+  assert.equal(commandToCopy(step("Ask Claude Code to fix what `npm run dev` prints.")), undefined);
+  assert.equal(commandToCopy(step("Run `npm test`.", { name: "terminal.input" }, "Ask Claude to add tests")), undefined);
+  assert.equal(commandToCopy(step("Run `npm run dev` or `npm start`.")), undefined);
+  assert.equal(commandToCopy(step("Run `git remote add origin https://github.com/<you>/<repo>.git`.")), undefined);
+  assert.equal(commandToCopy(step("Run `vercel env add YOUR_KEY`.")), undefined);
+  assert.equal(commandToCopy(step("Open `app/page.tsx` and look at `README.md`.")), undefined); // file names aren't commands
+  assert.equal(commandToCopy(step("Run `git add .`, `git commit -m \"a\"`, `git push` and `git status`.")), undefined); // more than 3
+  // VS Code's terminal panel counts.
+  assert.equal(commandToCopy(step("Run `npm install`.", { name: "vscode.panel.terminal" })), "npm install");
 });

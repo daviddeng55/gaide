@@ -1,4 +1,5 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
+import type { Copyable } from "./bubble.ts";
 import type { Point, Rect } from "./pointing.ts";
 import type { Check, Plan, Profile, ProjectIdea, Step, TargetRef } from "./plan.ts";
 
@@ -14,7 +15,7 @@ export type OverlayEvent =
    * `typing`: the tip is where you type (a text cursor): the guide keeps that line clear. `copy`: the step's command
    * (or link): the bubble gets a Copy button for it.
    */
-  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null; copy?: string | null }
+  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null; copy?: Copyable | null }
   | { type: "hide" }
   | { type: "reset" }
   /** A step just passed: the guide character cheers (the next "point" may follow right away). */

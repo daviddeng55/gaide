@@ -119,8 +119,10 @@ export class TeachService {
     // Only steps where they ask Claude Code for something get a prompt (not "run npm run dev").
     const forClaude = isBuild && /claude/i.test(`${step.title} ${step.instructions}`);
     if (forClaude) this.state.prompt = { stepId: step.id, loading: false };
-    if (cached && forClaude) this.state.prompt = { stepId: step.id, ...cached, loading: false };
-    else if (forClaude && this.aiReady()) void this.writePrompt();
+    if (cached && forClaude) {
+      this.state.prompt = { stepId: step.id, ...cached, loading: false };
+      this.guide.setStepPrompt(step.id, cached.prompt); // the guide's bubble offers it to copy
+    } else if (forClaude && this.aiReady()) void this.writePrompt();
     // Predict before you run (not when they just want to ship).
     if (isBuild && this.dial() !== "ship" && worthPredicting(step) && this.aiReady()) void this.preparePredict(ps.plan, step);
     this.push();
@@ -135,6 +137,7 @@ export class TeachService {
     try {
       const r = await promptHelp(this.ai, ps.plan, ps.step);
       this.db.setCached("prompt", stepId, r);
+      this.guide.setStepPrompt(stepId, r.prompt);
       if (this.stepId === stepId) this.state.prompt = { stepId, ...r, loading: false };
     } catch (e) {
       if (this.stepId === stepId) this.state.prompt = { stepId, loading: false, error: (e as Error).message };

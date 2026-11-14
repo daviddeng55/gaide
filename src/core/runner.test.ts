@@ -4,6 +4,7 @@ import type { Check, TargetRef } from "../shared/plan.ts";
 import type { Point } from "../shared/pointing.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
+import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
 import { cheap, StepRunner, type Located, type Locator, type RunnerView } from "./runner.ts";
 
@@ -11,7 +12,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
 /** `copy`: a command for some steps (their copyText). */
-function setup(names: string[], targets: Record<string, Located | "throws"> = {}, opener?: Locator["opener"], copy: Record<string, string> = {}) {
+function setup(
+  names: string[],
+  targets: Record<string, Located | "throws"> = {},
+  opener?: Locator["opener"],
+  copy: Record<string, string> = {},
+  more: Record<string, Partial<NewStep>> = {},
+) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
@@ -21,7 +28,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
         title: "Setup",
         goal: "",
         kind: "setup",
-        steps: names.map((n) => step(n, { check: { kind: "file", path: n }, target: { name: n }, bubble: `Do ${n} in {project}`, copyText: copy[n] })),
+        steps: names.map((n) => step(n, { check: { kind: "file", path: n }, target: { name: n }, bubble: `Do ${n} in {project}`, copyText: copy[n], ...more[n] })),
       },
     ],
   });
@@ -35,13 +42,15 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
   let cheers = 0;
   const vars: CheckVars & { home?: string } = { project: "/Users/a/p", home: "/Users/a" };
   const views: RunnerView[] = [];
+  // Claude Code prompts by step id (what the teaching layer has written so far).
+  const prompts = new Map<string, string>();
   const runner = new StepRunner({
     db,
     projectId,
     pointer: {
       point: async (tip, text, opts) => {
         calls.push({ tip, text });
-        copies.push(opts?.copy);
+        copies.push(opts?.copy?.text);
       },
       hide: () => void hidden++,
       celebrate: () => void cheers++,
@@ -64,8 +73,9 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
     vars: () => vars,
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
+    promptFor: (id) => prompts.get(id),
   });
-  return { db, projectId, runner, done, needs, calls, copies, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
+  return { db, projectId, runner, done, needs, calls, copies, prompts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -348,5 +358,37 @@ test("the open-app hint by the cursor has no Copy button; the step's own words i
   await wait(60);
   assert.equal(t.calls.at(-1)?.text, "In Terminal: Do bb in ~/p");
   assert.equal(t.copies.at(-1), "pwd");
+  t.runner.stop();
+});
+
+test("an AI step without its own command: the one command its words name, marked in the bubble and shown in Gaide", async () => {
+  const term = { tip: { x: 5, y: 5 }, typing: true };
+  const t = setup(["a"], { a: term }, undefined, {}, {
+    a: { target: { name: "terminal.input" }, instructions: "In the terminal, run `npm run dev` and open the link.", bubble: "Type npm run dev here" },
+  });
+  await t.runner.start();
+  assert.equal(t.calls.at(-1)?.text, "Type `npm run dev` here");
+  assert.equal(t.copies.at(-1), "npm run dev");
+  assert.equal(t.runner.view().current?.copyText, "npm run dev");
+  t.runner.stop();
+});
+
+test("a step where they ask Claude Code: its prompt goes to the Copy button once it's written; the step's own command still wins", async () => {
+  const t = setup(["a", "bb"], { a: { tip: { x: 5, y: 5 } }, bb: { tip: { x: 7, y: 7 } } }, undefined, { bb: "npm test" }, {
+    a: { target: { name: "terminal.input" }, title: "Ask Claude Code for the form", instructions: "Ask Claude Code to add a form. Then run `npm run dev`." },
+  });
+  await t.runner.start();
+  assert.equal(t.copies.at(-1), undefined); // no prompt yet, and a Claude step offers no command of its own
+  const id = t.runner.view().current!.id;
+  t.prompts.set(id, "Add a form to the page with a name field.");
+  await t.runner.reshow();
+  assert.equal(t.copies.at(-1), "Add a form to the page with a name field.");
+  // bb has its own command: a prompt for it doesn't replace it.
+  t.done.add("a");
+  t.runner.recheck();
+  await wait(60);
+  t.prompts.set(t.runner.view().current!.id, "Write tests.");
+  await t.runner.reshow();
+  assert.equal(t.copies.at(-1), "npm test");
   t.runner.stop();
 });

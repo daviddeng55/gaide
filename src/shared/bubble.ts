@@ -1,7 +1,36 @@
-// What the guide's bubble shows: plain words, with commands and keys set apart so they're easy to pick out.
-// Plain code (no AI), so it's tested directly.
+// What the guide's bubble shows: plain words, with commands and keys set apart so they're easy to pick out, and
+// what its Copy button copies. Plain code (no AI), so it's tested directly.
+import type { TargetRef } from "./plan.ts";
 
 export type BubblePart = { kind: "text" | "code" | "key"; text: string };
+
+/** What the bubble's Copy button copies: a command or link, or (`prompt`) the words to give Claude Code. */
+export type Copyable = { text: string; prompt?: boolean };
+
+/** Where a pasted command goes: a terminal, or VS Code's terminal panel. */
+const TERMINAL_TARGETS = new Set(["terminal.input", "vscode.panel.terminal", "vscode.newTerminal", "vscode.menu.terminal"]);
+/** How a command a beginner runs begins. */
+const COMMAND =
+  /^(?:npm|npx|pnpm|yarn|bun|node|git|gh|cd|ls|mkdir|touch|open|code|cursor|python3?|pip3?|source|\.venv\/bin\/[\w.-]+|uv|pytest|streamlit|uvicorn|flask|jupyter|docker|xcodebuild|xcrun|swift|vercel|brew)(?=\s|$)/;
+/** A part the learner must fill in first: <name>, YOUR_KEY, "...". Such a command isn't offered to copy. */
+const FILL_IN = /[<>…]|\.\.\.|\bYOUR[_-]|\byour[-_]/;
+
+/**
+ * The command a step asks the learner to run, for the Copy button, when the step has none of its own (the AI's
+ * steps don't): a terminal step whose words name one command in `backticks`, or a few git commands in a row (they
+ * are joined with &&: `git add .` then `git commit -m "…"`). Not for steps where they ask Claude Code for something
+ * (those get the prompt), and not for a command with a part to fill in.
+ */
+export function commandToCopy(step: { title: string; bubble: string; instructions: string; target?: TargetRef }): string | undefined {
+  if (!step.target || !("name" in step.target) || !TERMINAL_TARGETS.has(step.target.name)) return undefined;
+  if (/claude/i.test(`${step.title} ${step.instructions}`)) return undefined;
+  // The instructions first: they give the commands in the order to run them.
+  const spans = [...`${step.instructions}\n${step.bubble}`.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
+  const commands = [...new Set(spans.filter((s) => COMMAND.test(s)))];
+  if (!commands.length || commands.some((c) => FILL_IN.test(c))) return undefined;
+  if (commands.length === 1) return commands[0];
+  return commands.length <= 3 && commands.every((c) => c.startsWith("git ")) ? commands.join(" && ") : undefined;
+}
 
 const NAMED = "Return|Enter|Tab|Esc|Escape|Space|Delete";
 const MOD = "Cmd|Command|Ctrl|Control|Option|Shift";

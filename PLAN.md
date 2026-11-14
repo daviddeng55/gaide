@@ -513,3 +513,12 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   the bubble's height are exact (before, words could wrap onto one more line than measured).
 - **Tested:** `GAIDE_SMOKE_COPY` clicks the real button with the real mouse over a window that counts clicks: the
   click copies and doesn't reach the window; a click on the words does. The clipboard is put back afterwards.
+- **Git's name and email (`feat/git-identity`):** the step now copies one line (both commands joined with `&&`),
+  filled in with the Mac account's full name (`id -F`) and the private email GitHub gives the account
+  (`<id>+<username>@users.noreply.github.com`, asked once from GitHub's public profile when the username is known).
+  Values are shell-safe. Unknown values fall back to "Your Name" and "you@example.com", and the check now refuses
+  those (before, pasting the examples passed). Saved plans keep their old step.
+- **More to copy (`feat/copy-more`):** the AI's steps have no copy text of their own. Now a terminal step whose words
+  name one command in backticks offers it (a few git commands in a row are joined with `&&`), in the bubble and in
+  Gaide (`commandToCopy`, plain code). Not when the command has a part to fill in. Steps where the learner asks
+  Claude Code get "Copy prompt" in the bubble once the teaching layer has written the prompt.

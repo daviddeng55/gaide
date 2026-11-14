@@ -358,7 +358,9 @@ select:focus {
   font: 400 11.5px/18px var(--font-mono);
   color: color-mix(in srgb, var(--bubble-ink) 74%, transparent);
 }
-.guide-copy-paste {
+/* Words, not code: how to paste, and the start of a prompt for Claude Code. */
+.guide-copy-paste,
+.guide-copy[data-prompt] .guide-copy-note {
   font-family: var(--font-sans);
   font-size: 12px;
 }

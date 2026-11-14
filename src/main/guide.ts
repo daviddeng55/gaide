@@ -247,7 +247,18 @@ export class GuideService {
       vars: () => this.vars(),
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
+      promptFor: (stepId) => this.prompts.get(stepId),
     });
+  }
+
+  /** Claude Code prompts written for steps (by the teaching layer), for the bubble's Copy button. */
+  private prompts = new Map<string, string>();
+
+  /** The prompt for a step is ready: the bubble offers it to copy (shown again now if it's the step on screen). */
+  setStepPrompt(stepId: string, prompt: string) {
+    if (this.prompts.get(stepId) === prompt) return;
+    this.prompts.set(stepId, prompt);
+    if (this.runner?.view().current?.id === stepId) void this.runner.reshow();
   }
 
   /** The user's shell PATH changes as they install things (Node, Claude Code): refresh it while guiding. */

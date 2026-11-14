@@ -6,7 +6,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { OverlayEvent } from "../../shared/ipc.ts";
-import { bubbleParts, copyNote } from "../../shared/bubble.ts";
+import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useSystemAccent } from "./hooks.ts";
@@ -37,8 +37,8 @@ const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: 
 type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean };
 type BubbleState = {
   text: string;
-  /** The step's command for the Copy button (null = no button). */
-  copy: string | null;
+  /** What the Copy button copies (null = no button). */
+  copy: Copyable | null;
   /** Where the Copy button is, from the bubble's top-left corner (null = no button). */
   copyBox: Rect | null;
   at: Point;
@@ -69,15 +69,16 @@ function BubbleWords({ text }: { text: string }) {
   });
 }
 
-const COPY_LABEL = { idle: "Copy", done: "Copied" };
 const PASTE = { words: "Paste with ", key: "⌘V" };
+/** The button's label: before a click (a command or link, or a prompt for Claude Code) and after. */
+const copyLabel = (copy: Copyable, copied: boolean) => (copied ? "Copied" : copy.prompt ? "Copy prompt" : "Copy");
 
 /**
  * The Copy button under the words (the whole row, so it's easy to hit). It shows what it copies, unless the words
  * already show it; once clicked, it says how to paste. The overlay doesn't take focus, so the app the arrow points at
  * keeps it, and ⌘V pastes there.
  */
-function CopyRow({ note, copied, hot, onCopy }: { note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
+function CopyRow({ copy, note, copied, hot, onCopy }: { copy: Copyable; note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
   const Icon = copied ? Check : Copy;
   return (
     <button
@@ -86,6 +87,7 @@ function CopyRow({ note, copied, hot, onCopy }: { note: string | null; copied: b
       className="guide-copy"
       data-hot={hot ? "" : undefined}
       data-copied={copied ? "" : undefined}
+      data-prompt={copy.prompt ? "" : undefined}
       onMouseDown={(e) => {
         e.preventDefault();
         onCopy();
@@ -93,7 +95,7 @@ function CopyRow({ note, copied, hot, onCopy }: { note: string | null; copied: b
       onMouseLeave={() => window.api.overlayRelease()}
     >
       <Icon size={13} strokeWidth={2.3} className="guide-copy-icon" aria-hidden />
-      <span>{copied ? COPY_LABEL.done : COPY_LABEL.idle}</span>
+      <span>{copyLabel(copy, copied)}</span>
       {copied ? (
         <span className="guide-copy-note guide-copy-paste">
           {PASTE.words}
@@ -107,14 +109,15 @@ function CopyRow({ note, copied, hot, onCopy }: { note: string | null; copied: b
 }
 
 /** The Copy row as plain elements, for measuring (the same parts as CopyRow; the icon is a box of its size). */
-function copyRowForMeasure(note: string | null, copied: boolean): HTMLElement {
+function copyRowForMeasure(copy: Copyable, note: string | null, copied: boolean): HTMLElement {
   const b = document.createElement("button");
   b.className = "guide-copy";
+  if (copy.prompt) b.dataset.prompt = "";
   b.style.width = "max-content"; // its own width, to know how wide the bubble must be
   const icon = document.createElement("span");
   icon.className = "guide-copy-icon";
   const label = document.createElement("span");
-  label.textContent = copied ? COPY_LABEL.done : COPY_LABEL.idle;
+  label.textContent = copyLabel(copy, copied);
   b.append(icon, label);
   const n = document.createElement("span");
   n.className = "guide-copy-note";
@@ -122,6 +125,7 @@ function copyRowForMeasure(note: string | null, copied: boolean): HTMLElement {
     const key = document.createElement("kbd");
     key.className = "guide-key";
     key.textContent = PASTE.key;
+    n.className += " guide-copy-paste";
     n.append(PASTE.words, key);
   } else n.textContent = note ?? "";
   if (copied || note) b.append(n);
@@ -133,7 +137,7 @@ function copyRowForMeasure(note: string | null, copied: boolean): HTMLElement {
  * only as wide as its widest line (the lines are of even length, so a box at the full width would have empty space
  * on the right), or as the Copy button, if that is wider.
  */
-function measureBubble(m: HTMLElement, text: string, copy: string | null): { w: number; h: number; copyBox: Rect | null } {
+function measureBubble(m: HTMLElement, text: string, copy: Copyable | null): { w: number; h: number; copyBox: Rect | null } {
   const words = document.createElement("span");
   words.replaceChildren(
     ...bubbleParts(text).map((p) => {
@@ -145,7 +149,7 @@ function measureBubble(m: HTMLElement, text: string, copy: string | null): { w: 
     }),
   );
   // Both looks of the button (before and after a click), so the bubble doesn't change size when it's clicked.
-  const rows = copy ? [copyRowForMeasure(copyNote(text, copy), false), copyRowForMeasure(null, true)] : [];
+  const rows = copy ? [copyRowForMeasure(copy, copyNote(text, copy.text), false), copyRowForMeasure(copy, null, true)] : [];
   m.replaceChildren(words, ...rows);
   const style = getComputedStyle(m);
   const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -477,7 +481,13 @@ export default function Overlay() {
         >
           <BubbleWords text={bubble.text} />
           {bubble.copy && (
-            <CopyRow note={copyNote(bubble.text, bubble.copy)} copied={copied?.text === bubble.text} hot={peek.copy} onCopy={copyNow} />
+            <CopyRow
+              copy={bubble.copy}
+              note={copyNote(bubble.text, bubble.copy.text)}
+              copied={copied?.text === bubble.text}
+              hot={peek.copy}
+              onCopy={copyNow}
+            />
           )}
         </div>
       </div>

@@ -254,7 +254,7 @@ async function smokeCopy(c: DevContext, dir: string) {
 
     const command = `echo gaide-copy-check-${process.pid}`;
     const tip = { x: b.x + 260, y: b.y + 200 };
-    await c.overlay.point(tip, "Paste the command here and press Return", { copy: command });
+    await c.overlay.point(tip, "Paste the command here and press Return", { copy: { text: command } });
     await wait(1800); // the character walks in and the bubble pops in
     const d = screen.getDisplayNearestPoint(tip).bounds;
     const z = c.overlay.peeking.zones;
@@ -300,6 +300,11 @@ async function smokeCopy(c: DevContext, dir: string) {
     console.log(`COPY clicked the words: the click reached the window below: ${reached2 > 0} (should be true)`);
     const pass = hover.clickable && copied && reached1 === 0 && !off.clickable && reached2 > 0;
     console.log(`COPY ${pass ? "PASS" : "FAIL"}`);
+    // How a prompt for Claude Code looks (a screenshot only, with the mouse out of the way).
+    mouse("move", { x: b.x + 30, y: b.y + b.height - 30 });
+    await c.overlay.point(tip, "Ask Claude Code to add the score board", { copy: { text: "Add a score board under the card table that shows wins and losses.", prompt: true } });
+    await wait(1200);
+    shot("copy-4-prompt.png", button);
   } finally {
     c.overlay.hide();
     pad.destroy();

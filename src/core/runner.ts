@@ -7,7 +7,10 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
 import { currentStep, fillText, nextStepAfter, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
-import { markCode } from "../shared/bubble.ts";
+import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
+
+/** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
+const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 import type { Point, Rect } from "../shared/pointing.ts";
 import type { RunnerView } from "../shared/ipc.ts";
 
@@ -19,7 +22,7 @@ export interface Pointer {
    * clear). `area`: the whole target element (global points); the guide stands clear of it. `copy`: the step's command
    * (or link), for a Copy button in the bubble, so it can be pasted right where the arrow points.
    */
-  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect; copy?: string }): Promise<void>;
+  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect; copy?: Copyable }): Promise<void>;
   hide(): void;
   /** A step just passed (optional: the guide character cheers). Never delays the next point. */
   celebrate?(): void;
@@ -54,6 +57,8 @@ export type RunnerOptions = {
   onChange?: (view: RunnerView) => void;
   /** Shown instead of the bubble while the target's app isn't open. */
   openAppHint?: Record<string, string>;
+  /** The Claude Code prompt written for a step, once it's ready (for the bubble's Copy button). */
+  promptFor?: (stepId: string) => string | undefined;
   /** How long a prefetched location stays good (windows move). */
   prefetchMaxAgeMs?: number;
 };
@@ -223,7 +228,10 @@ export class StepRunner {
             instructions: fill(this.step.instructions),
             doneWhen: fill(this.step.doneWhen),
             bubble: fill(this.step.bubble),
-            copyText: this.step.copyText && fill(this.step.copyText),
+            copyText: (() => {
+              const command = stepCommand(this.step);
+              return command && fill(command);
+            })(),
             detail: this.detail,
             needs: this.needs,
             targetFound: this.targetFound,
@@ -302,12 +310,21 @@ export class StepRunner {
   /** The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. */
   private text(step: Step) {
     const vars = this.o.vars();
-    return markCode(fillText(step.bubble, vars), step.copyText && fillText(step.copyText, vars));
+    const command = stepCommand(step);
+    return markCode(fillText(step.bubble, vars), command && fillText(command, vars));
   }
 
-  /** The step's command (or link) for the bubble's Copy button. */
-  private copy(step: Step) {
-    return step.copyText ? fillText(step.copyText, this.o.vars()) : undefined;
+  /**
+   * What the bubble's Copy button copies: the step's own command or link; else, when they ask Claude Code for
+   * something, the prompt written for it (once it's ready); else the one command the step's words name.
+   */
+  private copy(step: Step): Copyable | undefined {
+    const vars = this.o.vars();
+    if (step.copyText) return { text: fillText(step.copyText, vars) };
+    const prompt = this.o.promptFor?.(step.id);
+    if (prompt) return { text: prompt, prompt: true };
+    const command = commandToCopy(step);
+    return command ? { text: fillText(command, vars) } : undefined;
   }
 
   private async show(step: Step, epoch: number) {
