@@ -172,6 +172,22 @@ test("client.json validates, retries once saying what was wrong, then gives a cl
   await assert.rejects(new AiClient({ provider: () => null, model: () => "m" }).json({ label: "t", system: "s", prompt: "x", schema: Schema }), /Settings/);
 });
 
+test("client reports a call that failed for good (once, after retries), but not a retried one", async () => {
+  const errors: string[] = [];
+  let calls = 0;
+  const p = new MockProvider();
+  p.stream = async () => {
+    calls++;
+    throw new AiError(calls === 1 ? "busy" : "offline", "no internet");
+  };
+  const onError = (label: string, code: string, _m: string, provider: string) => void errors.push(`${label}:${code}:${provider}`);
+  const ai = new AiClient({ provider: () => p, model: () => "m", sleep: async () => {}, onError });
+  await assert.rejects(ai.stream({ label: "hint", system: "s", messages: [] }), /no internet/);
+  assert.deepEqual(errors, ["hint:offline:mock"]);
+  await assert.rejects(new AiClient({ provider: () => null, model: () => "m", onError }).stream({ label: "ask", system: "s", messages: [] }), /Settings/);
+  assert.equal(errors[1], "ask:bad-key:none");
+});
+
 test("parseAnswer explains what's wrong", () => {
   const S = z.object({ a: z.array(z.number()) });
   assert.deepEqual(parseAnswer('{"a":[1]}', S), { data: { a: [1] } });

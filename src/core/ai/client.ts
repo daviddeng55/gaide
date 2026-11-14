@@ -27,6 +27,8 @@ export class AiClient {
   private model: () => string;
   /** Called after every call, for the event log and the speed numbers. */
   private onTiming?: (label: string, timing: AiTiming, provider: string) => void;
+  /** Called when a call fails for good (after any retries), for the event log. */
+  private onError?: (label: string, code: AiError["code"], message: string, provider: string) => void;
   private sleep: (ms: number) => Promise<unknown>;
   /** The coding AI of the project being worked on: the prompts name it (they're written saying "Claude Code"). */
   private codingAi: () => CodingAiId;
@@ -35,6 +37,7 @@ export class AiClient {
     provider: () => ModelProvider | null;
     model: () => string;
     onTiming?: (label: string, timing: AiTiming, provider: string) => void;
+    onError?: (label: string, code: AiError["code"], message: string, provider: string) => void;
     sleep?: (ms: number) => Promise<unknown>;
     codingAi?: () => CodingAiId;
   }) {
@@ -42,6 +45,7 @@ export class AiClient {
     this.model = o.model;
     this.codingAi = o.codingAi ?? (() => DEFAULT_CODING_AI);
     this.onTiming = o.onTiming;
+    this.onError = o.onError;
     this.sleep = o.sleep ?? sleep;
   }
 
@@ -51,10 +55,17 @@ export class AiClient {
     return id === DEFAULT_CODING_AI ? text : nameCodingAi(text, id);
   }
 
-  private need(): ModelProvider {
+  private need(label: string): ModelProvider {
     const p = this.provider();
-    if (!p) throw new AiError("bad-key", "No AI is set up yet. Add a Gemini API key (or turn on Ollama) in Settings.");
+    if (!p) throw this.failed(label, new AiError("bad-key", "No AI is set up yet. Add a Gemini API key (or turn on Ollama) in Settings."), "none");
     return p;
+  }
+
+  /** Reports a call that failed for good, and returns the error to throw. */
+  private failed(label: string, e: unknown, provider: string): unknown {
+    const err = e instanceof AiError ? e : null;
+    this.onError?.(label, err?.code ?? "failed", (e as Error)?.message?.slice(0, 300) ?? String(e), provider);
+    return e;
   }
 
   /** Streams a reply. `onText` gets each piece; return false from it to stop early. */
@@ -66,7 +77,7 @@ export class AiClient {
     maxTokens?: number;
     temperature?: number;
   }): Promise<StreamResult> {
-    const p = this.need();
+    const p = this.need(o.label);
     for (let attempt = 0; ; attempt++) {
       const t0 = performance.now();
       let first: number | null = null;
@@ -92,14 +103,14 @@ export class AiClient {
           await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[attempt]);
           continue;
         }
-        throw e;
+        throw this.failed(o.label, e, p.name);
       }
     }
   }
 
   /** Structured output, validated with `schema`. One corrected retry, then a clear error. */
   async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number }): Promise<T> {
-    const p = this.need();
+    const p = this.need(o.label);
     const jsonSchema = toGeminiSchema(o.schema) as object;
     let prompt = o.prompt;
     let problem = "";
@@ -125,7 +136,7 @@ export class AiClient {
             await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[busy]);
             continue;
           }
-          throw e;
+          throw this.failed(o.label, e, p.name);
         }
       }
       this.onTiming?.(o.label, { firstPieceMs: null, totalMs: Math.round(performance.now() - t0), chars: text.length }, p.name);
@@ -134,7 +145,7 @@ export class AiClient {
       problem = parsed.problem;
       prompt = `${o.prompt}\n\nIMPORTANT: your previous answer was rejected because ${parsed.problem}. Answer again with ONLY valid JSON that follows the required structure exactly.`;
     }
-    throw new AiError("bad-output", `The AI sent back something we couldn't use (${problem.slice(0, 160)}). Please try again.`);
+    throw this.failed(o.label, new AiError("bad-output", `The AI sent back something we couldn't use (${problem.slice(0, 160)}). Please try again.`), p.name);
   }
 }
 

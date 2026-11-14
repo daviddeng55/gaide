@@ -37,6 +37,8 @@ export class AiService {
       provider: () => this.provider(),
       model: () => this.modelName(),
       onTiming: (label, t, provider) => db.logEvent({ kind: "ai_call", data: { label, provider, ...t } }),
+      // The message never holds the key (provider.ts keeps it out of errors).
+      onError: (label, code, message, provider) => db.logEvent({ kind: "ai_error", text: message, data: { label, provider, code } }),
       codingAi: () => {
         const active = db.getState("activeProject");
         return (active && db.codingAi(active)) || DEFAULT_CODING_AI;
