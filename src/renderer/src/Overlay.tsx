@@ -38,7 +38,7 @@ type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean 
 type BubbleState = {
   text: string;
   /** What the Copy button copies (null = no button). */
-  copy: Copyable | null;
+  copy: BubbleCopy | null;
   /** Where the Copy button is, from the bubble's top-left corner (null = no button). */
   copyBox: Rect | null;
   at: Point;
@@ -69,16 +69,19 @@ function BubbleWords({ text }: { text: string }) {
   });
 }
 
-const PASTE = { words: "Paste with ", key: "⌘V" };
+/** How to paste: where the guide points (click there first: the app in front may be another), or anywhere. */
+const PASTE = { there: "Click there, then ", anywhere: "Paste with ", key: "⌘V" };
+/** What the bubble's Copy button copies, and whether the guide points at where it goes (`there`). */
+type BubbleCopy = Copyable & { there: boolean };
 /** The button's label: before a click (a command or link, or a prompt for Claude Code) and after. */
-const copyLabel = (copy: Copyable, copied: boolean) => (copied ? "Copied" : copy.prompt ? "Copy prompt" : "Copy");
+const copyLabel = (copy: BubbleCopy, copied: boolean) => (copied ? "Copied" : copy.prompt ? "Copy prompt" : "Copy");
 
 /**
  * The Copy button under the words (the whole row, so it's easy to hit). It shows what it copies, unless the words
  * already show it; once clicked, it says how to paste. The overlay doesn't take focus, so the app the arrow points at
  * keeps it, and ⌘V pastes there.
  */
-function CopyRow({ copy, note, copied, hot, onCopy }: { copy: Copyable; note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
+function CopyRow({ copy, note, copied, hot, onCopy }: { copy: BubbleCopy; note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
   const Icon = copied ? Check : Copy;
   return (
     <button
@@ -98,7 +101,7 @@ function CopyRow({ copy, note, copied, hot, onCopy }: { copy: Copyable; note: st
       <span>{copyLabel(copy, copied)}</span>
       {copied ? (
         <span className="guide-copy-note guide-copy-paste">
-          {PASTE.words}
+          {copy.there ? PASTE.there : PASTE.anywhere}
           <kbd className="guide-key">{PASTE.key}</kbd>
         </span>
       ) : (
@@ -109,7 +112,7 @@ function CopyRow({ copy, note, copied, hot, onCopy }: { copy: Copyable; note: st
 }
 
 /** The Copy row as plain elements, for measuring (the same parts as CopyRow; the icon is a box of its size). */
-function copyRowForMeasure(copy: Copyable, note: string | null, copied: boolean): HTMLElement {
+function copyRowForMeasure(copy: BubbleCopy, note: string | null, copied: boolean): HTMLElement {
   const b = document.createElement("button");
   b.className = "guide-copy";
   if (copy.prompt) b.dataset.prompt = "";
@@ -126,7 +129,7 @@ function copyRowForMeasure(copy: Copyable, note: string | null, copied: boolean)
     key.className = "guide-key";
     key.textContent = PASTE.key;
     n.className += " guide-copy-paste";
-    n.append(PASTE.words, key);
+    n.append(copy.there ? PASTE.there : PASTE.anywhere, key);
   } else n.textContent = note ?? "";
   if (copied || note) b.append(n);
   return b;
@@ -137,7 +140,7 @@ function copyRowForMeasure(copy: Copyable, note: string | null, copied: boolean)
  * only as wide as its widest line (the lines are of even length, so a box at the full width would have empty space
  * on the right), or as the Copy button, if that is wider.
  */
-function measureBubble(m: HTMLElement, text: string, copy: Copyable | null): { w: number; h: number; copyBox: Rect | null } {
+function measureBubble(m: HTMLElement, text: string, copy: BubbleCopy | null): { w: number; h: number; copyBox: Rect | null } {
   const words = document.createElement("span");
   words.replaceChildren(
     ...bubbleParts(text).map((p) => {
@@ -309,7 +312,7 @@ export default function Overlay() {
       }
 
       // ---- point ----
-      const copy = ev.copy || null;
+      const copy = ev.copy ? { ...ev.copy, there: ev.arrow } : null;
       const size = measureBubble(measure.current!, ev.text, copy);
       if (!ready.current) return pointAlone(ev, size, n);
 
@@ -402,7 +405,7 @@ export default function Overlay() {
       const p = place(ev.tip, ev.display, size, ev.area);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
-      const words: Words = { text: ev.text, copy: ev.copy || null, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
+      const words: Words = { text: ev.text, copy: ev.copy ? { ...ev.copy, there: ev.arrow } : null, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
       if (said.current === ev.text) setBubble({ ...words, shown: true });
       else say(n, words);
     }

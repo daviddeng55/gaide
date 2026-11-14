@@ -522,3 +522,7 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   name one command in backticks offers it (a few git commands in a row are joined with `&&`), in the bubble and in
   Gaide (`commandToCopy`, plain code). Not when the command has a part to fill in. Steps where the learner asks
   Claude Code get "Copy prompt" in the bubble once the teaching layer has written the prompt.
+- **Where to paste (`feat/paste-hint`):** after a copy, a bubble that points somewhere says "Click there, then ⌘V"
+  (the app in front may not be the one the arrow points at; macOS doesn't let a background app bring it forward
+  reliably). Without an arrow it says "Paste with ⌘V". The copy check now makes sure the cursor is seen on the button
+  before it clicks (a hand on the mouse made it fail once in five runs).

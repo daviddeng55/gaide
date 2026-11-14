@@ -212,7 +212,8 @@ async function smoke(c: DevContext, dir: string) {
  * GAIDE_SMOKE_COPY=<dir>: the bubble's Copy button, clicked with the real mouse (it moves for a moment). A blank
  * window under the guide counts the clicks that reach it: a click on the button must copy and not reach it; a click
  * on the bubble's words must reach it (the guide never blocks clicks there). The clipboard is put back afterwards
- * (it is never printed or saved). Needs Accessibility permission for the app that runs it.
+ * (it is never printed or saved). Needs Accessibility permission for the app that runs it. Keep the mouse still while
+ * it runs (about 10 s).
  */
 async function smokeCopy(c: DevContext, dir: string) {
   mkdirSync(dir, { recursive: true });
@@ -276,8 +277,13 @@ async function smokeCopy(c: DevContext, dir: string) {
        })()`,
     );
     console.log("COPY in the overlay page:", under, "| zone:", JSON.stringify(z.copy));
-    mouse("move", button);
-    await wait(400);
+    // A hand on the mouse can move it away again: try up to 3 times to have the cursor seen on the button.
+    for (let i = 0; i < 3; i++) {
+      mouse("move", button);
+      await wait(400);
+      if (c.overlay.peeking.clickable) break;
+      console.log("COPY the cursor wasn't seen on the button; trying again (keep the mouse still)");
+    }
     const hover = c.overlay.peeking;
     console.log(`COPY on the button: the overlay takes clicks: ${hover.clickable} (should be true) | button lit: ${hover.copy} | bubble see-through: ${hover.bubble} (should be false)`);
     shot("copy-1-hover.png", button);
