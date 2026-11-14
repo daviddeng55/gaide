@@ -7,9 +7,9 @@ import { test } from "node:test";
 import { AiClient } from "./ai/client.ts";
 import { MockProvider, type ChatRequest } from "./ai/provider.ts";
 import { GuideDb, SCHEMA_VERSION } from "./db.ts";
-import { samplePlan } from "./fixtures.ts";
+import { samplePlan, step } from "./fixtures.ts";
 import { explainSystem, firstSentence, hintSystem, worthPredicting } from "./prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, predictQuestion, promptHelp, StuckDetector } from "./teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
 
 const setup = (reply: (r: ChatRequest) => string) => {
   const db = new GuideDb(":memory:");
@@ -134,4 +134,24 @@ test("upgrading an older database makes a backup first, then adds the new tables
   assert.equal(b.getPlan(id)!.idea.title, "Climbing log");
   b.setCached("x", "y", 1);
   b.close();
+});
+
+test("only build steps that ask Claude Code get a prompt to copy", () => {
+  const s = (id: string, title: string, instructions = "Do it.") => ({ ...step(title, { instructions }), id, status: "todo" as const });
+  const plan = {
+    milestones: [
+      { id: "m0", title: "Setup", goal: "", kind: "setup" as const, steps: [s("a", "Sign in to Claude Code", "Type `claude`.")] },
+      { id: "m1", title: "Build", goal: "", kind: "build" as const, steps: [s("b", "Add the form", "Ask Claude Code to add a form."), s("c", "Start it", "Run `npm run dev`.")] },
+    ],
+  };
+  const [setup, ask, run] = plan.milestones.flatMap((m) => m.steps);
+  assert.equal(wantsPrompt(plan, setup), false);
+  assert.equal(wantsPrompt(plan, ask), true);
+  assert.equal(wantsPrompt(plan, run), false);
+});
+
+test("a step whose bubble says to ask Claude Code gets a prompt, even when its instructions don't say so", () => {
+  const ask = { ...step("Create the Next.js project", { instructions: "Run `npx create-next-app@latest x`.", bubble: "Ask Claude Code to create the Next.js project." }), id: "b", status: "todo" as const };
+  const plan = { milestones: [{ id: "m1", title: "Build", goal: "", kind: "build" as const, steps: [ask] }] };
+  assert.equal(wantsPrompt(plan, ask), true);
 });

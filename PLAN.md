@@ -541,3 +541,10 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   (`targetFor` in `src/core/targets.ts`, plain code, used when the guide looks for the target, so saved plans get it
   too). Commit steps, opening files, and Claude Code in VS Code's own terminal keep their target. The plan prompt now
   says this too.
+- **Prompts ready early (`feat/prompt-ready-early`):** when a step comes up, the next step's Claude Code prompt is
+  written too (if it's a step where they ask Claude Code and none is saved), so "Copy prompt" is in the bubble the
+  moment that step starts. One prompt per step is written at a time; a step that comes up while its prompt is on the
+  way waits for it. A step whose bubble says "Ask Claude Code…" counts even when its instructions don't say so (one
+  saved step was like that). The teaching check passes again: it opens the project's page before guiding (Home puts
+  the guide back to idle when it loads) and finishes the milestone the current step is in (the tools milestone
+  moved the index); its timeout message now names the step, why its check fails, and whether guiding is paused.

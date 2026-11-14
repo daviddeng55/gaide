@@ -19,10 +19,11 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
     await wait(900);
     writeFileSync(join(o.dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
+  const cur = () => o.guide.view().run?.current?.title ?? "(none)";
   const until = async (what: string, ok: () => boolean, ms = 8000) => {
     const t0 = Date.now();
     while (!ok()) {
-      if (Date.now() - t0 > ms) throw new Error(`timed out: ${what}`);
+      if (Date.now() - t0 > ms) throw new Error(`timed out: ${what} (at "${cur()}": ${o.guide.view().run?.current?.detail || "no detail"}${o.guide.view().run?.paused ? ", paused" : ""})`);
       await wait(50);
     }
   };
@@ -36,8 +37,10 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   execFileSync("git", ["init", "-q", project]);
   for (const s of plan.milestones[0].steps) o.db.setStepStatus(s.id, "done");
   await o.guide.planChanged(plan.id);
+  // The app window opens on Home, and Home puts the guide back to idle when it loads: be on the project's page first.
+  o.navigate(`project/${plan.id}`);
+  await wait(1500);
   await o.guide.resume();
-  const cur = () => o.guide.view().run?.current?.title ?? "(none)";
   log("current step:", cur());
   await until("prompt help", () => !!o.teach.view().prompt?.prompt);
   log("prompt for this step:", o.teach.view().prompt!.prompt!.slice(0, 70) + "…");
@@ -66,7 +69,9 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   await shot("teach-explained");
 
   // Finish the milestone: explain it back.
-  for (const s of o.guide.activePlan()!.milestones[1].steps) if (s.status === "todo") o.db.setStepStatus(s.id, "done");
+  // (The milestone the current step is in: setup and the tools for this kind of project come first.)
+  const onNow = o.guide.activePlan()!.milestones.find((m) => m.steps.some((s) => s.title === cur()))!;
+  for (const s of onNow.steps) if (s.status === "todo") o.db.setStepStatus(s.id, "done");
   await o.guide.planChanged(plan.id);
   await until("explain-back question", () => !!o.teach.view().explainBack?.question);
   log("explain back:", o.teach.view().explainBack!.question);

@@ -7,9 +7,9 @@ import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, predictQuestion, promptHelp, StuckDetector, type Predict, type PromptHelp } from "../core/teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
-import type { Plan, Step } from "../shared/plan.ts";
+import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
 
@@ -113,19 +113,40 @@ export class TeachService {
     const ps = this.planAndStep();
     if (!ps?.step) return this.push();
     const step = ps.step;
-    // The Claude Code prompt: cached, or written now (build steps only; setup is scripted).
-    const cached = this.db.getCached<PromptHelp>("prompt", step.id);
     const isBuild = ps.plan.milestones.find((m) => m.steps.some((s) => s.id === step.id))?.kind === "build";
-    // Only steps where they ask Claude Code for something get a prompt (not "run npm run dev").
-    const forClaude = isBuild && /claude/i.test(`${step.title} ${step.instructions}`);
+    // The Claude Code prompt: cached (often written while the step before was on), or written now.
+    const forClaude = wantsPrompt(ps.plan, step);
+    const cached = this.db.getCached<PromptHelp>("prompt", step.id);
     if (forClaude) this.state.prompt = { stepId: step.id, loading: false };
     if (cached && forClaude) {
       this.state.prompt = { stepId: step.id, ...cached, loading: false };
       this.guide.setStepPrompt(step.id, cached.prompt); // the guide's bubble offers it to copy
     } else if (forClaude && this.aiReady()) void this.writePrompt();
+    // The next step's prompt is written now, so its Copy button is there the moment that step comes up.
+    const next = nextStepAfter(ps.plan, step.id);
+    if (next && wantsPrompt(ps.plan, next) && !this.db.getCached("prompt", next.id) && this.aiReady()) void this.promptFor(ps.plan, next).catch(() => {});
     // Predict before you run (not when they just want to ship).
     if (isBuild && this.dial() !== "ship" && worthPredicting(step) && this.aiReady()) void this.preparePredict(ps.plan, step);
     this.push();
+  }
+
+  /** Prompts on their way, by step id: a step that comes up while its prompt is being written waits for that one. */
+  private writing = new Map<string, Promise<PromptHelp>>();
+
+  /** Writes a step's Claude Code prompt (once at a time per step), saves it, and hands it to the guide's bubble. */
+  private promptFor(plan: Plan, step: Step): Promise<PromptHelp> {
+    let p = this.writing.get(step.id);
+    if (!p) {
+      p = promptHelp(this.ai, plan, step)
+        .then((r) => {
+          this.db.setCached("prompt", step.id, r);
+          this.guide.setStepPrompt(step.id, r.prompt);
+          return r;
+        })
+        .finally(() => this.writing.delete(step.id));
+      this.writing.set(step.id, p);
+    }
+    return p;
   }
 
   async writePrompt() {
@@ -135,9 +156,7 @@ export class TeachService {
     this.state.prompt = { stepId, loading: true };
     this.push();
     try {
-      const r = await promptHelp(this.ai, ps.plan, ps.step);
-      this.db.setCached("prompt", stepId, r);
-      this.guide.setStepPrompt(stepId, r.prompt);
+      const r = await this.promptFor(ps.plan, ps.step);
       if (this.stepId === stepId) this.state.prompt = { stepId, ...r, loading: false };
     } catch (e) {
       if (this.stepId === stepId) this.state.prompt = { stepId, loading: false, error: (e as Error).message };

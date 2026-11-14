@@ -23,7 +23,7 @@ const FILL_IN = /[<>…]|\.\.\.|\bYOUR[_-]|\byour[-_]/;
  */
 export function commandToCopy(step: { title: string; bubble: string; instructions: string; target?: TargetRef }): string | undefined {
   if (!step.target || !("name" in step.target) || !TERMINAL_TARGETS.has(step.target.name)) return undefined;
-  if (/claude/i.test(`${step.title} ${step.instructions}`)) return undefined;
+  if (/claude/i.test(`${step.title} ${step.instructions} ${step.bubble}`)) return undefined;
   // The instructions first: they give the commands in the order to run them.
   const spans = [...`${step.instructions}\n${step.bubble}`.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
   const commands = [...new Set(spans.filter((s) => COMMAND.test(s)))];

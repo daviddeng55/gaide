@@ -87,3 +87,8 @@ test("no Copy button for a step that isn't in a terminal, asks Claude Code, name
   // VS Code's terminal panel counts.
   assert.equal(commandToCopy(step("Run `npm install`.", { name: "vscode.panel.terminal" })), "npm install");
 });
+
+test("a step whose bubble asks Claude Code offers no command, even if its instructions name one", () => {
+  const step = { title: "Create the app", instructions: "Run `npx create-next-app@latest x`.", bubble: "Ask Claude Code to create the app", target: { name: "terminal.input" } };
+  assert.equal(commandToCopy(step), undefined);
+});

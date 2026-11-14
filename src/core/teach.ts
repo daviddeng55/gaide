@@ -51,6 +51,15 @@ export function explainChange(
   });
 }
 
+/**
+ * Steps where they ask Claude Code for something get a prompt to copy: build steps only (setup is scripted), and only
+ * when the step talks about Claude, in its words or its bubble (not "run npm run dev").
+ */
+export function wantsPrompt(plan: Pick<Plan, "milestones">, step: Step): boolean {
+  const isBuild = plan.milestones.find((m) => m.steps.some((s) => s.id === step.id))?.kind === "build";
+  return isBuild && /claude/i.test(`${step.title} ${step.instructions} ${step.bubble}`);
+}
+
 export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<PromptHelp> {
   return ai.json({ label: "prompt-help", system: PROMPT_HELP_SYSTEM, prompt: promptHelpPrompt(where(plan, step)), schema: PromptHelpSchema, temperature: 0.4 });
 }
