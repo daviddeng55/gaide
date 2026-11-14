@@ -95,7 +95,7 @@ export class TeachService {
     return { plan, step };
   }
 
-  private log(kind: "hint_shown" | "explanation_given" | "understanding" | "error_seen", text: string, data: Record<string, unknown>) {
+  private log(kind: "hint_shown" | "explanation_given" | "understanding" | "error_seen" | "stuck", text: string, data: Record<string, unknown>) {
     const ps = this.planAndStep();
     this.db.logEvent({ projectId: ps?.plan.id ?? null, stepId: this.stepId, kind, text, data });
   }
@@ -305,6 +305,7 @@ export class TeachService {
     const r = this.stuck.tick();
     if (r?.kind !== "slow" || !this.stepId) return;
     this.state.stuck = `No progress for ${r.minutes} minutes. Want a nudge?`;
+    this.log("stuck", "", { minutes: r.minutes });
     void this.guide.lendArrow(null, "Stuck? Open Gaide for a nudge", 6000);
     this.push();
   }

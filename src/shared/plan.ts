@@ -343,6 +343,7 @@ export const EVENT_KINDS = [
   "step_skipped",
   "check_failed",
   "hint_shown",
+  "stuck",
   "error_seen",
   "question_asked",
   "explanation_given",
