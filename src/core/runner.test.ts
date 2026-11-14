@@ -6,7 +6,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { cheap, StepRunner, type Located, type Locator, type RunnerView } from "./runner.ts";
+import { cheap, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,6 +44,8 @@ function setup(
   const views: RunnerView[] = [];
   // Claude Code prompts by step id (what the teaching layer has written so far).
   const prompts = new Map<string, string>();
+  // What must happen first (for every step here), as the guide would see it now.
+  const firsts: { now: First | null } = { now: null };
   const runner = new StepRunner({
     db,
     projectId,
@@ -74,8 +76,9 @@ function setup(
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
     promptFor: (id) => prompts.get(id),
+    before: async () => firsts.now,
   });
-  return { db, projectId, runner, done, needs, calls, copies, prompts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
+  return { db, projectId, runner, done, needs, calls, copies, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -390,5 +393,20 @@ test("a step where they ask Claude Code: its prompt goes to the Copy button once
   t.prompts.set(t.runner.view().current!.id, "Write tests.");
   await t.runner.reshow();
   assert.equal(t.copies.at(-1), "npm test");
+  t.runner.stop();
+});
+
+test("something to do first (start Claude Code in the project) is said instead of the step, until it's done", async () => {
+  const t = setup(["a"], { a: { tip: { x: 5, y: 5 }, typing: true } }, undefined, {}, { a: { bubble: "Ask Claude Code to add a form" } });
+  t.firsts.now = { say: "First start Claude Code in your project: paste this here and press Return", copy: "cd ~/p && claude" };
+  await t.runner.start();
+  assert.equal(t.calls.at(-1)?.text, "First start Claude Code in your project: paste this here and press Return");
+  assert.equal(t.copies.at(-1), "cd ~/p && claude");
+  // Claude Code is started: the next look says the step itself, with its prompt to copy.
+  t.prompts.set(t.runner.view().current!.id, "Add a form with a name field.");
+  t.firsts.now = null;
+  await wait(2200);
+  assert.equal(t.calls.at(-1)?.text, "Ask Claude Code to add a form");
+  assert.equal(t.copies.at(-1), "Add a form with a name field.");
   t.runner.stop();
 });

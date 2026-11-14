@@ -554,3 +554,11 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   upgrade gives the new one (copy text, words, the check that refuses the examples) to every saved copy that isn't
   done yet and is still exactly as first written. Done, skipped and edited steps stay. A backup is made first, as for
   every upgrade.
+- **Start Claude Code first (`feat/start-claude-first`):** most plans have no step that starts Claude Code in the
+  project folder: the learner signs in from the home folder during setup, then meets "Ask Claude Code to …". Now, on
+  such a step, the guide looks (plain code: `pgrep` for `claude` processes, `lsof` for their working folder,
+  `src/core/observe/claudeOpen.ts`, at most every 1.5 s) whether Claude Code is open in the project. If not, the
+  bubble says "First start Claude Code in your project: paste this here and press Return" with `cd <project> &&
+  claude` to copy; if it's open in another folder, it says to type `/exit` there first. Once it runs in the project,
+  the bubble says the step itself, with "Copy prompt". The setup step that signs in now ends with `/exit`, so the next
+  commands go to the shell, not to Claude Code.

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
+import { foldersIn, pidsIn, whereFrom } from "./claudeOpen.ts";
 import { budgetDiff, changesBetween, diffPriority, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
 import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 
@@ -176,4 +177,14 @@ test("Claude Code hooks: installed next to the learner's own, idempotent, remova
   assert.ok(!hooksInstalled(dir));
   writeFileSync(settingsPath(dir), "{ not json");
   assert.throws(() => installHooks(dir, events), /isn't valid JSON/);
+});
+
+test("Claude Code open in the project: its process's folder is the project or inside it", () => {
+  assert.deepEqual(pidsIn("123\n456\n123\n\nx\n"), ["123", "456"]);
+  assert.deepEqual(foldersIn("p123\nfcwd\nn/Users/a/Projects/x\np456\nfcwd\nn/Users/a\n"), ["/Users/a/Projects/x", "/Users/a"]);
+  assert.equal(whereFrom(["/Users/a/Projects/x"], "/Users/a/Projects/x"), "here");
+  assert.equal(whereFrom(["/Users/a/Projects/x/app"], "/Users/a/Projects/x"), "here");
+  assert.equal(whereFrom(["/Users/a/Projects/x-2"], "/Users/a/Projects/x"), "elsewhere"); // a folder with a longer name isn't inside
+  assert.equal(whereFrom(["/Users/a"], "/Users/a/Projects/x"), "elsewhere");
+  assert.equal(whereFrom([], "/Users/a/Projects/x"), "none");
 });

@@ -36,6 +36,9 @@ export interface Pointer {
  */
 export type Located = { tip: Point; say?: string; typing?: boolean; area?: Rect } | { missing: "app" | "element" | "covered"; appName: string };
 
+/** Something to do before a step (start Claude Code in the project): the words for it, and a command to copy. */
+export type First = { say: string; copy: string };
+
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string; area?: Rect };
 
@@ -60,6 +63,8 @@ export type RunnerOptions = {
   openAppHint?: Record<string, string>;
   /** The Claude Code prompt written for a step, once it's ready (for the bubble's Copy button). */
   promptFor?: (stepId: string) => string | undefined;
+  /** What must happen before a step can be done, looked at again as the guide follows the target (null = nothing). */
+  before?: (step: Step) => Promise<First | null>;
   /** How long a prefetched location stays good (windows move). */
   prefetchMaxAgeMs?: number;
 };
@@ -339,12 +344,21 @@ export class StepRunner {
     kind: "bubble",
   };
 
+  /** Something to do before the step (start Claude Code in the project), said instead of the step's words. */
+  private async first(step: Step): Promise<First | null> {
+    return this.o.before ? await this.o.before(step).catch(() => null) : null;
+  }
+
   private async present(step: Step, located: Located | null, epoch: number) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
+    const first = await this.first(step);
+    if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       this.targetFound = true;
-      this.shown = { kind: "tip", at: located.tip, say: located.say };
-      await this.o.pointer.point(located.tip, located.say ?? this.text(step), this.pointOpts(step, located));
+      const say = first?.say ?? located.say;
+      this.shown = { kind: "tip", at: located.tip, say };
+      const opts = first ? { typing: located.typing, area: located.area, copy: { text: first.copy } } : this.pointOpts(step, located);
+      await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
       return;
@@ -364,9 +378,10 @@ export class StepRunner {
     }
     const hint = located && located.missing === "app" ? this.o.openAppHint?.[located.appName] : undefined;
     const where = located?.appName ? `In ${located.appName}: ` : "";
-    this.shown = { kind: "bubble", missing: located?.missing };
+    this.shown = { kind: "bubble", missing: located?.missing, say: first?.say };
     // The step's own words come with its Copy button; a hint about opening an app doesn't.
-    await this.o.pointer.point(null, hint ?? `${where}${this.text(step)}`, hint ? undefined : { copy: this.copy(step) });
+    const copy = first ? { text: first.copy } : this.copy(step);
+    await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
     // Keep looking: the user may open or switch to the app.
     if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
   }
@@ -378,9 +393,12 @@ export class StepRunner {
     if (epoch !== this.epoch) return;
     // Lookups in big apps (Chrome, VS Code) can take a few hundred ms: then follow less often (at most ~10% busy).
     this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);
+    // What to do first may have changed too (Claude Code started in the project): then say the step itself.
+    const first = await this.first(step);
+    if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
-      if (at && located.say === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+      if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
         return;
       }
@@ -390,7 +408,7 @@ export class StepRunner {
     }
     // Still not there. If the app has opened (but the spot isn't showing yet), or the way in moved, say so again.
     const missing = located?.missing;
-    if (missing !== this.shown.missing) return this.present(step, located, epoch);
+    if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) return this.present(step, located, epoch);
     if (this.shown.kind === "opener" && located && this.o.locator.opener) {
       const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
       if (epoch !== this.epoch) return;
@@ -403,8 +421,7 @@ export class StepRunner {
   private repointIfMoved(step: Step, was: Located, now: Located) {
     if (this.step?.id !== step.id || this.paused || !("tip" in was) || !("tip" in now)) return;
     if (Math.hypot(was.tip.x - now.tip.x, was.tip.y - now.tip.y) <= 4) return;
-    this.shown = { kind: "tip", at: now.tip, say: now.say };
-    void this.o.pointer.point(now.tip, now.say ?? this.text(step), this.pointOpts(step, now));
+    void this.present(step, now, this.epoch);
   }
 
   /** How to point at a found target. The Copy button comes with the step's own words, not with `say` (a way there). */

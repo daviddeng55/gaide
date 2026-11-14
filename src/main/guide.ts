@@ -1,18 +1,21 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
 import { screen } from "electron";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
 import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
-import { StepRunner, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
+import { claudeWhere, type ClaudeWhere } from "../core/observe/claudeOpen.ts";
+import { StepRunner, type First, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
-import type { TargetRef } from "../shared/plan.ts";
+import { fillText, type Step, type TargetRef } from "../shared/plan.ts";
+import { wantsPrompt } from "../core/teach.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
@@ -28,6 +31,8 @@ export type GuideListener = {
   turn?: (c: TurnChanges) => void;
 };
 const GITHUB_USER = "githubUser";
+/** How often to look whether Claude Code is open in the project, at most (the guide asks every couple of seconds). */
+const CLAUDE_LOOK_MS = 1500;
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
@@ -248,7 +253,29 @@ export class GuideService {
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
+      before: (step) => this.claudeFirst(step),
     });
+  }
+
+  /** Where Claude Code was last seen open (looked up at most this often: two small programs run each time). */
+  private claudeSeen: { dir: string; at: number; where: ClaudeWhere } | null = null;
+
+  /**
+   * On a step where they ask Claude Code for something, Claude Code has to be open in the project folder. Until it
+   * is, the bubble says to start it there (with the command to copy) instead of the step.
+   */
+  private async claudeFirst(step: Step): Promise<First | null> {
+    const plan = this.activePlan();
+    const dir = this.vars().project;
+    if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
+    const now = Date.now();
+    if (this.claudeSeen?.dir !== dir || now - this.claudeSeen.at > CLAUDE_LOOK_MS) this.claudeSeen = { dir, at: now, where: await claudeWhere(dir) };
+    const where = this.claudeSeen.where;
+    if (where === "here") return null;
+    const copy = fillText("cd {project} && claude", this.vars());
+    return where === "elsewhere"
+      ? { say: "Claude Code is open in another folder. Type /exit there, then paste this here and press Return", copy }
+      : { say: "First start Claude Code in your project: paste this here and press Return", copy };
   }
 
   /** Claude Code prompts written for steps (by the teaching layer), for the bubble's Copy button. */

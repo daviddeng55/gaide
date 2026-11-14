@@ -88,14 +88,16 @@ const STEPS: NewStep[] = [
   },
   {
     title: "Sign in to Claude Code",
-    instructions: "In Terminal, type `claude` and press Return, then follow the sign-in steps in your browser. You need a Claude plan.",
+    instructions:
+      "In Terminal, type `claude` and press Return, then follow the sign-in steps in your browser. You need a Claude plan. Once you're signed in, type `/exit` and press Return: you'll start Claude Code again inside your project, and the next steps are typed in Terminal itself.",
     whyItMatters: "Claude Code runs on your own Claude account.",
     doneWhen: "`claude auth status` says you're logged in.",
     estimatedMinutes: 3,
     searchTerms: ["claude code login"],
     check: { kind: "command", argv: ["claude", "auth", "status"], cwd: "home", output: '"loggedIn":\\s*true' },
     target: { name: "terminal.input" },
-    bubble: "Type claude and press Return, then sign in in your browser",
+    // Leave Claude Code afterwards: the next steps' commands are for the shell, not for Claude Code.
+    bubble: "Type claude and press Return, sign in in your browser, then type /exit",
     copyText: "claude",
   },
   {
