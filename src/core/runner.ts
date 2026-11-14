@@ -6,7 +6,7 @@
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
-import { currentStep, fillText, nextStepAfter, type Check, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
+import { currentStep, fillText, nextStepAfter, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
 import { markCode } from "../shared/bubble.ts";
 import type { Point, Rect } from "../shared/pointing.ts";
 import type { RunnerView } from "../shared/ipc.ts";
@@ -49,7 +49,8 @@ export type RunnerOptions = {
   pointer: Pointer;
   locator: Locator;
   checker: Checker;
-  vars: () => CheckVars & { home?: string };
+  /** Values for checks and for the words shown (FillVars: the project folder, Git's name and email, …). */
+  vars: () => CheckVars & FillVars;
   onChange?: (view: RunnerView) => void;
   /** Shown instead of the bubble while the target's app isn't open. */
   openAppHint?: Record<string, string>;

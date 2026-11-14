@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { fillText, StepSchema, type Check } from "../../shared/plan.ts";
 import { GuideDb } from "../db.ts";
 import { isTargetName } from "../targets.ts";
-import { OPEN_APP_HINT, setupMilestone, slugify } from "./milestone0.ts";
+import { GIT_EMAIL_SET, GIT_NAME_SET, OPEN_APP_HINT, setupMilestone, slugify } from "./milestone0.ts";
+import { githubIdentity } from "./gitIdentity.ts";
 import { TARGETS } from "../targets.ts";
 
 const m = setupMilestone();
@@ -68,4 +69,39 @@ test("milestone 0 saves to the database and reads back with its copy text", () =
   const steps = db.getPlan(id)!.milestones[0].steps;
   assert.equal(steps.length, 8);
   assert.equal(steps[0].copyText, "xcode-select --install");
+});
+
+test("Git's name and email: one line to paste, filled in shell-safe, or with the examples", () => {
+  const git = m.steps.find((s) => s.title === "Tell Git your name and email")!;
+  assert.ok(!git.copyText!.includes("\n"), "one line: one paste, one Return");
+  assert.equal(
+    fillText(git.copyText!, { gitName: "Ada Lovelace", gitEmail: "1+ada@users.noreply.github.com" }),
+    'git config --global user.name "Ada Lovelace" && git config --global user.email "1+ada@users.noreply.github.com"',
+  );
+  // A name can't break out of its quotes.
+  assert.equal(fillText('"{gitName}"', { gitName: 'Bob "B" $(rm -rf ~) `x` \\' }), '"Bob \\"B\\" \\$(rm -rf ~) \\`x\\` \\\\"');
+  // Unknown: the examples, which the learner changes (and the check refuses).
+  assert.equal(fillText(git.copyText!, {}), 'git config --global user.name "Your Name" && git config --global user.email "you@example.com"');
+});
+
+test("Git's name and email check refuses the examples", () => {
+  const name = new RegExp(GIT_NAME_SET, "i");
+  const email = new RegExp(GIT_EMAIL_SET, "i");
+  for (const ok of ["Ada Lovelace\n", "ada\n", "Your Name Here\n"]) assert.ok(name.test(ok), ok);
+  for (const no of ["Your Name\n", "your name", "  Your Name  \n", "", "\n"]) assert.ok(!name.test(no), JSON.stringify(no));
+  for (const ok of ["ada@lovelace.dev\n", "1+ada@users.noreply.github.com\n"]) assert.ok(email.test(ok), ok);
+  for (const no of ["you@example.com\n", "YOU@EXAMPLE.COM", "ada\n", "ada@\n", ""]) assert.ok(!email.test(no), JSON.stringify(no));
+});
+
+test("GitHub's private email for the account, from its public profile; nothing when GitHub can't say", async () => {
+  const fake = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  assert.deepEqual(await githubIdentity("ada", fake(200, { id: 583231, login: "ada", name: "Ada Lovelace" })), {
+    email: "583231+ada@users.noreply.github.com",
+    name: "Ada Lovelace",
+  });
+  assert.deepEqual(await githubIdentity("ada", fake(200, { id: 7, login: "Ada", name: null })), { email: "7+Ada@users.noreply.github.com", name: undefined });
+  assert.equal(await githubIdentity("nobody", fake(404, { message: "Not Found" })), undefined);
+  assert.equal(await githubIdentity("ada", fake(200, { id: "7", login: "ada" })), undefined);
+  assert.equal(await githubIdentity("ada", fake(200, { id: 7, login: "a d a" })), undefined);
+  assert.equal(await githubIdentity("ada", (async () => { throw new Error("offline"); }) as typeof fetch), undefined);
 });

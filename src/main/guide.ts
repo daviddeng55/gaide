@@ -8,6 +8,7 @@ import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { StepRunner, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
+import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
@@ -139,12 +140,17 @@ export class GuideService {
   private lastDetail = "";
   private lastStatuses = new Map<string, string>();
   private lendTimer: NodeJS.Timeout | undefined;
+  /** For Git's name and email step: the Mac account's full name, and what GitHub said about the account. */
+  private macName: string | undefined;
+  private github: { login: string; id: GithubIdentity } | null = null;
+  private askingGithub: string | null = null;
 
   constructor(db: GuideDb, overlay: Overlay, ax: () => AxHelper | null, send: (view: GuideView) => void, eventsFile: string) {
     this.db = db;
     this.overlay = overlay;
     this.ax = ax;
     this.send = send;
+    void macFullName().then((n) => (this.macName = n));
     this.observer = new ProjectObserver({
       eventsFile,
       onActivity: () => {
@@ -181,12 +187,45 @@ export class GuideService {
 
   private vars() {
     const projectId = this.db.getState(ACTIVE);
+    const login = this.db.getState(GITHUB_USER) ?? undefined;
+    const gh = login ? this.githubFor(login) : undefined;
     return {
       project: this.projectDir(projectId),
-      githubUser: this.db.getState(GITHUB_USER) ?? undefined,
+      githubUser: login,
       liveUrl: (projectId && this.db.getState(`liveUrl:${projectId}`)) || undefined,
       home: homedir(),
+      gitName: this.macName ?? gh?.name,
+      gitEmail: gh?.email,
     };
+  }
+
+  /** What GitHub said about `login` (saved, so it's asked once). */
+  private githubFor(login: string): GithubIdentity | undefined {
+    if (this.github?.login !== login) {
+      try {
+        const saved = JSON.parse(this.db.getState(`github:${login}`) ?? "null") as GithubIdentity | null;
+        this.github = saved?.email ? { login, id: saved } : null;
+      } catch {
+        this.github = null;
+      }
+    }
+    return this.github?.id;
+  }
+
+  /**
+   * Asks GitHub once for the account's private commit email, so Git's name and email step can fill it in. Only the
+   * username is sent (to GitHub's public API, as the account check does).
+   */
+  private async learnGithub(login: string | null) {
+    if (!login || this.githubFor(login) || this.askingGithub === login) return;
+    this.askingGithub = login;
+    const id = await githubIdentity(login);
+    this.askingGithub = null;
+    if (!id || this.db.getState(GITHUB_USER) !== login) return;
+    this.db.setState(`github:${login}`, JSON.stringify(id));
+    this.github = { login, id };
+    this.push();
+    void this.runner?.reshow(); // the bubble's Copy button gets the filled-in command
   }
 
   /** The deployed site's address for the active project ({liveUrl} in checks). Already cleaned up by the caller. */
@@ -343,6 +382,7 @@ export class GuideService {
   private async begin() {
     this.started = true;
     this.db.setState(GUIDING, "1");
+    void this.learnGithub(this.db.getState(GITHUB_USER));
     await Promise.all([this.refreshPath(), this.ensureAccessibility()]);
     clearInterval(this.pathTimer);
     this.pathTimer = setInterval(() => {
@@ -392,6 +432,7 @@ export class GuideService {
     this.db.setState(GITHUB_USER, v);
     this.runner?.recheck();
     this.push();
+    void this.learnGithub(v);
     return true;
   }
 

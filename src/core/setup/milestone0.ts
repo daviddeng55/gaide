@@ -2,12 +2,18 @@
 // Order: Apple's command line tools first (they bring Git), then VS Code, GitHub, Git's identity, Claude Code, and
 // the project folder. What only one kind of project needs (Node, Python, Docker, Xcode) comes later, with its plan
 // (src/core/setup/tools.ts).
-import type { Check } from "../../shared/plan.ts";
+import { GIT_EXAMPLE, type Check } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
 
 /** Apple's /usr/bin/git opens an "install the command line tools" dialog when they're missing. Any check that
  *  runs git must confirm they're installed first (`all` stops at the first failure). */
 export const withTools = (...checks: Check[]): Check => ({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, ...checks] });
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Git's name is set, and isn't the example ("Your Name"): what `git config --global user.name` prints. */
+export const GIT_NAME_SET = `^(?!\\s*${esc(GIT_EXAMPLE.name)}\\s*$)\\s*\\S`;
+/** Git's email looks like one, and isn't the example (you@example.com). */
+export const GIT_EMAIL_SET = `^(?!\\s*${esc(GIT_EXAMPLE.email)}\\s*$)\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+`;
 
 const STEPS: NewStep[] = [
   {
@@ -50,18 +56,19 @@ const STEPS: NewStep[] = [
   {
     title: "Tell Git your name and email",
     instructions:
-      'In Terminal, run the two commands below with your own name and the email you used for GitHub: `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.',
+      'In Terminal, paste the command below and press Return. Gaide fills in your Mac\'s name and the private email GitHub gives your account, so your commits count as yours and your real email stays private. If it shows "Your Name" or "you@example.com", change them to your own before you press Return.',
     whyItMatters: "Every save point (commit) in Git is signed with your name, so your work is credited to you.",
-    doneWhen: "`git config --global user.name` and `user.email` both print something.",
+    doneWhen: "`git config --global user.name` and `user.email` print your own name and email (not the examples).",
     estimatedMinutes: 2,
     searchTerms: ["git config user.name"],
     check: withTools(
-      { kind: "command", argv: ["git", "config", "--global", "user.name"], cwd: "home", output: "\\S" },
-      { kind: "command", argv: ["git", "config", "--global", "user.email"], cwd: "home", output: "@" },
+      { kind: "command", argv: ["git", "config", "--global", "user.name"], cwd: "home", output: GIT_NAME_SET },
+      { kind: "command", argv: ["git", "config", "--global", "user.email"], cwd: "home", output: GIT_EMAIL_SET },
     ),
     target: { name: "terminal.input" },
-    bubble: "Tell Git your name and email: copy the commands from Gaide",
-    copyText: 'git config --global user.name "Your Name"\ngit config --global user.email "you@example.com"',
+    bubble: "Tell Git who you are: paste this here and press Return",
+    // One line, so one paste and one Return set both (a pasted second line would wait, or run unseen).
+    copyText: 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"',
   },
   {
     title: "Install Claude Code",

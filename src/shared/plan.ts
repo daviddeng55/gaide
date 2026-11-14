@@ -273,13 +273,34 @@ export const PlanSchema = z.object({
 });
 export type Plan = z.infer<typeof PlanSchema>;
 
+/** What Git's name and email commands say when Gaide doesn't know the learner's own (checks refuse these). */
+export const GIT_EXAMPLE = { name: "Your Name", email: "you@example.com" };
+
+/** Escapes a value for use inside a double-quoted shell string ("…"): \ " $ and ` get a backslash. */
+export function shellQuoted(s: string): string {
+  return s.replace(/[\\"$`]/g, "\\$&");
+}
+
+export type FillVars = {
+  project?: string;
+  githubUser?: string;
+  home?: string;
+  /** Git's identity for the learner: their Mac's full name, GitHub's private email for their account. */
+  gitName?: string;
+  gitEmail?: string;
+};
+
 /**
  * Fills {project} (shown with ~ for the home folder) and {githubUser} in text shown to the user.
  * Unknown values stay as they are, so a missing one is visible rather than silently blank.
+ * {gitName} and {gitEmail} are for commands, between double quotes: filled in shell-safe, or with the examples
+ * (GIT_EXAMPLE), which the learner then changes.
  */
-export function fillText(text: string, vars: { project?: string; githubUser?: string; home?: string }): string {
-  return text.replace(/\{(project|githubUser)\}/g, (m, key: string) => {
+export function fillText(text: string, vars: FillVars): string {
+  return text.replace(/\{(project|githubUser|gitName|gitEmail)\}/g, (m, key: string) => {
     if (key === "githubUser") return vars.githubUser ?? m;
+    if (key === "gitName") return shellQuoted(vars.gitName ?? GIT_EXAMPLE.name);
+    if (key === "gitEmail") return shellQuoted(vars.gitEmail ?? GIT_EXAMPLE.email);
     if (!vars.project) return m;
     return vars.home && vars.project.startsWith(vars.home + "/") ? "~" + vars.project.slice(vars.home.length) : vars.project;
   });
