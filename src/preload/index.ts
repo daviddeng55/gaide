@@ -43,6 +43,7 @@ const api: Api = {
     onView: (callback) => on<GuideView>("guide:view", callback),
   },
   plan: {
+    setCodingAi: (id) => ipcRenderer.invoke("plan:coding-ai", id),
     setLiveUrl: (url) => ipcRenderer.invoke("plan:live-url", url),
     draftWrapUp: () => ipcRenderer.invoke("plan:wrapup"),
     saveReadme: (overwrite) => ipcRenderer.invoke("plan:save-readme", overwrite),

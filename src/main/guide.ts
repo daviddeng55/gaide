@@ -8,7 +8,8 @@ import type { AxHelper } from "../core/ax.ts";
 import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
-import { claudeWhere, type ClaudeWhere } from "../core/observe/claudeOpen.ts";
+import { aiWhere, type AiWhere } from "../core/observe/aiOpen.ts";
+import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { StepRunner, type First, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -31,8 +32,8 @@ export type GuideListener = {
   turn?: (c: TurnChanges) => void;
 };
 const GITHUB_USER = "githubUser";
-/** How often to look whether Claude Code is open in the project, at most (the guide asks every couple of seconds). */
-const CLAUDE_LOOK_MS = 1500;
+/** How often to look whether the coding AI is open in the project, at most (the guide asks every couple of seconds). */
+const AI_LOOK_MS = 1500;
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
@@ -162,7 +163,7 @@ export class GuideService {
         this.runner?.recheck();
         this.listener.activity?.();
       },
-      onTurn: (c) => this.claudeTurn(c),
+      onTurn: (c) => this.aiTurn(c),
     });
     // Pick up the active project (paused) so Home can offer "Continue".
     const active = db.getState(ACTIVE);
@@ -253,32 +254,34 @@ export class GuideService {
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
-      before: (step) => this.claudeFirst(step),
+      before: (step) => this.aiFirst(step),
     });
   }
 
-  /** Where Claude Code was last seen open (looked up at most this often: two small programs run each time). */
-  private claudeSeen: { dir: string; at: number; where: ClaudeWhere } | null = null;
+  /** Where the coding AI was last seen open (looked up at most this often: a few small programs run each time). */
+  private aiSeen: { dir: string; ai: string; at: number; where: AiWhere } | null = null;
 
   /**
-   * On a step where they ask Claude Code for something, Claude Code has to be open in the project folder. Until it
-   * is, the bubble says to start it there (with the command to copy) instead of the step.
+   * On a step where they ask the coding AI for something, it has to be open in the project folder. Until it is, the
+   * bubble says to start it there (with the command to copy) instead of the step.
    */
-  private async claudeFirst(step: Step): Promise<First | null> {
+  private async aiFirst(step: Step): Promise<First | null> {
     const plan = this.activePlan();
     const dir = this.vars().project;
     if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
     const now = Date.now();
-    if (this.claudeSeen?.dir !== dir || now - this.claudeSeen.at > CLAUDE_LOOK_MS) this.claudeSeen = { dir, at: now, where: await claudeWhere(dir) };
-    const where = this.claudeSeen.where;
+    const id = plan.codingAi;
+    if (this.aiSeen?.dir !== dir || this.aiSeen.ai !== id || now - this.aiSeen.at > AI_LOOK_MS) this.aiSeen = { dir, ai: id, at: now, where: await aiWhere(dir, id) };
+    const where = this.aiSeen.where;
     if (where === "here") return null;
-    const copy = fillText("cd {project} && claude", this.vars());
+    const a = CODING_AIS[id];
+    const copy = fillText(`cd {project} && ${a.command}`, this.vars());
     return where === "elsewhere"
-      ? { say: "Claude Code is open in another folder. Type /exit there, then paste this here and press Return", copy }
-      : { say: "First start Claude Code in your project: paste this here and press Return", copy };
+      ? { say: `${a.name} is open in another folder. Type ${a.exit} there, then paste this here and press Return`, copy }
+      : { say: `First start ${a.name} in your project: paste this here and press Return`, copy };
   }
 
-  /** Claude Code prompts written for steps (by the teaching layer), for the bubble's Copy button. */
+  /** Coding AI prompts written for steps (by the teaching layer), for the bubble's Copy button. */
   private prompts = new Map<string, string>();
 
   /** The prompt for a step is ready: the bubble offers it to copy (shown again now if it's the step on screen). */
@@ -329,13 +332,13 @@ export class GuideService {
       projectDir: this.vars().project ?? null,
       projectsDir: this.projectsDir,
       accessibility: this.accessibility,
-      claudeConnected: this.observer.claudeConnected,
+      aiConnected: this.observer.connected,
       lastChange: this.lastChange,
     };
   }
 
-  /** Claude Code finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
-  private claudeTurn(c: TurnChanges) {
+  /** The coding AI finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
+  private aiTurn(c: TurnChanges) {
     void this.runner?.sweep();
     const files = c.files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed }));
     this.lastChange = { at: c.at, files };
@@ -411,7 +414,11 @@ export class GuideService {
 
   private push() {
     // Start watching as soon as the project folder (and then its Git repo) exists.
-    if (this.started) void this.observer.ensure(this.vars().project).then(() => this.send(this.view()));
+    if (this.started) {
+      const active = this.db.getState(ACTIVE);
+      const ai = (active && this.db.codingAi(active)) || DEFAULT_CODING_AI;
+      void this.observer.ensure(this.vars().project, CODING_AIS[ai].hooks).then(() => this.send(this.view()));
+    }
     const view = this.view();
     this.notify(view);
     this.send(view);

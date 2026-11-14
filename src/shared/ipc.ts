@@ -1,5 +1,6 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
 import type { Copyable } from "./bubble.ts";
+import type { CodingAiId } from "./codingAi.ts";
 import type { Point, Rect } from "./pointing.ts";
 import type { Check, Plan, Profile, ProjectIdea, Step, TargetRef } from "./plan.ts";
 
@@ -72,8 +73,8 @@ export type GuideView = {
   projectDir: string | null;
   projectsDir: string;
   accessibility: boolean;
-  /** Claude Code's hooks are in the project, so the guide sees each turn. */
-  claudeConnected: boolean;
+  /** The guide sees each turn of the coding AI in this project (Claude Code's hooks, or the files for Codex). */
+  aiConnected: boolean;
   /** What Claude Code changed in its last turn (file names and line counts only). */
   lastChange: { at: string; files: { path: string; status: string; added: number; removed: number }[] } | null;
 };
@@ -254,6 +255,8 @@ export type Api = {
     onView: (callback: (view: GuideView) => void) => () => void;
   };
   plan: {
+    /** The AI tool the active project builds with (and new projects too). */
+    setCodingAi: (id: CodingAiId) => Promise<void>;
     setLiveUrl: (url: string) => Promise<boolean>;
     draftWrapUp: () => Promise<void>;
     saveReadme: (overwrite: boolean) => Promise<void>;

@@ -20,10 +20,17 @@ import {
   type Step,
   type StepStatus,
 } from "../shared/plan.ts";
+import { CODING_AI_IDS, CODING_AIS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
 import { toFtsQuery } from "../shared/search.ts";
-import { GIT_IDENTITY } from "./setup/milestone0.ts";
+import { codingAiStepRole, codingAiSteps, GIT_IDENTITY } from "./setup/milestone0.ts";
 
 type Row = Record<string, any>;
+
+/** A step's words for another coding AI ("Ask Claude Code to …" → "Ask Codex to …"); its check and status stay. */
+function renamedStep(s: Step, id: CodingAiId): Step {
+  const n = (t: string) => nameCodingAi(t, id);
+  return { ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText) };
+}
 
 /** A text as an SQL string literal (' doubled). */
 const sqlText = (s: string) => `'${s.replaceAll("'", "''")}'`;
@@ -110,6 +117,8 @@ const MIGRATIONS = [
      copy_text = ${sqlText(GIT_IDENTITY.copyText!)}
    WHERE title = 'Tell Git your name and email' AND status = 'todo'
      AND bubble = 'Tell Git your name and email: copy the commands from Gaide';`,
+  // 5: the AI tool each project builds with (Claude Code or Codex). Saved projects used Claude Code.
+  `ALTER TABLE projects ADD COLUMN coding_ai TEXT NOT NULL DEFAULT 'claude';`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -119,7 +128,7 @@ const now = () => new Date().toISOString();
 /** A step as written by the plan writer or the setup script: ids and status are filled in here. */
 export type NewStep = Omit<Step, "id" | "status" | "completedAt"> & { id?: string; status?: StepStatus };
 export type NewMilestone = Omit<Milestone, "id" | "steps"> & { id?: string; steps: NewStep[] };
-export type NewPlan = Omit<Plan, "id" | "createdAt" | "milestones"> & { id?: string; milestones: NewMilestone[] };
+export type NewPlan = Omit<Plan, "id" | "createdAt" | "milestones" | "codingAi"> & { id?: string; milestones: NewMilestone[]; codingAi?: CodingAiId };
 
 export class GuideDb {
   readonly db: DatabaseSync;
@@ -181,8 +190,8 @@ export class GuideDb {
     const at = now();
     this.tx(() => {
       this.db
-        .prepare("INSERT INTO projects (id, title, idea, profile, project_dir, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(id, idea.title, JSON.stringify(idea), JSON.stringify(profile), p.projectDir ?? null, at, at);
+        .prepare("INSERT INTO projects (id, title, idea, profile, project_dir, coding_ai, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(id, idea.title, JSON.stringify(idea), JSON.stringify(profile), p.projectDir ?? null, p.codingAi ?? DEFAULT_CODING_AI, at, at);
       p.milestones.forEach((m, i) => this.insertMilestoneRow(id, i, m));
     });
     this.logEvent({ projectId: id, kind: "plan_created", text: idea.title });
@@ -240,6 +249,7 @@ export class GuideDb {
       idea: JSON.parse(p.idea),
       profile: JSON.parse(p.profile),
       projectDir: p.project_dir ?? undefined,
+      codingAi: p.coding_ai,
       createdAt: p.created_at,
       milestones: ms.map((m) => ({
         id: m.id,
@@ -272,6 +282,41 @@ export class GuideDb {
       .prepare("UPDATE projects SET title = ?, idea = ?, profile = ?, updated_at = ? WHERE id = ?")
       .run(i.title, JSON.stringify(i), JSON.stringify(p), now(), projectId);
     this.logEvent({ projectId, kind: "plan_edited", text: `Picked: ${i.title}` });
+  }
+
+  /** The AI tool a project builds with (cheap: for every call to the guide's AI). Null if there's no such project. */
+  codingAi(projectId: string): CodingAiId | null {
+    const r = this.db.prepare("SELECT coding_ai FROM projects WHERE id = ?").get(projectId) as Row | undefined;
+    return r ? ((CODING_AI_IDS as readonly string[]).includes(r.coding_ai) ? r.coding_ai : DEFAULT_CODING_AI) : null;
+  }
+
+  /**
+   * Switches the tool a project builds with, in one go: the setup steps that install it and sign in are swapped
+   * for the new tool's (and are to do again: the check passes at once if it's already there), and every step's
+   * words that name the old tool name the new one. Cached prompts were written for the old tool, so they go.
+   */
+  setCodingAi(projectId: string, id: CodingAiId) {
+    const plan = this.getPlan(projectId);
+    if (!plan || plan.codingAi === id) return;
+    const fresh = codingAiSteps(id);
+    this.tx(() => {
+      this.db.prepare("UPDATE projects SET coding_ai = ?, updated_at = ? WHERE id = ?").run(id, now(), projectId);
+      for (const m of plan.milestones) {
+        for (const s of m.steps) {
+          const role = m.kind === "setup" ? codingAiStepRole(s) : null;
+          const next = role ? { ...s, ...fresh[role === "install" ? 0 : 1], status: "todo" as const, completedAt: undefined } : renamedStep(s, id);
+          this.db
+            .prepare(
+              `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, search_terms = ?, check_spec = ?, bubble = ?,
+                 copy_text = ?, status = ?, completed_at = ? WHERE id = ?`,
+            )
+            .run(next.title, next.instructions, next.whyItMatters, next.doneWhen, JSON.stringify(next.searchTerms), JSON.stringify(next.check), next.bubble,
+              next.copyText ?? null, next.status, next.completedAt ?? null, s.id);
+          this.clearCached(s.id);
+        }
+      }
+    });
+    this.logEvent({ projectId, kind: "plan_edited", text: `Builds with ${CODING_AIS[id].name}` });
   }
 
   setProjectDir(projectId: string, dir: string) {

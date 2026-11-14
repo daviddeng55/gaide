@@ -5,6 +5,7 @@ import { AiError, DEFAULT_OLLAMA_MODEL, GeminiProvider, OllamaProvider, type Mod
 import { speedTest } from "../core/ai/speed.ts";
 import type { GuideDb } from "../core/db.ts";
 import { deleteApiKey, looksLikeApiKey, readApiKey, saveApiKey } from "../core/keychain.ts";
+import { DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { MODEL_ID } from "../shared/config.ts";
 import type { AiView } from "../shared/ipc.ts";
 import { mockAi } from "./mock-ai.ts";
@@ -36,6 +37,10 @@ export class AiService {
       provider: () => this.provider(),
       model: () => this.modelName(),
       onTiming: (label, t, provider) => db.logEvent({ kind: "ai_call", data: { label, provider, ...t } }),
+      codingAi: () => {
+        const active = db.getState("activeProject");
+        return (active && db.codingAi(active)) || DEFAULT_CODING_AI;
+      },
     });
   }
 

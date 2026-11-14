@@ -2,6 +2,7 @@
 // a `check` that plain code can run to know the step is done (PRD §4: no AI in step checks), and a `target`
 // the arrow points at. zod schemas validate everything read from the database or written by the AI.
 import { z } from "zod";
+import { CODING_AI_IDS, DEFAULT_CODING_AI } from "./codingAi.ts";
 import { STACK_IDS } from "./stacks.ts";
 
 // ---------- checks ----------
@@ -16,6 +17,7 @@ export const CHECK_PROGRAMS = [
   "git",
   "gh",
   "claude",
+  "codex",
   "code",
   "cursor",
   "vercel",
@@ -107,6 +109,8 @@ export function aiArgvProblem(argv: string[]): string | null {
       return only([["--version"], ["auth", "status"], ["repo", "view"]], "run --version, auth status or repo view");
     case "claude":
       return only([["--version"], ["auth", "status"]], "run --version or auth status");
+    case "codex":
+      return only([["--version"], ["login", "status"]], "run --version or login status");
     case "vercel":
       return only([["--version"], ["whoami"], ["ls"], ["list"], ["inspect"], ["project", "ls"]], "look (--version, whoami, ls, inspect), never deploy");
     case "code":
@@ -269,6 +273,8 @@ export const PlanSchema = z.object({
   /** The user's project folder, once setup made it. */
   projectDir: z.string().optional(),
   milestones: z.array(MilestoneSchema).max(12),
+  /** The AI tool they build with (src/shared/codingAi.ts). Projects saved before there was a choice use Claude Code. */
+  codingAi: z.enum(CODING_AI_IDS).default(DEFAULT_CODING_AI),
   createdAt: z.string(),
 });
 export type Plan = z.infer<typeof PlanSchema>;

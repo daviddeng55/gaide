@@ -1,4 +1,4 @@
-// The teaching layer (PRD §5.5): what Claude just changed, the prompt for this step, predict-before-you-run,
+// The teaching layer (PRD §5.5): what the coding AI just changed, the prompt for this step, predict-before-you-run,
 // the help ladder, and explain-it-back. Each is a grouped list, like the rest of the app.
 import { X } from "lucide-react";
 import { useState } from "react";
@@ -11,11 +11,11 @@ const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
   </IconButton>
 );
 
-/** What Claude Code changed in its last turn: the files, then what it means. */
-export function Explanation({ v }: { v: NonNullable<TeachView["explanation"]> }) {
+/** What the coding AI (`ai`, its name) changed in its last turn: the files, then what it means. */
+export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]>; ai: string }) {
   const shown = v.files.slice(0, 5);
   return (
-    <Group title="What Claude Code Changed" action={dismiss("explanation")}>
+    <Group title={`What ${ai} Changed`} action={dismiss("explanation")}>
       {shown.map((f) => (
         <Row key={f.path} className="min-h-[30px] gap-4 py-1.5 font-mono text-[12px]">
           <span className="min-w-0 flex-1 truncate" title={f.path}>
@@ -38,10 +38,10 @@ export function Explanation({ v }: { v: NonNullable<TeachView["explanation"]> })
   );
 }
 
-/** The Claude Code prompt for this step, ready to copy. */
-export function PromptBox({ v }: { v: NonNullable<TeachView["prompt"]> }) {
+/** The prompt for the coding AI (`ai`, its name) for this step, ready to copy. */
+export function PromptBox({ v, ai }: { v: NonNullable<TeachView["prompt"]>; ai: string }) {
   return (
-    <Group title="Prompt for Claude Code" footer={v.prompt && v.tip ? `Why it’s worded like this: ${v.tip}` : undefined}>
+    <Group title={`Prompt for ${ai}`} footer={v.prompt && v.tip ? `Why it’s worded like this: ${v.tip}` : undefined}>
       {v.prompt ? (
         <Row className="items-start py-2.5">
           <p className="selectable min-w-0 flex-1 text-[13px] leading-relaxed whitespace-pre-wrap">{v.prompt}</p>
@@ -53,7 +53,7 @@ export function PromptBox({ v }: { v: NonNullable<TeachView["prompt"]> }) {
         </Row>
       ) : (
         <Row>
-          <p className="min-w-0 flex-1 text-[12.5px] text-label-2">Gaide can write what to type into Claude Code for this step.</p>
+          <p className="min-w-0 flex-1 text-[12.5px] text-label-2">Gaide can write what to type into {ai} for this step.</p>
           <Button size="small" onClick={() => void window.api.teach.writePrompt()}>
             Write Prompt
           </Button>

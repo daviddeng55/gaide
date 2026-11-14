@@ -6,17 +6,20 @@ import { join } from "node:path";
 import { ZodError } from "zod";
 import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
-import type { GuideDb, NewStep } from "../core/db.ts";
+import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, PlanEdit, PlanView } from "../shared/ipc.ts";
+import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
 import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
+/** The coding AI picked last: new projects build with it too. */
+const LAST_CODING_AI = "codingAi.last";
 
 /** Last time's answers, read through the schema so answers saved before a new field (like `skills`) get its default. */
 function savedProfile(saved: string | null | undefined): Profile | null {
@@ -195,12 +198,31 @@ export class ProjectService {
       idea: { title: "Your first project", pitch: SETUP_ONLY_PITCH, whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
       profile: { interests: ["(not chosen yet)"], dailyApps: [], skills: [], hoursPerWeek: 3 },
       projectDir: this.freeFolder("my-first-project"),
-      milestones: [setupMilestone()],
+      codingAi: this.lastCodingAi(),
+      milestones: [setupMilestone(this.lastCodingAi())],
     });
     this.db.setState(ACTIVE, id);
     this.changed(id);
     this.push();
     return id;
+  }
+
+  private lastCodingAi(): CodingAiId {
+    const v = this.db.getState(LAST_CODING_AI);
+    return (CODING_AI_IDS as readonly string[]).includes(v ?? "") ? (v as CodingAiId) : DEFAULT_CODING_AI;
+  }
+
+  /** The active project builds with another coding AI (its setup steps and words change), and so do new ones. */
+  setCodingAi(raw: string) {
+    if (!(CODING_AI_IDS as readonly string[]).includes(raw)) return;
+    const ai = raw as CodingAiId;
+    this.db.setState(LAST_CODING_AI, ai);
+    const id = this.activeId();
+    if (id) {
+      this.db.setCodingAi(id, ai);
+      this.changed(id);
+    }
+    this.push();
   }
 
   /** The active project, if it's a setup-only one still waiting for its idea. */
@@ -246,7 +268,9 @@ export class ProjectService {
         this.db.replaceMilestonesAfter(waiting, setup.id, after);
         id = waiting;
       } else {
-        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), milestones: [setupMilestone(), ...after] });
+        // The plan was written while another project was open, maybe for another coding AI: name this one's.
+        const ai = this.lastCodingAi();
+        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [setupMilestone(ai), ...named(after, ai)] });
         this.db.setState(ACTIVE, id);
       }
       this.ideas = [];
@@ -378,4 +402,13 @@ export class ProjectService {
     this.error = "";
     this.push();
   }
+}
+
+/** Milestones' words for coding AI `id` ("Ask Claude Code …" → "Ask Codex …"). */
+function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
+  const n = (t: string) => nameCodingAi(t, id);
+  return ms.map((m) => ({
+    ...m,
+    steps: m.steps.map((s) => ({ ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText) })),
+  }));
 }

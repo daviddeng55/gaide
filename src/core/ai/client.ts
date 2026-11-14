@@ -6,6 +6,7 @@
 import type { ZodType } from "zod";
 import { toGeminiSchema } from "./gemini-schema.ts";
 import { AiError, type ChatMessage, type ModelProvider } from "./provider.ts";
+import { DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../../shared/codingAi.ts";
 
 export type AiTiming = {
   /** From sending the request to the first piece of text (what the user waits for). */
@@ -27,17 +28,27 @@ export class AiClient {
   /** Called after every call, for the event log and the speed numbers. */
   private onTiming?: (label: string, timing: AiTiming, provider: string) => void;
   private sleep: (ms: number) => Promise<unknown>;
+  /** The coding AI of the project being worked on: the prompts name it (they're written saying "Claude Code"). */
+  private codingAi: () => CodingAiId;
 
   constructor(o: {
     provider: () => ModelProvider | null;
     model: () => string;
     onTiming?: (label: string, timing: AiTiming, provider: string) => void;
     sleep?: (ms: number) => Promise<unknown>;
+    codingAi?: () => CodingAiId;
   }) {
     this.provider = o.provider;
     this.model = o.model;
+    this.codingAi = o.codingAi ?? (() => DEFAULT_CODING_AI);
     this.onTiming = o.onTiming;
     this.sleep = o.sleep ?? sleep;
+  }
+
+  /** Plain code: "Claude Code" in a prompt becomes the project's own coding AI. */
+  private named(text: string): string {
+    const id = this.codingAi();
+    return id === DEFAULT_CODING_AI ? text : nameCodingAi(text, id);
   }
 
   private need(): ModelProvider {
@@ -63,7 +74,7 @@ export class AiClient {
         const text = await p.stream(
           {
             model: this.model(),
-            messages: [{ role: "system", content: o.system }, ...o.messages],
+            messages: [{ role: "system" as const, content: o.system }, ...o.messages].map((m): ChatMessage => ({ ...m, content: this.named(m.content) })),
             maxTokens: o.maxTokens,
             temperature: o.temperature,
           },
@@ -100,8 +111,8 @@ export class AiClient {
           text = await p.chat({
             model: this.model(),
             messages: [
-              { role: "system", content: o.system },
-              { role: "user", content: prompt },
+              { role: "system", content: this.named(o.system) },
+              { role: "user", content: this.named(prompt) },
             ],
             schema: jsonSchema,
             temperature: o.temperature,

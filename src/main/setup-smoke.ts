@@ -88,7 +88,7 @@ export async function smokeSetup(o: {
 
   // Play one Claude Code turn: the same lines its hooks write, plus the files it would change.
   await wait(800);
-  log("claude connected:", views.latest?.claudeConnected);
+  log("claude connected:", views.latest?.aiConnected);
   const events = o.eventsFile;
   const { appendFileSync } = await import("node:fs");
   const line = (event: string) => appendFileSync(events, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);

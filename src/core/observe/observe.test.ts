@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
-import { foldersIn, pidsIn, whereFrom } from "./claudeOpen.ts";
+import { foldersIn, pidsIn, whereFrom } from "./aiOpen.ts";
 import { budgetDiff, changesBetween, diffPriority, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
 import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 

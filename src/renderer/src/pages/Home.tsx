@@ -267,7 +267,7 @@ function Welcome({ go }: { go: Go }) {
   const todo = (n: number) => Array.from({ length: n }, () => ({ title: null, seg: "todo" as Seg }));
   const stages = [
     { title: "Pick", steps: todo(3), what: "Tell Gaide what you like. It suggests three projects you can finish in a few weeks." },
-    { title: "Build", steps: todo(5), what: "You build with Claude Code. The guide points at each next step on your screen." },
+    { title: "Build", steps: todo(5), what: "You build with an AI coding tool (Claude Code or Codex). The guide points at each next step on your screen." },
     { title: "Finish", steps: todo(2), what: "It goes online. You get a live link, a README and a line for your resume." },
   ];
   return (
@@ -285,7 +285,7 @@ function Welcome({ go }: { go: Go }) {
           </button>
         </div>
         <p className="mt-4 max-w-[44ch] text-[12px] leading-snug text-label-2">
-          Setting up checks for Git, Node, VS Code, GitHub and Claude Code, and walks you through anything missing. It doesn’t need the AI.
+          Setting up checks for Git, Node, VS Code, GitHub and your coding AI (Claude Code or Codex), and walks you through anything missing. It doesn’t need the AI.
         </p>
       </section>
 

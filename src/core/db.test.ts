@@ -154,7 +154,7 @@ test("upgrading to 4: a saved Git name and email step not done yet gets the new 
   a.setStepStatus(a.getPlan(done)!.milestones[0].steps[0].id, "done");
   a.close();
   const raw = new DatabaseSync(path);
-  raw.exec("PRAGMA user_version = 3");
+  raw.exec("ALTER TABLE projects DROP COLUMN coding_ai; PRAGMA user_version = 3");
   raw.close();
   const b = new GuideDb(path);
   assert.equal(b.version, SCHEMA_VERSION);

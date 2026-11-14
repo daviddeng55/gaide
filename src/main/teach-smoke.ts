@@ -49,7 +49,7 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   await shot("teach-step");
 
   // A Claude Code turn: the hooks' lines and the files it writes.
-  await until("claude connected", () => o.guide.view().claudeConnected);
+  await until("claude connected", () => o.guide.view().aiConnected);
   const line = (event: string) => appendFileSync(o.eventsFile, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
   line("prompt");
   await wait(300);

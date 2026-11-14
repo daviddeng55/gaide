@@ -1,10 +1,11 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
 import { useState, type ReactNode } from "react";
 import type { GuideView, RunnerView } from "../../../../shared/ipc.ts";
+import { CODING_AI_IDS, CODING_AIS, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
-import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, StepMark } from "../../ui.tsx";
+import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, StepMark } from "../../ui.tsx";
 import { ExplainBack, Explanation, Help, Predict, PromptBox } from "./Teach.tsx";
 
 type Tab = "now" | "plan" | "finish";
@@ -15,6 +16,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   const run = guide?.run;
   if (!guide || !run || run.projectId !== plan.id) return null;
   const guiding = guide.started && !run.paused;
+  const ai = CODING_AIS[plan.codingAi];
 
   const main = (
     <div className="flex min-w-0 flex-col gap-7">
@@ -57,11 +59,11 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       ) : (
         <>
           {!guiding && <GuideOff started={guide.started} />}
-          {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} stack={plan.idea.stack} />}
+          {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} stack={plan.idea.stack} ai={ai.name} />}
         </>
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
-      {teach?.explanation && <Explanation v={teach.explanation} />}
+      {teach?.explanation && <Explanation v={teach.explanation} ai={ai.name} />}
     </div>
   );
 
@@ -73,14 +75,32 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach?.predict && <Predict v={teach.predict} />}
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
+        <CodingAi value={plan.codingAi} />
         {guide.started && (
           <p className="-mt-3 flex items-center gap-2 px-1 text-[11.5px] text-label-2">
-            <Dot state={guide.claudeConnected ? "good" : "off"} />
-            {guide.claudeConnected ? "Connected to Claude Code in this project" : "Claude Code connects once the folder is a Git repo"}
+            <Dot state={guide.aiConnected ? "good" : "off"} />
+            {guide.aiConnected ? `Watching what ${ai.name} changes in this project` : `${ai.name} connects once the folder is a Git repo`}
           </p>
         )}
       </aside>
     </div>
+  );
+}
+
+/** The AI tool this project builds with. Switching changes the setup steps that install it and sign in. */
+function CodingAi({ value }: { value: CodingAiId }) {
+  const a = CODING_AIS[value];
+  return (
+    <Group title="Coding AI" footer={`${a.name} needs ${a.account}. Switching changes the install and sign-in steps; ones done already tick off again by themselves.`}>
+      <Row>
+        <Segmented
+          label="Coding AI"
+          value={value}
+          onChange={(id) => void window.api.plan.setCodingAi(id)}
+          options={CODING_AI_IDS.map((id) => ({ value: id, label: CODING_AIS[id].name }))}
+        />
+      </Row>
+    </Group>
   );
 }
 
@@ -118,7 +138,7 @@ function GuideOff({ started }: { started: boolean }) {
 const STARTERS = /^(The|A|An|Your|You|There|It|Its|This|That|These|Every|Everything|Each|All|Some|One|Running|Opening)\b/;
 const midSentence = (s: string) => (STARTERS.test(s) ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
 
-function CurrentStep({ run, guide, guiding, stack }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId }) {
+function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId; ai: string }) {
   const cur = run.current!;
   const teach = useTeach();
   const index = run.steps.findIndex((s) => s.id === cur.id);
@@ -139,7 +159,7 @@ function CurrentStep({ run, guide, guiding, stack }: { run: RunnerView; guide: G
       )}
       {teach?.prompt && teach.prompt.stepId === cur.id && (
         <div className="mt-5">
-          <PromptBox v={teach.prompt} />
+          <PromptBox v={teach.prompt} ai={ai} />
         </div>
       )}
       {cur.needs === "githubUser" && <GithubUser initial={guide.githubUser ?? ""} />}

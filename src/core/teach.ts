@@ -1,5 +1,6 @@
 // The teaching layer (PRD §5.5): AI calls with their output checked, and the rule-based stuck detector.
 import { z } from "zod";
+import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import type { Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
 import type { FileChange } from "./observe/snapshot.ts";
@@ -52,12 +53,12 @@ export function explainChange(
 }
 
 /**
- * Steps where they ask Claude Code for something get a prompt to copy: build steps only (setup is scripted), and only
- * when the step talks about Claude, in its words or its bubble (not "run npm run dev").
+ * Steps where they ask the coding AI for something get a prompt to copy: build steps only (setup is scripted), and
+ * only when the step names a coding AI (Claude Code, Codex), in its words or its bubble (not "run npm run dev").
  */
 export function wantsPrompt(plan: Pick<Plan, "milestones">, step: Step): boolean {
   const isBuild = plan.milestones.find((m) => m.steps.some((s) => s.id === step.id))?.kind === "build";
-  return isBuild && /claude/i.test(`${step.title} ${step.instructions} ${step.bubble}`);
+  return isBuild && NAMES_CODING_AI.test(`${step.title} ${step.instructions} ${step.bubble}`);
 }
 
 export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<PromptHelp> {

@@ -1,5 +1,6 @@
 // Watches the active project (PRD §5.4 "Observe"): file changes make the current step's check run at once, and
-// Claude Code's hooks mark the start and end of each turn so the guide knows exactly what Claude changed.
+// each turn of the coding AI is marked so the guide knows what it changed. Claude Code's hooks mark the start and
+// end of a turn. A tool without hooks here (Codex) ends a turn when its files go quiet for a moment.
 import { existsSync, mkdirSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { hooksInstalled, installHooks, readEvents } from "../core/observe/claudeHooks.ts";
@@ -7,6 +8,9 @@ import { changesBetween, snapshot, type Changes } from "../core/observe/snapshot
 import { ProjectWatcher, throttle } from "../core/observe/watch.ts";
 
 export type TurnChanges = Changes & { at: string };
+
+/** Without hooks: this long with no file changes ends a turn (the tool writes its files in bursts, seconds apart). */
+export const QUIET_TURN_MS = 4000;
 
 export class ProjectObserver {
   private dir: string | null = null;
@@ -18,40 +22,63 @@ export class ProjectObserver {
   private readonly eventsFile: string;
   private readonly onActivity: () => void;
   private readonly onTurn: (c: TurnChanges) => void;
-  private connected = false;
+  private isConnected = false;
+  /** How turns are seen: the tool's hooks, or quiet moments in the file changes. */
+  private hooks = true;
+  private quiet: ReturnType<typeof setTimeout> | null = null;
+  private readonly quietMs: number;
 
-  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void }) {
+  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void; quietMs?: number }) {
+    this.quietMs = o.quietMs ?? QUIET_TURN_MS;
     this.eventsFile = o.eventsFile;
     // Many changes in a burst (an install, Claude writing several files) → at most one check per 100 ms.
     this.onActivity = throttle(o.onActivity, 100);
     this.onTurn = o.onTurn;
   }
 
-  get claudeConnected() {
-    return this.connected;
+  /** The guide sees each turn of the coding AI in this project. */
+  get connected() {
+    return this.isConnected;
   }
 
-  /** Called often (every guide update): starts whatever can start now that the folder or repo exists. */
-  async ensure(dir: string | undefined) {
+  /**
+   * Called often (every guide update): starts whatever can start now that the folder or repo exists. `hooks`: the
+   * project's coding AI has hooks (Claude Code); else turns end when the files go quiet.
+   */
+  async ensure(dir: string | undefined, hooks = true) {
     if (!dir) return this.stop();
-    if (dir !== this.dir) {
+    if (dir !== this.dir || hooks !== this.hooks) {
       this.stop();
       this.dir = dir;
+      this.hooks = hooks;
     }
     if (!this.files?.running && existsSync(dir)) {
-      this.files = new ProjectWatcher(dir, () => this.onActivity());
+      this.files = new ProjectWatcher(dir, (c) => {
+        this.onActivity();
+        if (!this.hooks && c.files.length) this.quietTurn();
+      });
       this.files.start();
     }
-    if (!this.connected && existsSync(join(dir, ".git"))) {
+    if (!this.isConnected && existsSync(join(dir, ".git"))) {
       try {
-        if (!hooksInstalled(dir)) installHooks(dir, this.eventsFile);
-        this.connected = true;
+        if (hooks && !hooksInstalled(dir)) installHooks(dir, this.eventsFile);
+        this.isConnected = true;
         this.baseline = await snapshot(dir);
-        this.watchEvents();
+        if (hooks) this.watchEvents();
       } catch {
-        this.connected = false; // e.g. the learner's settings file isn't valid JSON: leave it alone
+        this.isConnected = false; // e.g. the learner's settings file isn't valid JSON: leave it alone
       }
     }
+  }
+
+  /** Without hooks: each file change pushes the end of the turn back; a quiet moment ends it. */
+  private quietTurn() {
+    if (!this.isConnected) return;
+    if (this.quiet) clearTimeout(this.quiet);
+    this.quiet = setTimeout(() => {
+      this.quiet = null;
+      if (this.dir) void this.turnEnded();
+    }, this.quietMs);
   }
 
   private watchEvents() {
@@ -96,7 +123,9 @@ export class ProjectObserver {
     this.files = null;
     this.eventsWatcher?.close();
     this.eventsWatcher = null;
-    this.connected = false;
+    if (this.quiet) clearTimeout(this.quiet);
+    this.quiet = null;
+    this.isConnected = false;
     this.dir = null;
   }
 }

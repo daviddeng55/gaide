@@ -158,8 +158,8 @@ export const isTargetName = (s: string): s is TargetName => Object.hasOwn(TARGET
 
 /** VS Code's sidebar views: where you look at files and changes, not where you type to Claude Code. */
 const SIDEBAR = new Set(["vscode.explorer", "vscode.search", "vscode.sourceControl", "vscode.extensions", "vscode.runAndDebug"]);
-/** A step whose words start "Ask Claude…": they type that to Claude Code. */
-const ASKS_CLAUDE = /^\W*ask claude\b/i;
+/** A step whose words start "Ask Claude…" or "Ask Codex…": they type that to the coding AI. */
+const ASKS_CLAUDE = /^\W*ask (claude|codex)\b/i;
 
 /**
  * Where the arrow points for a step. Plans (the AI's, saved ones too) often aim "Ask Claude Code to …" steps at VS

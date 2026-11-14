@@ -1,8 +1,9 @@
 // Milestone 0 (PRD §5.3): get a beginner's Mac ready. Scripted, no AI, every step checked by plain code.
-// Order: Apple's command line tools first (they bring Git), then VS Code, GitHub, Git's identity, Claude Code, and
+// Order: Apple's command line tools first (they bring Git), then VS Code, GitHub, Git's identity, the coding AI (Claude Code or Codex), and
 // the project folder. What only one kind of project needs (Node, Python, Docker, Xcode) comes later, with its plan
 // (src/core/setup/tools.ts).
-import { GIT_EXAMPLE, type Check } from "../../shared/plan.ts";
+import { CODING_AIS, DEFAULT_CODING_AI, type CodingAiId } from "../../shared/codingAi.ts";
+import { GIT_EXAMPLE, type Check, type Step } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
 
 /** Apple's /usr/bin/git opens an "install the command line tools" dialog when they're missing. Any check that
@@ -74,32 +75,7 @@ const STEPS: NewStep[] = [
     copyText: "https://github.com/signup",
   },
   GIT_IDENTITY,
-  {
-    title: "Install Claude Code",
-    instructions: "In Terminal, run Anthropic's install command (copy it from Gaide) and press Return.",
-    whyItMatters: "Claude Code is the AI that writes code with you. The guide explains what it changes.",
-    doneWhen: "`claude --version` prints a version.",
-    estimatedMinutes: 3,
-    searchTerms: ["install claude code"],
-    check: { kind: "command", argv: ["claude", "--version"], cwd: "home", output: "Claude Code" },
-    target: { name: "terminal.input" },
-    bubble: "Paste the install command here and press Return",
-    copyText: "curl -fsSL https://claude.ai/install.sh | bash",
-  },
-  {
-    title: "Sign in to Claude Code",
-    instructions:
-      "In Terminal, type `claude` and press Return, then follow the sign-in steps in your browser. You need a Claude plan. Once you're signed in, type `/exit` and press Return: you'll start Claude Code again inside your project, and the next steps are typed in Terminal itself.",
-    whyItMatters: "Claude Code runs on your own Claude account.",
-    doneWhen: "`claude auth status` says you're logged in.",
-    estimatedMinutes: 3,
-    searchTerms: ["claude code login"],
-    check: { kind: "command", argv: ["claude", "auth", "status"], cwd: "home", output: '"loggedIn":\\s*true' },
-    target: { name: "terminal.input" },
-    // Leave Claude Code afterwards: the next steps' commands are for the shell, not for Claude Code.
-    bubble: "Type claude and press Return, sign in in your browser, then type /exit",
-    copyText: "claude",
-  },
+  ...codingAiSteps(DEFAULT_CODING_AI),
   {
     title: "Make your project folder",
     instructions: "In Terminal, run `mkdir -p {project}` to make the folder your project will live in.",
@@ -115,7 +91,7 @@ const STEPS: NewStep[] = [
   {
     title: "Make it a Git repository",
     instructions: "In Terminal, run `cd {project} && git init`. Git will now keep track of every change in the folder.",
-    whyItMatters: "With Git you can see what changed (including what Claude Code changed) and go back if something breaks.",
+    whyItMatters: "With Git you can see what changed (including what your coding AI changed) and go back if something breaks.",
     doneWhen: "{project} is a Git repository.",
     estimatedMinutes: 1,
     searchTerms: ["git init"],
@@ -126,12 +102,58 @@ const STEPS: NewStep[] = [
   },
 ];
 
-export function setupMilestone(): NewMilestone {
+/**
+ * Installing the coding AI and signing in to it, for the tool this project uses. Swapped when the learner picks
+ * another tool (codingAiStepRole finds them in a saved plan).
+ */
+export function codingAiSteps(id: CodingAiId): NewStep[] {
+  const a = CODING_AIS[id];
+  return [
+    {
+      title: `Install ${a.name}`,
+      instructions: `In Terminal, run ${a.maker}'s install command (copy it from Gaide) and press Return. If Terminal then says \`${a.command}\` isn't found, close the window and open a new one.`,
+      whyItMatters: `${a.name} is the AI that writes code with you. The guide explains what it changes.`,
+      doneWhen: `\`${a.command} --version\` prints a version.`,
+      estimatedMinutes: 3,
+      searchTerms: [`install ${a.name.toLowerCase()}`],
+      check: { kind: "command", argv: [a.command, "--version"], cwd: "home", output: a.versionOutput },
+      target: { name: "terminal.input" },
+      bubble: "Paste the install command here and press Return",
+      copyText: a.install,
+    },
+    {
+      title: `Sign in to ${a.name}`,
+      instructions: `In Terminal, type \`${a.command}\` and press Return, then follow the sign-in steps in your browser. You need ${a.account}. Once you're signed in, type \`${a.exit}\` and press Return: you'll start ${a.name} again inside your project, and the next steps are typed in Terminal itself.`,
+      whyItMatters: `${a.name} runs on your own ${a.maker} account.`,
+      doneWhen: `\`${a.signedIn.argv.join(" ")}\` says you're signed in.`,
+      estimatedMinutes: 3,
+      searchTerms: [`${a.name.toLowerCase()} sign in`],
+      check: { kind: "command", argv: a.signedIn.argv, cwd: "home", ...(a.signedIn.output ? { output: a.signedIn.output } : {}) },
+      target: { name: "terminal.input" },
+      // Leave the tool afterwards: the next steps' commands are for the shell, not for the coding AI.
+      bubble: `Type ${a.command} and press Return, sign in in your browser, then type ${a.exit}`,
+      copyText: a.command,
+    },
+  ];
+}
+
+/** Which coding-AI setup step this is, for any tool (by its check), or null. */
+export function codingAiStepRole(step: Pick<Step, "check">): "install" | "signIn" | null {
+  const c = step.check;
+  if (c.kind !== "command") return null;
+  for (const a of Object.values(CODING_AIS)) {
+    if (c.argv.length === 2 && c.argv[0] === a.command && c.argv[1] === "--version") return "install";
+    if (c.argv.join(" ") === a.signedIn.argv.join(" ")) return "signIn";
+  }
+  return null;
+}
+
+export function setupMilestone(codingAi: CodingAiId = DEFAULT_CODING_AI): NewMilestone {
   return {
     title: "Get your Mac ready",
     goal: "By the end of this milestone you'll have every tool installed and an empty project folder tracked by Git.",
     kind: "setup",
-    steps: STEPS.map((s) => ({ ...s })),
+    steps: STEPS.map((s) => (codingAiStepRole(s) ? codingAiSteps(codingAi)[codingAiStepRole(s) === "install" ? 0 : 1] : { ...s })),
   };
 }
 
