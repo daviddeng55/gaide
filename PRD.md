@@ -67,7 +67,7 @@ Windows and Linux, paid voice, the guide clicking or typing for the user, accoun
 
 ## 7. Supported kinds of project
 Every project: VS Code (or Cursor), a terminal (Terminal, iTerm, Warp, Ghostty), a browser (Chrome, Safari, Edge,
-Brave, Firefox, Arc), Claude Code, Git and GitHub. Each idea picks one kind (`src/shared/stacks.ts`, `src/core/stacks.ts`):
+Brave, Firefox, Arc), a coding AI in the terminal (Claude Code or Codex, picked per project), Git and GitHub. Each idea picks one kind (`src/shared/stacks.ts`, `src/core/stacks.ts`):
 - **Website:** Next.js, deployed on Vercel.
 - **Python program:** a terminal program.
 - **Data and charts:** pandas and matplotlib in a Jupyter notebook.

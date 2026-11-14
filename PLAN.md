@@ -569,3 +569,15 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   back at once, on the running app. Now the overlay's page reports when it goes hidden while the guide is on, and the
   main process shows the window again (and twice more, 0.7 s and 2 s later, in case a Space switch is under way).
   `GAIDE_SMOKE_SPACE=1` takes the window off screen and checks it comes back (352 ms).
+- **Claude Code or Codex (`feat/coding-assistant`):** David's friends may have ChatGPT, not Claude. Each project
+  now picks its coding AI (Now tab → Coding AI; new projects get the last choice; database version 5, saved projects
+  stay on Claude Code). Everything tool-specific is one entry in `src/shared/codingAi.ts`: name, install line
+  (`curl -fsSL https://chatgpt.com/codex/install.sh | sh` for Codex, no Node needed), checks (`codex --version`,
+  `codex login status`, exit 0 when signed in), `/exit`, and how to find it running. Switching swaps the setup's
+  install and sign-in steps (to do again; they tick off at once if the tool is there) and renames the tool in every
+  step's words. Prompts to the guide's AI are still written saying "Claude Code"; `AiClient` renames them in plain
+  code for a Codex project. Codex gets no hooks from Gaide: a turn ends after 4 s with no file changes
+  (`QUIET_TURN_MS`), so the learner's own edits in that time count too. Gemini CLI was left out: Google ended its
+  free sign-in on 2026-06-18. **Not yet tried with a real Codex** (not installed on this Mac); Codex hooks
+  (`.codex/hooks.json`, `Stop`) could replace the quiet rule later. The setup check (`GAIDE_SMOKE_SETUP`) times out at
+  "Make your project folder" with a scratch `GAIDE_PROJECTS_DIR`, before this change too.

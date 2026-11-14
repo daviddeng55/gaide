@@ -91,7 +91,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
 function CodingAi({ value }: { value: CodingAiId }) {
   const a = CODING_AIS[value];
   return (
-    <Group title="Coding AI" footer={`${a.name} needs ${a.account}. Switching changes the install and sign-in steps; ones done already tick off again by themselves.`}>
+    <Group title="Coding AI" footer={`${a.name} needs ${a.account}. Switching changes the install and sign-in steps.`}>
       <Row>
         <Segmented
           label="Coding AI"
