@@ -112,14 +112,14 @@ const XCODE: NewStep = {
 
 const XCODE_SELECTED: NewStep = {
   title: "Point the tools at Xcode",
-  instructions: "In Terminal, run the command from Gaide and type your Mac password. It tells your Mac's developer tools to use Xcode.",
+  instructions: "In Terminal, paste the command from Gaide, press Return and type your Mac password (Terminal shows nothing as you type it: that's normal). It tells your Mac's developer tools to use Xcode.",
   whyItMatters: "Your Mac had only the small command line tools. Now the full Xcode builds your app.",
   doneWhen: "`xcodebuild -version` prints a version.",
   estimatedMinutes: 2,
   searchTerms: ["xcode-select switch"],
   check: { kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home", output: "Xcode" }, { kind: "command", argv: ["xcodebuild", "-version"], cwd: "home" }] },
   target: { name: "terminal.input" },
-  bubble: "Paste the command here, press Return and type your password",
+  bubble: "Paste the command here, press Return, then type your Mac password (it stays hidden as you type)",
   copyText: "sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept",
 };
 

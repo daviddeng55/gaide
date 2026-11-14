@@ -26,7 +26,8 @@ const STEPS: NewStep[] = [
     searchTerms: ["xcode command line tools"],
     check: withTools({ kind: "command", argv: ["git", "--version"], cwd: "home", output: "git version" }),
     target: { name: "terminal.input" },
-    bubble: "Type xcode-select --install here and press Return",
+    // Installing takes minutes after the command: say so, or the learner thinks it didn't work.
+    bubble: "Type xcode-select --install here and press Return. Then click Install and wait about 10 minutes",
     copyText: "xcode-select --install",
   },
   {
