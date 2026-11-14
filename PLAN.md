@@ -526,3 +526,6 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   (the app in front may not be the one the arrow points at; macOS doesn't let a background app bring it forward
   reliably). Without an arrow it says "Paste with ⌘V". The copy check now makes sure the cursor is seen on the button
   before it clicks (a hand on the mouse made it fail once in five runs).
+- **Quick clicks (`fix/copy-quick-click`):** within 80 px of the Copy button the cursor is read every 25 ms (else
+  100 ms), so a click 40 ms after landing on the button is caught, not let through to the app below. The copy check
+  tests that, with the mouse tool run without blocking the app (a blocking run made the app miss the cursor).

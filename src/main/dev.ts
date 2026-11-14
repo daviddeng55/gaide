@@ -2,7 +2,7 @@
 // or TEACH), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
 // development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
 import { app, BrowserWindow, clipboard, ClipboardItem, screen, webContents } from "electron";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -223,7 +223,9 @@ async function smokeCopy(c: DevContext, dir: string) {
   );
   const tool = join(dir, "click");
   execFileSync("/usr/bin/swiftc", ["-O", join(app.getAppPath(), "scripts/click.swift"), "-o", tool]);
-  const mouse = (what: "move" | "click", p: { x: number; y: number }) => execFileSync(tool, [what, String(Math.round(p.x)), String(Math.round(p.y))], { encoding: "utf8" }).trim();
+  // Run without blocking: the app must keep reading the cursor while the mouse moves and clicks, as it does for a real hand.
+  const mouse = (what: "move" | "click", p: { x: number; y: number }) =>
+    new Promise<string>((resolve) => execFile(tool, [what, String(Math.round(p.x)), String(Math.round(p.y))], { encoding: "utf8" }, (_e, out) => resolve(String(out).trim())));
   const home = screen.getCursorScreenPoint();
   const area = screen.getPrimaryDisplay().workArea;
   // Above other windows, under the guide (the overlay floats higher), and it takes a first click while inactive.
@@ -279,7 +281,7 @@ async function smokeCopy(c: DevContext, dir: string) {
     console.log("COPY in the overlay page:", under, "| zone:", JSON.stringify(z.copy));
     // A hand on the mouse can move it away again: try up to 3 times to have the cursor seen on the button.
     for (let i = 0; i < 3; i++) {
-      mouse("move", button);
+      await mouse("move", button);
       await wait(400);
       if (c.overlay.peeking.clickable) break;
       console.log("COPY the cursor wasn't seen on the button; trying again (keep the mouse still)");
@@ -287,7 +289,7 @@ async function smokeCopy(c: DevContext, dir: string) {
     const hover = c.overlay.peeking;
     console.log(`COPY on the button: the overlay takes clicks: ${hover.clickable} (should be true) | button lit: ${hover.copy} | bubble see-through: ${hover.bubble} (should be false)`);
     shot("copy-1-hover.png", button);
-    mouse("click", button);
+    await mouse("click", button);
     await wait(400);
     const copied = (await clipboard.readText()) === command;
     const reached1 = await clicks();
@@ -295,26 +297,45 @@ async function smokeCopy(c: DevContext, dir: string) {
     console.log("COPY presses that reached the overlay page:", await page?.executeJavaScript("window.__downs"));
     shot("copy-2-copied.png", button);
 
-    mouse("move", words);
+    await mouse("move", words);
     await wait(400);
     const off = c.overlay.peeking;
     console.log(`COPY on the words: the overlay takes clicks: ${off.clickable} (should be false) | bubble see-through: ${off.bubble} (should be true)`);
     shot("copy-3-words.png", button);
-    mouse("click", words);
+    await mouse("click", words);
     await wait(400);
     const reached2 = (await clicks()) - reached1;
     console.log(`COPY clicked the words: the click reached the window below: ${reached2 > 0} (should be true)`);
-    const pass = hover.clickable && copied && reached1 === 0 && !off.clickable && reached2 > 0;
+    // A quick click: the mouse comes near the button, lands on it and clicks 40 ms later (the cursor is read faster
+    // near the button, so the click must still be caught).
+    await clipboard.writeText("(not copied yet)");
+    const before3 = await clicks();
+    await mouse("move", { x: button.x, y: button.y + 60 });
+    await wait(250);
+    console.log(`COPY near the button: the cursor is read every ${c.overlay.peeking.every} ms`);
+    const t0 = performance.now();
+    await mouse("move", button);
+    while (!c.overlay.peeking.clickable && performance.now() - t0 < 500) await wait(2);
+    console.log(`COPY clickable ${Math.round(performance.now() - t0)} ms after the mouse tool started (it moves the cursor, then exits)`);
+    await mouse("move", { x: button.x, y: button.y + 60 });
+    await wait(250);
+    await mouse("click", button);
+    await wait(400);
+    const quickCopied = (await clipboard.readText()) === command;
+    const quickThrough = (await clicks()) - before3;
+    const quick = quickCopied && quickThrough === 0;
+    console.log(`COPY quick click: copied: ${quickCopied} | let through to the window below: ${quickThrough > 0} | copies: ${c.overlay.peeking.copies}`);
+    const pass = hover.clickable && copied && reached1 === 0 && !off.clickable && reached2 > 0 && quick;
     console.log(`COPY ${pass ? "PASS" : "FAIL"}`);
     // How a prompt for Claude Code looks (a screenshot only, with the mouse out of the way).
-    mouse("move", { x: b.x + 30, y: b.y + b.height - 30 });
+    await mouse("move", { x: b.x + 30, y: b.y + b.height - 30 });
     await c.overlay.point(tip, "Ask Claude Code to add the score board", { copy: { text: "Add a score board under the card table that shows wins and losses.", prompt: true } });
     await wait(1200);
     shot("copy-4-prompt.png", button);
   } finally {
     c.overlay.hide();
     pad.destroy();
-    mouse("move", home);
+    await mouse("move", home);
     clipboard.clear();
     if (saved.length) await clipboard.write(saved).catch((e: Error) => console.log("COPY couldn't put the clipboard back:", e.message));
     await wait(300);

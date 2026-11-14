@@ -15,6 +15,9 @@ const PEEK_IN = 2;
 const PEEK_OUT = 12;
 /** This close to the Copy button, the bubble stays solid (it doesn't turn see-through as the cursor goes to the button). */
 const COPY_NEAR = 14;
+/** This close to the Copy button, the cursor is read every PEEK_FAST_MS instead (still one cheap call). */
+const COPY_APPROACH = 80;
+const PEEK_FAST_MS = 25;
 
 /** A rectangle from the overlay window, checked: four finite numbers, or nothing. */
 function rect(v: unknown): Rect | null {
@@ -151,25 +154,36 @@ export class Overlay {
 
   /** What the cursor is on right now, whether the overlay takes clicks, and how many copies (for development checks). */
   get peeking() {
-    return { ...this.peek, clickable: this.clickable, copies: this.copies, zones: this.zones };
+    return { ...this.peek, clickable: this.clickable, copies: this.copies, every: this.peekEvery, zones: this.zones };
   }
 
   /** Watches the cursor only while the guide is on screen and has something that could be in the way. */
   private watchCursor() {
     if (this.visible && (this.zones.bubble || this.zones.guy)) {
-      this.peekTimer ??= setInterval(() => this.checkCursor(), PEEK_MS);
+      this.peekTimer ??= setInterval(() => this.checkCursor(), this.peekEvery);
       this.checkCursor();
     } else {
       clearInterval(this.peekTimer);
       this.peekTimer = undefined;
+      this.peekEvery = PEEK_MS;
       this.setPeek(false, false, false);
     }
   }
+
+  /** How often the cursor is read now: faster on the way to the Copy button. */
+  private peekEvery = PEEK_MS;
 
   private checkCursor() {
     if (!this.display) return;
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
+    // Near the Copy button, read the cursor often: a quick click must find the button ready, not go to the app below.
+    const every = within(p, this.zones.copy, COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
+    if (every !== this.peekEvery) {
+      this.peekEvery = every;
+      clearInterval(this.peekTimer);
+      this.peekTimer = setInterval(() => this.checkCursor(), every);
+    }
     const onCopy = within(p, this.zones.copy);
     this.setPeek(
       !within(p, this.zones.copy, COPY_NEAR) && within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
