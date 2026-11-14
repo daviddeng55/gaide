@@ -562,3 +562,10 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   claude` to copy; if it's open in another folder, it says to type `/exit` there first. Once it runs in the project,
   the bubble says the step itself, with "Copy prompt". The setup step that signs in now ends with `/exit`, so the next
   commands go to the shell, not to Claude Code.
+- **The guide over a full-screen VS Code (`fix/guide-over-full-screen`):** David saw no guide in VS Code. VS Code was
+  in full screen, and the guide's window was on another Space (macOS said "not on screen"; its page said `hidden`),
+  although Electron said it was visible and on all Spaces. New windows with the same settings did join full-screen
+  Spaces in every test, so the cause of the drop isn't known; showing the window again (`showInactive`) brought it
+  back at once, on the running app. Now the overlay's page reports when it goes hidden while the guide is on, and the
+  main process shows the window again (and twice more, 0.7 s and 2 s later, in case a Space switch is under way).
+  `GAIDE_SMOKE_SPACE=1` takes the window off screen and checks it comes back (352 ms).

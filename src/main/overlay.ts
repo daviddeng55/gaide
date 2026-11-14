@@ -222,6 +222,15 @@ export class Overlay {
     this.setClickable(false);
   }
 
+  /**
+   * The overlay's page went out of sight while the guide is on: macOS sometimes leaves the window on another Space
+   * (a full-screen app's, say), although it joins all of them. Showing it again puts it on the one in use.
+   */
+  showAgain(from: WebContents) {
+    if (from !== this.live?.webContents || !this.visible) return;
+    this.live.showInactive();
+  }
+
   /** Fades the arrow out; the window stays (hidden) for next time. A cheer that's playing finishes first. */
   hide() {
     if (!this.visible) return;

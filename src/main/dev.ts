@@ -33,7 +33,8 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_TEACH ||
   env.GAIDE_SMOKE_RESUME ||
   env.GAIDE_SMOKE_ASK ||
-  env.GAIDE_SMOKE_COPY
+  env.GAIDE_SMOKE_COPY ||
+  env.GAIDE_SMOKE_SPACE
 );
 
 /** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
@@ -70,6 +71,7 @@ export function runDevChecks(c: DevContext) {
   const projects = env.GAIDE_PROJECTS_DIR;
   if (env.GAIDE_SMOKE) done("SMOKE", smoke(c, env.GAIDE_SMOKE));
   if (env.GAIDE_SMOKE_COPY) done("COPY", smokeCopy(c, env.GAIDE_SMOKE_COPY));
+  if (env.GAIDE_SMOKE_SPACE) done("SPACE", smokeSpace(c));
   if (env.GAIDE_BENCH_POINTING) done("BENCH", bench(c, env.GAIDE_BENCH_POINTING));
   if (env.GAIDE_SMOKE_RESUME) setTimeout(() => {
     const v = c.guide.view();
@@ -340,6 +342,28 @@ async function smokeCopy(c: DevContext, dir: string) {
     if (saved.length) await clipboard.write(saved).catch((e: Error) => console.log("COPY couldn't put the clipboard back:", e.message));
     await wait(300);
   }
+}
+
+/**
+ * GAIDE_SMOKE_SPACE=1: macOS sometimes leaves the guide's window on another Space (seen over a full-screen VS Code).
+ * Here the window is taken off screen behind the guide's back; its page notices and the window must come back.
+ */
+async function smokeSpace(c: DevContext) {
+  const area = screen.getPrimaryDisplay().workArea;
+  await c.overlay.point({ x: area.x + area.width / 2, y: area.y + 300 }, "Checking that the guide comes back");
+  await wait(1500);
+  const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("#/overlay"))!;
+  const hidden = () => win.webContents.executeJavaScript("document.hidden") as Promise<boolean>;
+  console.log("SPACE shown, page hidden:", await hidden());
+  win.hide(); // what macOS does when it leaves the window elsewhere: out of sight, while the guide is still on
+  const t0 = performance.now();
+  while (!win.isVisible() && performance.now() - t0 < 4000) await wait(50);
+  await wait(300);
+  const back = win.isVisible() && !(await hidden());
+  console.log(`SPACE taken off screen → back by itself: ${back} (${Math.round(performance.now() - t0)} ms)`);
+  console.log(`SPACE ${back ? "PASS" : "FAIL"}`);
+  c.overlay.hide();
+  await wait(500);
 }
 
 /** Average CPU (% of one core) over `ms`, for the GPU process and all renderers, from Electron's own metrics. */

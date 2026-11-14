@@ -261,6 +261,7 @@ function registerIpc() {
   ipcMain.on("overlay:zones", (e, zones: unknown) => overlay.setZones(e.sender, zones));
   ipcMain.handle("overlay:copy", (e) => overlay.copy(e.sender));
   ipcMain.on("overlay:release", (e) => overlay.release(e.sender));
+  ipcMain.on("overlay:hidden", (e) => overlay.showAgain(e.sender));
 
   ipcMain.handle("projects:home", () => projects.home());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));

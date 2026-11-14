@@ -21,6 +21,7 @@ const api: Api = {
   overlayZones: (zones) => ipcRenderer.send("overlay:zones", zones),
   overlayCopy: () => ipcRenderer.invoke("overlay:copy"),
   overlayRelease: () => ipcRenderer.send("overlay:release"),
+  overlayHidden: () => ipcRenderer.send("overlay:hidden"),
   guideAssets: () => ipcRenderer.invoke("guide:assets"),
   projects: {
     home: () => ipcRenderer.invoke("projects:home"),

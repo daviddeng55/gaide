@@ -218,6 +218,26 @@ export default function Overlay() {
   const bubbleText = useRef("");
   bubbleText.current = bubble.text;
   useSystemAccent();
+
+  // macOS can leave this window on another Space (a full-screen app's, say), and then nothing of the guide is seen.
+  // The page notices (it goes "hidden"), and the main process shows the window again where you are. A Space switch
+  // may still be under way, so it asks again a little later if it's still hidden (the main process ignores this
+  // while the guide is off).
+  useEffect(() => {
+    const timers: number[] = [];
+    const onChange = () => {
+      timers.forEach(clearTimeout);
+      timers.length = 0;
+      if (!document.hidden) return;
+      window.api.overlayHidden();
+      for (const ms of [700, 2000]) timers.push(window.setTimeout(() => document.hidden && window.api.overlayHidden(), ms));
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      timers.forEach(clearTimeout);
+    };
+  }, []);
   const measure = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   // Mirrors of state the event handler needs synchronously.

@@ -225,6 +225,8 @@ export type Api = {
   overlayCopy: () => Promise<boolean>;
   /** The cursor left the Copy button: clicks go through the overlay again at once. */
   overlayRelease: () => void;
+  /** The overlay's page went out of sight (macOS left its window on another Space): show it here again. */
+  overlayHidden: () => void;
   /** The 3D guide character's model files (resources/guide), for the overlay. Empty until they're downloaded. */
   guideAssets: () => Promise<{ name: string; data: Uint8Array }[]>;
   projects: {
