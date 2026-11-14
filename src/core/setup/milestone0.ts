@@ -15,6 +15,25 @@ export const GIT_NAME_SET = `^(?!\\s*${esc(GIT_EXAMPLE.name)}\\s*$)\\s*\\S`;
 /** Git's email looks like one, and isn't the example (you@example.com). */
 export const GIT_EMAIL_SET = `^(?!\\s*${esc(GIT_EXAMPLE.email)}\\s*$)\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+`;
 
+/** Git's identity. Saved plans that still have the first version of this step get this one (db.ts, migration 4). */
+export const GIT_IDENTITY: NewStep = {
+  title: "Tell Git your name and email",
+  instructions:
+    'In Terminal, paste the command below and press Return. Gaide fills in your Mac\'s name and the private email GitHub gives your account, so your commits count as yours and your real email stays private. If it shows "Your Name" or "you@example.com", change them to your own before you press Return.',
+  whyItMatters: "Every save point (commit) in Git is signed with your name, so your work is credited to you.",
+  doneWhen: "`git config --global user.name` and `user.email` print your own name and email (not the examples).",
+  estimatedMinutes: 2,
+  searchTerms: ["git config user.name"],
+  check: withTools(
+    { kind: "command", argv: ["git", "config", "--global", "user.name"], cwd: "home", output: GIT_NAME_SET },
+    { kind: "command", argv: ["git", "config", "--global", "user.email"], cwd: "home", output: GIT_EMAIL_SET },
+  ),
+  target: { name: "terminal.input" },
+  bubble: "Tell Git who you are: paste this here and press Return",
+  // One line, so one paste and one Return set both (a pasted second line would wait, or run unseen).
+  copyText: 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"',
+};
+
 const STEPS: NewStep[] = [
   {
     title: "Install Apple's command line tools",
@@ -54,23 +73,7 @@ const STEPS: NewStep[] = [
     bubble: "Make a GitHub account at github.com/signup, then type your username in Gaide",
     copyText: "https://github.com/signup",
   },
-  {
-    title: "Tell Git your name and email",
-    instructions:
-      'In Terminal, paste the command below and press Return. Gaide fills in your Mac\'s name and the private email GitHub gives your account, so your commits count as yours and your real email stays private. If it shows "Your Name" or "you@example.com", change them to your own before you press Return.',
-    whyItMatters: "Every save point (commit) in Git is signed with your name, so your work is credited to you.",
-    doneWhen: "`git config --global user.name` and `user.email` print your own name and email (not the examples).",
-    estimatedMinutes: 2,
-    searchTerms: ["git config user.name"],
-    check: withTools(
-      { kind: "command", argv: ["git", "config", "--global", "user.name"], cwd: "home", output: GIT_NAME_SET },
-      { kind: "command", argv: ["git", "config", "--global", "user.email"], cwd: "home", output: GIT_EMAIL_SET },
-    ),
-    target: { name: "terminal.input" },
-    bubble: "Tell Git who you are: paste this here and press Return",
-    // One line, so one paste and one Return set both (a pasted second line would wait, or run unseen).
-    copyText: 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"',
-  },
+  GIT_IDENTITY,
   {
     title: "Install Claude Code",
     instructions: "In Terminal, run Anthropic's install command (copy it from Gaide) and press Return.",

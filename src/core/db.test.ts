@@ -137,3 +137,33 @@ test("a database file keeps its data when reopened, and a newer one is refused",
   raw.close();
   assert.throws(() => new GuideDb(path), /newer version/);
 });
+
+test("upgrading to 4: a saved Git name and email step not done yet gets the new version; done or edited ones stay", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-db-"));
+  const path = join(dir, "guide.db");
+  // The step as milestone 0 first wrote it.
+  const old = step("Tell Git your name and email", {
+    check: { kind: "command", argv: ["git", "config", "--global", "user.name"], cwd: "home", output: "\\S" },
+    bubble: "Tell Git your name and email: copy the commands from Gaide",
+    copyText: 'git config --global user.name "Your Name"\ngit config --global user.email "you@example.com"',
+  });
+  const edited = { ...old, bubble: "My own words" };
+  const a = new GuideDb(path);
+  const plan = (s: typeof old) => a.createPlan({ ...samplePlan(), milestones: [{ title: "Setup", goal: "", kind: "setup", steps: [s] }] });
+  const [todo, done, mine] = [plan(old), plan(old), plan(edited)];
+  a.setStepStatus(a.getPlan(done)!.milestones[0].steps[0].id, "done");
+  a.close();
+  const raw = new DatabaseSync(path);
+  raw.exec("PRAGMA user_version = 3");
+  raw.close();
+  const b = new GuideDb(path);
+  assert.equal(b.version, SCHEMA_VERSION);
+  const git = (id: string) => b.getPlan(id)!.milestones[0].steps[0];
+  assert.equal(git(todo).bubble, "Tell Git who you are: paste this here and press Return");
+  assert.equal(git(todo).copyText, 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"');
+  assert.match(JSON.stringify(git(todo).check), /Your Name/); // the check that refuses the example
+  assert.equal(git(done).bubble, old.bubble);
+  assert.equal(git(mine).bubble, "My own words");
+  b.close();
+  assert.equal(readdirSync(dir).filter((f) => f.includes("backup-v3")).length, 1); // a copy was saved first
+});

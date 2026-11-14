@@ -548,3 +548,9 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   saved step was like that). The teaching check passes again: it opens the project's page before guiding (Home puts
   the guide back to idle when it loads) and finishes the milestone the current step is in (the tools milestone
   moved the index); its timeout message now names the step, why its check fails, and whether guiding is paused.
+- **Saved plans get the new Git step (`fix/git-identity-saved-plans`, database version 4):** this Mac's global Git
+  identity was exactly the examples ("Your Name", "you@example.com"), most likely pasted from the first version of
+  the step, which the old check accepted (no commits signed with it yet). Saved plans kept that old step, so the
+  upgrade gives the new one (copy text, words, the check that refuses the examples) to every saved copy that isn't
+  done yet and is still exactly as first written. Done, skipped and edited steps stay. A backup is made first, as for
+  every upgrade.

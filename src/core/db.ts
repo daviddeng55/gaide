@@ -21,8 +21,12 @@ import {
   type StepStatus,
 } from "../shared/plan.ts";
 import { toFtsQuery } from "../shared/search.ts";
+import { GIT_IDENTITY } from "./setup/milestone0.ts";
 
 type Row = Record<string, any>;
+
+/** A text as an SQL string literal (' doubled). */
+const sqlText = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
 // Each entry upgrades the database by one version. Never edit a released entry; add a new one.
 const MIGRATIONS = [
@@ -95,6 +99,17 @@ const MIGRATIONS = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX ai_cache_owner ON ai_cache(owner_id);`,
+  // 4: "Tell Git your name and email" in saved plans, if not done yet and still as first written: the new version
+  // (one line to paste, filled in with the learner's own name and email, and a check that refuses the examples; the
+  // first one passed with "Your Name"). A step someone edited is left as it is.
+  `UPDATE steps SET
+     instructions = ${sqlText(GIT_IDENTITY.instructions)},
+     done_when = ${sqlText(GIT_IDENTITY.doneWhen)},
+     check_spec = ${sqlText(JSON.stringify(GIT_IDENTITY.check))},
+     bubble = ${sqlText(GIT_IDENTITY.bubble)},
+     copy_text = ${sqlText(GIT_IDENTITY.copyText!)}
+   WHERE title = 'Tell Git your name and email' AND status = 'todo'
+     AND bubble = 'Tell Git your name and email: copy the commands from Gaide';`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
