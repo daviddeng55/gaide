@@ -44,6 +44,19 @@ export function bubbleParts(text: string): BubblePart[] {
 }
 
 /**
+ * What the bubble's Copy button shows next to "Copy": the command (or link), so it's clear what gets copied. Nothing
+ * when the words above already show it as a command. Links are shown without "https://" and "www."; of a command
+ * with more lines, the first line and "…".
+ */
+export function copyNote(text: string, copy: string): string | null {
+  if (bubbleParts(text).some((p) => p.kind === "code" && p.text === copy)) return null;
+  const lines = copy.split("\n").filter((l) => l.trim());
+  const first = (lines[0] ?? "").trim();
+  const shown = /^https?:\/\//.test(first) ? first.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "") : first;
+  return lines.length > 1 ? `${shown} …` : shown;
+}
+
+/**
  * Marks `code` (the step's command to copy) where the text quotes it word for word:
  * "Type git init and press Return" → "Type `git init` and press Return". Only a whole phrase counts, so the
  * command `claude` never marks part of "claude.ai".

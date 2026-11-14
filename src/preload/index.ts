@@ -19,6 +19,8 @@ const api: Api = {
   onAccent: (callback) => on<string>("app:accent", callback),
   onOverlay: (callback) => on<OverlayEvent>("overlay:event", callback),
   overlayZones: (zones) => ipcRenderer.send("overlay:zones", zones),
+  overlayCopy: () => ipcRenderer.invoke("overlay:copy"),
+  overlayRelease: () => ipcRenderer.send("overlay:release"),
   guideAssets: () => ipcRenderer.invoke("guide:assets"),
   projects: {
     home: () => ipcRenderer.invoke("projects:home"),

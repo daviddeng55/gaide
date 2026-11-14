@@ -313,6 +313,55 @@ select:focus {
   font-weight: 500;
   white-space: nowrap;
 }
+/*
+ * The Copy button under the words (the whole row): the one part of the guide that takes a click. It lights up while
+ * the cursor is on it (`data-hot`, from the main process, which watches the cursor) and turns green once it has copied.
+ */
+.guide-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 7px;
+  padding: 3.5px 9px 3.5px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+  font: 600 12.5px/18px var(--font-sans);
+  letter-spacing: -0.005em;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: auto; /* the rest of the overlay page has none */
+  transition: background-color 120ms ease-out;
+}
+.guide-copy[data-hot] {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.guide-copy:active {
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.guide-copy[data-copied] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.guide-copy-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+/* What gets copied, in the code font, cut short with "…" if it's long. */
+.guide-copy-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 2px;
+  font: 400 11.5px/18px var(--font-mono);
+  color: color-mix(in srgb, var(--bubble-ink) 74%, transparent);
+}
+.guide-copy-paste {
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
 /* The bubble on screen: pops in where it stands; a tail on the side facing the character, aimed at its mouth. */
 .guide-speech {
   opacity: 0;

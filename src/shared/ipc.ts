@@ -10,22 +10,29 @@ export type AppStatus = {
 
 /** Main → overlay window. Coordinates are relative to the overlay (= the display it covers). */
 export type OverlayEvent =
-  /** `typing`: the tip is where you type (a text cursor): the guide keeps that line clear. */
-  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null }
+  /**
+   * `typing`: the tip is where you type (a text cursor): the guide keeps that line clear. `copy`: the step's command
+   * (or link): the bubble gets a Copy button for it.
+   */
+  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null; copy?: string | null }
   | { type: "hide" }
   | { type: "reset" }
   /** A step just passed: the guide character cheers (the next "point" may follow right away). */
   | { type: "celebrate" }
   /** The AI is (or has stopped) working on an answer: the character shows a thinking pose. */
   | { type: "think"; on: boolean }
-  /** The cursor is on the bubble or the character: that part turns see-through, so it doesn't hide your work. */
-  | { type: "peek"; bubble: boolean; guy: boolean };
+  /**
+   * The cursor is on the bubble or the character: that part turns see-through, so it doesn't hide your work. On the
+   * Copy button (`copy`), the bubble stays as it is and the button takes the click.
+   */
+  | { type: "peek"; bubble: boolean; guy: boolean; copy: boolean };
 
 /**
- * Overlay window → main: where the bubble and the character's body are (overlay coordinates; null = not shown).
- * The overlay lets clicks through and gets no mouse events, so the main process watches the cursor for it.
+ * Overlay window → main: where the bubble, its Copy button and the character's body are (overlay coordinates;
+ * null = not shown). The overlay lets clicks through and gets no mouse events, so the main process watches the cursor
+ * for it. Only while the cursor is on the Copy button does the overlay take clicks.
  */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null };
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -213,6 +220,10 @@ export type Api = {
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;
   /** The overlay says where its bubble and character are (see OverlayZones). */
   overlayZones: (zones: OverlayZones) => void;
+  /** The bubble's Copy button was clicked: the main process puts the step's command on the clipboard. */
+  overlayCopy: () => Promise<boolean>;
+  /** The cursor left the Copy button: clicks go through the overlay again at once. */
+  overlayRelease: () => void;
   /** The 3D guide character's model files (resources/guide), for the overlay. Empty until they're downloaded. */
   guideAssets: () => Promise<{ name: string; data: Uint8Array }[]>;
   projects: {

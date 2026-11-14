@@ -2,11 +2,14 @@
 // standing beside it, pointing, with the step as a speech bubble. The arrow is the source of truth (it marks the
 // exact spot and is never held up); the character walks or hops after it. The window is see-through and click-through.
 // If the character can't be shown (its files aren't downloaded yet), the arrow and bubble work on their own.
+// A step with a command has a Copy button in its bubble: the one place the window takes a click (src/main/overlay.ts).
+import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { OverlayEvent } from "../../shared/ipc.ts";
-import { bubbleParts } from "../../shared/bubble.ts";
-import { place, stage, travel, type Facing, type Point } from "../../shared/pointing.ts";
+import { bubbleParts, copyNote } from "../../shared/bubble.ts";
+import { place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
+import { useSystemAccent } from "./hooks.ts";
 
 /** Arrow glide time. Short enough to feel instant, long enough that the eye follows it. */
 const GLIDE_MS = 380;
@@ -26,12 +29,18 @@ const WAVE_MS = 1700;
 const POINT_HOLD_MS = 15000;
 /** New words: the old ones fade out this long first (matches .guide-speech's opacity time in index.css). */
 const BUBBLE_OUT_MS = 130;
+/** After a copy, the button says "Copied" and how to paste for this long. */
+const COPIED_MS = 6000;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 
 type ArrowState = { at: Point; facing: Facing; visible: boolean; glide: boolean };
 type BubbleState = {
   text: string;
+  /** The step's command for the Copy button (null = no button). */
+  copy: string | null;
+  /** Where the Copy button is, from the bubble's top-left corner (null = no button). */
+  copyBox: Rect | null;
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -60,11 +69,71 @@ function BubbleWords({ text }: { text: string }) {
   });
 }
 
+const COPY_LABEL = { idle: "Copy", done: "Copied" };
+const PASTE = { words: "Paste with ", key: "⌘V" };
+
 /**
- * The size the bubble will have with `text`: drawn in the hidden copy `m`, then made only as wide as its widest
- * line (the lines are of even length, so a box at the full width would have empty space on the right).
+ * The Copy button under the words (the whole row, so it's easy to hit). It shows what it copies, unless the words
+ * already show it; once clicked, it says how to paste. The overlay doesn't take focus, so the app the arrow points at
+ * keeps it, and ⌘V pastes there.
  */
-function measureBubble(m: HTMLElement, text: string): { w: number; h: number } {
+function CopyRow({ note, copied, hot, onCopy }: { note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
+  const Icon = copied ? Check : Copy;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="guide-copy"
+      data-hot={hot ? "" : undefined}
+      data-copied={copied ? "" : undefined}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onCopy();
+      }}
+      onMouseLeave={() => window.api.overlayRelease()}
+    >
+      <Icon size={13} strokeWidth={2.3} className="guide-copy-icon" aria-hidden />
+      <span>{copied ? COPY_LABEL.done : COPY_LABEL.idle}</span>
+      {copied ? (
+        <span className="guide-copy-note guide-copy-paste">
+          {PASTE.words}
+          <kbd className="guide-key">{PASTE.key}</kbd>
+        </span>
+      ) : (
+        note && <span className="guide-copy-note">{note}</span>
+      )}
+    </button>
+  );
+}
+
+/** The Copy row as plain elements, for measuring (the same parts as CopyRow; the icon is a box of its size). */
+function copyRowForMeasure(note: string | null, copied: boolean): HTMLElement {
+  const b = document.createElement("button");
+  b.className = "guide-copy";
+  b.style.width = "max-content"; // its own width, to know how wide the bubble must be
+  const icon = document.createElement("span");
+  icon.className = "guide-copy-icon";
+  const label = document.createElement("span");
+  label.textContent = copied ? COPY_LABEL.done : COPY_LABEL.idle;
+  b.append(icon, label);
+  const n = document.createElement("span");
+  n.className = "guide-copy-note";
+  if (copied) {
+    const key = document.createElement("kbd");
+    key.className = "guide-key";
+    key.textContent = PASTE.key;
+    n.append(PASTE.words, key);
+  } else n.textContent = note ?? "";
+  if (copied || note) b.append(n);
+  return b;
+}
+
+/**
+ * The size the bubble will have with `text` (and a Copy button for `copy`): drawn in the hidden copy `m`, then made
+ * only as wide as its widest line (the lines are of even length, so a box at the full width would have empty space
+ * on the right), or as the Copy button, if that is wider.
+ */
+function measureBubble(m: HTMLElement, text: string, copy: string | null): { w: number; h: number; copyBox: Rect | null } {
   const words = document.createElement("span");
   words.replaceChildren(
     ...bubbleParts(text).map((p) => {
@@ -75,11 +144,22 @@ function measureBubble(m: HTMLElement, text: string): { w: number; h: number } {
       return el;
     }),
   );
-  m.replaceChildren(words);
+  // Both looks of the button (before and after a click), so the bubble doesn't change size when it's clicked.
+  const rows = copy ? [copyRowForMeasure(copyNote(text, copy), false), copyRowForMeasure(null, true)] : [];
+  m.replaceChildren(words, ...rows);
   const style = getComputedStyle(m);
   const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-  const w = Math.min(m.offsetWidth, Math.ceil(words.getBoundingClientRect().width + pad) + 1);
-  return { w, h: m.offsetHeight };
+  const inner = Math.max(words.getBoundingClientRect().width, ...rows.map((r) => r.offsetWidth));
+  const w = Math.min(m.offsetWidth, Math.ceil(inner + pad) + 1);
+  if (!rows.length) return { w, h: m.offsetHeight, copyBox: null };
+  // With a button, the words can wrap differently at the bubble's own width: lay it out as it will be, then read it.
+  rows[1].remove(); // the bubble holds one button, as wide as the bubble
+  const row = rows[0];
+  row.style.width = "";
+  m.style.width = `${w}px`;
+  const out = { w, h: m.offsetHeight, copyBox: { x: row.offsetLeft, y: row.offsetTop, w: row.offsetWidth, h: row.offsetHeight } };
+  m.style.width = "";
+  return out;
 }
 
 type GuyState = {
@@ -101,7 +181,18 @@ export default function Overlay() {
   const fig = C.figure;
   const figH = fig.feet - fig.top;
   const [arrow, setArrow] = useState<ArrowState>({ at: { x: -100, y: -100 }, facing: "se", visible: false, glide: false });
-  const [bubble, setBubble] = useState<BubbleState>({ text: "", at: { x: 0, y: 0 }, w: 0, h: 0, shown: false, tail: "left", tailY: 18, tailOn: false });
+  const [bubble, setBubble] = useState<BubbleState>({
+    text: "",
+    copy: null,
+    copyBox: null,
+    at: { x: 0, y: 0 },
+    w: 0,
+    h: 0,
+    shown: false,
+    tail: "left",
+    tailY: 18,
+    tailOn: false,
+  });
   const [guy, setGuy] = useState<GuyState>({
     at: { x: -200, y: -200 },
     turn: "left",
@@ -112,8 +203,14 @@ export default function Overlay() {
     visible: false,
     slide: false,
   });
-  // The cursor is on the bubble or the character (the main process watches it): that part turns see-through.
-  const [peek, setPeek] = useState({ bubble: false, guy: false });
+  // The cursor is on the bubble or the character (the main process watches it): that part turns see-through. On the
+  // Copy button, the button lights up instead.
+  const [peek, setPeek] = useState({ bubble: false, guy: false, copy: false });
+  // The words whose command was just copied (the button says "Copied" for a while; new words reset it).
+  const [copied, setCopied] = useState<{ text: string; at: number } | null>(null);
+  const bubbleText = useRef("");
+  bubbleText.current = bubble.text;
+  useSystemAccent();
   const measure = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   // Mirrors of state the event handler needs synchronously.
@@ -177,7 +274,7 @@ export default function Overlay() {
     };
 
     const off = window.api.onOverlay((ev: OverlayEvent) => {
-      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy });
+      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy, copy: ev.copy });
       if (ev.type === "think") {
         thinking.current = ev.on;
         if (guyAt.current && !busy.current) setGuy((g) => ({ ...g, pose: settled() }));
@@ -208,7 +305,8 @@ export default function Overlay() {
       }
 
       // ---- point ----
-      const size = measureBubble(measure.current!, ev.text);
+      const copy = ev.copy || null;
+      const size = measureBubble(measure.current!, ev.text, copy);
       if (!ready.current) return pointAlone(ev, size, n);
 
       // Stage arrow, character and bubble so all stay on screen and nothing covers the target.
@@ -219,7 +317,7 @@ export default function Overlay() {
 
       const was = guyAt.current;
       const sameSpot = !!was && Math.hypot(was.x - s.character.x, was.y - s.character.y) < 6;
-      const words: Words = { text: ev.text, at: s.bubble, ...size, tail: s.tail, tailY: s.tailY, tailOn: true };
+      const words: Words = { text: ev.text, copy, at: s.bubble, ...size, tail: s.tail, tailY: s.tailY, tailOn: true };
       const relaxLater = (ms: number) =>
         later(ms, () => {
           if (n === seq.current && !thinking.current) setGuy((g) => (g.pose === "point" ? { ...g, pose: "idle" } : g));
@@ -296,11 +394,11 @@ export default function Overlay() {
     }
 
     /** No character (its files aren't there): the arrow and a bubble beside it, as before there was one. */
-    function pointAlone(ev: Extract<OverlayEvent, { type: "point" }>, size: { w: number; h: number }, n: number) {
+    function pointAlone(ev: Extract<OverlayEvent, { type: "point" }>, size: ReturnType<typeof measureBubble>, n: number) {
       const p = place(ev.tip, ev.display, size, ev.area);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
-      const words: Words = { text: ev.text, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
+      const words: Words = { text: ev.text, copy: ev.copy || null, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
       if (said.current === ev.text) setBubble({ ...words, shown: true });
       else say(n, words);
     }
@@ -311,13 +409,26 @@ export default function Overlay() {
     };
   }, [C, fig, figH]);
 
-  // Tell the main process where the bubble and the character's body are, whenever that changes.
+  // Tell the main process where the bubble, its Copy button and the character's body are, whenever that changes.
   const bubbleAt = { x: Math.round(bubble.at.x), y: Math.round(bubble.at.y) };
+  const cb = bubble.shown && bubble.copy ? bubble.copyBox : null;
   const zones = JSON.stringify({
     bubble: bubble.shown ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
     guy: guy.visible ? { x: Math.round(guy.at.x + fig.size.w / 2 - fig.bodyR), y: Math.round(guy.at.y + fig.top), w: fig.bodyR * 2, h: figH } : null,
+    copy: cb ? { x: bubbleAt.x + cb.x, y: bubbleAt.y + cb.y, w: cb.w, h: cb.h } : null,
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
+
+  // "Copied" shows for a while, then the button can be used again.
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(null), COPIED_MS);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copyNow = () => {
+    const text = bubbleText.current;
+    void window.api.overlayCopy().then((ok) => ok && setCopied({ text, at: performance.now() }));
+  };
 
   const shown = arrow.visible || guy.visible;
   const View = C.View;
@@ -365,6 +476,9 @@ export default function Overlay() {
           style={{ "--tail-y": `${bubble.tailY}px`, width: bubble.w || undefined } as CSSProperties}
         >
           <BubbleWords text={bubble.text} />
+          {bubble.copy && (
+            <CopyRow note={copyNote(bubble.text, bubble.copy)} copied={copied?.text === bubble.text} hot={peek.copy} onCopy={copyNow} />
+          )}
         </div>
       </div>
       {/* Invisible copy used to measure the bubble before placing it. */}

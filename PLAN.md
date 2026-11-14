@@ -495,3 +495,21 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
     new checks (`git grep --untracked`, the `.xcodeproj` lookup, the commit message) were run on a real repository.
 - **Still not done:** Firefox, Docker Desktop and Xcode aren't installed here, so their labels are still guesses
   (they fall back to the app's window). No plan was made by Gemini or by the local model yet.
+
+### Copy from the bubble; words that stand out from the grid (2026-11-13, `feat/clearer-text`, `feat/bubble-copy`)
+
+- **Clearer words:** the grid lines are about half as strong (Home's sheet 0.7 → 0.36, the other pages 4.5% →
+  2.4%). Grey words are brighter (64% → 80%, 52% → 66%), page text is medium weight, and small capitals are
+  semibold. David picked this from screenshots of "grid dimmer", "text bolder" and both.
+- **Copy button in the bubble:** a step with a command (or a link) has a Copy button under the guide's words. It
+  shows what it copies unless the words already show it (`copyNote` in `src/shared/bubble.ts`), and after a click it
+  turns green and says "Paste with ⌘V". The overlay never takes focus, so the app the arrow points at keeps it.
+- **How the click gets in:** the overlay still lets every click through, except while the cursor is on the button:
+  the main process (which watches the cursor every 100 ms) turns clicks on for the window, and the page turns them
+  off again the moment the cursor leaves. The window needs `acceptFirstMouse` (it is never active) and the button
+  needs `pointer-events: auto` (the page has none). The bubble stays solid near the button, and only the main
+  process writes the clipboard, with the command it already holds.
+- **Measuring:** the bubble is now measured again at its final width when it has a button, so the button's place and
+  the bubble's height are exact (before, words could wrap onto one more line than measured).
+- **Tested:** `GAIDE_SMOKE_COPY` clicks the real button with the real mouse over a window that counts clicks: the
+  click copies and doesn't reach the window; a click on the words does. The clipboard is put back afterwards.

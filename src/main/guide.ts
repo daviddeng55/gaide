@@ -161,10 +161,10 @@ export class GuideService {
 
   private pointer: Pointer = {
     point: async (tip, text, opts) => {
-      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area });
+      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area, copy: opts?.copy });
       // Nothing to point at: the bubble alone, just below-right of the cursor.
       const c = screen.getCursorScreenPoint();
-      return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false });
+      return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false, copy: opts?.copy });
     },
     hide: () => this.overlay.hide(),
     celebrate: () => this.overlay.celebrate(),

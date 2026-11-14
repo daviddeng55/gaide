@@ -1,23 +1,12 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
 import { House, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { useGuide, useHome, useRoute, type Route } from "./hooks.ts";
+import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 import Home from "./pages/Home.tsx";
 import NewProject from "./pages/NewProject.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
 import { cx, Dot, IconButton, Pie } from "./ui.tsx";
-
-/** Controls take the accent colour chosen in System Settings, like every other Mac app. */
-function useSystemAccent() {
-  useEffect(() => {
-    const set = (hex: string) => {
-      if (hex) document.documentElement.style.setProperty("--accent", hex);
-    };
-    void window.api.getAccent().then(set);
-    return window.api.onAccent(set);
-  }, []);
-}
 
 export default function App() {
   const [route, go] = useRoute();

@@ -1,7 +1,7 @@
 // Development checks: run the real app, do one thing, print what happened (lines starting with a tag such as SMOKE
 // or TEACH), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
 // development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
-import { app, screen, type BrowserWindow } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, screen, webContents } from "electron";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +32,8 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_PLAN ||
   env.GAIDE_SMOKE_TEACH ||
   env.GAIDE_SMOKE_RESUME ||
-  env.GAIDE_SMOKE_ASK
+  env.GAIDE_SMOKE_ASK ||
+  env.GAIDE_SMOKE_COPY
 );
 
 /** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
@@ -68,6 +69,7 @@ export function runDevChecks(c: DevContext) {
   const mock = env.GAIDE_AI === "mock";
   const projects = env.GAIDE_PROJECTS_DIR;
   if (env.GAIDE_SMOKE) done("SMOKE", smoke(c, env.GAIDE_SMOKE));
+  if (env.GAIDE_SMOKE_COPY) done("COPY", smokeCopy(c, env.GAIDE_SMOKE_COPY));
   if (env.GAIDE_BENCH_POINTING) done("BENCH", bench(c, env.GAIDE_BENCH_POINTING));
   if (env.GAIDE_SMOKE_RESUME) setTimeout(() => {
     const v = c.guide.view();
@@ -204,6 +206,108 @@ async function smoke(c: DevContext, dir: string) {
   await wait(1500);
   console.log("SMOKE overlay hidden CPU %", await cpu(5000));
   console.log("SMOKE overlay screenshots saved");
+}
+
+/**
+ * GAIDE_SMOKE_COPY=<dir>: the bubble's Copy button, clicked with the real mouse (it moves for a moment). A blank
+ * window under the guide counts the clicks that reach it: a click on the button must copy and not reach it; a click
+ * on the bubble's words must reach it (the guide never blocks clicks there). The clipboard is put back afterwards
+ * (it is never printed or saved). Needs Accessibility permission for the app that runs it.
+ */
+async function smokeCopy(c: DevContext, dir: string) {
+  mkdirSync(dir, { recursive: true });
+  // The clipboard as it is now, read in full first (items from clipboard.read() can't be written back as they are).
+  const saved = await Promise.all(
+    (await clipboard.read()).map(async (item) => new ClipboardItem(Object.fromEntries(await Promise.all(item.types.map(async (t) => [t, await item.getType(t)] as const))))),
+  );
+  const tool = join(dir, "click");
+  execFileSync("/usr/bin/swiftc", ["-O", join(app.getAppPath(), "scripts/click.swift"), "-o", tool]);
+  const mouse = (what: "move" | "click", p: { x: number; y: number }) => execFileSync(tool, [what, String(Math.round(p.x)), String(Math.round(p.y))], { encoding: "utf8" }).trim();
+  const home = screen.getCursorScreenPoint();
+  const area = screen.getPrimaryDisplay().workArea;
+  // Above other windows, under the guide (the overlay floats higher), and it takes a first click while inactive.
+  const pad = new BrowserWindow({
+    width: 960,
+    height: 620,
+    x: area.x + Math.round((area.width - 960) / 2),
+    y: area.y + Math.round((area.height - 620) / 2),
+    show: false,
+    acceptFirstMouse: true,
+    backgroundColor: "#26282b",
+    title: "Gaide copy check",
+  });
+  pad.setAlwaysOnTop(true, "floating");
+  try {
+    await pad.loadURL(
+      "data:text/html," +
+        encodeURIComponent(
+          `<body style="margin:0;height:100vh;background:#26282b;color:#999;font:13px -apple-system;padding:16px;box-sizing:border-box">Gaide copy check: clicks that reach this window are counted.<script>window.clicks=0;addEventListener("mousedown",()=>window.clicks++)</script></body>`,
+        ),
+    );
+    pad.show();
+    await wait(600);
+    const clicks = () => pad.webContents.executeJavaScript("window.clicks") as Promise<number>;
+    const b = pad.getBounds();
+    const inside = (p: { x: number; y: number }) => p.x > b.x + 8 && p.x < b.x + b.width - 8 && p.y > b.y + 30 && p.y < b.y + b.height - 8;
+    const shot = (name: string, p: { x: number; y: number }) =>
+      execFileSync("/usr/sbin/screencapture", ["-x", `-R${Math.round(p.x - 300)},${Math.round(p.y - 170)},600,300`, join(dir, name)]);
+
+    const command = `echo gaide-copy-check-${process.pid}`;
+    const tip = { x: b.x + 260, y: b.y + 200 };
+    await c.overlay.point(tip, "Paste the command here and press Return", { copy: command });
+    await wait(1800); // the character walks in and the bubble pops in
+    const d = screen.getDisplayNearestPoint(tip).bounds;
+    const z = c.overlay.peeking.zones;
+    if (!z.copy || !z.bubble) throw new Error("no Copy button on screen");
+    const button = { x: d.x + z.copy.x + z.copy.w / 2, y: d.y + z.copy.y + z.copy.h / 2 };
+    const words = { x: d.x + z.bubble.x + 22, y: d.y + z.bubble.y + 14 };
+    if (!inside(button) || !inside(words)) throw new Error("the bubble isn't over the check window; nothing clicked");
+    await clipboard.writeText("(not copied yet)");
+
+    // The overlay page counts the presses that reach it, and says what is under the button's middle.
+    const page = webContents.getAllWebContents().find((w) => w.getURL().includes("#/overlay"));
+    const under = await page?.executeJavaScript(
+      `window.__downs = 0; addEventListener("mousedown", () => window.__downs++, true);
+       (() => {
+         const e = document.elementFromPoint(${button.x - d.x}, ${button.y - d.y});
+         const btn = document.querySelector(".guide-copy");
+         const r = btn?.getBoundingClientRect();
+         return JSON.stringify({ under: e ? e.tagName + "." + e.className : "nothing", button: r && [r.x, r.y, r.width, r.height].map(Math.round), pe: btn && getComputedStyle(btn).pointerEvents });
+       })()`,
+    );
+    console.log("COPY in the overlay page:", under, "| zone:", JSON.stringify(z.copy));
+    mouse("move", button);
+    await wait(400);
+    const hover = c.overlay.peeking;
+    console.log(`COPY on the button: the overlay takes clicks: ${hover.clickable} (should be true) | button lit: ${hover.copy} | bubble see-through: ${hover.bubble} (should be false)`);
+    shot("copy-1-hover.png", button);
+    mouse("click", button);
+    await wait(400);
+    const copied = (await clipboard.readText()) === command;
+    const reached1 = await clicks();
+    console.log(`COPY clicked the button: clipboard has the command: ${copied} | copies: ${c.overlay.peeking.copies} | the click reached the window below: ${reached1 > 0} (should be false)`);
+    console.log("COPY presses that reached the overlay page:", await page?.executeJavaScript("window.__downs"));
+    shot("copy-2-copied.png", button);
+
+    mouse("move", words);
+    await wait(400);
+    const off = c.overlay.peeking;
+    console.log(`COPY on the words: the overlay takes clicks: ${off.clickable} (should be false) | bubble see-through: ${off.bubble} (should be true)`);
+    shot("copy-3-words.png", button);
+    mouse("click", words);
+    await wait(400);
+    const reached2 = (await clicks()) - reached1;
+    console.log(`COPY clicked the words: the click reached the window below: ${reached2 > 0} (should be true)`);
+    const pass = hover.clickable && copied && reached1 === 0 && !off.clickable && reached2 > 0;
+    console.log(`COPY ${pass ? "PASS" : "FAIL"}`);
+  } finally {
+    c.overlay.hide();
+    pad.destroy();
+    mouse("move", home);
+    clipboard.clear();
+    if (saved.length) await clipboard.write(saved).catch((e: Error) => console.log("COPY couldn't put the clipboard back:", e.message));
+    await wait(300);
+  }
 }
 
 /** Average CPU (% of one core) over `ms`, for the GPU process and all renderers, from Electron's own metrics. */

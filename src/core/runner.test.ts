@@ -10,7 +10,8 @@ import { cheap, StepRunner, type Located, type Locator, type RunnerView } from "
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
-function setup(names: string[], targets: Record<string, Located | "throws"> = {}, opener?: Locator["opener"]) {
+/** `copy`: a command for some steps (their copyText). */
+function setup(names: string[], targets: Record<string, Located | "throws"> = {}, opener?: Locator["opener"], copy: Record<string, string> = {}) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
@@ -20,13 +21,15 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
         title: "Setup",
         goal: "",
         kind: "setup",
-        steps: names.map((n) => step(n, { check: { kind: "file", path: n }, target: { name: n }, bubble: `Do ${n} in {project}` })),
+        steps: names.map((n) => step(n, { check: { kind: "file", path: n }, target: { name: n }, bubble: `Do ${n} in {project}`, copyText: copy[n] })),
       },
     ],
   });
   const done = new Set<string>();
   const needs = new Set<string>();
   const calls: { tip: Point | null; text: string }[] = [];
+  // What each point() offered to copy (the bubble's Copy button), in the same order as `calls`.
+  const copies: (string | undefined)[] = [];
   let hidden = 0;
   let locates = 0;
   let cheers = 0;
@@ -36,7 +39,10 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
     db,
     projectId,
     pointer: {
-      point: async (tip, text) => void calls.push({ tip, text }),
+      point: async (tip, text, opts) => {
+        calls.push({ tip, text });
+        copies.push(opts?.copy);
+      },
       hide: () => void hidden++,
       celebrate: () => void cheers++,
     },
@@ -59,7 +65,7 @@ function setup(names: string[], targets: Record<string, Located | "throws"> = {}
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
   });
-  return { db, projectId, runner, done, needs, calls, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
+  return { db, projectId, runner, done, needs, calls, copies, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -312,3 +318,35 @@ test("a build step whose check is already true is never ticked off ahead of time
   runner.stop();
 });
 
+
+test("the step's command goes with its words to the bubble's Copy button, filled in; never with words for the way there", async () => {
+  // a: found; bb: its panel is closed (the guide points at what opens it, with its own words); ccc: no command.
+  const t = setup(["a", "bb", "ccc"], { bb: { tip: { x: 3, y: 4 }, say: "Open the panel first" } }, undefined, { a: "cd {project}", bb: "npm run dev" });
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 10, y: 5 }, text: "Do a in ~/p" });
+  assert.equal(t.copies.at(-1), "cd ~/p");
+  t.done.add("a");
+  t.runner.recheck();
+  await wait(60);
+  assert.equal(t.calls.at(-1)?.text, "Open the panel first");
+  assert.equal(t.copies.at(-1), undefined);
+  t.done.add("bb");
+  t.runner.recheck();
+  await wait(60);
+  assert.equal(t.calls.at(-1)?.text, "Do ccc in ~/p");
+  assert.equal(t.copies.at(-1), undefined);
+  t.runner.stop();
+});
+
+test("the open-app hint by the cursor has no Copy button; the step's own words in a bubble do", async () => {
+  const t = setup(["a", "bb"], { a: { missing: "app", appName: "Terminal" }, bb: { missing: "element", appName: "Terminal" } }, undefined, { a: "ls", bb: "pwd" });
+  await t.runner.start();
+  assert.equal(t.calls.at(-1)?.text, "Open Terminal");
+  assert.equal(t.copies.at(-1), undefined);
+  t.done.add("a");
+  t.runner.recheck();
+  await wait(60);
+  assert.equal(t.calls.at(-1)?.text, "In Terminal: Do bb in ~/p");
+  assert.equal(t.copies.at(-1), "pwd");
+  t.runner.stop();
+});

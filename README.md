@@ -46,6 +46,7 @@ a temporary database) and never touches the Keychain.
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
 | `GAIDE_SMOKE_TEACH=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
 | `GAIDE_SMOKE_ASK=<dir>` + `GAIDE_AI=mock` | The ⌥G panel on whatever app is in front |
+| `GAIDE_SMOKE_COPY=<dir>` | The bubble's Copy button, clicked with the real mouse over a window that counts clicks (needs Accessibility; the clipboard is put back) |
 | `GAIDE_SMOKE_RESUME=1` | Resume-at-launch |
 | `GAIDE_SMOKE_SPEED=ollama` | The in-app speed test with Ollama |
 | `GAIDE_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |

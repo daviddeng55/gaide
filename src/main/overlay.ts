@@ -1,6 +1,7 @@
 // The overlay: a see-through, always-on-top, click-through window over one display. It draws only the arrow,
-// the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus and never receives clicks.
-import { BrowserWindow, screen, type WebContents } from "electron";
+// the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus. It takes a click
+// in one place only: the bubble's Copy button, while the cursor is on it. Clicks everywhere else go to the apps below.
+import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
 import type { OverlayEvent, OverlayZones } from "../shared/ipc.ts";
 import { within, type Point, type Rect } from "../shared/pointing.ts";
 
@@ -11,6 +12,8 @@ const PEEK_MS = 100;
 /** The cursor counts as "on" a part from this close, and as "off" it only this far away (so the edge doesn't flicker). */
 const PEEK_IN = 2;
 const PEEK_OUT = 12;
+/** This close to the Copy button, the bubble stays solid (it doesn't turn see-through as the cursor goes to the button). */
+const COPY_NEAR = 14;
 
 /** A rectangle from the overlay window, checked: four finite numbers, or nothing. */
 function rect(v: unknown): Rect | null {
@@ -52,6 +55,9 @@ export class Overlay {
       maximizable: false,
       fullscreenable: false,
       focusable: false,
+      // The window is never active, so every click on it is a "first" click: without this, the Copy button would
+      // never get one.
+      acceptFirstMouse: true,
       skipTaskbar: true,
       enableLargerThanScreen: true, // may cover the menu bar too
       type: "panel", // a non-activating panel: showing it never steals focus from the user's app
@@ -59,6 +65,7 @@ export class Overlay {
       webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true },
     });
     win.setIgnoreMouseEvents(true); // clicks go straight through to the app underneath
+    this.clickable = false;
     // The overlay has no window to open dev tools in: its warnings and errors go to Gaide's log.
     win.webContents.on("console-message", (e) => {
       if (e.level === "warning" || e.level === "error") console.log(`[overlay ${e.level}] ${e.message}`);
@@ -98,11 +105,13 @@ export class Overlay {
    * `arrow: false` shows only the bubble, at `tip` (used near the cursor when there's nothing to point at).
    * `typing`: `tip` is where you type, so the guide stands clear of that line.
    * `area`: the whole target element (global points), so the guide stands clear of it.
+   * `copy`: the step's command (or link): the bubble gets a Copy button that puts it on the clipboard.
    */
-  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect } = {}) {
+  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect; copy?: string } = {}) {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
+    this.copyText = opts.copy || null;
     this.send({
       type: "point",
       tip: { x: tip.x - display.x, y: tip.y - display.y },
@@ -112,6 +121,7 @@ export class Overlay {
       arrow: opts.arrow !== false,
       typing: !!opts.typing,
       area: opts.area ? { x: opts.area.x - display.x, y: opts.area.y - display.y, w: opts.area.w, h: opts.area.h } : null,
+      copy: this.copyText,
     });
     if (!this.visible && this.live) {
       this.live.showInactive();
@@ -120,23 +130,27 @@ export class Overlay {
     this.watchCursor();
   }
 
-  // ---------- see-through under the cursor ----------
+  // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null };
-  private peek = { bubble: false, guy: false };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null };
+  private peek = { bubble: false, guy: false, copy: false };
   private peekTimer: NodeJS.Timeout | undefined;
+  /** The step's command for the bubble's Copy button (null = no button). */
+  private copyText: string | null = null;
+  /** The overlay takes clicks (only while the cursor is on the Copy button). */
+  private clickable = false;
 
   /** The overlay window reports where its bubble and character are (only that window is listened to). */
   setZones(from: WebContents, zones: unknown) {
     if (from !== this.live?.webContents) return;
     const z = (zones ?? {}) as Record<string, unknown>;
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy) };
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy) };
     this.watchCursor();
   }
 
-  /** What the cursor is on right now (for development checks). */
+  /** What the cursor is on right now, whether the overlay takes clicks, and how many copies (for development checks). */
   get peeking() {
-    return { ...this.peek, zones: this.zones };
+    return { ...this.peek, clickable: this.clickable, copies: this.copies, zones: this.zones };
   }
 
   /** Watches the cursor only while the guide is on screen and has something that could be in the way. */
@@ -147,7 +161,7 @@ export class Overlay {
     } else {
       clearInterval(this.peekTimer);
       this.peekTimer = undefined;
-      this.setPeek(false, false);
+      this.setPeek(false, false, false);
     }
   }
 
@@ -155,16 +169,42 @@ export class Overlay {
     if (!this.display) return;
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
+    const onCopy = within(p, this.zones.copy);
     this.setPeek(
-      within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
+      !within(p, this.zones.copy, COPY_NEAR) && within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
       within(p, this.zones.guy, this.peek.guy ? PEEK_OUT : PEEK_IN),
+      onCopy,
     );
   }
 
-  private setPeek(bubble: boolean, guy: boolean) {
-    if (bubble === this.peek.bubble && guy === this.peek.guy) return;
-    this.peek = { bubble, guy };
-    this.send({ type: "peek", bubble, guy });
+  private setPeek(bubble: boolean, guy: boolean, copy: boolean) {
+    this.setClickable(copy);
+    if (bubble === this.peek.bubble && guy === this.peek.guy && copy === this.peek.copy) return;
+    this.peek = { bubble, guy, copy };
+    this.send({ type: "peek", bubble, guy, copy });
+  }
+
+  /** Clicks go to the overlay (on the Copy button) or through it to the apps below (everywhere else). */
+  private setClickable(on: boolean) {
+    if (on === this.clickable) return;
+    this.clickable = on;
+    this.live?.setIgnoreMouseEvents(!on);
+  }
+
+  /** The Copy button was clicked: the step's command goes on the clipboard. Only the overlay window may ask. */
+  async copy(from: WebContents): Promise<boolean> {
+    if (from !== this.live?.webContents || !this.copyText) return false;
+    await clipboard.writeText(this.copyText);
+    this.copies++;
+    return true;
+  }
+
+  private copies = 0;
+
+  /** The overlay saw the cursor leave the Copy button: clicks go through again now, not at the next look. */
+  release(from: WebContents) {
+    if (from !== this.live?.webContents) return;
+    this.setClickable(false);
   }
 
   /** Fades the arrow out; the window stays (hidden) for next time. A cheer that's playing finishes first. */

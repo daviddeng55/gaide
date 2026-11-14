@@ -16,9 +16,10 @@ export type { RunnerView };
 export interface Pointer {
   /**
    * Arrow at `tip` with `text`; `tip` null = bubble only, near the cursor. `typing`: it's where you type (keep the line
-   * clear). `area`: the whole target element (global points); the guide stands clear of it.
+   * clear). `area`: the whole target element (global points); the guide stands clear of it. `copy`: the step's command
+   * (or link), for a Copy button in the bubble, so it can be pasted right where the arrow points.
    */
-  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect }): Promise<void>;
+  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect; copy?: string }): Promise<void>;
   hide(): void;
   /** A step just passed (optional: the guide character cheers). Never delays the next point. */
   celebrate?(): void;
@@ -303,6 +304,11 @@ export class StepRunner {
     return markCode(fillText(step.bubble, vars), step.copyText && fillText(step.copyText, vars));
   }
 
+  /** The step's command (or link) for the bubble's Copy button. */
+  private copy(step: Step) {
+    return step.copyText ? fillText(step.copyText, this.o.vars()) : undefined;
+  }
+
   private async show(step: Step, epoch: number) {
     const located = await this.locate(step);
     if (epoch !== this.epoch) return;
@@ -319,7 +325,7 @@ export class StepRunner {
     if (located && "tip" in located) {
       this.targetFound = true;
       this.shown = { kind: "tip", at: located.tip, say: located.say };
-      await this.o.pointer.point(located.tip, located.say ?? this.text(step), { typing: located.typing, area: located.area });
+      await this.o.pointer.point(located.tip, located.say ?? this.text(step), this.pointOpts(step, located));
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
       return;
@@ -340,7 +346,8 @@ export class StepRunner {
     const hint = located && located.missing === "app" ? this.o.openAppHint?.[located.appName] : undefined;
     const where = located?.appName ? `In ${located.appName}: ` : "";
     this.shown = { kind: "bubble", missing: located?.missing };
-    await this.o.pointer.point(null, hint ?? `${where}${this.text(step)}`);
+    // The step's own words come with its Copy button; a hint about opening an app doesn't.
+    await this.o.pointer.point(null, hint ?? `${where}${this.text(step)}`, hint ? undefined : { copy: this.copy(step) });
     // Keep looking: the user may open or switch to the app.
     if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
   }
@@ -376,7 +383,14 @@ export class StepRunner {
 
   private repointIfMoved(step: Step, was: Located, now: Located) {
     if (this.step?.id !== step.id || this.paused || !("tip" in was) || !("tip" in now)) return;
-    if (Math.hypot(was.tip.x - now.tip.x, was.tip.y - now.tip.y) > 4) void this.o.pointer.point(now.tip, this.text(step), { typing: now.typing, area: now.area });
+    if (Math.hypot(was.tip.x - now.tip.x, was.tip.y - now.tip.y) <= 4) return;
+    this.shown = { kind: "tip", at: now.tip, say: now.say };
+    void this.o.pointer.point(now.tip, now.say ?? this.text(step), this.pointOpts(step, now));
+  }
+
+  /** How to point at a found target. The Copy button comes with the step's own words, not with `say` (a way there). */
+  private pointOpts(step: Step, at: Extract<Located, { tip: Point }>) {
+    return { typing: at.typing, area: at.area, copy: at.say ? undefined : this.copy(step) };
   }
 
   private async poll(epoch: number, attempt: number, seq: number) {
