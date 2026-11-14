@@ -150,3 +150,15 @@ test("paths in check details are short: relative inside the project, ~ for home"
   assert.equal((await runCheck({ kind: "file", path: "{project}/package.json" }, ctx({ project: p }))).detail, "package.json doesn't exist yet");
 });
 
+
+test("command checks fill {project}, {home} and {githubUser} in their arguments (there's no shell to do it)", async () => {
+  const project = join(dir, "argv-project");
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, "main.js"), "console.log('hi')\n");
+  // node --check <file>: passes only when the file is really there and parses.
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "--check", "{project}/main.js"] }, ctx({ project }))).ok);
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "--check", "{home}/argv-project/main.js"] }, ctx({ project }))).ok);
+  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(process.argv[1] === 'ada' ? 0 : 1)", "{githubUser}"] }, ctx({ githubUser: "ada" }))).ok);
+  const missing = await runCheck({ kind: "command", argv: ["node", "-e", "", "{githubUser}"] }, ctx());
+  assert.equal(missing.needs, "githubUser");
+});

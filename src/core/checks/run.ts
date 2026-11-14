@@ -110,7 +110,15 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
       // The schema already allows only these; checked again because a check could be built in code.
       if (!(CHECK_PROGRAMS as readonly string[]).includes(c.argv[0])) return { ok: false, detail: `${c.argv[0]} isn't allowed` };
       const where = c.cwd === "home" || !ctx.vars.project || !existsSync(ctx.vars.project) ? home : ctx.vars.project;
-      const r = await run(c.argv, ctx, where);
+      // {project}, {home}, {githubUser} and ~ in the arguments are filled in too: there's no shell to do it, and a
+      // check like `python -m py_compile {project}/main.py` could otherwise never pass. The program stays as it is.
+      const argv = [c.argv[0]];
+      for (const a of c.argv.slice(1)) {
+        const e = expand(a, ctx);
+        if ("needs" in e) return { ok: false, detail: `needs ${e.needs}`, needs: e.needs };
+        argv.push(e.text);
+      }
+      const r = await run(argv, ctx, where);
       if (r.missing) return { ok: false, detail: `${c.argv[0]} isn't installed` };
       if (r.code !== (c.exitCode ?? 0)) return { ok: false, detail: `${c.argv.join(" ")} failed (exit ${r.code})` };
       if (c.output && !new RegExp(c.output, "i").test(r.output)) return { ok: false, detail: `${c.argv.join(" ")} didn't say what was expected` };

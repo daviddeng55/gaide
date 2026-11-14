@@ -73,13 +73,34 @@ type AiMilestone = z.infer<typeof AiMilestoneSchema>;
 export const PlanOutputSchema = z.object({ milestones: z.array(AiMilestoneSchema).min(3).max(7) });
 export const ReplanOutputSchema = z.object({ milestones: z.array(AiMilestoneSchema).min(1).max(7) });
 
-/** Obvious slips fixed in code: the deployed site's address under another name, an address without http(s)://. */
+/** What a check fills in when it runs (src/core/checks/run.ts). Anything else in {braces} would stay as it is. */
+const FILLED = ["project", "home", "githubUser", "liveUrl"];
+/** The GitHub username written another way: {your-username}, {github_user}, {username}, {login}… */
+const GITHUB_USER_SLIP = /\{(?:your[-_ ]?)?(?:github[-_ ]?)?(?:user[-_ ]?name|user|login|handle)\}/gi;
+/** The Mac's home folder written as a path with a name to fill in: /Users/{username}. */
+const HOME_SLIP = /^\/Users\/\{[^}]*\}/;
+
+/** {placeholders} a check can't fill in, or null. */
+export function unknownPlaceholders(c: Check | LooseCheck): string | null {
+  const texts = c.kind === "command" ? c.argv : c.kind === "file" ? [c.path] : c.kind === "http" ? [c.url] : [];
+  const bad = texts.flatMap((t) => [...t.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1])).filter((k) => !FILLED.includes(k));
+  return bad.length ? `unknown ${bad.map((b) => `{${b}}`).join(", ")}: only {project}, {home}, {githubUser} and {liveUrl} are filled in` : null;
+}
+
+/**
+ * Obvious slips fixed in code: the GitHub username or the home folder written another way, the deployed site's
+ * address under another name, an address without http(s)://.
+ */
 export function autoFix(c: LooseCheck): LooseCheck {
+  const user = (s: string) => s.replace(GITHUB_USER_SLIP, "{githubUser}");
+  if (c.kind === "command") return { ...c, argv: c.argv.map(user) };
+  if (c.kind === "file") return { ...c, path: user(c.path.replace(HOME_SLIP, "{home}")) };
   if (c.kind !== "http") return c;
+  c = { ...c, url: user(c.url) };
   // {vercel_url}, {deployUrl}, {live_site}… all mean the deployed site.
   const named = c.url.replace(/^\{[^}]*(url|vercel|deploy|live|site)[^}]*\}/i, "{liveUrl}");
   if (named !== c.url) return { ...c, url: named };
-  if (c.url.includes("{")) return c; // some other placeholder: the repair request deals with it
+  if (unknownPlaceholders(c)) return c; // some other placeholder: the repair request deals with it
   if (!/^https?:\/\//.test(c.url)) {
     const bare = c.url.replace(/^\/+/, "");
     return { ...c, url: /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(bare) ? `http://${bare}` : `https://${bare}` };
@@ -91,7 +112,13 @@ export function autoFix(c: LooseCheck): LooseCheck {
 export function checkProblem(c: unknown): string | null {
   const r = CheckSchema.safeParse(c);
   if (!r.success) return r.error.issues[0]?.message ?? "not a valid check";
-  return commandProblem(r.data);
+  return commandProblem(r.data) ?? placeholderProblem(r.data);
+}
+
+/** A check with a {placeholder} nothing fills in could never pass. */
+function placeholderProblem(c: Check): string | null {
+  if (c.kind === "all" || c.kind === "any") return c.checks.map(placeholderProblem).find((p) => p) ?? null;
+  return unknownPlaceholders(c);
 }
 
 /** The AI's commands may only look: no running code, installing, pushing or deploying (aiArgvProblem). */

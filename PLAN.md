@@ -529,3 +529,9 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
 - **Quick clicks (`fix/copy-quick-click`):** within 80 px of the Copy button the cursor is read every 25 ms (else
   100 ms), so a click 40 ms after landing on the button is caught, not let through to the app below. The copy check
   tests that, with the mouse tool run without blocking the app (a blocking run made the app miss the cursor).
+- **Checks that could never pass (`fix/check-placeholders`):** found in a plan from the local model
+  (`qwen3.5:4b`, Python kind, all steps kept after one repair). Command checks didn't fill `{project}` (or
+  `{home}`, `{githubUser}`) in their arguments, so `python -m py_compile {project}/main.py` failed forever; now they
+  do, which also fixes saved plans. A GitHub username written another way (`{your-username}`, `{username}`,
+  `{github_user}`…) becomes `{githubUser}`, and `/Users/{name}` becomes `{home}`; any other unknown placeholder counts
+  as a check problem, so the AI repairs it (or the step is left out) instead of saving a check that can't pass.

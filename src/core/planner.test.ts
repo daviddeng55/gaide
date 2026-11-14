@@ -170,3 +170,22 @@ test("the plan schema sent to Gemini has no oneOf or const (Gemini doesn't take 
   assert.ok(!s.includes("oneOf") && !s.includes('"const"'));
   assert.match(s, /"enum":\["git"\]/);
 });
+
+test("plan: the GitHub username or home folder written another way is fixed; any other {placeholder} is a problem to repair", () => {
+  assert.deepEqual(autoFix({ kind: "http", url: "https://github.com/{your-username}/crag-quiz", contains: "Crag" }), {
+    kind: "http",
+    url: "https://github.com/{githubUser}/crag-quiz",
+    contains: "Crag",
+  });
+  for (const slip of ["{username}", "{github_user}", "{GitHubUsername}", "{your_github_username}", "{user}", "{login}"]) {
+    assert.equal((autoFix({ kind: "http", url: `https://github.com/${slip}` }) as { url: string }).url, "https://github.com/{githubUser}", slip);
+  }
+  assert.deepEqual(autoFix({ kind: "file", path: "/Users/{username}/Projects/x/a.py" }), { kind: "file", path: "{home}/Projects/x/a.py" });
+  assert.deepEqual(autoFix({ kind: "command", argv: ["gh", "repo", "view", "{your-username}/x"] }), { kind: "command", argv: ["gh", "repo", "view", "{githubUser}/x"] });
+  // What's filled in is fine; anything else can't pass, so it goes back to the AI.
+  assert.equal(checkProblem({ kind: "file", path: "{project}/main.py" }), null);
+  assert.equal(checkProblem({ kind: "command", argv: ["python3", "-m", "py_compile", "{project}/main.py"] }), null);
+  assert.match(checkProblem({ kind: "http", url: "https://github.com/{repo_name}" })!, /unknown \{repo_name\}/);
+  assert.match(checkProblem({ kind: "file", path: "{project_dir}/main.py" })!, /unknown \{project_dir\}/);
+  assert.match(checkProblem({ kind: "command", argv: ["git", "log", "{branch}"] })!, /unknown \{branch\}/);
+});
