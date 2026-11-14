@@ -4,6 +4,7 @@
 import { AiClient } from "../src/core/ai/client.ts";
 import { DEFAULT_OLLAMA_MODEL, OllamaProvider } from "../src/core/ai/provider.ts";
 import { generateIdeas, generatePlan } from "../src/core/planner.ts";
+import { commandToCopy } from "../src/shared/bubble.ts";
 import type { ProjectIdea } from "../src/shared/plan.ts";
 import { isStackId, type StackId } from "../src/shared/stacks.ts";
 
@@ -78,7 +79,8 @@ for (const m of ms) {
   for (const s of m.steps) {
     minutes += s.estimatedMinutes;
     const target = !s.target ? "-" : "name" in s.target ? s.target.name : "app" in s.target ? `app:${s.target.app}` : "query";
-    console.log(`   - ${s.title} [${s.estimatedMinutes} min] → ${target}\n     bubble: ${s.bubble}\n     check: ${JSON.stringify(s.check)}`);
+    const copy = commandToCopy(s);
+    console.log(`   - ${s.title} [${s.estimatedMinutes} min] → ${target}\n     bubble: ${s.bubble}\n     check: ${JSON.stringify(s.check)}${copy ? `\n     copy: ${copy}` : ""}`);
   }
 }
 console.log(`\nTotal ${minutes} min (target ${ideas[0].estimatedHours * 60})`);
