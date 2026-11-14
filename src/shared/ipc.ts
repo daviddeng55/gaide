@@ -238,6 +238,8 @@ export type Api = {
     startSetup: () => Promise<string>;
     /** Removes it from Gaide. The project's folder on disk is left alone. */
     remove: (id: string) => Promise<void>;
+    /** Saves the open project's test report where the user picks (Desktop first). Resolves to what happened. */
+    saveTestReport: () => Promise<string>;
     onChange: (callback: (view: HomeView) => void) => () => void;
   };
   guide: {

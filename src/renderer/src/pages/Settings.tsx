@@ -21,6 +21,7 @@ export default function Settings() {
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [model, setModel] = useState("");
+  const [report, setReport] = useState<{ busy: boolean; note: string }>({ busy: false, note: "" });
   useEffect(() => {
     if (ai && !model) setModel(ai.ollamaModel);
   }, [ai, model]);
@@ -172,6 +173,27 @@ export default function Settings() {
                 </div>
               )}
             </FormRow>
+          </Group>
+
+          <Group
+            title="Testing Gaide"
+            footer="A summary of the project you have open: how long each step took, the hints, the errors and the questions you typed into Gaide. No code, no screen text, no API key. Passwords and card numbers are blanked out."
+          >
+            <Row>
+              <p className="min-w-0 flex-1 text-[13px]">{report.note || "Helping test Gaide? Save this when you stop, and send it."}</p>
+              <Button
+                busy={report.busy}
+                onClick={() => {
+                  setReport({ busy: true, note: report.note });
+                  void window.api.projects
+                    .saveTestReport()
+                    .then((note) => setReport({ busy: false, note }))
+                    .catch((e: Error) => setReport({ busy: false, note: e.message }));
+                }}
+              >
+                Save Test Report…
+              </Button>
+            </Row>
           </Group>
 
           <Group>

@@ -1,7 +1,7 @@
 // Main process: the app window, the menus, and the services behind them.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
-import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
-import { mkdirSync } from "node:fs";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
@@ -267,6 +267,20 @@ function registerIpc() {
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));
   ipcMain.handle("projects:remove", (_e, id: unknown) => projects.remove(str(id, 100)));
   ipcMain.handle("projects:start-setup", () => projects.startSetupOnly());
+  ipcMain.handle("projects:test-report", async (e) => {
+    const r = projects.testReport(app.getVersion());
+    if (!r) return "Open a project first: the report is about the project you have open.";
+    const day = new Date().toISOString().slice(0, 10);
+    const name = `Gaide test report - ${r.title.replace(/[/:\\]+/g, "-").slice(0, 60)} - ${day}.md`;
+    // A save panel (not a silent write) so macOS doesn't ask for Desktop access, and the tester sees where it goes.
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { defaultPath: join(app.getPath("desktop"), name), filters: [{ name: "Markdown", extensions: ["md"] }] };
+    const pick = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (pick.canceled || !pick.filePath) return "";
+    writeFileSync(pick.filePath, r.text);
+    shell.showItemInFolder(pick.filePath);
+    return `Saved ${pick.filePath.split("/").pop()}. Read it, then send it to the person testing Gaide with you.`;
+  });
 
   ipcMain.handle("guide:view", () => guide.view());
   ipcMain.handle("guide:start", () => guide.resume());

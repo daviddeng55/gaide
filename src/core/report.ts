@@ -6,8 +6,9 @@ import { redact } from "./ai/redact.ts";
 import { CODING_AIS } from "../shared/codingAi.ts";
 import type { GuideEvent, Plan, Step } from "../shared/plan.ts";
 
-/** Gaps longer than this between two events count as a break, not as time spent. */
-const BREAK_MS = 10 * 60_000;
+/** Gaps longer than this between two events count as a break, not as time spent. Working in the coding AI or
+ *  reading can be quiet for a while, so only a long gap is a break. */
+const BREAK_MS = 30 * 60_000;
 /** AI calls this long after the project's last event still count as part of the session. */
 const AI_SLACK_MS = 60_000;
 
@@ -126,7 +127,7 @@ export function testReport(input: ReportInput): string {
 
   out.push("## Summary", "");
   out.push(`- **Steps:** ${done} done, ${skipped} skipped, ${steps.length - done - skipped} left (of ${steps.length})`);
-  out.push(`- **Time:** about ${duration(activeMs(mine.map((e) => ms(e.at))))} of work (breaks over 10 min left out), ${time(new Date(first).toISOString())} to ${time(new Date(last).toISOString())}`);
+  out.push(`- **Time:** about ${duration(activeMs(mine.map((e) => ms(e.at))))} of work (breaks over 30 min left out), ${time(new Date(first).toISOString())} to ${time(new Date(last).toISOString())}`);
   out.push(
     `- **Help:** ${n(hints.length, "hint")} (nudge ${level("nudge")}, hint ${level("hint")}, show me ${level("show")}), ${n(questions.length, "⌥G question")}, stuck ${n(mine.filter((e) => e.kind === "stuck").length, "time")}, the same error twice ${n(mine.filter((e) => e.kind === "error_seen").length, "time")}`,
   );
@@ -134,7 +135,7 @@ export function testReport(input: ReportInput): string {
     out.push(`- **Understanding:** predictions ${predicts.filter((e) => e.data.correct === true).length} of ${predicts.length} right; explain it back: ${verdict("solid")} solid, ${verdict("partly")} partly, ${verdict("not yet")} not yet`);
   out.push(`- **AI:** ${n(calls.length, "answer")}, ${aiErrors.length} failed${median === null ? "" : `; first words in ${secs(median)} (typical)`}`, "");
 
-  const slow = steps.filter((s) => s.tookMs !== null && !s.ahead).sort((a, b) => b.tookMs! - a.tookMs!).slice(0, 5);
+  const slow = steps.filter((s) => s.tookMs !== null && s.tookMs >= 60_000 && !s.ahead).sort((a, b) => b.tookMs! - a.tookMs!).slice(0, 5);
   if (slow.length) {
     out.push("## Slowest steps", "", "| Step | Took | Planned | Help |", "|---|---|---|---|");
     for (const s of slow) out.push(`| ${clean(s.step.title, home, 80)} | ${took(s)} | ${s.step.estimatedMinutes} min | ${help(s)} |`);

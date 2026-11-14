@@ -8,6 +8,7 @@ import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
 import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
+import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
@@ -72,6 +73,15 @@ export class ProjectService {
     this.changed = o.changed;
     this.removed = o.removed;
     this.setGuideLiveUrl = o.setLiveUrl;
+  }
+
+  /** The test report of the open project (src/core/report.ts), or null if none is open. */
+  testReport(version: string): { title: string; text: string } | null {
+    const id = this.activeId();
+    const plan = id ? this.db.getPlan(id) : null;
+    if (!plan) return null;
+    const events = [...this.db.events({ projectId: plan.id, limit: 100_000 }), ...this.db.events({ kinds: ["ai_call", "ai_error"], limit: 100_000 })];
+    return { title: plan.idea.title, text: testReport({ plan, events, version, home: homedir(), now: new Date() }) };
   }
 
   private activeId() {
