@@ -7,7 +7,7 @@
 //
 // Found by testing against the real API: Gemini rejects the whole request
 // ("invalid argument") when a list nested inside another list has size limits
-// (minItems/maxItems), such as "3 to 8 steps" inside each milestone. So we
+// (minItems/maxItems), such as "5 to 12 steps" inside each milestone. So we
 // keep size limits only on top-level lists and drop them deeper down. The
 // prompts still ask for the right counts, and zod checks them afterwards.
 

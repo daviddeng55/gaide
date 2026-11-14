@@ -62,11 +62,11 @@ const AiStepSchema = z.object({
 });
 type AiStep = z.infer<typeof AiStepSchema>;
 
-// The prompt asks for 3 to 8 steps; 1 or 2 is still a usable milestone, so it isn't a reason to start over.
+// The prompt asks for 5 to 12 steps; 1 or 2 is still a usable milestone, so it isn't a reason to start over.
 const AiMilestoneSchema = z.object({
   title: z.string().min(1).max(120),
   goal: z.string().max(500),
-  steps: z.array(AiStepSchema).min(1).max(10),
+  steps: z.array(AiStepSchema).min(1).max(14),
 });
 type AiMilestone = z.infer<typeof AiMilestoneSchema>;
 

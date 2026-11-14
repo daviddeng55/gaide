@@ -20,7 +20,7 @@ const planRules = (stack: StackId) => `Structure:
 - 3 to 7 milestones. Each has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE working.
 - ${STACKS[stack].first}
 - ${STACKS[stack].last}
-- 3 to 8 steps per milestone, each small enough for one sitting.
+- 5 to 12 steps per milestone. Keep steps SMALL: one action each, about 5 to 15 minutes for a beginner. Split a big step into smaller ones: ask Claude Code for one thing, then run it or look at it, then commit, as separate steps. Never put two requests to Claude Code in one step.
 
 How they build: they ask Claude Code to write the code, then look at what changed. So steps are things THEY do: give Claude Code a clear request, run a command, look at the page, commit. Never paste code into the plan.
 
