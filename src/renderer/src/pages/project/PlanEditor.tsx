@@ -11,18 +11,20 @@ const edit = (e: PlanEdit) => void window.api.plan.edit(e);
 export default function PlanEditor({ view }: { view: PlanView }) {
   const plan = view.plan!;
   const nowId = currentStep(plan)?.step.id ?? null;
-  const buildMilestones = plan.milestones.filter((m) => m.kind === "build");
-  const build = buildMilestones.flatMap((m) => m.steps);
-  const hours = Math.max(1, Math.round(build.reduce((t, s) => t + s.estimatedMinutes, 0) / 60));
+  // The same counts as the header and the list below (setup included); the time is for the steps still to do.
+  const steps = plan.milestones.flatMap((m) => m.steps);
+  const left = steps.filter((s) => s.status === "todo");
+  const minutes = left.reduce((t, s) => t + s.estimatedMinutes, 0);
+  const time = minutes < 60 ? `about ${Math.max(5, Math.round(minutes / 5) * 5)} minutes` : `about ${Math.round(minutes / 60)} ${Math.round(minutes / 60) === 1 ? "hour" : "hours"}`;
+  const hasBuild = plan.milestones.some((m) => m.kind === "build");
   return (
     <div className="flex flex-col gap-7">
       <div>
         <p className="selectable max-w-[640px] text-[13px] leading-relaxed">{plan.idea.pitch}</p>
         <p className="mt-1 flex items-center gap-2 text-[12px] text-label-2">
-          {build.length > 0 && (
+          {hasBuild && (
             <span>
-              {buildMilestones.length} {buildMilestones.length === 1 ? "milestone" : "milestones"} · {build.length} steps · about {hours}{" "}
-              {hours === 1 ? "hour" : "hours"}
+              {plan.milestones.length} milestones · {steps.length} steps · {left.length ? `${time} to go` : "all done"}
             </span>
           )}
           {view.busy === "replan" && (
