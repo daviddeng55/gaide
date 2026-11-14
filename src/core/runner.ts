@@ -90,6 +90,17 @@ export function cheap(c: Check): boolean {
   return true;
 }
 
+/**
+ * Checks that prove nothing about the step's own work: "everything is committed" is true in a fresh repo, before
+ * anything is built, and one commit makes it true for every later commit step at once. Such a step is never ticked
+ * off ahead of time, and as the current step it passes only after there was something to commit during it.
+ */
+export function noEvidence(c: Check): boolean {
+  if (c.kind === "all") return c.checks.every(noEvidence);
+  if (c.kind === "any") return c.checks.some(noEvidence);
+  return c.kind === "git" && c.is === "clean";
+}
+
 export class StepRunner {
   private o: RunnerOptions;
   private plan!: Plan;
@@ -116,6 +127,8 @@ export class StepRunner {
    * committed" in a fresh repo), so a build step is only ticked off ahead of time once it went from false to true.
    */
   private seenFailing = new Set<string>();
+  /** The current step's check failed at least once while it was current (for noEvidence checks). */
+  private failedOnStep = false;
 
   constructor(o: RunnerOptions) {
     this.o = o;
@@ -132,7 +145,7 @@ export class StepRunner {
     todo.forEach(({ s, setup }, i) => {
       if (!results[i]?.ok) this.seenFailing.add(s.id);
       // Setup is about this Mac: "Node is already installed" counts. Build steps need to have changed first.
-      else if (setup || this.seenFailing.has(s.id)) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
+      else if (setup || (this.seenFailing.has(s.id) && !noEvidence(s.check))) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
     });
     await this.advance();
   }
@@ -177,7 +190,7 @@ export class StepRunner {
   async sweep(): Promise<number> {
     if (!this.running || this.paused) return 0;
     this.reload();
-    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check));
+    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {
@@ -267,6 +280,7 @@ export class StepRunner {
     clearTimeout(this.relocateTimer);
     this.reload();
     const cur = currentStep(this.plan);
+    if (cur?.step.id !== this.step?.id) this.failedOnStep = false;
     this.step = cur?.step ?? null;
     this.detail = "";
     this.needs = undefined;
@@ -432,8 +446,10 @@ export class StepRunner {
   private async poll(epoch: number, attempt: number, seq: number) {
     const step = this.step;
     if (!step || epoch !== this.epoch || seq !== this.pollSeq) return;
-    const r = await this.o.checker(step.check, this.o.vars()).catch((e) => ({ ok: false, detail: String(e), ms: 0 }) as CheckResult);
+    let r = await this.o.checker(step.check, this.o.vars()).catch((e) => ({ ok: false, detail: String(e), ms: 0 }) as CheckResult);
     if (epoch !== this.epoch) return;
+    if (!r.ok) this.failedOnStep = true;
+    else if (!this.failedOnStep && noEvidence(step.check)) r = { ok: false, detail: "Nothing new to commit yet", ms: r.ms };
     // A pass counts even if a newer check started meanwhile (a burst of file changes mustn't starve it).
     if (r.ok) {
       const passedAt = performance.now();

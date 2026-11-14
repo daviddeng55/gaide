@@ -6,7 +6,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { cheap, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
+import { cheap, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -409,4 +409,54 @@ test("something to do first (start Claude Code in the project) is said instead o
   assert.equal(t.calls.at(-1)?.text, "Ask Claude Code to add a form");
   assert.equal(t.copies.at(-1), "Add a form with a name field.");
   t.runner.stop();
+});
+
+test("commit steps (\"everything is committed\") pass only after a commit during them, and never ahead of time", async () => {
+  const db = new GuideDb(":memory:");
+  const clean: Check = { kind: "git", is: "clean" };
+  const projectId = db.createPlan({
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
+    milestones: [
+      {
+        title: "Build",
+        goal: "",
+        kind: "build",
+        steps: [step("commit 1", { check: clean }), step("page", { check: { kind: "file", path: "page" } }), step("commit 2", { check: clean })],
+      },
+    ],
+  });
+  let dirty = true; // uncommitted changes at launch
+  const files = new Set<string>();
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: { point: async () => {}, hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async (c) => ({ ok: c.kind === "git" ? !dirty : files.has(c.kind === "file" ? c.path : ""), detail: "", ms: 1 }),
+    vars: () => ({}),
+  });
+  await runner.start();
+  assert.equal(runner.view().current?.title, "commit 1");
+  dirty = false; // they commit
+  await runner.sweep();
+  await wait(30);
+  assert.deepEqual(runner.view().steps.map((s) => s.status), ["done", "todo", "todo"], "commit 2 isn't ticked off by the same commit");
+  files.add("page"); // Claude Code made the page, and committed it itself: the folder is clean again
+  await runner.sweep();
+  await wait(30);
+  assert.equal(runner.view().current?.title, "commit 2");
+  await wait(300);
+  assert.equal(runner.view().current?.title, "commit 2", "a clean folder at the start of the step isn't a commit");
+  assert.equal(runner.view().current?.detail, "Nothing new to commit yet");
+  dirty = true;
+  runner.recheck();
+  await wait(30);
+  dirty = false;
+  runner.recheck();
+  await wait(30);
+  assert.ok(runner.view().finished);
+  runner.stop();
+  assert.ok(noEvidence({ kind: "all", checks: [clean] }));
+  assert.ok(!noEvidence({ kind: "all", checks: [clean, { kind: "file", path: "x" }] }));
 });
