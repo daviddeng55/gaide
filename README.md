@@ -44,6 +44,7 @@ a temporary database) and never touches the Keychain.
 | `GAIDE_GUIDE_DIR=<dir>` | Use the guide character's model files from another folder instead of `resources/guide` |
 | `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |
+| `GAIDE_SMOKE_E2E=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | A whole project, start to finish: plays the user for every step, times each tick, then the finish line and the test report (needs port 3000 free) |
 | `GAIDE_SMOKE_TEACH=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Prompt help, hints, an explained change, predict, explain-back |
 | `GAIDE_SMOKE_ASK=<dir>` + `GAIDE_AI=mock` | The ⌥G panel on whatever app is in front |
 | `GAIDE_SMOKE_COPY=<dir>` | The bubble's Copy button, clicked with the real mouse over a window that counts clicks (needs Accessibility; the clipboard is put back) |

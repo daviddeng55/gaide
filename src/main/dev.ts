@@ -14,6 +14,7 @@ import { smokeAsk } from "./ask-smoke.ts";
 import type { AskService } from "./ask.ts";
 import { AxLocator, type GuideService } from "./guide.ts";
 import type { Overlay } from "./overlay.ts";
+import { smokeE2E } from "./e2e-smoke.ts";
 import { smokePlan } from "./plan-smoke.ts";
 import type { ProjectService } from "./projects.ts";
 import { runPointingBench } from "./pointing-bench.ts";
@@ -30,6 +31,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_SETUP ||
   env.GAIDE_SMOKE_SPEED ||
   env.GAIDE_SMOKE_PLAN ||
+  env.GAIDE_SMOKE_E2E ||
   env.GAIDE_SMOKE_TEACH ||
   env.GAIDE_SMOKE_RESUME ||
   env.GAIDE_SMOKE_ASK ||
@@ -98,6 +100,10 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_PLAN && needs("PLAN", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("PLAN", smokePlan({ dir: env.GAIDE_SMOKE_PLAN, projects: c.projects, guide: c.guide, navigate: c.navigate, latestGuide: () => c.guideViews.latest }));
+  }
+  if (env.GAIDE_SMOKE_E2E && needs("E2E", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
+    const dir = env.GAIDE_SMOKE_E2E;
+    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile("") })), 1500);
   }
   if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));

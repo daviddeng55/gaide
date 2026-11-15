@@ -1,0 +1,182 @@
+// A whole project, start to finish, in the real app (development only):
+//   GAIDE_AI=mock GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_E2E=<out dir> npx electron-vite preview
+// New project → pick → every step of setup, tools and the plan → finish (live link, README, test report). It plays
+// the user for each step (makes files, runs git, starts a small local server on port 3000, plays Claude Code's
+// hooks) and times how long until the guide moves on. Steps this Mac has already done should tick off by themselves.
+// The remote is a bare repository in the throwaway folder; nothing is pushed anywhere real.
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { GuideView } from "../shared/ipc.ts";
+import type { GuideService } from "./guide.ts";
+import type { ProjectService } from "./projects.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=Gaide Test", "-c", "user.email=test@example.com", ...args], { cwd, stdio: "pipe" }).toString();
+
+const portFree = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const s = createServer().once("error", () => resolve(false)).once("listening", () => s.close(() => resolve(true)));
+    s.listen(port, "127.0.0.1");
+  });
+
+export async function smokeE2E(o: {
+  dir: string;
+  guide: GuideService;
+  projects: ProjectService;
+  views: { latest: GuideView | null };
+  navigate: (route: string) => BrowserWindow;
+  eventsFile: string;
+}) {
+  const { guide, projects, views } = o;
+  mkdirSync(o.dir, { recursive: true });
+  const log = (...a: unknown[]) => console.log("E2E", ...a);
+  const run = () => views.latest?.run ?? null;
+  const current = () => run()?.current ?? null;
+  const title = () => current()?.title ?? (run()?.finished ? "(finished)" : "(none)");
+  const shot = async (name: string, route: string) => {
+    const win = o.navigate(route);
+    await wait(800);
+    writeFileSync(join(o.dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+  /** Waits until the current step is no longer `from`; returns ms, or null on timeout. */
+  const moved = async (from: string, timeoutMs: number) => {
+    const t0 = performance.now();
+    while (performance.now() - t0 < timeoutMs) {
+      if (title() !== from) return Math.round(performance.now() - t0);
+      await wait(25);
+    }
+    return null;
+  };
+  const claudeTurn = async (write: () => void) => {
+    const line = (event: string) => appendFileSync(o.eventsFile, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+    line("prompt");
+    await wait(300);
+    write();
+    line("edit");
+    await wait(150);
+    line("stop");
+  };
+
+  if (!(await portFree(3000))) throw new Error("port 3000 is in use on this Mac: stop that server first");
+
+  // ---------- the picker ----------
+  let t = performance.now();
+  await projects.ideasFor({ interests: ["rock climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 });
+  log(`ideas in ${Math.round(performance.now() - t)} ms:`, projects.view().ideas.map((i) => i.title).join(" | "));
+  t = performance.now();
+  const id = await projects.pick(0);
+  if (!id) throw new Error(`pick failed: ${projects.view().error}`);
+  const plan = projects.view().plan!;
+  const project = plan.projectDir!;
+  log(`plan in ${Math.round(performance.now() - t)} ms:`, plan.milestones.map((m) => `${m.kind}:${m.title}(${m.steps.length})`).join(", "));
+  if (projects.view().error) log("note after pick:", projects.view().error);
+
+  // ---------- guiding ----------
+  guide.setGithubUser("octocat"); // a well-known public account: nothing about this Mac's user is sent anywhere
+  t = performance.now();
+  await guide.resume();
+  log(`start guiding in ${Math.round(performance.now() - t)} ms; at: ${title()}`);
+  log("already done at start:", run()!.steps.filter((s) => s.status !== "todo").map((s) => s.title).join(" | ") || "(none)");
+  await shot("e2e-start", `project/${id}`);
+
+  const box: { server: ChildProcess | null } = { server: null };
+  const remote = join(o.dir, "remote.git");
+  const page = join(project, "app", "page.tsx");
+  const writePage = (body: string) => {
+    mkdirSync(join(project, "app"), { recursive: true });
+    writeFileSync(page, body);
+  };
+
+  /** What the user does for a step (by title). Returns false when this run can't do it. */
+  const act = async (step: string): Promise<boolean | "auto"> => {
+    if (step === "Make your project folder") return mkdirSync(project, { recursive: true }), true;
+    if (step === "Make it a Git repository") return git(project, "init", "-q"), true;
+    if (/create a Next\.js app/i.test(step))
+      return (
+        await claudeTurn(() => {
+          writeFileSync(join(project, "package.json"), JSON.stringify({ name: "send-log", private: true, scripts: { dev: "next dev" }, dependencies: { next: "16.0.0", react: "19.0.0" } }, null, 2));
+          writePage("export default function Home() {\n  return <main>Hello</main>;\n}\n");
+          writeFileSync(join(project, ".gitignore"), "node_modules\n.next\n");
+        }),
+        true
+      );
+    if (step === "Start the dev server") {
+      // A stand-in for `next dev`: serves app/page.tsx's text, read fresh on every request.
+      const code = `require("http").createServer((q, s) => { let b = ""; try { b = require("fs").readFileSync(${JSON.stringify(page)}, "utf8"); } catch {} s.end("<html><body>" + b + "</body></html>"); }).listen(3000, "127.0.0.1");`;
+      box.server = spawn(process.execPath, ["-e", code], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore" });
+      return true;
+    }
+    if (step === "Open your page") return "auto"; // same check as the step before: should pass at once
+    if (/commit/i.test(step)) return git(project, "add", "-A"), git(project, "commit", "-qm", step), true;
+    if (/form with route, grade and date/i.test(step))
+      return await claudeTurn(() => writePage("export default function Home() {\n  // Send Log\n  return <form><input name=\"route\" /><input name=\"grade\" /><input name=\"date\" /></form>;\n}\n")), true;
+    if (/after a refresh/i.test(step))
+      return await claudeTurn(() => writePage(readFileSync(page, "utf8") + "// saved with localStorage.setItem('climbs', ...)\n")), true;
+    if (/^Try it/.test(step)) return "auto"; // the page already shows "Send Log"
+    if (step === "Connect GitHub") {
+      if (!existsSync(remote)) execFileSync("git", ["init", "-q", "--bare", remote]);
+      return git(project, "remote", "add", "origin", remote), true;
+    }
+    if (step === "Push your code") return git(project, "push", "-q", "-u", "origin", "HEAD"), true;
+    if (/Deploy on Vercel/.test(step)) return "auto";
+    return false;
+  };
+
+  const timings: { step: string; how: string; ms: number | null }[] = [];
+  const seen = new Set<string>();
+  try {
+    for (let i = 0; i < 60 && !run()?.finished; i++) {
+      const step = title();
+      if (seen.has(step)) {
+        log(`BUG? back at a step already done: "${step}"`);
+        break;
+      }
+      seen.add(step);
+      const t0 = performance.now();
+      const how = await act(step);
+      if (how === false) {
+        // Already done on this Mac (it passes during the wait), or a step this run can't do (skipped).
+        const ms = await moved(step, 6000);
+        if (ms !== null) timings.push({ step, how: "passed by itself", ms });
+        else {
+          log(`skipping "${step}" (${current()?.detail})`);
+          timings.push({ step, how: "skipped", ms: null });
+          await guide.skip();
+          await moved(step, 3000);
+        }
+        continue;
+      }
+      const ms = await moved(step, 20_000);
+      const total = ms === null ? null : Math.round(performance.now() - t0);
+      timings.push({ step, how: how === "auto" ? "no action" : "acted", ms: total });
+      if (ms === null) {
+        log(`STUCK at "${step}": ${current()?.detail}`);
+        await guide.skip();
+      }
+      if (step === "Start the dev server") await shot("e2e-mid", `project/${id}`);
+    }
+  } finally {
+    box.server?.kill();
+  }
+  for (const x of timings) log(`${x.ms === null ? "   —  " : String(x.ms).padStart(5) + " ms"}  ${x.how.padEnd(16)} ${x.step}`);
+  log("finished:", run()?.finished, "| statuses:", JSON.stringify(run()?.steps.map((s) => s.status)));
+  log("last change seen:", JSON.stringify(views.latest?.lastChange?.files.map((f) => `${f.status} ${f.path}`)));
+  await shot("e2e-done", `project/${id}`);
+
+  // ---------- the finish line ----------
+  log("live link ok:", await projects.setLiveUrl("example.com"), "-", projects.view().wrapup.liveNote);
+  await projects.draftWrapUp();
+  log("bullet:", projects.view().wrapup.draft?.bullet ?? `(none: ${projects.view().error})`);
+  projects.saveReadme(false);
+  log("README saved:", existsSync(join(project, "README.md")));
+  await shot("e2e-finish", `project/${id}/finish`);
+  const report = projects.testReport("e2e");
+  if (report) writeFileSync(join(o.dir, "report.md"), report.text ?? JSON.stringify(report));
+  log("report:", report ? join(o.dir, "report.md") : "(none)");
+  const home = projects.home().projects.find((p) => p.id === id);
+  log(`home: ${home?.done}/${home?.total} done`);
+}
