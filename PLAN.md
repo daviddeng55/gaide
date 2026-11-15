@@ -581,3 +581,23 @@ project is. He chose "any project type": the one-stack rule (PRD §7) is gone.
   free sign-in on 2026-06-18. **Not yet tried with a real Codex** (not installed on this Mac); Codex hooks
   (`.codex/hooks.json`, `Stop`) could replace the quiet rule later. The setup check (`GAIDE_SMOKE_SETUP`) times out at
   "Make your project folder" with a scratch `GAIDE_PROJECTS_DIR`, before this change too.
+
+### Ready for friends to test (2026-11-14, `feat/tester-ready`)
+
+David's friends will build with Codex on their ChatGPT plan. The guide's AI stays on David's Gemini key (billing on, a
+spending limit). TESTING.md has David's checklist and the tester's page.
+- **Test report:** Settings → Testing Gaide → Save Test Report… (a save panel, so macOS doesn't ask for Desktop
+  access). Plain code (`src/core/report.ts`) over the event log of the open project: steps done, skipped and left;
+  time on each step (gaps over 30 min count as breaks); the slowest steps; hints, ⌥G questions, stuck alerts and the
+  same error twice; AI failures and speed. Text is redacted (`redact.ts`) and the home folder shows as `~`. No code,
+  no screen text. New events for it: `ai_error` (a call that failed for good, after the busy retries) and `stuck`.
+- **Fix: commit steps ticked off too early.** Plans check "Commit …" steps with `git clean`. That is true before
+  anything is built, and one commit made every later commit step pass at once (seen in David's own run: three
+  commit steps done at 23:40, with no code yet). Now such a check is never ticked off ahead of time, and as the
+  current step it passes only after there was something to commit during it ("Nothing new to commit yet").
+- **Packaging:** `npm run package` also makes `release/Gaide-<version>-arm64.zip` (ditto, signature kept; ~142 MB).
+  `GAIDE_SIGN_IDENTITY` signs with a Developer ID (hardened runtime, osx-sign's Electron entitlements);
+  `GAIDE_NOTARY_PROFILE` also notarizes and staples. **Not tried:** David has no Developer ID yet. Without one, a
+  tester allows the app once (Privacy & Security → Open Anyway). Apple silicon only.
+- **Still needs David:** Gemini billing; a full run with Codex in a second macOS account; looking at the report
+  after it.
