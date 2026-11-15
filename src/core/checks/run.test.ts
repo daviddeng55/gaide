@@ -114,6 +114,12 @@ test("polling: local checks fast, network checks back off to 30 s", () => {
   assert.ok(pollInterval(http, 3, 100) > pollInterval(http, 1, 100));
   assert.equal(pollInterval(http, 50, 100), 30_000);
   assert.equal(pollInterval({ kind: "all", checks: [http] }, 0, 100), 2000);
+  // The learner's dev server is on this Mac: polled fast, never backed off.
+  const dev = { kind: "http" as const, url: "http://localhost:3000" };
+  assert.equal(pollInterval(dev, 50, 5), 250);
+  assert.equal(pollInterval({ kind: "http", url: "http://127.0.0.1:8000/api" }, 9, 5), 250);
+  assert.equal(pollInterval({ kind: "any", checks: [dev, http] }, 0, 5), 2000);
+  assert.equal(pollInterval({ kind: "http", url: "http://localhost.evil.com" }, 0, 5), 2000);
 });
 
 test("polling: after a long quiet, local checks ease off (more for checks that cost more)", () => {

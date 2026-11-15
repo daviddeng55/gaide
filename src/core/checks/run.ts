@@ -213,6 +213,14 @@ export async function runCheck(c: Check, ctx: CheckContext): Promise<CheckResult
   return { ...r, ms: Math.round(performance.now() - t0) };
 }
 
+const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
+
+/** Every URL an http check (or one inside "all"/"any") asks for. */
+function httpUrls(c: Check): string[] {
+  if (c.kind === "http") return [c.url];
+  return "checks" in c && Array.isArray(c.checks) ? c.checks.flatMap(httpUrls) : [];
+}
+
 /** After this long with nothing happening, checks are run less often (see pollInterval). */
 export const QUIET_MS = 2 * 60_000;
 export const LONG_QUIET_MS = 10 * 60_000;
@@ -222,7 +230,8 @@ export const LONG_QUIET_MS = 10 * 60_000;
  * `quietMs`: how long since anything happened (the step was shown, a file changed, the learner pressed Check).
  */
 export function pollInterval(c: Check, attempt: number, lastMs: number, quietMs = 0): number {
-  const network = JSON.stringify(c).includes('"kind":"http"');
+  // A server on this Mac (the learner's dev server) is local: no rate limit, and the tick should come at once.
+  const network = httpUrls(c).some((u) => !LOCAL_URL.test(u));
   if (network) return Math.min(30_000, 2000 * 1.5 ** Math.min(attempt, 10));
   // Local checks: fast, but never more than half the time spent running the check.
   const fast = Math.max(250, lastMs * 2);
