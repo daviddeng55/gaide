@@ -49,7 +49,7 @@ test("the test report: counts, step times without breaks, problems, questions, A
   const r = testReport({ plan, events, version: "0.1.0", home: "/Users/sam", now: new Date(T0) });
   assert.match(r, /^# Gaide test report: Climbing log/);
   assert.match(r, /\*\*Steps:\*\* 2 done, 1 skipped, 4 left \(of 7\)/);
-  assert.match(r, /about 12 min of work/);
+  assert.match(r, /\*\*Time:\*\* 12 min of work/);
   assert.match(r, /1 hint \(nudge 1, hint 0, show me 0\), 1 ⌥G question, stuck 1 time, the same error twice 0 times/);
   assert.match(r, /\| Create app \| 11 min \| 10 min \| 1 hint, 1 ⌥G, stuck \|/);
   assert.match(r, /\| 2 \| Edit page \| done \| done ahead \|/);

@@ -127,7 +127,7 @@ export function testReport(input: ReportInput): string {
 
   out.push("## Summary", "");
   out.push(`- **Steps:** ${done} done, ${skipped} skipped, ${steps.length - done - skipped} left (of ${steps.length})`);
-  out.push(`- **Time:** about ${duration(activeMs(mine.map((e) => ms(e.at))))} of work (breaks over 30 min left out), ${time(new Date(first).toISOString())} to ${time(new Date(last).toISOString())}`);
+  out.push(`- **Time:** ${duration(activeMs(mine.map((e) => ms(e.at))))} of work (breaks over 30 min left out), ${time(new Date(first).toISOString())} to ${time(new Date(last).toISOString())}`);
   out.push(
     `- **Help:** ${n(hints.length, "hint")} (nudge ${level("nudge")}, hint ${level("hint")}, show me ${level("show")}), ${n(questions.length, "⌥G question")}, stuck ${n(mine.filter((e) => e.kind === "stuck").length, "time")}, the same error twice ${n(mine.filter((e) => e.kind === "error_seen").length, "time")}`,
   );
