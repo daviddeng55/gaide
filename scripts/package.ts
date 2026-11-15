@@ -1,10 +1,15 @@
-// Builds release/Gaide-darwin-<arch>/Gaide.app, a normal Mac app you can copy to /Applications.
+// Builds release/Gaide-darwin-<arch>/Gaide.app, a normal Mac app you can copy to /Applications, and
+// release/Gaide-<version>-<arch>.zip to send to testers (AirDrop, a USB stick, a download).
 // Run: npm run package
-// It's ad-hoc signed (no Apple Developer ID yet), which is enough to run on this Mac or another account on it.
-// A copy downloaded from the internet would be blocked by Gatekeeper until it's signed and notarized.
+//
+// Without an Apple Developer ID it's ad-hoc signed: enough for this Mac or another account on it. On another Mac,
+// macOS blocks it until the tester allows it once (TESTING.md says how).
+// With one (Apple Developer Program), set these first and the app is signed and notarized, so it opens anywhere:
+//   GAIDE_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"   (security find-identity -v -p codesigning)
+//   GAIDE_NOTARY_PROFILE=gaide   (made once with: xcrun notarytool store-credentials gaide --apple-id … --team-id …)
 // Rebuilding changes the signature, so macOS may ask for Accessibility again.
 import { execFileSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { packager } from "@electron/packager";
 
@@ -15,6 +20,9 @@ run("npm", ["run", "-s", "build:helper"]);
 if (!existsSync("bin/ax-helper")) throw new Error("bin/ax-helper missing");
 
 const arch = process.arch === "arm64" ? "arm64" : "x64";
+const identity = process.env.GAIDE_SIGN_IDENTITY?.trim();
+const notaryProfile = process.env.GAIDE_NOTARY_PROFILE?.trim();
+if (notaryProfile && !identity) throw new Error("GAIDE_NOTARY_PROFILE needs GAIDE_SIGN_IDENTITY too: only a signed app can be notarized.");
 const outDir = "release";
 rmSync(join(outDir, `Gaide-darwin-${arch}`), { recursive: true, force: true });
 
@@ -31,6 +39,9 @@ const [appDir] = await packager({
   icon: "resources/icon.icns",
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
   extraResource: ["bin/ax-helper"],
+  // Developer ID: hardened runtime and Electron's own entitlements (osx-sign's defaults), the helper included.
+  ...(identity ? { osxSign: { identity, continueOnError: false } } : {}),
+  ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
   ignore: [
     /^\/(src|scripts|helper|release|bin|docs|design)(\/|$)/,
@@ -41,8 +52,19 @@ const [appDir] = await packager({
 });
 
 const app = join(appDir, "Gaide.app");
-// Sign the helper first, then the app around it.
-run("codesign", ["--force", "--sign", "-", join(app, "Contents/Resources/ax-helper")]);
-run("codesign", ["--force", "--deep", "--sign", "-", app]);
+if (!identity) {
+  // Ad-hoc: sign the helper first, then the app around it.
+  run("codesign", ["--force", "--sign", "-", join(app, "Contents/Resources/ax-helper")]);
+  run("codesign", ["--force", "--deep", "--sign", "-", app]);
+}
 run("codesign", ["--verify", "--deep", "--strict", app]);
-console.log(`\nBuilt ${app}`);
+if (notaryProfile) run("spctl", ["--assess", "--type", "execute", "--verbose", app]);
+
+// The zip keeps the app's signature and permissions (ditto, like Finder's Compress).
+const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+const zip = join(outDir, `Gaide-${version}-${arch}.zip`);
+rmSync(zip, { force: true });
+run("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
+
+const how = notaryProfile ? "signed and notarized: opens on any Mac" : identity ? "signed, not notarized: other Macs still block it" : "ad-hoc signed: on another Mac, see TESTING.md to open it";
+console.log(`\nBuilt ${app}\nZip for testers: ${zip} (${how})`);
