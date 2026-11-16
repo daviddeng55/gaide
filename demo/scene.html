@@ -91,15 +91,15 @@
   .cursor { display: inline-block; width: 15px; height: 32px; background: #d6deeb; vertical-align: -5px; }
 
   /* the guide: one arrow, one bubble */
-  #guide { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: 10; }
-  #arrow { position: absolute; left: 0; top: 0; width: 64px; height: 64px; filter: drop-shadow(0 0 14px rgb(95 216 255 / 0.8)); }
+  #char { position: absolute; left: 0; top: 0; width: 392px; height: 462px; opacity: 0; z-index: 9; }
+  #arrow { position: absolute; left: 0; top: 0; width: 44px; height: 44px; opacity: 0; z-index: 11; filter: drop-shadow(0 0 14px rgb(95 216 255 / 0.8)); }
   #bubble {
-    position: absolute; left: 58px; top: 44px; width: max-content; max-width: 520px;
+    position: absolute; left: 0; top: 0; opacity: 0; z-index: 10; width: max-content; max-width: 440px;
     padding: 18px 24px; border-radius: 18px; font-size: 24px; line-height: 1.4;
     background: rgb(20 40 64 / 0.96); border: 1px solid var(--holo-3);
     box-shadow: 0 0 40px -8px rgb(95 216 255 / 0.5), 0 20px 40px -10px rgb(0 0 0 / 0.7);
   }
-  #bubble code { font-family: var(--mono); color: var(--green); font-size: 23px; }
+  #bubble code { white-space: nowrap; font-family: var(--mono); color: var(--green); font-size: 23px; }
   .check { display: inline-flex; align-items: center; gap: 10px; color: var(--green); font-weight: 600; }
 
   /* editor */
@@ -208,7 +208,7 @@
         <div class="song" id="g3"><span>Song three</span><b>174 bpm</b></div>
       </div>
     </div>
-    <div class="resume glass" id="resume">
+    <div class="resume glass" id="resume" style="top:130px">
       <div class="cap">Drafted from your session</div>
       <p>Built and deployed <b>Run Mix</b>, a Next.js app that reads your last run and picks Spotify songs that match your step rate.</p>
       <p style="font-size:20px;color:var(--ink-2)">Only what you did. Nothing made up.</p>
@@ -225,12 +225,12 @@
 
   <div class="caption" id="caption"></div>
 
-  <div id="guide">
-    <svg id="arrow" viewBox="0 0 64 64"><path d="M6 4 L58 30 L34 36 L26 60 Z" fill="#5fd8ff" stroke="#e8fbff" stroke-width="2.5" stroke-linejoin="round"/></svg>
-    <div id="bubble"></div>
-  </div>
+  <canvas id="char"></canvas>
+  <div id="bubble"></div>
+  <svg id="arrow" viewBox="0 0 64 64"><path d="M6 4 L58 30 L34 36 L26 60 Z" fill="#5fd8ff" stroke="#e8fbff" stroke-width="2.5" stroke-linejoin="round"/></svg>
 </div>
 
+<script src="out/guide.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -257,13 +257,27 @@
     return Math.min(seg(t, a, a + 0.5), 1 - seg(t, b - 0.4, b));
   }
 
-  function guide(t, alpha, x, y, html, below = 44) {
-    const g = $("guide");
-    $("bubble").style.top = below + "px";
-    g.style.opacity = alpha;
-    g.style.transform = `translate(${x}px, ${y}px)`;
-    if ($("bubble").innerHTML !== html) $("bubble").innerHTML = html;
+  // The guide, as in the app: the arrow marks the spot, the 3D person (demo/guide.ts) stands beside it and points,
+  // and the bubble sits by its head.
+  const G = window.guide3d;
+  const BOX_W = G.W * G.SCALE, BOX_H = G.H * G.SCALE;
+  function guide(t, alpha, { tip, box, shot, html }) {
+    $("arrow").style.opacity = tip ? alpha : 0;
+    if (tip) $("arrow").style.transform = `translate(${tip.x}px, ${tip.y}px)`;
+    const c = $("char");
+    c.style.opacity = box ? alpha : 0;
+    if (box && alpha > 0) {
+      c.style.transform = `translate(${box.x}px, ${box.y}px)`;
+      G.draw(t, shot, box.x, box.y);
+    }
+    const b = $("bubble");
+    b.style.opacity = html && box ? alpha : 0;
+    if (html && box) {
+      b.style.transform = `translate(${box.x + 250}px, ${box.y + 84}px)`;
+      if (b.innerHTML !== html) b.innerHTML = html;
+    }
   }
+  const point = (target, extra = {}) => ({ pose: "point", target, hop: 0, hopMs: 550, dir: "right", ...extra });
 
   window.seek = function (t) {
     S.forEach((w, i) => {
@@ -326,30 +340,41 @@
     $("resume").style.transform = `translateX(${(1 - r) * 40}px)`;
 
     // the guide
-    if (t >= 15 && t < 22.3) {
-      // a: point at the prompt. b: celebrate. c: hop to the next step.
+    if (t < 3.6) {
+      guide(t, sceneAlpha(t, [0.3, 3.6]), { box: { x: 1460, y: 330 }, shot: point(null, { pose: "idle" }) });
+    } else if (t >= 15 && t < 22.3) {
+      // Point at the prompt, nod when the check passes, hop to the next step, point again, nod again.
       const a = sceneAlpha(t, [15, 22.3]);
-      let x = 520, y = 292;
+      const tip1 = { x: 474, y: 290 }, tip2 = { x: 474, y: 380 };
+      const g = inout(seg(t, 18.6, 18.85));
+      const tip = { x: lerp(tip1.x, tip2.x, g), y: lerp(tip1.y, tip2.y, g) };
+      const h = inout(seg(t, 18.65, 19.2));
+      const box = { x: lerp(620, 740, h), y: 160 };
+      let shot = point(tip1);
       let html = "Open Terminal and type <code>node -v</code>";
-      if (t > 17.5) html = '<span class="check">✓ Node is ready</span>';
-      if (t > 18.6) {
-        const h = inout(seg(t, 18.6, 19.15));
-        x = lerp(520, 560, h); y = lerp(292, 382, h) - Math.sin(h * Math.PI) * 60;
-        html = "Now check Git: <code>git --version</code>";
-      }
-      if (t > 21.4) html = '<span class="check">✓ Git is ready · 2 of 6</span>';
-      const bob = Math.sin(t * 3) * 3;
-      guide(t, a, x, y + bob, html);
+      if (t > 17.45) { shot = point(tip1, { pose: "celebrate" }); html = '<span class="check">✓ Node is ready</span>'; }
+      if (t > 18.6) { shot = point(tip2, { pose: "move", hop: 1 }); html = "Now check Git: <code>git --version</code>"; }
+      if (t > 19.2) shot = point(tip2);
+      if (t > 21.4) { shot = point(tip2, { pose: "celebrate" }); html = '<span class="check">✓ Git is ready · 2 of 6</span>'; }
+      guide(t, a, { tip: t > 21.4 ? null : tip, box, shot, html }); // the step is done: no arrow
     } else if (t >= 23.6 && t < 28.3) {
       const a = Math.min(seg(t, 23.6, 24.1), 1 - seg(t, 27.9, 28.3));
-      const bob = Math.sin(t * 3) * 3;
-      guide(t, a, 330, 358 + bob,
-        "Claude Code added <code>route.ts</code>. It reads your last run's step rate and finds songs with the same beat.", 110);
-    } else guide(t, 0, 0, 0, $("bubble").innerHTML);
-
+      const tip = { x: 260, y: 360 };
+      guide(t, a, { tip, box: { x: 470, y: 345 }, shot: point(tip),
+        html: "Claude Code added <code>route.ts</code>. It reads your last run's step rate and finds songs with the same beat." });
+    } else if (t >= 29 && t < 32.8) {
+      const a = Math.min(seg(t, 29, 29.5), 1 - seg(t, 32.4, 32.8));
+      const tip = { x: 420, y: 186 };
+      const done = t > 30.8;
+      guide(t, a, { tip: done ? null : tip, box: { x: 1180, y: 450 },
+        shot: done ? point(tip, { pose: "celebrate" }) : point(tip),
+        html: done ? '<span class="check">✓ It\'s live</span>' : "Open your link: <code>run-mix.vercel.app</code>" });
+    } else if (t >= 33) {
+      guide(t, sceneAlpha(t, [33, 36]), { box: { x: 1360, y: 300 }, shot: point(null, { pose: "idle" }) });
+    } else guide(t, 0, {});
   };
 
-  window.seek(0);
+  window.ready = G.start($("char")).then(() => window.seek(0));
 </script>
 </body>
 </html>

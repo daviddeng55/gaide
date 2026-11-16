@@ -1,7 +1,7 @@
 // Renders demo/scene.html to demo/out/gaide-demo.mp4, one frame at a time (no real-time capture, so no dropped frames).
 // Run: npm run demo   (or: npx electron demo/render.cjs [seconds-for-a-still.png])
 const { app, BrowserWindow } = require("electron");
-const { spawn } = require("node:child_process");
+const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -14,17 +14,32 @@ app.dock?.hide();
 
 app.whenReady().then(async () => {
   fs.mkdirSync(outDir, { recursive: true });
+  // The app's 3D guide, bundled for the page (demo/guide.ts).
+  execFileSync(path.join(__dirname, "../node_modules/.bin/esbuild"), [
+    path.join(__dirname, "guide.ts"), "--bundle", "--format=iife", "--log-level=warning", `--outfile=${path.join(outDir, "guide.js")}`,
+  ], { stdio: "inherit" });
   const win = new BrowserWindow({
     width: W, height: H, show: false, useContentSize: true, frame: false,
-    webPreferences: { offscreen: true, backgroundThrottling: false },
+    // webSecurity off: the page reads the model from resources/guide with fetch (file:// to file://).
+    webPreferences: { offscreen: true, backgroundThrottling: false, webSecurity: false },
   });
   win.webContents.setFrameRate(60);
+  win.webContents.on("console-message", (e) => { if (e.level === "error") console.error("page:", e.message); });
   await win.loadFile(path.join(__dirname, "scene.html"));
+  await win.webContents.executeJavaScript("window.ready");
 
   const frame = async (t) => {
-    await win.webContents.executeJavaScript(
-      `seek(${t}); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`,
-    );
+    // An offscreen page paints only when something changes, and capturePage returns the last paint, which can be
+    // from before the seek. So: seek, then wait until the page has stopped painting (no paint for 100 ms).
+    const settled = new Promise((r) => {
+      let timer = setTimeout(done, 100);
+      function done() { win.webContents.off("paint", again); r(); }
+      function again() { clearTimeout(timer); timer = setTimeout(done, 100); }
+      win.webContents.on("paint", again);
+    });
+    await win.webContents.executeJavaScript(`seek(${t})`);
+    win.webContents.invalidate();
+    await settled;
     return win.webContents.capturePage();
   };
 
