@@ -601,3 +601,19 @@ spending limit). TESTING.md has David's checklist and the tester's page.
   tester allows the app once (Privacy & Security → Open Anyway). Apple silicon only.
 - **Still needs David:** Gemini billing; a full run with Codex in a second macOS account; looking at the report
   after it.
+
+## Speed and bug pass (2026-11-16)
+
+Measured with `GAIDE_SMOKE_E2E` (stand-in model), from the user's action to the next step:
+
+| What | Before | After | Fix |
+|---|---|---|---|
+| Start guiding | 1.29 s | 0.43–0.84 s | The first accessibility query to each app costs 0.3–0.5 s (macOS connects to it). The guide warms the helper at launch, one app at a time. |
+| Make your project folder | 265 ms | 25 ms | Its parent folder is watched until it exists. |
+| `git init`, commit | 108–110 ms | 44–58 ms | A step's check starts with its arrow lookup, not after it. |
+
+- **Fix:** a step's check waited for the arrow lookup. Each accessibility query may wait 5 s, for each app it
+  tries. So an app slow to answer could hide a finished step for 15 s or more.
+- **Fix:** before guiding started, a recheck (typing the GitHub username) started the poll and showed the arrow.
+- **Plain code before AI:** a Claude Code turn that changed only lockfiles, images or generated files gets fixed
+  words, with no AI call.
