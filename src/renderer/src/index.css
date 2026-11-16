@@ -27,6 +27,7 @@
   --color-field: var(--field);
   --color-field-border: var(--field-border);
   --color-accent: var(--accent);
+  --color-holo: var(--holo);
   --color-on-accent: var(--on-accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
@@ -490,30 +491,35 @@ select:focus {
   min-height: 22px;
 }
 
-/* ---------- the app window: the drafting table ----------
- * The whole app window (the sidebar and every page) has one set of colours: a graphite ground, chalk-white ink, and
- * one acid green for the thing to do next. It is dark in light mode too. The colours are set on `.app` (App.tsx), so
- * the two other windows, the guide on screen and the ⌥G panel, keep the system's colours. Home draws the full sheet
- * (below); the other pages only get the ground and a very faint grid, so that forms and long text stay easy to read.
+/* ---------- the app window: a workshop lit by a hologram ----------
+ * The whole app window (the sidebar and every page) has one set of colours: a dark blue ground, cool white ink, cyan
+ * for the hologram (lines, panels, headings) and one acid green for the thing to do next. It is dark in light mode
+ * too. The colours are set on `.app` (App.tsx), so the two other windows, the guide on screen and the ⌥G panel, keep
+ * the system's colours. Home draws the full hologram (below); the other pages get the ground, a faint cyan grid and
+ * glass panels (`.glass`), so that forms and long text stay easy to read.
  */
 .app {
-  --ink: #e9e6de;
+  --ink: #e4f1f7;
+  --holo: #5fd8ff;
+  --holo-2: color-mix(in srgb, var(--holo) 62%, transparent);
+  --holo-3: color-mix(in srgb, var(--holo) 30%, transparent);
+  --glass: color-mix(in srgb, #0a2233 62%, transparent);
   --on-accent: #14170a;
   --faint: color-mix(in srgb, var(--ink) 11%, transparent);
-  --soft: color-mix(in srgb, var(--ink) 24%, transparent);
-  --bg: #151719;
-  --sidebar: #101214;
-  --elevated: #24272a;
-  --fill: color-mix(in srgb, var(--ink) 5%, transparent);
-  --fill-2: color-mix(in srgb, var(--ink) 9%, transparent);
-  --fill-3: color-mix(in srgb, var(--ink) 14%, transparent);
+  --soft: color-mix(in srgb, var(--holo) 26%, transparent);
+  --bg: #070d14;
+  --sidebar: #050a10;
+  --elevated: #0f1e2a;
+  --fill: color-mix(in srgb, var(--holo) 5%, transparent);
+  --fill-2: color-mix(in srgb, var(--holo) 10%, transparent);
+  --fill-3: color-mix(in srgb, var(--holo) 16%, transparent);
   --label: var(--ink);
   /* Grey words stay bright enough to read on the grid. */
-  --label-2: color-mix(in srgb, var(--ink) 80%, transparent);
-  --label-3: color-mix(in srgb, var(--ink) 66%, transparent);
-  --sep: color-mix(in srgb, var(--ink) 13%, transparent);
-  --field: color-mix(in srgb, var(--ink) 5%, transparent);
-  --field-border: color-mix(in srgb, var(--ink) 16%, transparent);
+  --label-2: color-mix(in srgb, var(--ink) 76%, transparent);
+  --label-3: color-mix(in srgb, var(--ink) 60%, transparent);
+  --sep: color-mix(in srgb, var(--holo) 15%, transparent);
+  --field: color-mix(in srgb, #02070c 55%, transparent);
+  --field-border: color-mix(in srgb, var(--holo) 24%, transparent);
   --accent: #c5f236;
   --accent-hover: #d6fb5c;
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
@@ -523,29 +529,51 @@ select:focus {
   --orange-soft: rgb(255 159 10 / 0.16);
   --red: #ff6257;
   --red-soft: rgb(255 69 58 / 0.16);
-  --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 14px 40px -8px rgb(0 0 0 / 0.7);
-  --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 1px 1px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 0 0 1px color-mix(in srgb, var(--holo) 28%, transparent), 0 0 24px -6px color-mix(in srgb, var(--holo) 35%, transparent), 0 14px 40px -8px rgb(0 0 0 / 0.7);
+  --shadow-control: 0 0 0 0.5px color-mix(in srgb, var(--holo) 30%, transparent), 0 1px 1px rgb(0 0 0 / 0.3);
   color: var(--label);
   color-scheme: dark;
 }
+.app aside {
+  border-right: 1px solid var(--sep);
+}
 /*
- * The grid under every page: hairlines, 10 px apart, with a stronger one every 100 px. It doesn't scroll. The lines
- * are kept faint and the words on them are medium weight, so the words stand out from the lines.
+ * The grid under every page: cyan hairlines, 10 px apart, with a stronger one every 100 px, and a faint glow from
+ * the top. It doesn't scroll. The lines are kept faint and the words on them are medium weight, so the words stand
+ * out from the lines.
  */
 .app-main {
-  --grid: color-mix(in srgb, var(--ink) 2.4%, transparent);
+  --grid: color-mix(in srgb, var(--holo) 3.2%, transparent);
   font-weight: 500;
   background-image:
+    radial-gradient(ellipse 60% 40% at 50% 0%, color-mix(in srgb, var(--holo) 7%, transparent), transparent 70%),
     linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size:
+    100% 100%,
     100px 100px,
     100px 100px,
     10px 10px,
     10px 10px;
-  background-position: 18px 18px;
+  background-position: 0 0, 18px 18px, 18px 18px, 18px 18px, 18px 18px;
+  background-attachment: fixed;
 }
-
+/* A glass panel, lit at the edges: Settings' and New Project's groups, and other boxes on the pages. */
+.glass {
+  border: 1px solid var(--holo-3);
+  background: var(--glass);
+  box-shadow:
+    0 0 28px -10px color-mix(in srgb, var(--holo) 40%, transparent),
+    inset 0 0 32px -20px color-mix(in srgb, var(--holo) 50%, transparent);
+  backdrop-filter: blur(6px);
+}
+/* A panel's title: small capitals in the hologram's colour, like a heads-up display. */
+.glass-title {
+  font: 600 10.5px/1.3 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--holo);
+}
 /* ---------- the home page (Home.tsx) ----------
  * Home is a dark blue workshop lit by a cyan hologram: the project, taken apart, between two glass screens. Cyan is
  * the hologram; the app's green is still the one thing to do next (Continue, the step you're on).
@@ -581,13 +609,6 @@ select:focus {
 }
 
 /* ----- the room: a dark blue workshop, lit by the hologram ----- */
-.sheet {
-  --holo: #5fd8ff;
-  --holo-2: color-mix(in srgb, var(--holo) 62%, transparent);
-  --holo-3: color-mix(in srgb, var(--holo) 30%, transparent);
-  --glass: color-mix(in srgb, #0a2233 62%, transparent);
-  background: #070d14;
-}
 .sheet-bg {
   position: absolute;
   inset: 0;
