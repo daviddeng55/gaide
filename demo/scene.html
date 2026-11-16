@@ -1,0 +1,355 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Gaide demo</title>
+<style>
+  :root {
+    --ground: #07111f;
+    --ground-2: #0b1a2e;
+    --holo: #5fd8ff;
+    --holo-2: rgb(95 216 255 / 0.62);
+    --holo-3: rgb(95 216 255 / 0.3);
+    --ink: rgb(236 246 255 / 0.94);
+    --ink-2: rgb(214 232 248 / 0.66);
+    --green: #b4ff3c;
+    --green-soft: rgb(180 255 60 / 0.14);
+    --glass: rgb(16 34 56 / 0.62);
+    --edge: rgb(95 216 255 / 0.28);
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 0%, rgb(95 216 255 / 0.12), transparent 70%),
+      linear-gradient(rgb(95 216 255 / 0.07) 1px, transparent 1px) 0 0 / 100px 100px,
+      linear-gradient(90deg, rgb(95 216 255 / 0.07) 1px, transparent 1px) 0 0 / 100px 100px,
+      linear-gradient(rgb(95 216 255 / 0.028) 1px, transparent 1px) 0 0 / 20px 20px,
+      linear-gradient(90deg, rgb(95 216 255 / 0.028) 1px, transparent 1px) 0 0 / 20px 20px,
+      linear-gradient(180deg, var(--ground-2), var(--ground));
+  }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    box-shadow: 0 0 40px -10px rgb(95 216 255 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.7);
+    backdrop-filter: blur(20px);
+  }
+  .cap {
+    font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--holo); font-weight: 600;
+  }
+  .caption {
+    position: absolute; left: 0; right: 0; bottom: 70px; text-align: center;
+    font-size: 40px; font-weight: 600; letter-spacing: -0.01em;
+  }
+  .caption small { display: block; margin-top: 10px; font-size: 22px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+  .green { color: var(--green); }
+
+  /* title */
+  .logo { font-size: 168px; font-weight: 700; letter-spacing: -0.04em; text-shadow: 0 0 60px rgb(95 216 255 / 0.55); }
+  .logo span { color: var(--holo); }
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .tag { font-size: 40px; color: var(--ink-2); margin-top: 18px; }
+
+  /* picker */
+  .field { display: flex; align-items: center; gap: 24px; margin-bottom: 18px; }
+  .field label { width: 230px; font-size: 22px; color: var(--ink-2); }
+  .field .box {
+    width: 520px; height: 58px; border-radius: 12px; border: 1px solid var(--edge); background: rgb(95 216 255 / 0.05);
+    font-size: 24px; display: flex; align-items: center; padding: 0 20px;
+  }
+  .cardrow { position: absolute; left: 160px; right: 160px; top: 560px; display: flex; gap: 36px; }
+  .card { flex: 1; padding: 30px 32px; height: 300px; position: relative; }
+  .card h3 { margin: 14px 0 10px; font-size: 34px; }
+  .card p { margin: 0; font-size: 21px; color: var(--ink-2); line-height: 1.4; }
+  .card .meta { position: absolute; left: 32px; bottom: 28px; font-size: 18px; color: var(--holo-2); }
+  .card .mock { height: 64px; border-radius: 10px; background: linear-gradient(90deg, rgb(95 216 255 / 0.18), rgb(180 255 60 / 0.14)); }
+  .card.picked { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 60px -10px rgb(180 255 60 / 0.5); }
+
+  /* plan */
+  .plan { position: absolute; left: 460px; width: 1000px; top: 170px; padding: 40px 48px; }
+  .ms { display: flex; align-items: center; gap: 26px; padding: 20px 0; border-bottom: 1px solid rgb(95 216 255 / 0.13); font-size: 28px; }
+  .ms:last-child { border-bottom: 0; }
+  .ms .n { width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--edge); display: grid; place-items: center; font-size: 22px; color: var(--holo); }
+  .ms.here .n { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+  .ms .pill { margin-left: auto; font-size: 17px; padding: 6px 14px; border-radius: 99px; background: var(--green-soft); color: var(--green); font-weight: 600; }
+
+  /* windows */
+  .win { position: absolute; border-radius: 14px; overflow: hidden; background: #0d1117; border: 1px solid rgb(255 255 255 / 0.12); box-shadow: 0 40px 90px -20px rgb(0 0 0 / 0.85); }
+  .bar { height: 46px; background: #161b22; display: flex; align-items: center; padding: 0 18px; gap: 9px; font-size: 17px; color: rgb(255 255 255 / 0.5); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .term { font-family: var(--mono); font-size: 28px; line-height: 1.6; padding: 28px 34px; color: #d6deeb; white-space: pre; }
+  .prompt { color: #7ee787; }
+  .cursor { display: inline-block; width: 15px; height: 32px; background: #d6deeb; vertical-align: -5px; }
+
+  /* the guide: one arrow, one bubble */
+  #guide { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: 10; }
+  #arrow { position: absolute; left: 0; top: 0; width: 64px; height: 64px; filter: drop-shadow(0 0 14px rgb(95 216 255 / 0.8)); }
+  #bubble {
+    position: absolute; left: 58px; top: 44px; width: max-content; max-width: 520px;
+    padding: 18px 24px; border-radius: 18px; font-size: 24px; line-height: 1.4;
+    background: rgb(20 40 64 / 0.96); border: 1px solid var(--holo-3);
+    box-shadow: 0 0 40px -8px rgb(95 216 255 / 0.5), 0 20px 40px -10px rgb(0 0 0 / 0.7);
+  }
+  #bubble code { font-family: var(--mono); color: var(--green); font-size: 23px; }
+  .check { display: inline-flex; align-items: center; gap: 10px; color: var(--green); font-weight: 600; }
+
+  /* editor */
+  .tree { position: absolute; left: 0; top: 46px; bottom: 0; width: 330px; background: #10151c; padding: 20px 0; font-size: 20px; color: rgb(255 255 255 / 0.6); }
+  .tree div { padding: 7px 26px; white-space: nowrap; }
+  .tree .hot { background: rgb(180 255 60 / 0.12); color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+  .code { position: absolute; left: 330px; top: 46px; right: 0; bottom: 0; font-family: var(--mono); font-size: 21px; line-height: 1.75; padding: 22px 0; color: #c9d1d9; }
+  .code div { padding: 0 28px; white-space: pre; }
+  .code .add { background: rgb(46 160 67 / 0.18); }
+  .code .add::before { content: "+ "; color: #3fb950; }
+  .code .ctx::before { content: "  "; }
+  .kw { color: #ff7b72; } .fn { color: #d2a8ff; } .str { color: #a5d6ff; } .cm { color: #8b949e; }
+
+  /* ship */
+  .url { margin-left: 18px; flex: 1; height: 30px; border-radius: 8px; background: rgb(255 255 255 / 0.07); display: flex; align-items: center; padding: 0 14px; font-size: 17px; color: rgb(255 255 255 / 0.75); }
+  .site { position: absolute; top: 46px; left: 0; right: 0; bottom: 0; padding: 50px 60px; background: linear-gradient(160deg, #101827, #0b2a3a); }
+  .site h1 { margin: 0; font-size: 54px; letter-spacing: -0.02em; }
+  .song { display: flex; justify-content: space-between; padding: 16px 22px; margin-top: 14px; border-radius: 12px; background: rgb(255 255 255 / 0.06); font-size: 22px; }
+  .song b { color: var(--green); font-weight: 600; }
+  .resume { position: absolute; left: 1120px; top: 300px; width: 640px; padding: 34px 38px; }
+  .resume p { font-size: 25px; line-height: 1.5; margin: 16px 0 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 0: title -->
+  <div class="scene" id="s0">
+    <div class="center">
+      <div class="logo" id="logo">G<span>ai</span>de</div>
+      <div class="tag" id="tag">From “I’m into music” to a project you shipped, and understand.</div>
+    </div>
+  </div>
+
+  <!-- 1: picker -->
+  <div class="scene" id="s1">
+    <div style="position:absolute;left:160px;top:120px">
+      <div class="cap">New project</div>
+      <div style="font-size:56px;font-weight:700;margin:14px 0 40px;letter-spacing:-0.02em">What are you into?</div>
+      <div class="field"><label>Interests</label><div class="box" id="f1"></div></div>
+      <div class="field"><label>Apps you use daily</label><div class="box" id="f2"></div></div>
+      <div class="field"><label>Hours per week</label><div class="box" id="f3"></div></div>
+    </div>
+    <div class="cardrow">
+      <div class="card glass" id="c1"><div class="mock"></div><h3>Run Mix</h3><p>A playlist that matches the pace of your run.</p><div class="meta">About 6 h · APIs, Next.js, deploy</div></div>
+      <div class="card glass" id="c2"><div class="mock"></div><h3>Gig Radar</h3><p>Shows near you from the bands you play most.</p><div class="meta">About 8 h · APIs, maps, cron jobs</div></div>
+      <div class="card glass" id="c3"><div class="mock"></div><h3>Practice Log</h3><p>Track guitar practice and see your streak grow.</p><div class="meta">About 5 h · forms, a database</div></div>
+    </div>
+  </div>
+
+  <!-- 2: plan -->
+  <div class="scene" id="s2">
+    <div class="plan glass">
+      <div class="cap">Run Mix · Plan</div>
+      <div style="font-size:44px;font-weight:700;margin:12px 0 22px;letter-spacing:-0.02em">5 milestones. Each one ends in something that works.</div>
+      <div class="ms here" id="m0"><div class="n">0</div>Set up your tools<span class="pill">You are here</span></div>
+      <div class="ms" id="m1"><div class="n">1</div>A page that shows your last run</div>
+      <div class="ms" id="m2"><div class="n">2</div>Connect Spotify</div>
+      <div class="ms" id="m3"><div class="n">3</div>Match songs to your pace</div>
+      <div class="ms" id="m4"><div class="n">4</div>Deploy it to Vercel</div>
+    </div>
+  </div>
+
+  <!-- 3: guided setup in Terminal -->
+  <div class="scene" id="s3">
+    <div class="win" style="left:220px;top:170px;width:1100px;height:460px">
+      <div class="bar"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div><span style="margin-left:16px">Terminal — run-mix</span></div>
+      <div class="term" id="term"></div>
+    </div>
+  </div>
+
+  <!-- 4: explain the change -->
+  <div class="scene" id="s4">
+    <div class="win" style="left:120px;top:110px;width:1280px;height:690px">
+      <div class="bar"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div><span style="margin-left:16px">route.ts — run-mix</span></div>
+      <div class="tree">
+        <div>▾ run-mix</div>
+        <div>&nbsp;&nbsp;▾ app</div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;page.tsx</div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;▾ api/pace</div>
+        <div class="hot" id="hotfile">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route.ts</div>
+        <div>&nbsp;&nbsp;package.json</div>
+        <div>&nbsp;&nbsp;README.md</div>
+      </div>
+      <div class="code" id="code">
+        <div class="add"><span class="kw">export async function</span> <span class="fn">GET</span>(req: Request) {</div>
+        <div class="add">  <span class="kw">const</span> run = <span class="kw">await</span> <span class="fn">lastRun</span>();</div>
+        <div class="add">  <span class="cm">// steps per minute ≈ beats per minute</span></div>
+        <div class="add">  <span class="kw">const</span> bpm = run.cadence;</div>
+        <div class="add">  <span class="kw">const</span> songs = <span class="kw">await</span> <span class="fn">findSongs</span>({ bpm });</div>
+        <div class="add">  <span class="kw">return</span> Response.<span class="fn">json</span>(songs);</div>
+        <div class="add">}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5: shipped -->
+  <div class="scene" id="s5">
+    <div class="win" style="left:120px;top:150px;width:940px;height:620px">
+      <div class="bar"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div><div class="url">🔒 run-mix.vercel.app</div></div>
+      <div class="site">
+        <div class="cap" style="color:#7ee787">Your last run · 172 steps/min</div>
+        <h1 style="margin-top:14px">Songs at your pace</h1>
+        <div class="song" id="g1"><span>Song one</span><b>172 bpm</b></div>
+        <div class="song" id="g2"><span>Song two</span><b>170 bpm</b></div>
+        <div class="song" id="g3"><span>Song three</span><b>174 bpm</b></div>
+      </div>
+    </div>
+    <div class="resume glass" id="resume">
+      <div class="cap">Drafted from your session</div>
+      <p>Built and deployed <b>Run Mix</b>, a Next.js app that reads your last run and picks Spotify songs that match your step rate.</p>
+      <p style="font-size:20px;color:var(--ink-2)">Only what you did. Nothing made up.</p>
+    </div>
+  </div>
+
+  <!-- 6: end -->
+  <div class="scene" id="s6">
+    <div class="center">
+      <div class="logo" style="font-size:140px">G<span>ai</span>de</div>
+      <div class="tag">The next step is always on screen.</div>
+    </div>
+  </div>
+
+  <div class="caption" id="caption"></div>
+
+  <div id="guide">
+    <svg id="arrow" viewBox="0 0 64 64"><path d="M6 4 L58 30 L34 36 L26 60 Z" fill="#5fd8ff" stroke="#e8fbff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    <div id="bubble"></div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const out = (x) => 1 - Math.pow(1 - x, 3);
+  const inout = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const type = (s, x) => s.slice(0, Math.round(s.length * clamp(x)));
+
+  // Scene windows (seconds): [start, end]. Each fades in for 0.5 s and out for 0.4 s.
+  const S = [[0, 3.6], [3.6, 10], [10, 14.5], [14.5, 22.5], [22.5, 28.5], [28.5, 33], [33, 36]];
+  window.DURATION = 36;
+
+  const captions = [
+    [3.6, 10, "Tell it what you like.", "It shows three projects you could finish."],
+    [10, 14.5, "A plan you can edit.", "Reorder, add or delete steps at any time."],
+    [14.5, 22.5, "It points at the next step.", "Checks are plain code. The next arrow comes in under 0.5 s."],
+    [22.5, 28.5, "It explains what Claude Code changed.", "In plain words, with an arrow on the file."],
+    [28.5, 33, "Ship it. Understand it.", "A live link, and a resume line based on what you did."],
+  ];
+
+  function sceneAlpha(t, [a, b]) {
+    if (t < a || t > b) return 0;
+    return Math.min(seg(t, a, a + 0.5), 1 - seg(t, b - 0.4, b));
+  }
+
+  function guide(t, alpha, x, y, html, below = 44) {
+    const g = $("guide");
+    $("bubble").style.top = below + "px";
+    g.style.opacity = alpha;
+    g.style.transform = `translate(${x}px, ${y}px)`;
+    if ($("bubble").innerHTML !== html) $("bubble").innerHTML = html;
+  }
+
+  window.seek = function (t) {
+    S.forEach((w, i) => {
+      const a = sceneAlpha(t, w);
+      const el = $("s" + i);
+      el.style.opacity = a;
+      el.style.transform = `translateY(${(1 - out(seg(t, w[0], w[0] + 0.6))) * 24}px)`;
+    });
+
+    // caption
+    const c = captions.find(([a, b]) => t >= a && t <= b);
+    const cap = $("caption");
+    if (c) {
+      const html = `${c[2]}<small>${c[3]}</small>`;
+      if (cap.innerHTML !== html) cap.innerHTML = html;
+      cap.style.opacity = Math.min(seg(t, c[0] + 0.3, c[0] + 0.8), 1 - seg(t, c[1] - 0.4, c[1]));
+    } else cap.style.opacity = 0;
+
+    // 0: title
+    $("logo").style.transform = `scale(${lerp(0.94, 1, out(seg(t, 0, 1.2)))})`;
+    $("tag").style.opacity = seg(t, 0.8, 1.5);
+
+    // 1: picker
+    $("f1").textContent = type("music, running", seg(t, 4.2, 5.2));
+    $("f2").textContent = type("Spotify, Strava", seg(t, 5.3, 6.2));
+    $("f3").textContent = type("5", seg(t, 6.3, 6.5));
+    ["c1", "c2", "c3"].forEach((id, i) => {
+      const p = out(seg(t, 6.8 + i * 0.18, 7.5 + i * 0.18));
+      $(id).style.opacity = p;
+      $(id).style.transform = `translateY(${(1 - p) * 40}px)`;
+    });
+    $("c1").classList.toggle("picked", t > 8.6);
+    $("c1").style.transform += t > 8.6 ? ` scale(${lerp(1.0, 1.03, out(seg(t, 8.6, 9)))})` : "";
+
+    // 2: plan
+    for (let i = 0; i < 5; i++) {
+      const p = out(seg(t, 10.4 + i * 0.15, 11 + i * 0.15));
+      $("m" + i).style.opacity = p;
+      $("m" + i).style.transform = `translateX(${(1 - p) * -30}px)`;
+    }
+
+    // 3: terminal
+    const blink = Math.floor(t * 2) % 2 === 0 ? '<span class="cursor"></span>' : "";
+    let term = `<span class="prompt">~/run-mix ❯</span> ` + type("node -v", seg(t, 16.4, 17.1));
+    let doneNode = t > 17.4;
+    if (doneNode) {
+      term += `\nv22.11.0\n<span class="prompt">~/run-mix ❯</span> ` + type("git --version", seg(t, 20.0, 20.9));
+      if (t > 21.2) term += `\ngit version 2.47.0\n<span class="prompt">~/run-mix ❯</span> `;
+    }
+    term += blink;
+    $("term").innerHTML = term;
+
+    // 4: code lines appear (Claude Code writing them)
+    [...$("code").children].forEach((d, i) => { d.style.opacity = seg(t, 23 + i * 0.12, 23.3 + i * 0.12); });
+
+    // 5: site and resume
+    ["g1", "g2", "g3"].forEach((id, i) => { $(id).style.opacity = out(seg(t, 29.4 + i * 0.15, 29.9 + i * 0.15)); });
+    const r = out(seg(t, 30.3, 31));
+    $("resume").style.opacity = r;
+    $("resume").style.transform = `translateX(${(1 - r) * 40}px)`;
+
+    // the guide
+    if (t >= 15 && t < 22.3) {
+      // a: point at the prompt. b: celebrate. c: hop to the next step.
+      const a = sceneAlpha(t, [15, 22.3]);
+      let x = 520, y = 292;
+      let html = "Open Terminal and type <code>node -v</code>";
+      if (t > 17.5) html = '<span class="check">✓ Node is ready</span>';
+      if (t > 18.6) {
+        const h = inout(seg(t, 18.6, 19.15));
+        x = lerp(520, 560, h); y = lerp(292, 382, h) - Math.sin(h * Math.PI) * 60;
+        html = "Now check Git: <code>git --version</code>";
+      }
+      if (t > 21.4) html = '<span class="check">✓ Git is ready · 2 of 6</span>';
+      const bob = Math.sin(t * 3) * 3;
+      guide(t, a, x, y + bob, html);
+    } else if (t >= 23.6 && t < 28.3) {
+      const a = Math.min(seg(t, 23.6, 24.1), 1 - seg(t, 27.9, 28.3));
+      const bob = Math.sin(t * 3) * 3;
+      guide(t, a, 330, 358 + bob,
+        "Claude Code added <code>route.ts</code>. It reads your last run's step rate and finds songs with the same beat.", 110);
+    } else guide(t, 0, 0, 0, $("bubble").innerHTML);
+
+  };
+
+  window.seek(0);
+</script>
+</body>
+</html>
