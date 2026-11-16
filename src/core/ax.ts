@@ -121,6 +121,15 @@ export class AxHelper {
     return this.request("find", { ...app, query, ...opts });
   }
 
+  /**
+   * The first query to a running app costs 0.3–0.5 s (macOS connects to it); later ones ~1 ms, and it stays that way.
+   * One tiny query to each app early (in the background) keeps that cost off the first arrow. Apps not running: free.
+   * One at a time: the helper answers in order, so a real lookup waits for one app at most, not for all of them.
+   */
+  async warm(apps: AppRef[]): Promise<void> {
+    for (const a of apps) await this.find(a, { role: "AXWindow" }, { limit: 1, maxNodes: 1, maxDepth: 1 }).catch(() => null);
+  }
+
   /** What is on screen at (x, y). With `ref` (from the last `find`), also whether it's that element or inside it. */
   elementAt(x: number, y: number, ref?: number): Promise<HitResult> {
     return this.request("elementAt", { x, y, ref });

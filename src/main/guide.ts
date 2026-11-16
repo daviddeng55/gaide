@@ -157,6 +157,7 @@ export class GuideService {
     this.ax = ax;
     this.send = send;
     void macFullName().then((n) => (this.macName = n));
+    void this.warmAx();
     this.observer = new ProjectObserver({
       eventsFile,
       onActivity: () => {
@@ -302,6 +303,18 @@ export class GuideService {
     if (helper && !this.accessibility) await helper.requestPermission().catch(() => false);
   }
 
+  private warmed = false;
+  /** Connects the helper to the Dock, Spotlight and the apps steps point at, once, so the first arrow isn't slow. */
+  private async warmAx() {
+    const helper = this.ax();
+    if (this.warmed || !helper || !(await helper.hasPermission().catch(() => false))) return;
+    this.warmed = true;
+    // The apps most steps use first; the rest cost nothing unless they're running.
+    const first = [dockIcon("Terminal").app, APPS.terminal, APPS.vscode, APPS.chrome, SPOTLIGHT.app];
+    const rest = Object.values(APPS).filter((a) => !first.includes(a));
+    await helper.warm([...first, ...rest]);
+  }
+
   /** Asks macOS now (no prompt): for Settings, which shows the status before guiding ever starts. */
   async checkAccessibility(): Promise<boolean> {
     const now = !!(await this.ax()?.hasPermission().catch(() => false));
@@ -318,6 +331,7 @@ export class GuideService {
     const now = !!(await this.ax()?.hasPermission().catch(() => false));
     if (now) {
       this.accessibility = true;
+      await this.warmAx();
       void this.runner?.reshow(); // the arrow can point now, instead of the bubble alone
       this.push();
     }
