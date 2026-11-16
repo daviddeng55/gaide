@@ -647,12 +647,9 @@ function Figure({
           {parts.map((m, i) => {
             const y = L.cy(i);
             const spots = pegSpots(m.steps.length);
-            const r =
-              spots.length > 6 && m.steps.length <= 7
-                ? 6
-                : m.steps.length > 7
-                  ? 5.5
-                  : 7;
+            // A step is a small flat tile on the plate: half its width, and how thick it stands.
+            const r = m.steps.length > 7 ? 5 : 6;
+            const th = 2;
             return (
               <g
                 key={i}
@@ -682,9 +679,10 @@ function Figure({
                           { "--from": `${i * L.gap * 0.86}px` } as CSSProperties
                         }
                       >
-                        <path d={`M${px} ${py - 12} V${py - 44} H${px + 14}`} />
-                        <rect x={px + 14} y={py - 54} width={104} height={20} />
-                        <text x={px + 23} y={py - 40.5}>
+                        <path d={`M${px} ${py - 6} V${py - 40} H${px + 12}`} />
+                        <circle cx={px} cy={py - 6} r={1.6} />
+                        <rect x={px + 12} y={py - 48.5} width={92} height={17} rx={2} />
+                        <text x={px + 20} y={py - 36.8}>
                           YOU ARE HERE
                         </text>
                       </g>
@@ -692,9 +690,12 @@ function Figure({
                   return (
                     <g key={k} className="fig-peg" data-s={s.seg}>
                       <path
-                        d={`M${px - r} ${py - 8} v8 a${r} ${r * 0.46} 0 0 0 ${r * 2} 0 v-8`}
+                        className="fig-peg-side"
+                        d={`M${px - r} ${py - th} L${px} ${py - th + r / 2} L${px + r} ${py - th} V${py} L${px} ${py + r / 2} L${px - r} ${py} Z`}
                       />
-                      <ellipse cx={px} cy={py - 8} rx={r} ry={r * 0.46} />
+                      <path
+                        d={`M${px} ${py - th - r / 2} L${px + r} ${py - th} L${px} ${py - th + r / 2} L${px - r} ${py - th} Z`}
+                      />
                     </g>
                   );
                 })}
@@ -709,9 +710,9 @@ function Figure({
               className="fig-num fig-mark"
               data-s={isCurrent(m) ? "now" : undefined}
             >
-              <path d={`M${CX + PW} ${L.cy(i)} H${CX + PW + 30}`} />
-              <circle cx={CX + PW + 42} cy={L.cy(i)} r={12} />
-              <text x={CX + PW + 42} y={L.cy(i) + 4}>
+              <path d={`M${CX + PW + 4} ${L.cy(i)} H${CX + PW + 32}`} />
+              <circle cx={CX + PW + 42} cy={L.cy(i)} r={10} />
+              <text x={CX + PW + 42} y={L.cy(i) + 3.6}>
                 {i + 1}
               </text>
             </g>
