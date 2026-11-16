@@ -130,9 +130,11 @@ test("a missing app: the guide points at its Dock icon, then walks to the target
   await t.runner.start();
   assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Open Terminal: click its icon in the Dock" });
   assert.equal(t.runner.view().current?.targetFound, false);
-  // The Dock icon moves (another app was added to the Dock): the guide follows it.
+  // The Dock icon moves (another app was added to the Dock): the guide follows it, once a second look agrees.
   dock = { x: 660, y: 1000 };
   await wait(1400);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 600, y: 1000 });
+  await wait(900);
   assert.deepEqual(t.calls.at(-1)?.tip, { x: 660, y: 1000 });
   // Terminal opens but its window isn't showing yet: the bubble says what to do there.
   targets.a = { missing: "element", appName: "Terminal" };
@@ -143,6 +145,23 @@ test("a missing app: the guide points at its Dock icon, then walks to the target
   await wait(1400);
   assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
   assert.equal(t.runner.view().current?.targetFound, true);
+  t.runner.stop();
+});
+
+test("an app opened from Spotlight: no flash at its Dock icon while its window is still coming", async () => {
+  // Terminal isn't in the Dock: the guide points at Spotlight. The learner opens Terminal from there; for a moment it
+  // is in the Dock with no window yet (the way in moves to the Dock), then its window shows.
+  const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
+  let way = { x: 1700, y: 10 };
+  const t = setup(["a"], targets, async (app) => ({ tip: way, text: `Open ${app} with Spotlight` }));
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 1700, y: 10 });
+  way = { x: 600, y: 1000 }; // Terminal is starting: its Dock icon is there, its window isn't
+  await wait(1400);
+  targets.a = { tip: { x: 1, y: 2 } }; // the window shows
+  await wait(1000);
+  assert.ok(!t.calls.some((c) => c.tip?.x === 600), "never pointed at the Dock");
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
   t.runner.stop();
 });
 
@@ -158,9 +177,9 @@ test("a shown target that moves (window dragged, cursor down a line) is followed
   targets.a = { tip: { x: 100, y: 118 } };
   await wait(2200);
   assert.deepEqual(t.calls.at(-1)?.tip, { x: 100, y: 118 });
-  // The app is closed meanwhile: back to the way in (here: the hint by the cursor).
+  // The app is closed meanwhile: back to the way in (here: the hint by the cursor), once a second look agrees.
   targets.a = { missing: "app", appName: "Terminal" };
-  await wait(2200);
+  await wait(3200);
   assert.deepEqual(t.calls.at(-1), { tip: null, text: "Open Terminal" });
   t.runner.stop();
 });

@@ -72,6 +72,12 @@ export type RunnerOptions = {
 /** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
 const TRACK_MS = 2000;
 const MOVED_PX = 12;
+/**
+ * A new way into an app (its Dock icon, Spotlight) is shown only when a second look, this much later, sees the same.
+ * An app that is starting is in the Dock a moment before its window shows: without this, the arrow jumped to the
+ * Dock for a split second right after the learner opened the app from Spotlight.
+ */
+const CONFIRM_MS = 900;
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -363,8 +369,20 @@ export class StepRunner {
     return this.o.before ? await this.o.before(step).catch(() => null) : null;
   }
 
+  /** A change to a way into an app, seen once and waiting for a second look (see CONFIRM_MS). */
+  private unconfirmed: string | null = null;
+
+  /** True when `change` was also seen on the look before; else remembers it and looks again soon. */
+  private confirmed(change: string, step: Step, epoch: number): boolean {
+    if (this.unconfirmed === change) return true;
+    this.unconfirmed = change;
+    this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), CONFIRM_MS);
+    return false;
+  }
+
   private async present(step: Step, located: Located | null, epoch: number) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
+    this.unconfirmed = null;
     const first = await this.first(step);
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
@@ -413,6 +431,7 @@ export class StepRunner {
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
       if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+        this.unconfirmed = null;
         this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
         return;
       }
@@ -422,13 +441,22 @@ export class StepRunner {
     }
     // Still not there. If the app has opened (but the spot isn't showing yet), or the way in moved, say so again.
     const missing = located?.missing;
-    if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) return this.present(step, located, epoch);
+    if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) {
+      // Pointing at a way in (the app closed, or is covered): only once a second look agrees.
+      if ((missing === "app" || missing === "covered") && !this.confirmed(`${missing} ${located?.appName}`, step, epoch)) return;
+      return this.present(step, located, epoch);
+    }
     if (this.shown.kind === "opener" && located && this.o.locator.opener) {
       const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
       if (epoch !== this.epoch) return;
       const at = this.shown.at!;
-      if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) return this.present(step, located, epoch);
+      if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) {
+        // The way in moved: from Spotlight to the Dock as the app starts, or along the Dock. Only once it stays there.
+        if (!this.confirmed(`way ${Math.round(way.tip.x)} ${Math.round(way.tip.y)}`, step, epoch)) return;
+        return this.present(step, located, epoch);
+      }
     }
+    this.unconfirmed = null;
     this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
   }
 
