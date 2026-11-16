@@ -443,6 +443,130 @@ select:focus {
   }
 }
 
+/* ---------- previews of the finished project on suggested projects (NewProject.tsx) ---------- */
+/* A small window floats on a pad of light, with faint scan lines; the page inside fades in when the AI is done. */
+.idea-pv {
+  position: relative;
+  height: 188px;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in srgb, var(--holo) 14%, transparent);
+  background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, var(--holo) 18%, transparent), transparent 70%);
+  perspective: 700px;
+}
+.idea-pv-win {
+  position: absolute;
+  top: 12px;
+  left: 9%;
+  right: 9%;
+  aspect-ratio: 640 / 418;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--holo) 50%, transparent);
+  border-radius: 6px;
+  background: #0b0f22;
+  box-shadow:
+    0 0 22px -6px color-mix(in srgb, var(--holo) 70%, transparent),
+    0 12px 24px -10px rgb(0 0 0 / 0.7);
+  transform: rotateX(10deg);
+  transform-origin: bottom;
+  animation: idea-pv-float 6s ease-in-out infinite;
+}
+.idea-pv-win::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--holo) 6%, transparent) 0 1px, transparent 1px 3px);
+}
+.idea-pv-chrome {
+  display: flex;
+  height: 8px;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  background: #161c3a;
+}
+.idea-pv-chrome i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--holo) 50%, transparent);
+}
+.idea-pv-view {
+  position: absolute;
+  inset: 8px 0 0;
+  overflow: hidden;
+}
+.idea-pv-view iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 640px;
+  height: 400px;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: #fff;
+  animation: idea-pv-in 600ms ease both;
+}
+.idea-pv-pad {
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 8px;
+  height: 9px;
+  border: 1px solid color-mix(in srgb, var(--holo) 60%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--holo) 16%, transparent);
+}
+.idea-pv-wait {
+  position: absolute;
+  inset: 0 0 20px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-3);
+  transition: opacity 400ms;
+}
+.idea-pv-wait i {
+  width: 46%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--holo), transparent) no-repeat;
+  background-size: 50% 100%;
+  animation: idea-pv-sweep 1.2s linear infinite;
+}
+.idea-pv[data-ready] .idea-pv-wait {
+  opacity: 0;
+}
+@keyframes idea-pv-float {
+  50% {
+    translate: 0 -2px;
+  }
+}
+@keyframes idea-pv-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes idea-pv-sweep {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .idea-pv-win,
+  .idea-pv-view iframe,
+  .idea-pv-wait i {
+    animation: none;
+  }
+}
+
 /* ---------- wireframe sketches on suggested projects ---------- */
 .wf {
   display: flex;

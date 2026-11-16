@@ -32,12 +32,14 @@ const step = (title: string) => ({
 });
 const milestone = (t: string) => ({ title: t, goal: "g", steps: [step(`${t} 1`), step(`${t} 2`), step(`${t} 3`)] });
 
-function setup() {
+function setup(preview: (title: string) => string = () => "no page") {
   const projectsDir = mkdtempSync(join(tmpdir(), "gaide-proj-"));
   process.env.GAIDE_PROJECTS_DIR = projectsDir;
   const db = new GuideDb(":memory:");
   const reply = (r: ChatRequest) =>
-    /suggest projects/.test(r.messages[0].content)
+    /preview of a finished/.test(r.messages[0].content)
+      ? preview(/Title: (.*)/.exec(r.messages.at(-1)!.content)![1])
+      : /suggest projects/.test(r.messages[0].content)
       ? JSON.stringify({ ideas: [idea("Send Log"), idea("Roll Counter"), idea("Crag Weather")] })
       : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });
   const ai = new AiClient({ provider: () => new MockProvider(reply), model: () => "m" });
@@ -157,3 +159,27 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
   assert.notEqual(await t.svc.pick(1), id);
 });
 
+
+test("each idea gets a preview after the cards are shown; a page that fails the checks leaves the sketch", async () => {
+  const t = setup((title) => (title === "Roll Counter" ? "Sorry, I can't draw that." : `<div>${title}<script>alert(1)</script></div>`));
+  await t.svc.ideasFor(profile);
+  // The cards are there at once, their pictures still coming.
+  assert.deepEqual(
+    t.plan().ideas.map((i) => i.title),
+    ["Send Log", "Roll Counter", "Crag Weather"],
+  );
+  await new Promise((r) => setTimeout(r, 0));
+  const [a, b, c] = t.plan().previews;
+  assert.equal(a.state, "ready");
+  assert.ok(a.state === "ready" && a.html.includes("Send Log") && !a.html.includes("<script"));
+  assert.deepEqual(b, { state: "none" });
+  assert.equal(c.state, "ready");
+});
+
+test("previews that arrive after the ideas were cleared are dropped", async () => {
+  const t = setup((title) => `<div>${title}</div>`);
+  await t.svc.ideasFor(profile);
+  t.svc.newIdeas();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(t.plan().previews, []);
+});

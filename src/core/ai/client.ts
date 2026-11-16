@@ -55,6 +55,11 @@ export class AiClient {
     return id === DEFAULT_CODING_AI ? text : nameCodingAi(text, id);
   }
 
+  /** Which AI answers right now ("gemini", "ollama", "mock"), or null if none is set up. */
+  providerName(): string | null {
+    return this.provider()?.name ?? null;
+  }
+
   private need(label: string): ModelProvider {
     const p = this.provider();
     if (!p) throw this.failed(label, new AiError("bad-key", "No AI is set up yet. Add a Gemini API key (or turn on Ollama) in Settings."), "none");

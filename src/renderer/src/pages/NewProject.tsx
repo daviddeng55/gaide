@@ -1,5 +1,6 @@
 // New project (PRD §5.1): a few answers, then three suggestions to choose from (like a template chooser), then a plan.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { IdeaPreview } from "../../../shared/ipc.ts";
 import {
   isSetupOnly,
   type IdeaMock,
@@ -247,6 +248,7 @@ export default function NewProject({
                 <IdeaTile
                   key={idea.title}
                   idea={idea}
+                  preview={view.previews[i]}
                   value={String(i)}
                   selected={chosen === i}
                   tabbable={(chosen ?? 0) === i}
@@ -297,6 +299,7 @@ export default function NewProject({
 /** One suggestion: a sketch of the finished thing, what it is, why it fits. Click to select, double-click to create. */
 function IdeaTile({
   idea,
+  preview,
   value,
   selected,
   tabbable,
@@ -304,6 +307,7 @@ function IdeaTile({
   onOpen,
 }: {
   idea: ProjectIdea;
+  preview: IdeaPreview | undefined;
   value: string;
   selected: boolean;
   tabbable: boolean;
@@ -335,7 +339,11 @@ function IdeaTile({
           : "shadow-[0_0_0_1px_var(--sep)]",
       )}
     >
-      {idea.mock && <Wireframe mock={idea.mock} />}
+      {preview && preview.state !== "none" ? (
+        <Preview preview={preview} title={idea.title} />
+      ) : (
+        idea.mock && <Wireframe mock={idea.mock} />
+      )}
       <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3.5">
         <h3 className="text-[13.5px] leading-snug font-semibold">
           {idea.title}
@@ -350,6 +358,63 @@ function IdeaTile({
         <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">
           {STACK_LABEL[idea.stack]} · About {idea.estimatedHours} hours
         </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A small page of the finished project (src/core/preview.ts), in a window that floats on a pad of light. The page is
+ * drawn at 640 x 400 and scaled to fit. It sits in a sandboxed frame: no scripts, nothing loaded from outside, no
+ * clicks (the card takes them). While the AI is still drawing it, a line of light sweeps across.
+ */
+function Preview({ preview, title }: { preview: IdeaPreview; title: string }) {
+  const view = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  useEffect(() => {
+    const el = view.current;
+    if (!el) return;
+    const fit = () => setScale(el.clientWidth / 640);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    return () => ro.disconnect();
+  }, []);
+  const ready = preview.state === "ready";
+  return (
+    <div
+      className="idea-pv"
+      data-ready={ready || undefined}
+      role="img"
+      aria-label={
+        ready
+          ? `Preview of ${title} when it's finished`
+          : "Drawing a preview of the finished project"
+      }
+    >
+      <div className="idea-pv-win">
+        <div className="idea-pv-chrome" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="idea-pv-view" ref={view}>
+          {ready && (
+            <iframe
+              sandbox=""
+              srcDoc={preview.html}
+              tabIndex={-1}
+              aria-hidden
+              title={`Preview of ${title}`}
+              style={{ transform: `scale(${scale})` }}
+            />
+          )}
+        </div>
+      </div>
+      <div className="idea-pv-pad" aria-hidden />
+      <div className="idea-pv-wait" aria-hidden>
+        <i />
+        Drawing a preview
       </div>
     </div>
   );

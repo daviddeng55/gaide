@@ -87,6 +87,10 @@ export function mockAi(): MockProvider {
     const system = req.messages[0]?.content ?? "";
     if (/suggest projects/.test(system)) return JSON.stringify(IDEAS);
     if (/write build plans/.test(system)) return JSON.stringify(PLAN);
+    if (/preview of a finished beginner project/.test(system)) {
+      const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";
+      return mockPreview(title);
+    }
     if (/write the README and the resume bullet/.test(system))
       return JSON.stringify({
         readme:
@@ -118,4 +122,25 @@ export function mockAi(): MockProvider {
     if (/Check the learner's one-sentence/.test(system)) return JSON.stringify({ verdict: "partly", reply: "Close! It runs your site on your Mac, and it also reloads the page whenever you save a file." });
     return "This is the pretend AI used in development runs.";
   });
+}
+
+/** A finished-looking page for the idea cards' previews. */
+function mockPreview(title: string): string {
+  const safe = title.replace(/[<>&"]/g, "");
+  return `<html><head><style>
+html,body{margin:0;width:640px;height:400px;overflow:hidden;font:14px system-ui,sans-serif;background:#f6f7fb;color:#1d2433}
+header{display:flex;align-items:center;padding:16px 28px;background:#fff;border-bottom:1px solid #e3e6ef}
+h1{margin:0;font-size:20px;color:#3a5bd9}
+nav{margin-left:auto;display:flex;gap:16px;color:#6b7385;font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;padding:20px 28px}
+.c{background:#fff;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(30,40,80,.08)}
+.c b{display:block;font-size:24px;color:#3a5bd9}
+.c span{font-size:12px;color:#6b7385}
+.chart{margin:0 28px;height:150px;background:#fff;border-radius:10px;display:flex;align-items:flex-end;gap:10px;padding:16px}
+.chart i{flex:1;background:linear-gradient(#7d97ff,#3a5bd9);border-radius:4px 4px 0 0}
+</style></head><body>
+<header><h1>${safe}</h1><nav><span>Home</span><span>History</span><span>Settings</span></nav></header>
+<div class="row"><div class="c"><b>12</b><span>this week</span></div><div class="c"><b>48</b><span>this month</span></div><div class="c"><b>6</b><span>day streak</span></div></div>
+<div class="chart"><i style="height:40%"></i><i style="height:65%"></i><i style="height:30%"></i><i style="height:80%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:70%"></i></div>
+</body></html>`;
 }

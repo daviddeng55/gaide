@@ -105,9 +105,13 @@ export type AiView = {
 };
 
 /** The new-project picker, and the active project's plan editor and finish line. */
+export type IdeaPreview = { state: "loading" } | { state: "ready"; html: string } | { state: "none" };
+
 export type PlanView = {
   profile: Profile | null;
   ideas: ProjectIdea[];
+  /** The picture of each idea's finished project (same order as `ideas`): still coming, a cleaned page, or none (the card shows its sketch). */
+  previews: IdeaPreview[];
   busy: "ideas" | "plan" | "replan" | "wrapup" | null;
   error: string;
   /** The active project's plan (setup milestone included). */

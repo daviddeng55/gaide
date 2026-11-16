@@ -10,10 +10,11 @@ import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
+import { drawsPreviews, generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
-import type { HomeView, PlanEdit, PlanView } from "../shared/ipc.ts";
+import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
 import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
@@ -49,6 +50,9 @@ export class ProjectService {
   private removed: (projectId: string) => void;
   private setGuideLiveUrl: (url: string) => void;
   private ideas: ProjectIdea[] = [];
+  private previews: IdeaPreview[] = [];
+  /** Goes up each time the ideas change, so a preview that arrives late for old ideas is dropped. */
+  private previewRound = 0;
   private previousTitles: string[] = [];
   private busy: PlanView["busy"] = null;
   private error = "";
@@ -125,6 +129,7 @@ export class ProjectService {
     return {
       profile: savedProfile(saved),
       ideas: this.ideas,
+      previews: this.previews,
       busy: this.busy,
       error: this.error,
       plan,
@@ -255,7 +260,34 @@ export class ProjectService {
     await this.job("ideas", async () => {
       this.ideas = await generateIdeas(this.ai, p, { previousTitles: this.previousTitles, tweak: tweak?.trim() || undefined });
       this.previousTitles.push(...this.ideas.map((i) => i.title));
+      this.startPreviews();
     });
+  }
+
+  /**
+   * One preview call per idea, all at the same time, after the cards are shown: nobody waits for them. Each card
+   * gets its picture when its call is done. With a slow (local) AI there are no previews: the cards keep the sketch.
+   */
+  private startPreviews() {
+    const round = ++this.previewRound;
+    const ideas = this.ideas;
+    if (!drawsPreviews(this.ai.providerName())) {
+      this.previews = ideas.map(() => ({ state: "none" }));
+      return;
+    }
+    this.previews = ideas.map(() => ({ state: "loading" }));
+    ideas.forEach((idea, i) => {
+      void generatePreview(this.ai, idea).then((html) => {
+        if (round !== this.previewRound) return;
+        this.previews[i] = html ? { state: "ready", html } : { state: "none" };
+        this.push();
+      });
+    });
+  }
+
+  private dropPreviews() {
+    this.previewRound++;
+    this.previews = [];
   }
 
   /** Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. */
@@ -284,6 +316,7 @@ export class ProjectService {
         this.db.setState(ACTIVE, id);
       }
       this.ideas = [];
+      this.dropPreviews();
       this.previousTitles = [];
       this.changed(id);
     });
@@ -300,6 +333,7 @@ export class ProjectService {
   /** A fresh picker (the saved answers stay filled in). */
   newIdeas() {
     this.ideas = [];
+    this.dropPreviews();
     this.previousTitles = [];
     this.error = "";
     this.push();
