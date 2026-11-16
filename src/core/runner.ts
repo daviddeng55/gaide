@@ -292,16 +292,26 @@ export class StepRunner {
     }
     if (this.paused) return this.emit();
     const step = this.step;
+    // Watch the check right away, while the arrow is found. An app slow to answer the accessibility helper (each
+    // lookup may wait seconds, for every app it tries) must not hold up noticing that the step is done.
+    this.activeAt = performance.now();
+    void this.poll(epoch, 0, ++this.pollSeq);
     await this.show(step, epoch);
     if (epoch !== this.epoch) return;
     if (passedAt !== undefined) this.lastAdvanceMs = Math.round(performance.now() - passedAt);
-    this.o.db.logEvent({ projectId: this.o.projectId, stepId: step.id, kind: "step_started", text: step.title, data: passedAt !== undefined ? { advanceMs: this.lastAdvanceMs } : {} });
+    this.logStarted(step, epoch, passedAt !== undefined ? { advanceMs: this.lastAdvanceMs } : {});
     this.emit();
-    // While the user works on this step: find where the next step's arrow goes, and watch this step's check.
+    // While the user works on this step: find where the next step's arrow goes.
     const next = nextStepAfter(this.plan, step.id);
     if (next?.target) void this.prefetch(next);
-    this.activeAt = performance.now();
-    void this.poll(epoch, 0, ++this.pollSeq);
+  }
+
+  /** The epoch whose step_started is logged (once per showing; the report needs it to time the step). */
+  private startedEpoch = -1;
+  private logStarted(step: Step, epoch: number, data: Record<string, unknown>) {
+    if (this.startedEpoch === epoch) return;
+    this.startedEpoch = epoch;
+    this.o.db.logEvent({ projectId: this.o.projectId, stepId: step.id, kind: "step_started", text: step.title, data });
   }
 
   private async prefetch(step: Step) {
@@ -454,6 +464,7 @@ export class StepRunner {
     // A pass counts even if a newer check started meanwhile (a burst of file changes mustn't starve it).
     if (r.ok) {
       const passedAt = performance.now();
+      this.logStarted(step, epoch, {}); // it passed before its arrow was up
       this.o.db.setStepStatus(step.id, "done", { checkMs: r.ms, attempts: attempt + 1 });
       this.o.pointer.celebrate?.();
       await this.advance(passedAt);

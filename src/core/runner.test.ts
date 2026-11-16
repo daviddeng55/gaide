@@ -9,6 +9,8 @@ import { step } from "./fixtures.ts";
 import { cheap, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
+const slow = { locateMs: 0 };
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
 /** `copy`: a command for some steps (their copyText). */
@@ -60,6 +62,7 @@ function setup(
     locator: {
       locate: async (t: TargetRef) => {
         locates++;
+        if (slow.locateMs) await wait(slow.locateMs);
         const name = "name" in t ? t.name : "";
         const v = targets[name] ?? { tip: { x: name.length * 10, y: 5 } };
         if (v === "throws") throw new Error("helper died");
@@ -105,6 +108,24 @@ test("before guiding starts, a recheck doesn't poll, tick off steps or point", a
   assert.equal(t.locates(), 0);
   assert.deepEqual(t.runner.view().steps.map((s) => s.status), ["todo", "todo"]);
   t.runner.stop();
+});
+
+test("a slow arrow lookup doesn't hold up the check: the step passes while its arrow is still being found", async () => {
+  const t = setup(["a", "bb", "ccc"]);
+  slow.locateMs = 1500;
+  try {
+    const started = t.runner.start();
+    await wait(50);
+    t.done.add("a"); // done during the slow lookup of a's arrow
+    await wait(600);
+    assert.equal(t.runner.view().steps[0].status, "done", "noticed long before the lookup ended");
+    await started;
+    const starts = t.db.events({ projectId: t.projectId, kinds: ["step_started"] });
+    assert.ok(starts.some((e) => e.text === "a"), "a still counts as started (the report times it)");
+  } finally {
+    slow.locateMs = 0;
+    t.runner.stop();
+  }
 });
 
 test("when a check passes, the next arrow shows fast, using the prefetched target", async () => {
