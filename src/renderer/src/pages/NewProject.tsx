@@ -8,6 +8,7 @@ import {
 } from "../../../shared/plan.ts";
 import { STACK_LABEL } from "../../../shared/stacks.ts";
 import { usePlan, type Route } from "../hooks.ts";
+import { WaitShow } from "./WaitShow.tsx";
 import {
   arrowKeys,
   Button,
@@ -18,7 +19,6 @@ import {
   Input,
   Notice,
   Page,
-  Spinner,
   TagInput,
   Toolbar,
 } from "../ui.tsx";
@@ -88,16 +88,11 @@ export default function NewProject({
       <>
         {toolbar}
         <Page>
-          <div className="mx-auto mt-24 flex max-w-[340px] flex-col items-center text-center">
-            <Spinner size={18} />
-            <h2 className="mt-4 text-[15px] font-semibold">
-              Writing your plan…
-            </h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-label-2">
-              Milestones that each end in something you can see working, and a
-              check for every step so Gaide knows when it’s done. This can take
-              a minute.
-            </p>
+          <div className="mt-20">
+            <WaitShow
+              title="Writing your plan…"
+              note="Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. This can take a minute."
+            />
           </div>
         </Page>
       </>
@@ -220,9 +215,9 @@ export default function NewProject({
         </form>
 
         {view.busy === "ideas" && !hasIdeas && (
-          <p className="mt-12 flex items-center justify-center gap-2 text-[12.5px] text-label-2">
-            <Spinner size={13} /> Thinking of projects that fit…
-          </p>
+          <div className="mt-12">
+            <WaitShow title="Thinking of projects that fit…" />
+          </div>
         )}
 
         {hasIdeas && (
