@@ -715,6 +715,104 @@ select:focus {
     opacity: 0.35;
   }
 }
+/* What makes it read as projected light, not a drawing: see-through plates, fine scan lines, a band of light that
+   sweeps up the beam, a faint flicker, a slow float, and a second, offset glow (light splits a little at the edges). */
+.holo-stage .fig {
+  animation: holo-flicker 7s steps(1, end) infinite;
+}
+.holo-stage .fig::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--holo) 7%, transparent) 0 1px, transparent 1px 3px);
+  mask-image: radial-gradient(ellipse 55% 60% at 47% 55%, #000 40%, transparent 80%);
+  animation: holo-lines 9s linear infinite;
+}
+.holo-stage .fig-plate {
+  fill: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+.holo-stage .fig svg {
+  filter: drop-shadow(1px 0 0 color-mix(in srgb, #9a7bff 22%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, #5fffe0 18%, transparent));
+}
+.fig-part[data-s="ghost"] .fig-plate {
+  fill: color-mix(in srgb, var(--holo) 3%, transparent);
+  stroke: var(--holo-3);
+  stroke-width: 0.9;
+  stroke-dasharray: 2 4;
+}
+.fig-float,
+.holo-stage .fig canvas {
+  animation: holo-float 6s ease-in-out infinite;
+}
+.fig-ring {
+  fill: none !important;
+  stroke-dasharray: 6 10;
+  opacity: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: holo-dash 14s linear infinite;
+}
+.fig-scan {
+  animation: holo-scan 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.fig-beam {
+  animation: holo-beam 4.2s ease-in-out infinite;
+}
+@keyframes holo-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes holo-scan {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(var(--rise));
+    opacity: 0;
+  }
+}
+@keyframes holo-beam {
+  50% {
+    opacity: 0.75;
+  }
+}
+@keyframes holo-dash {
+  to {
+    stroke-dashoffset: -160;
+  }
+}
+@keyframes holo-lines {
+  to {
+    background-position: 0 30px;
+  }
+}
+@keyframes holo-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  41% {
+    opacity: 0.93;
+  }
+  42% {
+    opacity: 1;
+  }
+  76% {
+    opacity: 0.96;
+  }
+  77% {
+    opacity: 1;
+  }
+}
 
 /* The two screens: glass, lit at the edges, turned in a little toward you. */
 .holo-panel {
@@ -903,8 +1001,17 @@ select:focus {
 }
 @media (prefers-reduced-motion: reduce) {
   .holo-panel,
-  .fig-projector .fig-lens {
+  .fig-projector .fig-lens,
+  .holo-stage .fig,
+  .holo-stage .fig::after,
+  .holo-stage .fig canvas,
+  .fig-float,
+  .fig-ring,
+  .fig-beam {
     animation: none;
+  }
+  .fig-scan {
+    display: none;
   }
 }
 
