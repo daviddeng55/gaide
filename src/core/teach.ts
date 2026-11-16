@@ -3,7 +3,7 @@ import { z } from "zod";
 import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import type { Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
-import type { FileChange } from "./observe/snapshot.ts";
+import { diffPriority, type FileChange } from "./observe/snapshot.ts";
 import {
   askPrompt,
   askSystem,
@@ -38,6 +38,19 @@ export type Predict = z.infer<typeof PredictSchema>;
 export const ExplainBackQuestionSchema = z.object({ question: z.string().min(5).max(200) });
 export const ExplainBackVerdictSchema = z.object({ verdict: z.enum(["solid", "partly", "not yet"]), reply: z.string().min(1).max(500) });
 export type ExplainBackVerdict = z.infer<typeof ExplainBackVerdictSchema>;
+
+/**
+ * Plain code before the AI: when only lockfiles, images, fonts or other machine-made files changed (they ran
+ * `npm install`, or added a logo), there's no code to explain, so the words are fixed and no AI call is made.
+ * Null = some real code changed: ask the AI.
+ */
+export function plainExplanation(files: Pick<FileChange, "path">[]): string | null {
+  if (!files.length || files.some((f) => diffPriority(f.path) < 2)) return null;
+  const names = files.slice(0, 3).map((f) => f.path.split("/").pop()).join(", ") + (files.length > 3 ? ` and ${files.length - 3} more` : "");
+  if (files.every((f) => diffPriority(f.path) === 3))
+    return `Only machine-written files changed (${names}). Tools write these for you (installing packages does), so nothing here needs reading.`;
+  return `Only images, fonts or generated files changed (${names}). There's no code to read here.`;
+}
 
 export function explainChange(
   ai: AiClient,

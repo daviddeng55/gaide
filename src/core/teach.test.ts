@@ -9,7 +9,7 @@ import { MockProvider, type ChatRequest } from "./ai/provider.ts";
 import { GuideDb, SCHEMA_VERSION } from "./db.ts";
 import { samplePlan, step } from "./fixtures.ts";
 import { explainSystem, firstSentence, hintSystem, worthPredicting } from "./prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
 
 const setup = (reply: (r: ChatRequest) => string) => {
   const db = new GuideDb(":memory:");
@@ -154,4 +154,12 @@ test("a step whose bubble says to ask Claude Code gets a prompt, even when its i
   const ask = { ...step("Create the Next.js project", { instructions: "Run `npx create-next-app@latest x`.", bubble: "Ask Claude Code to create the Next.js project." }), id: "b", status: "todo" as const };
   const plan = { milestones: [{ id: "m1", title: "Build", goal: "", kind: "build" as const, steps: [ask] }] };
   assert.equal(wantsPrompt(plan, ask), true);
+});
+
+test("plain code before the AI: only lockfiles or images changed means fixed words, no AI call", () => {
+  assert.match(plainExplanation([{ path: "package-lock.json" }])!, /machine-written files changed \(package-lock\.json\)/);
+  assert.match(plainExplanation([{ path: "public/logo.png" }, { path: "yarn.lock" }])!, /images, fonts or generated files/);
+  assert.equal(plainExplanation([{ path: "package-lock.json" }, { path: "app/page.tsx" }]), null, "real code changed: the AI explains");
+  assert.equal(plainExplanation([{ path: "package.json" }]), null, "package.json is read by people");
+  assert.equal(plainExplanation([]), null);
 });

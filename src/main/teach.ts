@@ -7,7 +7,7 @@ import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import type { GuideService } from "./guide.ts";
@@ -195,6 +195,12 @@ export class TeachService {
     const ps = this.planAndStep();
     if (!ps) return;
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
+    const plain = plainExplanation(c.files);
+    if (plain) {
+      this.state.explanation = { at: c.at, files, text: plain, done: true };
+      this.log("explanation_given", plain, { files: files.map((f) => f.path), plain: true });
+      return this.push();
+    }
     if (!this.aiReady()) {
       // Still show what changed; the explanation needs the AI.
       this.state.explanation = { at: c.at, files, text: "", done: true, error: "Connect the AI in Settings to have changes like this explained." };
