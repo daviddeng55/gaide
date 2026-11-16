@@ -8,7 +8,7 @@ import type { AxHelper } from "../core/ax.ts";
 import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
-import { aiRunsElsewhere, aiWhere, appLabel, type AiSeen } from "../core/observe/aiOpen.ts";
+import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { StepRunner, type First, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -32,8 +32,6 @@ export type GuideListener = {
   turn?: (c: TurnChanges) => void;
 };
 const GITHUB_USER = "githubUser";
-/** How often to look whether the coding AI is open in the project, at most (the guide asks every couple of seconds). */
-const AI_LOOK_MS = 1500;
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
@@ -259,8 +257,8 @@ export class GuideService {
     });
   }
 
-  /** Where the coding AI was last seen open (looked up at most this often: a few small programs run each time). */
-  private aiSeen: { dir: string; ai: string; at: number; seen: AiSeen } | null = null;
+  /** Where the coding AI is open (a few small programs run for each look, so answers are kept a moment). */
+  private aiSeen = new AiLookout(aiWhere, () => void this.runner?.reshow());
 
   /**
    * On a step where they ask the coding AI for something, it has to be open in the project folder. Until it is, the
@@ -271,10 +269,8 @@ export class GuideService {
     const plan = this.activePlan();
     const dir = this.vars().project;
     if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
-    const now = Date.now();
     const id = plan.codingAi;
-    if (this.aiSeen?.dir !== dir || this.aiSeen.ai !== id || now - this.aiSeen.at > AI_LOOK_MS) this.aiSeen = { dir, ai: id, at: now, seen: await aiWhere(dir, id) };
-    const { where, apps } = this.aiSeen.seen;
+    const { where, apps } = await this.aiSeen.now(dir, id);
     const a = CODING_AIS[id];
     if (where === "here") {
       const t = targetFor(step);

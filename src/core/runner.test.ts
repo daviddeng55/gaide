@@ -10,7 +10,8 @@ import { cheap, noEvidence, StepRunner, type First, type Located, type Locator, 
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
-const slow = { locateMs: 0 };
+/** `firstMs`: how long it takes to find out what must happen first (is the coding AI open?). */
+const slow = { locateMs: 0, firstMs: 0 };
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
 /** `copy`: a command for some steps (their copyText). */
@@ -79,7 +80,10 @@ function setup(
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
     promptFor: (id) => prompts.get(id),
-    before: async () => firsts.now,
+    before: async () => {
+      if (slow.firstMs) await wait(slow.firstMs);
+      return firsts.now;
+    },
   });
   return { db, projectId, runner, done, needs, calls, copies, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
@@ -539,4 +543,62 @@ test("a moved prefetched target never leaves two lookup loops running", async ()
   // One loop looks every 2 s: 2 lookups in 4.5 s (two loops would make 4).
   assert.ok(t.locates() - before <= 3, `lookups: ${t.locates() - before}`);
   t.runner.stop();
+});
+
+test("an app that isn't open is looked for several times a second: the arrow goes there right after it opens", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
+  const t = setup(["a"], targets);
+  await t.runner.start();
+  assert.equal(t.calls.at(-1)?.text, "Open Terminal");
+  await wait(700);
+  const before = t.locates();
+  targets.a = { tip: { x: 40, y: 40 } }; // the learner opened it
+  await wait(450);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 40, y: 40 });
+  assert.ok(t.locates() - before <= 2, "found on the first look, then followed at the normal pace");
+  t.runner.stop();
+});
+
+test("what must happen first is found out while the arrow is looked up, not after it", async () => {
+  const t = setup(["a"]);
+  slow.locateMs = 150;
+  slow.firstMs = 150;
+  try {
+    const t0 = performance.now();
+    await t.runner.start();
+    const ms = performance.now() - t0;
+    assert.equal(t.calls.length, 1);
+    assert.ok(ms < 260, `the arrow took ${Math.round(ms)} ms (one after the other would be 300)`);
+  } finally {
+    slow.locateMs = 0;
+    slow.firstMs = 0;
+    t.runner.stop();
+  }
+});
+
+test("the next step's spot is kept fresh while the guide follows this one: its arrow needs no lookup", async () => {
+  // Two plans at once: the next step has the same target as this one ("same"), or another one ("other").
+  const same = setup(["a", "bb"], {}, undefined, {}, { bb: { target: { name: "a" } } });
+  const other = setup(["a", "bb"]);
+  await Promise.all([same.runner.start(), other.runner.start()]);
+  slow.locateMs = 200; // from here on each lookup is slow, so an arrow that needs one shows it
+  try {
+    await wait(5300); // longer than a spot found at the start stays good (5 s)
+    const lookups = same.locates();
+    assert.ok(lookups <= 5, `the same target costs no extra lookups: ${lookups}`);
+    same.done.add("a");
+    other.done.add("a");
+    await wait(450);
+    for (const [name, t] of Object.entries({ same, other })) {
+      const v = t.runner.view();
+      assert.equal(v.current?.title, "bb", name);
+      assert.ok(v.lastAdvanceMs !== undefined && v.lastAdvanceMs < 100, `${name}: the next arrow took ${v.lastAdvanceMs} ms`);
+    }
+    assert.deepEqual(same.calls.at(-1)?.tip, { x: 10, y: 5 });
+    assert.deepEqual(other.calls.at(-1)?.tip, { x: 20, y: 5 });
+  } finally {
+    slow.locateMs = 0;
+    same.runner.stop();
+    other.runner.stop();
+  }
 });

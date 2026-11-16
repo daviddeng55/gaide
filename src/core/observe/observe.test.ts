@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
-import { aiRunsElsewhere, appLabel, cwdsIn, foldersIn, hostApp, isSession, pidsIn, procsIn, whereFrom } from "./aiOpen.ts";
+import { AI_LOOK_MS, AiLookout, aiRunsElsewhere, appLabel, cwdsIn, foldersIn, hostApp, isSession, pidsIn, procsIn, whereFrom } from "./aiOpen.ts";
 import { budgetDiff, changesBetween, diffPriority, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
 import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 
@@ -223,4 +223,38 @@ test("the prompt goes where Claude Code runs: Terminal's arrow says so when it r
   assert.equal(aiRunsElsewhere("terminal.input", ["Visual Studio Code", "Terminal"]), null, "one of them fits");
   assert.equal(aiRunsElsewhere("terminal.input", []), null, "app not known: no change");
   assert.equal(aiRunsElsewhere("chrome.address", ["Visual Studio Code"]), null, "not a terminal step");
+});
+
+test("the coding AI's place is remembered: a recent answer is used at once, and a change shows the step again", async () => {
+  let where: "none" | "here" = "none";
+  let looks = 0;
+  let changed = 0;
+  const lookout = new AiLookout(
+    async () => {
+      looks++;
+      await wait(80); // a look runs a few small programs
+      return { where, apps: [] };
+    },
+    () => void changed++,
+  );
+  // No answer yet: the caller waits for the look.
+  assert.equal((await lookout.now("/p", "claude")).where, "none");
+  // A fresh answer: no new look.
+  assert.equal((await lookout.now("/p", "claude")).where, "none");
+  assert.equal(looks, 1);
+  await wait(AI_LOOK_MS + 50);
+  where = "here"; // the learner started the coding AI meanwhile
+  const t0 = performance.now();
+  const [a, b] = await Promise.all([lookout.now("/p", "claude"), lookout.now("/p", "claude")]);
+  assert.ok(performance.now() - t0 < 40, "the recent answer comes back at once");
+  assert.deepEqual([a.where, b.where], ["none", "none"]);
+  await wait(150);
+  assert.equal(looks, 2, "one new look, although two callers asked");
+  assert.equal(changed, 1, "the new answer differs: the step is shown again, once");
+  assert.equal((await lookout.now("/p", "claude")).where, "here");
+  // Another folder: nothing is known about it, so the caller waits for a look there.
+  where = "none";
+  assert.equal((await lookout.now("/q", "claude")).where, "none");
+  assert.equal(looks, 3);
+  assert.equal(changed, 1);
 });

@@ -617,3 +617,19 @@ Measured with `GAIDE_SMOKE_E2E` (stand-in model), from the user's action to the 
 - **Fix:** before guiding started, a recheck (typing the GitHub username) started the poll and showed the arrow.
 - **Plain code before AI:** a Claude Code turn that changed only lockfiles, images or generated files gets fixed
   words, with no AI call.
+
+## Guide speed (2026-11-16, `feat/guide-speed`)
+
+Measured on this Mac first: a coding-AI look takes about 90 ms; a lookup in VS Code about 35 ms; a lookup for an app
+that isn't running about 1 ms; the first lookup in an app 0.3–0.5 s.
+
+| Wait | Before | After | Fix |
+|---|---|---|---|
+| The learner opens the app; the arrow goes to the target | up to 1.2 s | up to 0.3 s | A target that isn't showing is looked for every 0.3 s (slower for slow lookups: at most ~10% busy; 1.2 s after 2 quiet minutes). |
+| Next arrow on a step that asks the coding AI | lookup + ~90 ms | lookup only | The coding-AI look runs with the arrow lookup. A recent answer (up to 10 s) is used at once; if the new look differs, the step is shown again (`AiLookout`). |
+| Next arrow after a step longer than 5 s | a new lookup (35–75 ms; 0.3–0.5 s for an app opened meanwhile) | no lookup | The next step's spot is kept fresh while the guide follows this one: free when both steps have the same target, else one lookup about every 4 s. |
+
+- A way into an app (Dock, Spotlight) is now shown after it stayed the same for 1.5 s. Before: two looks 0.9 s apart,
+  which came 0.9–2.1 s after the change. Same protection against the Dock flash, with steadier timing.
+- Not measured in the real app: David's dev app was open, and the end-to-end check uses the same data folder.
+- 4 new tests (205 pass).

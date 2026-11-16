@@ -108,6 +108,54 @@ export async function aiWhere(dir: string, id: CodingAiId): Promise<AiSeen> {
   return { where, apps };
 }
 
+/** How often to look whether the coding AI is open, at most (the guide asks every couple of seconds). */
+export const AI_LOOK_MS = 1500;
+/** An answer up to this old is used at once while a new look runs (about 90 ms): the arrow doesn't wait for it. */
+export const AI_KEEP_MS = 10_000;
+
+/**
+ * Remembers where the coding AI was last seen, so the guide's arrow doesn't wait for a look each time. A fresh answer
+ * is used as it is. A recent one is used at once while a new look runs: if the new look says something else,
+ * `changed` is called (the guide shows the step again). Only an old answer, or none, makes the caller wait.
+ */
+export class AiLookout {
+  private look: (dir: string, ai: CodingAiId) => Promise<AiSeen>;
+  private changed: () => void;
+  private seen: { dir: string; ai: CodingAiId; at: number; seen: AiSeen } | null = null;
+  /** The look that is running now (one at a time). `tell`: an older answer was used meanwhile. */
+  private running: { dir: string; ai: CodingAiId; tell: boolean; done: Promise<AiSeen> } | null = null;
+
+  constructor(look: (dir: string, ai: CodingAiId) => Promise<AiSeen>, changed: () => void) {
+    this.look = look;
+    this.changed = changed;
+  }
+
+  private start(dir: string, ai: CodingAiId) {
+    if (this.running?.dir === dir && this.running.ai === ai) return this.running;
+    const run = { dir, ai, tell: false, done: Promise.resolve<AiSeen>({ where: "none", apps: [] }) };
+    run.done = this.look(dir, ai)
+      .catch((): AiSeen => ({ where: "none", apps: [] }))
+      .then((seen) => {
+        const was = this.seen?.dir === dir && this.seen.ai === ai ? this.seen.seen : null;
+        this.seen = { dir, ai, at: Date.now(), seen };
+        if (this.running === run) this.running = null;
+        if (run.tell && was && (was.where !== seen.where || was.apps.join("|") !== seen.apps.join("|"))) this.changed();
+        return seen;
+      });
+    return (this.running = run);
+  }
+
+  async now(dir: string, ai: CodingAiId): Promise<AiSeen> {
+    const had = this.seen?.dir === dir && this.seen.ai === ai ? this.seen : null;
+    const age = had ? Date.now() - had.at : Infinity;
+    if (had && age <= AI_LOOK_MS) return had.seen;
+    const run = this.start(dir, ai);
+    if (!had || age > AI_KEEP_MS) return run.done;
+    run.tell = true;
+    return had.seen;
+  }
+}
+
 /** Editors with a terminal of their own (VS Code and the apps built from it). Any other app is a terminal app. */
 const EDITOR = /^(Visual Studio Code|Code - Insiders|VSCodium|Cursor|Windsurf)$/;
 const placeOf = (app: string) => (EDITOR.test(app) ? "editor" : "terminal");

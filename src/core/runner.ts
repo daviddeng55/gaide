@@ -2,9 +2,11 @@
 // done and show the next one. No AI anywhere in this loop (PRD §4). Speed comes from three things:
 //  1. checks are plain code, polled every ~250 ms (network checks back off);
 //  2. the next step's target is located while the user works on this one (prefetch);
-//  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately.
+//  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately;
+//  4. the next step's spot is kept fresh while the guide follows this one, and a target that isn't showing (a closed
+//     app) is looked for several times a second.
 import type { CheckResult, CheckVars } from "./checks/run.ts";
-import { pollInterval } from "./checks/run.ts";
+import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
 import { currentStep, fillText, nextStepAfter, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
 import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
@@ -73,11 +75,18 @@ export type RunnerOptions = {
 const TRACK_MS = 2000;
 const MOVED_PX = 12;
 /**
- * A new way into an app (its Dock icon, Spotlight) is shown only when a second look, this much later, sees the same.
+ * While the target isn't showing (its app is closed or covered, a panel is shut), it's looked for this often, so the
+ * arrow goes there right after the learner opens it. Asking about an app that isn't running costs about 1 ms. A slow
+ * lookup, or a long quiet, brings the pace down to SEEK_SLOW_MS.
+ */
+const SEEK_MS = 300;
+const SEEK_SLOW_MS = 1200;
+/**
+ * A new way into an app (its Dock icon, Spotlight) is shown only when it has stayed the same for this long.
  * An app that is starting is in the Dock a moment before its window shows: without this, the arrow jumped to the
  * Dock for a split second right after the learner opened the app from Spotlight.
  */
-const CONFIRM_MS = 900;
+const CONFIRM_MS = 1500;
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -119,6 +128,8 @@ export class StepRunner {
   private relocateTimer: NodeJS.Timeout | undefined;
   /** How often a shown target is looked up again (slower for apps whose lookups are slow). */
   private trackMs = TRACK_MS;
+  /** How long the last lookup of the current step's target took. */
+  private lookMs = 0;
   private prefetched = new Map<string, { at: number; located: Located }>();
   private detail = "";
   private needs: keyof CheckVars | undefined;
@@ -320,12 +331,47 @@ export class StepRunner {
     this.o.db.logEvent({ projectId: this.o.projectId, stepId: step.id, kind: "step_started", text: step.title, data });
   }
 
+  /** Steps whose spot is being looked up ahead of time right now (one lookup each at a time). */
+  private prefetching = new Set<string>();
+
   private async prefetch(step: Step) {
+    if (this.prefetching.has(step.id)) return;
+    this.prefetching.add(step.id);
     try {
       this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate(targetFor(step)!) });
     } catch {
       /* located again when shown */
+    } finally {
+      this.prefetching.delete(step.id);
     }
+  }
+
+  private get prefetchMaxAgeMs() {
+    return this.o.prefetchMaxAgeMs ?? 5000;
+  }
+
+  /**
+   * Keeps the next step's spot fresh while the guide follows this one, so the next arrow needs no lookup. The same
+   * target as this step (two Terminal steps in a row): the spot just found is the answer, for free. Another target:
+   * looked up again when the saved spot would be too old by the next look (this also connects to an app opened
+   * meanwhile, which costs 0.3–0.5 s the first time). Not after a long quiet.
+   */
+  private keepNext(step: Step, located: Located) {
+    const next = nextStepAfter(this.plan, step.id);
+    if (!next?.target) return;
+    if (JSON.stringify(targetFor(next)) === JSON.stringify(targetFor(step))) {
+      if ("tip" in located) this.prefetched.set(next.id, { at: Date.now(), located });
+      return;
+    }
+    if (performance.now() - this.activeAt >= QUIET_MS) return;
+    const age = Date.now() - (this.prefetched.get(next.id)?.at ?? 0);
+    if (age + this.trackMs > this.prefetchMaxAgeMs) void this.prefetch(next);
+  }
+
+  /** How soon to look again for a target that isn't showing (see SEEK_MS). */
+  private seekMs() {
+    if (performance.now() - this.activeAt >= QUIET_MS) return SEEK_SLOW_MS;
+    return Math.min(SEEK_SLOW_MS, Math.max(SEEK_MS, this.lookMs * 10));
   }
 
   /** Where the step's target is: the prefetched spot if it's fresh enough (`prefetched` true), else a new lookup. */
@@ -333,15 +379,19 @@ export class StepRunner {
     if (!step.target) return { located: null };
     const hit = this.prefetched.get(step.id);
     this.prefetched.delete(step.id);
-    if (hit && "tip" in hit.located && Date.now() - hit.at <= (this.o.prefetchMaxAgeMs ?? 5000)) return { located: hit.located, prefetched: true };
+    if (hit && "tip" in hit.located && Date.now() - hit.at <= this.prefetchMaxAgeMs) return { located: hit.located, prefetched: true };
     return { located: await this.lookup(step) };
   }
 
+  /** A lookup that fails (the helper restarting) counts as "not showing": the guide keeps looking. */
   private async lookup(step: Step): Promise<Located> {
+    const t0 = Date.now();
     try {
       return await this.o.locator.locate(targetFor(step)!);
     } catch {
       return { missing: "element", appName: "" };
+    } finally {
+      this.lookMs = Date.now() - t0;
     }
   }
 
@@ -366,9 +416,11 @@ export class StepRunner {
   }
 
   private async show(step: Step, epoch: number) {
+    // What to do first is looked up while the arrow is found, not after it (it can take ~90 ms).
+    const first = this.first(step);
     const { located, prefetched } = await this.locate(step);
     if (epoch !== this.epoch) return;
-    await this.present(step, located, epoch);
+    await this.present(step, located, epoch, first);
     // A prefetched spot is used at once, then checked in case the window moved since. Only after it is drawn: a fresh
     // answer that came first would be drawn over by the older spot.
     if (prefetched && located) void this.lookup(step).then((fresh) => this.repointIfMoved(step, epoch, located, fresh));
@@ -393,21 +445,27 @@ export class StepRunner {
     if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), ms);
   }
 
-  /** A change to a way into an app, seen once and waiting for a second look (see CONFIRM_MS). */
-  private unconfirmed: string | null = null;
+  /** A change to a way into an app, and when it was first seen: it waits to be seen that long (see CONFIRM_MS). */
+  private unconfirmed: { change: string; since: number } | null = null;
 
-  /** True when `change` was also seen on the look before; else remembers it and looks again soon. */
+  /**
+   * True when `change` has been seen for CONFIRM_MS; else remembers it and looks again soon (so a window that shows
+   * meanwhile gets the arrow at once).
+   */
   private confirmed(change: string, step: Step, epoch: number): boolean {
-    if (this.unconfirmed === change) return true;
-    this.unconfirmed = change;
-    this.track(step, epoch, CONFIRM_MS);
+    const now = performance.now();
+    if (this.unconfirmed?.change !== change) this.unconfirmed = { change, since: now };
+    const left = CONFIRM_MS - (now - this.unconfirmed.since);
+    if (left <= 0) return true;
+    this.track(step, epoch, Math.min(this.seekMs(), left));
     return false;
   }
 
-  private async present(step: Step, located: Located | null, epoch: number) {
+  /** `known`: what to do first, when the caller has already asked. */
+  private async present(step: Step, located: Located | null, epoch: number, known?: Promise<First | null>) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
     this.unconfirmed = null;
-    const first = await this.first(step);
+    const first = await (known ?? this.first(step));
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       this.targetFound = true;
@@ -428,7 +486,7 @@ export class StepRunner {
       if (way) {
         this.shown = { kind: "opener", missing: located.missing, at: way.tip };
         await this.o.pointer.point(way.tip, way.text, { area: way.area });
-        this.track(step, epoch, 1200);
+        this.track(step, epoch, this.seekMs());
         return;
       }
     }
@@ -439,17 +497,16 @@ export class StepRunner {
     const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
     await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
     // Keep looking: the user may open or switch to the app.
-    if (located) this.track(step, epoch, 1200);
+    if (located) this.track(step, epoch, this.seekMs());
   }
 
   private async relocate(step: Step, epoch: number) {
     if (epoch !== this.epoch) return;
-    const t0 = Date.now();
-    // A lookup that fails (the helper restarting) counts as "not showing": the guide keeps looking, as at the start.
-    const located: Located = await this.o.locator.locate(targetFor(step)!).catch(() => ({ missing: "element" as const, appName: "" }));
+    const located = await this.lookup(step);
     if (epoch !== this.epoch) return;
     // Lookups in big apps (Chrome, VS Code) can take a few hundred ms: then follow less often (at most ~10% busy).
-    this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);
+    this.trackMs = Math.max(TRACK_MS, this.lookMs * 10);
+    this.keepNext(step, located);
     // What to do first may have changed too (Claude Code started in the project): then say the step itself.
     const first = await this.first(step);
     if (epoch !== this.epoch) return;
@@ -460,7 +517,7 @@ export class StepRunner {
         this.track(step, epoch, this.trackMs);
         return;
       }
-      await this.present(step, located, epoch);
+      await this.present(step, located, epoch, Promise.resolve(first));
       this.emit();
       return;
     }
@@ -469,7 +526,7 @@ export class StepRunner {
     if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) {
       // Pointing at a way in (the app closed, or is covered): only once a second look agrees.
       if ((missing === "app" || missing === "covered") && !this.confirmed(`${missing} ${located?.appName}`, step, epoch)) return;
-      return this.present(step, located, epoch);
+      return this.present(step, located, epoch, Promise.resolve(first));
     }
     if (this.shown.kind === "opener" && located && this.o.locator.opener) {
       const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
@@ -482,7 +539,7 @@ export class StepRunner {
       }
     }
     this.unconfirmed = null;
-    this.track(step, epoch, 1200);
+    this.track(step, epoch, this.seekMs());
   }
 
   private repointIfMoved(step: Step, epoch: number, was: Located, now: Located) {
