@@ -21,6 +21,7 @@ function setup(
   opener?: Locator["opener"],
   copy: Record<string, string> = {},
   more: Record<string, Partial<NewStep>> = {},
+  frameOf?: Locator["frameOf"],
 ) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
@@ -70,6 +71,7 @@ function setup(
         return v;
       },
       opener,
+      frameOf,
     },
     checker: async (c: Check): Promise<CheckResult> => {
       const name = c.kind === "file" ? c.path : "";
@@ -601,4 +603,86 @@ test("the next step's spot is kept fresh while the guide follows this one: its a
     same.runner.stop();
     other.runner.stop();
   }
+});
+
+test("a window that is moved and let go: the arrow is back on the target in about half a second, not two", async () => {
+  const frame = { x: 0, y: 0, w: 400, h: 300 };
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 }, watch: { ref: 1, frame } } };
+  let now: typeof frame | null = frame;
+  let looks = 0;
+  const t = setup(["a"], targets, undefined, {}, {}, async () => (looks++, now));
+  await t.runner.start();
+  const shown = t.calls.length;
+  const lookups = t.locates();
+  await wait(700);
+  assert.ok(looks >= 2); // quick looks at the frame…
+  assert.equal(t.locates(), lookups); // …and no search while it stays in place
+  // The window is dragged 300 px to the right and let go.
+  now = { ...frame, x: 300 };
+  targets.a = { tip: { x: 400, y: 100 }, watch: { ref: 2, frame: now } };
+  await wait(750);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 400, y: 100 });
+  assert.equal(t.calls.length, shown + 1);
+  t.runner.stop();
+});
+
+test("while the window is still being dragged the guide waits; it points once when the window is at rest", async () => {
+  const frame = { x: 0, y: 0, w: 400, h: 300 };
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 }, watch: { ref: 1, frame } } };
+  let x = 0;
+  let dragging = false;
+  const t = setup(["a"], targets, undefined, {}, {}, async () => {
+    if (dragging) x += 40;
+    return { ...frame, x };
+  });
+  await t.runner.start();
+  const shown = t.calls.length;
+  dragging = true;
+  targets.a = { tip: { x: 900, y: 100 }, watch: { ref: 1, frame: { ...frame, x: 800 } } };
+  await wait(1000);
+  assert.equal(t.calls.length, shown); // on the move at each look: not pointed at yet
+  dragging = false;
+  targets.a = { tip: { x: 100 + x, y: 100 }, watch: { ref: 1, frame: { ...frame, x } } };
+  await wait(750);
+  assert.equal(t.calls.length, shown + 1);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 100 + x, y: 100 });
+  t.runner.stop();
+});
+
+test("the element is gone (its window closed): looked up at once; an app whose elements never last is followed the slow way", async () => {
+  const frame = { x: 0, y: 0, w: 400, h: 300 };
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 }, watch: { ref: 1, frame } } };
+  let looks = 0;
+  const t = setup(["a"], targets, undefined, {}, {}, async () => (looks++, null));
+  await t.runner.start();
+  const lookups = t.locates();
+  await wait(450);
+  assert.equal(t.locates(), lookups + 1); // gone at the first quick look: one search…
+  await wait(1200);
+  assert.equal(looks, 1); // …and no more quick looks for this step
+  assert.equal(t.locates(), lookups + 1); // the next search is the regular one, 2 s later
+  t.runner.stop();
+});
+
+test("quick looks never leave two loops running, and stop with the step", async () => {
+  const frame = { x: 0, y: 0, w: 400, h: 300 };
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 }, watch: { ref: 1, frame } }, bb: { tip: { x: 20, y: 5 } } };
+  let looks = 0;
+  const t = setup(["a", "bb"], targets, undefined, {}, {}, async () => (looks++, frame));
+  await t.runner.start();
+  // Shown again a few times (something borrowed the arrow): still one loop.
+  for (let i = 0; i < 4; i++) await t.runner.reshow();
+  const before = looks;
+  await wait(1000);
+  assert.ok(looks - before <= 4, `quick looks in 1 s: ${looks - before}`);
+  const lookups = t.locates();
+  await wait(2300);
+  assert.ok(t.locates() - lookups <= 3, `searches in 2.3 s: ${t.locates() - lookups}`); // the regular lookup (and the next step's spot kept fresh)
+  // The step passes: "bb" has no element to watch, so the quick looks end.
+  t.done.add("a");
+  await wait(400);
+  const after = looks;
+  await wait(800);
+  assert.equal(looks, after);
+  t.runner.stop();
 });

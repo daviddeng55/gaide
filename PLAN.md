@@ -633,3 +633,31 @@ that isn't running about 1 ms; the first lookup in an app 0.3–0.5 s.
   which came 0.9–2.1 s after the change. Same protection against the Dock flash, with steadier timing.
 - Not measured in the real app: David's dev app was open, and the end-to-end check uses the same data folder.
 - 4 new tests (205 pass).
+
+## Arrow accuracy (2026-11-16, `fix/arrow-accuracy`)
+
+Found first on this Mac, with the helper and the real apps (read only, no app brought forward): VS Code in full screen
+lists two windows, and the first is the strip along the top of the screen; Finder runs with no window.
+
+| Case | Before | After |
+|---|---|---|
+| A window target (`app:<Name>`, Python, Docker, Warp…) and the app is in full screen | The arrow went to the strip at the top of the screen | The app's real window. The helper ranks a normal window first, a dialog next, a window with no kind last. |
+| The app runs but has no window (Finder with only the desktop) | A bubble by the cursor | Treated like a closed app: the arrow goes to its Dock icon, or to Spotlight. |
+| Another app's window covers the place the arrow would go, but most of the target window shows | "Switch to…" at the Dock | The arrow goes to a part that shows: the middle, then a spot inside each corner (clear of the close, minimize and zoom buttons). "Switch to…" only when all are covered. |
+| An app known by name only (`app:Godot`) under another app's window | The arrow went there, onto the other window | The covered check works for these apps too (by the app's name). |
+| A window that hangs off the screen's edge | The arrow could go off screen | Only the part on a display is pointed at (`visiblePart()`). |
+| A web page shows a control with the same label as the browser's (a page's own "Reload" button) | The smaller one won | The app's own control wins over anything inside a web page. |
+| The learner moves or resizes the window | The arrow stayed at the old place for up to 2 s | Back on the target about 0.5 s after the window is at rest. |
+
+- **How the last one works:** the helper's new `frame` command reads where a found element is now (0.2–0.3 ms, no
+  search). The runner asks every 0.3 s. When the frame moved and then stayed the same for one more look, the full
+  lookup runs at once. While a window is still dragged, the guide waits. Where you type, the text area is watched,
+  not the text cursor, so the arrow doesn't chase each letter. An app whose elements don't last is followed the old
+  way. No quick looks after 2 quiet minutes.
+- **Moved:** `AxLocator` from `src/main/guide.ts` to `src/core/locator.ts` (no Electron in it), with tests on a
+  stand-in helper.
+- **Checked live:** `app:Code` gives the real window (735, 494), `finder.window` gives "open Finder", the 12 VS Code
+  targets give the same spots as before, and a later `frame` read works after other lookups.
+- **Not checked:** the page-against-toolbar rule in a real browser (Chrome had no window on this desktop), and the
+  whole thing in the running app. The helper changed: run `npm run build:helper` (done here) and start Gaide again.
+- 19 new tests (224 pass).

@@ -13,7 +13,7 @@ import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
 
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
-import type { Point, Rect } from "../shared/pointing.ts";
+import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
 import type { RunnerView } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
 
@@ -81,6 +81,13 @@ export type RunnerOptions = {
 /** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
 const TRACK_MS = 2000;
 const MOVED_PX = 12;
+/**
+ * Between those lookups, the shown element's own frame is read this often (about 0.3 ms: no search). When it moved
+ * and then stayed in place for one more look (a window dragged and let go), the target is looked up at once: the
+ * arrow is back on it in about half a second, not two. While it still moves, the guide waits. Where you type, this
+ * watches the text area, not the text cursor: the arrow doesn't chase each letter.
+ */
+const PROBE_MS = 300;
 /**
  * While the target isn't showing (its app is closed or covered, a panel is shut), it's looked for this often, so the
  * arrow goes there right after the learner opens it. Asking about an app that isn't running costs about 1 ms. A slow
@@ -305,7 +312,10 @@ export class StepRunner {
     clearTimeout(this.relocateTimer);
     this.reload();
     const cur = currentStep(this.plan);
-    if (cur?.step.id !== this.step?.id) this.failedOnStep = false;
+    if (cur?.step.id !== this.step?.id) {
+      this.failedOnStep = false;
+      this.noQuickLook = null;
+    }
     this.step = cur?.step ?? null;
     this.detail = "";
     this.needs = undefined;
@@ -448,8 +458,52 @@ export class StepRunner {
    * so two lookups that end close together (the prefetch check and a relocate) can't leave two loops running.
    */
   private track(step: Step, epoch: number, ms: number) {
+    this.followSeq++;
     clearTimeout(this.relocateTimer);
     if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), ms);
+  }
+
+  /** Each follow() and track() takes a new number: a quick look that was under way when a newer one started stops. */
+  private followSeq = 0;
+  /** A step whose element was gone at the first quick look (the app makes a new one each time): no quick looks for it. */
+  private noQuickLook: string | null = null;
+
+  /**
+   * Follows a shown target: the regular lookup in `trackMs`, and until then a quick look at the element's frame every
+   * PROBE_MS (see there). Uses the same timer as track(), so there is still one loop per step.
+   */
+  private follow(step: Step, epoch: number, located: Extract<Located, { tip: Point }>) {
+    const locator = this.o.locator;
+    const watch = located.watch;
+    // Nothing to read, or a long quiet (the learner is away): the regular lookup only.
+    if (!watch || !locator.frameOf || this.noQuickLook === step.id || performance.now() - this.activeAt >= QUIET_MS) return this.track(step, epoch, this.trackMs);
+    const fullAt = performance.now() + this.trackMs;
+    const seq = ++this.followSeq;
+    let last = watch.frame;
+    let moved = false;
+    let looks = 0;
+    const next = () => {
+      clearTimeout(this.relocateTimer);
+      if (epoch !== this.epoch) return;
+      const left = fullAt - performance.now();
+      if (left <= PROBE_MS) return this.track(step, epoch, Math.max(0, left));
+      this.relocateTimer = setTimeout(async () => {
+        const now = await locator.frameOf!(watch).catch(() => null);
+        if (epoch !== this.epoch || seq !== this.followSeq) return;
+        if (!now) {
+          // Gone: its window closed (find out now what to show). Gone at the very first look: this app can't be followed this way.
+          if (!looks) this.noQuickLook = step.id;
+          return void this.relocate(step, epoch);
+        }
+        looks++;
+        // Moved, and at rest since the last look: find the target again now.
+        if (moved && sameRect(now, last)) return void this.relocate(step, epoch);
+        moved = !sameRect(now, watch.frame);
+        last = now;
+        next();
+      }, PROBE_MS);
+    };
+    next();
   }
 
   /** A change to a way into an app, and when it was first seen: it waits to be seen that long (see CONFIRM_MS). */
@@ -471,6 +525,7 @@ export class StepRunner {
   /** `known`: what to do first, when the caller has already asked. */
   private async present(step: Step, located: Located | null, epoch: number, known?: Promise<First | null>) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
+    this.followSeq++;
     this.unconfirmed = null;
     const first = await (known ?? this.first(step));
     if (epoch !== this.epoch) return;
@@ -481,7 +536,7 @@ export class StepRunner {
       const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
       await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
-      this.track(step, epoch, this.trackMs);
+      this.follow(step, epoch, located);
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
@@ -521,7 +576,7 @@ export class StepRunner {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
       if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.unconfirmed = null;
-        this.track(step, epoch, this.trackMs);
+        this.follow(step, epoch, located);
         return;
       }
       await this.present(step, located, epoch, Promise.resolve(first));
