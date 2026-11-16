@@ -36,8 +36,8 @@ export interface Pointer {
  */
 export type Located = { tip: Point; say?: string; typing?: boolean; area?: Rect } | { missing: "app" | "element" | "covered"; appName: string };
 
-/** Something to do before a step (start Claude Code in the project): the words for it, and a command to copy. */
-export type First = { say: string; copy: string };
+/** Something to do before a step (start Claude Code in the project): the words for it, and what to copy (if any). */
+export type First = { say: string; copy?: string };
 
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string; area?: Rect };
@@ -72,6 +72,12 @@ export type RunnerOptions = {
 /** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
 const TRACK_MS = 2000;
 const MOVED_PX = 12;
+/**
+ * A new way into an app (its Dock icon, Spotlight) is shown only when a second look, this much later, sees the same.
+ * An app that is starting is in the Dock a moment before its window shows: without this, the arrow jumped to the
+ * Dock for a split second right after the learner opened the app from Spotlight.
+ */
+const CONFIRM_MS = 900;
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -374,15 +380,27 @@ export class StepRunner {
     return this.o.before ? await this.o.before(step).catch(() => null) : null;
   }
 
+  /** A change to a way into an app, seen once and waiting for a second look (see CONFIRM_MS). */
+  private unconfirmed: string | null = null;
+
+  /** True when `change` was also seen on the look before; else remembers it and looks again soon. */
+  private confirmed(change: string, step: Step, epoch: number): boolean {
+    if (this.unconfirmed === change) return true;
+    this.unconfirmed = change;
+    this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), CONFIRM_MS);
+    return false;
+  }
+
   private async present(step: Step, located: Located | null, epoch: number) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
+    this.unconfirmed = null;
     const first = await this.first(step);
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       this.targetFound = true;
       const say = first?.say ?? located.say;
       this.shown = { kind: "tip", at: located.tip, say };
-      const opts = first ? { typing: located.typing, area: located.area, copy: { text: first.copy } } : this.pointOpts(step, located);
+      const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
       await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
@@ -405,7 +423,7 @@ export class StepRunner {
     const where = located?.appName ? `In ${located.appName}: ` : "";
     this.shown = { kind: "bubble", missing: located?.missing, say: first?.say };
     // The step's own words come with its Copy button; a hint about opening an app doesn't.
-    const copy = first ? { text: first.copy } : this.copy(step);
+    const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
     await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
     // Keep looking: the user may open or switch to the app.
     if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
@@ -424,6 +442,7 @@ export class StepRunner {
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
       if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+        this.unconfirmed = null;
         this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
         return;
       }
@@ -433,13 +452,22 @@ export class StepRunner {
     }
     // Still not there. If the app has opened (but the spot isn't showing yet), or the way in moved, say so again.
     const missing = located?.missing;
-    if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) return this.present(step, located, epoch);
+    if (missing !== this.shown.missing || (this.shown.kind === "bubble" && first?.say !== this.shown.say)) {
+      // Pointing at a way in (the app closed, or is covered): only once a second look agrees.
+      if ((missing === "app" || missing === "covered") && !this.confirmed(`${missing} ${located?.appName}`, step, epoch)) return;
+      return this.present(step, located, epoch);
+    }
     if (this.shown.kind === "opener" && located && this.o.locator.opener) {
       const way = await this.o.locator.opener(located.appName, located.missing === "app" ? "open" : "switch").catch(() => null);
       if (epoch !== this.epoch) return;
       const at = this.shown.at!;
-      if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) return this.present(step, located, epoch);
+      if (way && Math.hypot(way.tip.x - at.x, way.tip.y - at.y) > 4) {
+        // The way in moved: from Spotlight to the Dock as the app starts, or along the Dock. Only once it stays there.
+        if (!this.confirmed(`way ${Math.round(way.tip.x)} ${Math.round(way.tip.y)}`, step, epoch)) return;
+        return this.present(step, located, epoch);
+      }
     }
+    this.unconfirmed = null;
     this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
   }
 

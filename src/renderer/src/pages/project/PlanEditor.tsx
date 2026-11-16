@@ -44,7 +44,7 @@ export default function PlanEditor({ view }: { view: PlanView }) {
 }
 
 /** A grouped list's box (the same look as Group, for lists with their own header). */
-const BOX = "overflow-hidden rounded-[9px] bg-fill [&>*+*]:border-t [&>*+*]:border-sep";
+const BOX = "glass overflow-hidden rounded-[9px] [&>*+*]:border-t [&>*+*]:border-sep";
 
 function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null }) {
   const setup = m.kind === "setup";

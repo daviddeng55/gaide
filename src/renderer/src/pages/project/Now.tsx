@@ -119,7 +119,7 @@ function GuideOff({ started }: { started: boolean }) {
       </Notice>
     );
   return (
-    <div className="flex items-center gap-5 rounded-[10px] bg-fill py-3.5 pr-5 pl-3.5">
+    <div className="glass flex items-center gap-5 rounded-[10px] py-3.5 pr-5 pl-3.5">
       <GuidePreview className="bg-fill-2" />
       <div className="min-w-0 flex-1">
         <h2 className="text-[13px] font-semibold">Guiding is off</h2>

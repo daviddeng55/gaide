@@ -27,6 +27,7 @@
   --color-field: var(--field);
   --color-field-border: var(--field-border);
   --color-accent: var(--accent);
+  --color-holo: var(--holo);
   --color-on-accent: var(--on-accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
@@ -490,30 +491,35 @@ select:focus {
   min-height: 22px;
 }
 
-/* ---------- the app window: the drafting table ----------
- * The whole app window (the sidebar and every page) has one set of colours: a graphite ground, chalk-white ink, and
- * one acid green for the thing to do next. It is dark in light mode too. The colours are set on `.app` (App.tsx), so
- * the two other windows, the guide on screen and the ⌥G panel, keep the system's colours. Home draws the full sheet
- * (below); the other pages only get the ground and a very faint grid, so that forms and long text stay easy to read.
+/* ---------- the app window: a workshop lit by a hologram ----------
+ * The whole app window (the sidebar and every page) has one set of colours: a dark blue ground, cool white ink, cyan
+ * for the hologram (lines, panels, headings) and one acid green for the thing to do next. It is dark in light mode
+ * too. The colours are set on `.app` (App.tsx), so the two other windows, the guide on screen and the ⌥G panel, keep
+ * the system's colours. Home draws the full hologram (below); the other pages get the ground, a faint cyan grid and
+ * glass panels (`.glass`), so that forms and long text stay easy to read.
  */
 .app {
-  --ink: #e9e6de;
+  --ink: #e4f1f7;
+  --holo: #5fd8ff;
+  --holo-2: color-mix(in srgb, var(--holo) 62%, transparent);
+  --holo-3: color-mix(in srgb, var(--holo) 30%, transparent);
+  --glass: color-mix(in srgb, #0a2233 62%, transparent);
   --on-accent: #14170a;
   --faint: color-mix(in srgb, var(--ink) 11%, transparent);
-  --soft: color-mix(in srgb, var(--ink) 24%, transparent);
-  --bg: #151719;
-  --sidebar: #101214;
-  --elevated: #24272a;
-  --fill: color-mix(in srgb, var(--ink) 5%, transparent);
-  --fill-2: color-mix(in srgb, var(--ink) 9%, transparent);
-  --fill-3: color-mix(in srgb, var(--ink) 14%, transparent);
+  --soft: color-mix(in srgb, var(--holo) 26%, transparent);
+  --bg: #070d14;
+  --sidebar: #050a10;
+  --elevated: #0f1e2a;
+  --fill: color-mix(in srgb, var(--holo) 5%, transparent);
+  --fill-2: color-mix(in srgb, var(--holo) 10%, transparent);
+  --fill-3: color-mix(in srgb, var(--holo) 16%, transparent);
   --label: var(--ink);
   /* Grey words stay bright enough to read on the grid. */
-  --label-2: color-mix(in srgb, var(--ink) 80%, transparent);
-  --label-3: color-mix(in srgb, var(--ink) 66%, transparent);
-  --sep: color-mix(in srgb, var(--ink) 13%, transparent);
-  --field: color-mix(in srgb, var(--ink) 5%, transparent);
-  --field-border: color-mix(in srgb, var(--ink) 16%, transparent);
+  --label-2: color-mix(in srgb, var(--ink) 76%, transparent);
+  --label-3: color-mix(in srgb, var(--ink) 60%, transparent);
+  --sep: color-mix(in srgb, var(--holo) 15%, transparent);
+  --field: color-mix(in srgb, #02070c 55%, transparent);
+  --field-border: color-mix(in srgb, var(--holo) 24%, transparent);
   --accent: #c5f236;
   --accent-hover: #d6fb5c;
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
@@ -523,32 +529,54 @@ select:focus {
   --orange-soft: rgb(255 159 10 / 0.16);
   --red: #ff6257;
   --red-soft: rgb(255 69 58 / 0.16);
-  --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 14px 40px -8px rgb(0 0 0 / 0.7);
-  --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 1px 1px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 0 0 1px color-mix(in srgb, var(--holo) 28%, transparent), 0 0 24px -6px color-mix(in srgb, var(--holo) 35%, transparent), 0 14px 40px -8px rgb(0 0 0 / 0.7);
+  --shadow-control: 0 0 0 0.5px color-mix(in srgb, var(--holo) 30%, transparent), 0 1px 1px rgb(0 0 0 / 0.3);
   color: var(--label);
   color-scheme: dark;
 }
+.app aside {
+  border-right: 1px solid var(--sep);
+}
 /*
- * The grid under every page: hairlines, 10 px apart, with a stronger one every 100 px. It doesn't scroll. The lines
- * are kept faint and the words on them are medium weight, so the words stand out from the lines.
+ * The grid under every page: cyan hairlines, 10 px apart, with a stronger one every 100 px, and a faint glow from
+ * the top. It doesn't scroll. The lines are kept faint and the words on them are medium weight, so the words stand
+ * out from the lines.
  */
 .app-main {
-  --grid: color-mix(in srgb, var(--ink) 2.4%, transparent);
+  --grid: color-mix(in srgb, var(--holo) 3.2%, transparent);
   font-weight: 500;
   background-image:
+    radial-gradient(ellipse 60% 40% at 50% 0%, color-mix(in srgb, var(--holo) 7%, transparent), transparent 70%),
     linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size:
+    100% 100%,
     100px 100px,
     100px 100px,
     10px 10px,
     10px 10px;
-  background-position: 18px 18px;
+  background-position: 0 0, 18px 18px, 18px 18px, 18px 18px, 18px 18px;
+  background-attachment: fixed;
 }
-
+/* A glass panel, lit at the edges: Settings' and New Project's groups, and other boxes on the pages. */
+.glass {
+  border: 1px solid var(--holo-3);
+  background: var(--glass);
+  box-shadow:
+    0 0 28px -10px color-mix(in srgb, var(--holo) 40%, transparent),
+    inset 0 0 32px -20px color-mix(in srgb, var(--holo) 50%, transparent);
+  backdrop-filter: blur(6px);
+}
+/* A panel's title: small capitals in the hologram's colour, like a heads-up display. */
+.glass-title {
+  font: 600 10.5px/1.3 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--holo);
+}
 /* ---------- the home page (Home.tsx) ----------
- * Home is the full drawing sheet, in the app's colours (above). Two layers: a faint, dense background and a plain,
- * high-contrast foreground. No gradients as colour (the only `linear-gradient`s draw the grid's hairlines).
+ * Home is a dark blue workshop lit by a cyan hologram: the project, taken apart, between two glass screens. Cyan is
+ * the hologram; the app's green is still the one thing to do next (Continue, the step you're on).
  */
 .sheet {
   display: flex;
@@ -580,144 +608,405 @@ select:focus {
   white-space: nowrap;
 }
 
-/* ----- layer 1: the background ----- */
+/* ----- the room: a dark blue workshop, lit by the hologram ----- */
 .sheet-bg {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
-.sheet-grid {
+/* The light from the hologram, on the room. */
+.holo-glow {
   position: absolute;
   inset: 0;
-  opacity: 0.36;
-  background-image:
-    linear-gradient(var(--faint) 1px, transparent 1px), linear-gradient(90deg, var(--faint) 1px, transparent 1px), linear-gradient(var(--faint) 1px, transparent 1px),
-    linear-gradient(90deg, var(--faint) 1px, transparent 1px);
-  background-size:
-    100px 100px,
-    100px 100px,
-    10px 10px,
-    10px 10px;
-  background-position: 18px 18px;
+  background:
+    radial-gradient(ellipse 38% 46% at 50% 58%, color-mix(in srgb, var(--holo) 13%, transparent), transparent 70%),
+    radial-gradient(ellipse 70% 40% at 50% 100%, color-mix(in srgb, var(--holo) 8%, transparent), transparent 75%);
 }
-.sheet-border {
+/* A floor grid that runs away from you, and fades out. */
+.holo-floor {
   position: absolute;
-  inset: 18px;
-  border: 1px solid var(--soft);
-}
-.sheet-zone,
-.sheet-anno,
-.sheet-note {
-  font: 400 8.5px/1.6 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: pre;
-  color: var(--ink);
-}
-.sheet-zone {
-  position: absolute;
-  opacity: 0.34;
-}
-.sheet-anno {
-  position: absolute;
-  opacity: 0.25;
-}
-.sheet-note {
-  margin-top: 22px;
-  opacity: 0.25;
-}
-/* A dimension line: a hairline with a tick at each end. It draws in from the left, once. */
-.sheet-dim {
-  position: absolute;
-  height: 9px;
-  border-inline: 1px solid var(--ink);
-  opacity: 0.2;
-  transform-origin: left;
-  animation: sheet-draw 900ms cubic-bezier(0.16, 1, 0.3, 1) calc(200ms + var(--i, 0) * 160ms) backwards;
-}
-.sheet-dim::after {
-  content: "";
-  position: absolute;
-  inset: 4px 0 auto;
-  border-top: 1px solid var(--ink);
-}
-@keyframes sheet-draw {
-  from {
-    transform: scaleX(0);
-  }
-}
-/* A centre mark: a circle with a cross through it. */
-.sheet-cross {
-  position: absolute;
-  width: 92px;
-  height: 92px;
-  border: 1px solid var(--ink);
-  border-radius: 50%;
-  opacity: 0.16;
-}
-.sheet-cross::before,
-.sheet-cross::after {
-  content: "";
-  position: absolute;
-  background: var(--ink);
-}
-.sheet-cross::before {
-  inset: 50% -8px auto;
-  height: 1px;
-}
-.sheet-cross::after {
-  inset: -8px auto -8px 50%;
-  width: 1px;
+  left: -50%;
+  right: -50%;
+  bottom: -8%;
+  height: 46%;
+  background-image: linear-gradient(var(--holo-3) 1px, transparent 1px), linear-gradient(90deg, var(--holo-3) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(520px) rotateX(64deg);
+  transform-origin: bottom;
+  opacity: 0.32;
+  mask-image: linear-gradient(to top, black 10%, transparent 85%);
 }
 
-/* ----- layer 2: the foreground ----- */
-.sheet-main {
+/* ----- the foreground: the name on top, a screen each side, the hologram in the middle ----- */
+.holo {
   position: relative;
   display: grid;
-  max-width: 1240px;
-  grid-template-columns: minmax(270px, 350px) minmax(320px, 1fr) minmax(236px, 290px);
-  grid-template-areas:
-    "lead fig parts"
-    "list fig parts";
-  gap: 36px 28px;
+  flex: 1;
   width: 100%;
-  padding: 64px 44px 36px 56px;
+  max-width: 1380px;
+  margin-inline: auto;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(320px, 1.5fr) minmax(240px, 0.8fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "brand brand brand"
+    "left stage right";
+  gap: 14px 24px;
+  padding: 28px 36px 28px;
+  perspective: 1400px;
 }
-.sheet-lead {
-  grid-area: lead;
+.holo-brand {
+  grid-area: brand;
+  text-align: center;
+}
+.holo-brand h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(40px, 5cqw, 58px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #eafaff;
+  text-shadow:
+    0 0 18px color-mix(in srgb, var(--holo) 70%, transparent),
+    0 0 2px var(--holo);
+}
+.holo-brand p {
+  margin: 12px auto 0;
+  max-width: 56ch;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: color-mix(in srgb, #d6f3ff 78%, transparent);
+  text-wrap: balance;
+}
+.holo-stage {
+  grid-area: stage;
+  display: flex;
   min-width: 0;
+  align-items: center;
+  justify-content: center;
 }
-.sheet-fig {
-  grid-area: fig;
+/* The hologram's colours: the figure draws with --ink and fills with --bg. */
+.holo-stage .fig {
+  --ink: var(--holo);
+  --bg: color-mix(in srgb, var(--holo) 9%, #05121c);
+  --label-2: var(--holo-2);
+  --label-3: var(--holo-3);
+  width: min(100%, 560px, calc((100vh - 200px) * var(--ar)));
+  color: var(--holo);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--holo) 55%, transparent));
+}
+.fig-beam {
+  fill: url(#holo-beam);
+  stroke: none;
+}
+.fig-projector ellipse {
+  fill: color-mix(in srgb, var(--holo) 10%, transparent);
+  stroke: var(--holo);
+  stroke-width: 1;
+}
+.fig-projector .fig-lens {
+  fill: var(--holo);
+  opacity: 0.7;
+  animation: holo-hum 3.2s ease-in-out infinite;
+}
+@keyframes holo-hum {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* The two screens: glass, lit at the edges, turned in a little toward you. */
+.holo-panel {
+  position: relative;
+  align-self: center;
   min-width: 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--holo-3);
+  border-radius: 6px;
+  background: var(--glass);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--holo) 8%, transparent),
+    0 0 32px -6px color-mix(in srgb, var(--holo) 35%, transparent),
+    inset 0 0 40px -18px color-mix(in srgb, var(--holo) 45%, transparent);
+  backdrop-filter: blur(6px);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: holo-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 200ms backwards;
 }
-.sheet-parts {
-  grid-area: parts;
-  min-width: 0;
+/* Corner marks, like a heads-up display. */
+.holo-panel::before,
+.holo-panel::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--holo);
 }
-.sheet-list {
-  grid-area: list;
-  align-self: end;
-  min-width: 0;
+.holo-panel::before {
+  top: -1px;
+  left: -1px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+  border-top-left-radius: 6px;
 }
-@container (max-width: 1000px) {
-  .sheet-main {
-    grid-template-columns: minmax(250px, 1fr) minmax(300px, 1.1fr);
+.holo-panel::after {
+  right: -1px;
+  bottom: -1px;
+  border-right-width: 2px;
+  border-bottom-width: 2px;
+  border-bottom-right-radius: 6px;
+}
+.holo-left {
+  grid-area: left;
+  transform: rotateY(9deg);
+  transform-origin: left center;
+}
+.holo-right {
+  grid-area: right;
+  transform: rotateY(-9deg);
+  transform-origin: right center;
+  animation-delay: 320ms;
+}
+.holo-panel:hover {
+  transform: none;
+}
+@keyframes holo-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+.holo-panel .caps {
+  color: var(--holo);
+}
+.holo-panel-bar {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px -6px 12px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--holo-3);
+}
+.holo-panel-bar .caps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.holo-pitch {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.holo-meter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.holo-meter b {
+  font: 500 26px/1 var(--font-mono);
+  color: #eafaff;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--holo) 60%, transparent);
+}
+.holo-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--holo) 14%, transparent);
+  overflow: hidden;
+}
+.holo-bar i {
+  display: block;
+  height: 100%;
+  background: var(--holo);
+  box-shadow: 0 0 10px var(--holo);
+  transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.holo-next {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.holo-next .sheet-step {
+  font-size: 17px;
+}
+.holo-next .caps {
+  color: var(--accent);
+}
+.holo-go {
+  justify-content: center;
+  width: 100%;
+  margin-top: 16px;
+}
+.holo-go + .holo-go {
+  margin-top: 10px;
+}
+.holo-meta {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--label-3);
+}
+.holo-meta .sheet-link {
+  font-size: 12px;
+}
+/* The plan fits the screen; a long one scrolls inside it. */
+.holo-right .sheet-parts {
+  max-height: calc(100vh - 290px);
+  margin-right: -10px;
+  padding-right: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--holo-3) transparent;
+}
+.holo-right .sheet-parts table {
+  --label-2: color-mix(in srgb, #d6f3ff 70%, transparent);
+}
+.holo-right .sheet-parts tr[data-s="now"]:not(.sheet-sub) td:first-child,
+.holo-right .sheet-parts th {
+  color: var(--holo);
+}
+
+@container (max-width: 900px) {
+  .holo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     grid-template-areas:
-      "lead fig"
-      "parts fig"
-      "list list";
-    padding-inline: 44px 36px;
+      "brand brand"
+      "left stage"
+      "right right";
+    padding-inline: 28px;
   }
-  .sheet-list {
-    align-self: start;
+  .holo-left,
+  .holo-right {
+    transform: none;
+  }
+  .holo-right .sheet-parts {
+    max-height: none;
   }
 }
-@container (max-width: 680px) {
-  .sheet-main {
+@container (max-width: 600px) {
+  .holo {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "lead" "fig" "parts" "list";
+    grid-template-areas: "brand" "left" "stage" "right";
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holo-panel,
+  .fig-projector .fig-lens {
+    animation: none;
+  }
+}
+
+.sheet-title {
+  margin-top: 10px;
+}
+.sheet-card-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.sheet-card-pitch {
+  margin: 8px auto 0;
+  max-width: 38ch;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.sheet-card-bar {
+  height: 4px;
+  margin: 18px auto 0;
+  max-width: 280px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.sheet-card-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-card-next {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--soft);
+}
+.sheet-card-meta {
+  margin-top: 10px;
+  font: 400 11px/1.4 var(--font-mono);
+  color: var(--label-3);
+}
+
+.sheet-title {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.sheet-title-l {
+  font-size: clamp(36px, 4.6cqw, 46px);
+}
+.sheet-title-m {
+  font-size: clamp(28px, 3.5cqw, 36px);
+}
+.sheet-title-s {
+  font-size: clamp(22px, 2.8cqw, 28px);
+  line-height: 1.12;
+}
+.sheet-here-tag {
+  justify-content: center;
+}
+.sheet-card .sheet-title {
+  margin-top: 10px;
+}
+.sheet-card-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.sheet-card-pitch {
+  margin: 8px auto 0;
+  max-width: 38ch;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.sheet-card-bar {
+  height: 4px;
+  margin: 18px auto 0;
+  max-width: 280px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.sheet-card-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-card-next {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--soft);
+}
+.sheet-card-meta {
+  margin-top: 10px;
+  font: 400 11px/1.4 var(--font-mono);
+  color: var(--label-3);
 }
 
 .sheet-title {
@@ -952,12 +1241,6 @@ select:focus {
     opacity: 0;
   }
 }
-.sheet-figcap {
-  margin-top: 14px;
-  text-align: center;
-  text-wrap: balance;
-}
-
 /* the parts list */
 .sheet-parts table {
   width: 100%;
@@ -1030,120 +1313,16 @@ select:focus {
   border-bottom-color: var(--soft);
 }
 
-/* all projects */
-.sheet-list ul {
-  margin: 7px 0 0;
-  padding: 0;
-  border-top: 1px solid var(--ink);
-  list-style: none;
-}
-.sheet-list li {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto 24px;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-inline: -8px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--soft);
-  transition: background-color 120ms;
-}
-.sheet-list li:hover {
-  background: var(--fill);
-}
-.sheet-list li[aria-current] .caps {
-  color: var(--accent);
-}
-.sheet-list li:last-child {
-  grid-template-columns: 58px 1fr;
-  min-height: 40px;
-}
-.sheet-list li:last-child:hover {
-  color: var(--label);
-}
-
-/* the title block: progress as a spec sheet */
-.sheet-block {
-  position: relative;
-  display: grid;
-  max-width: 1204px;
-  grid-template-columns: 1.6fr 0.8fr 1.2fr 0.9fr 1.5fr;
-  width: calc(100% - 36px);
-  margin: auto 18px 18px;
-  border: 1px solid var(--ink);
-  background: var(--bg);
-}
-.sheet-block > div {
-  min-width: 0;
-  padding: 9px 14px 11px;
-  border-right: 1px solid var(--ink);
-}
-.sheet-block > div:last-child {
-  border-right: 0;
-}
-.sheet-block .caps {
-  font-size: 8.5px;
-}
-.sheet-block b {
-  display: block;
-  margin-top: 5px;
-  font: 600 17px/1.3 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.sheet-block b small {
-  font: 500 11.5px var(--font-sans);
-  letter-spacing: 0;
-  color: var(--label-2);
-}
-.sheet-ticks {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  gap: 2px;
-  margin-top: 5px;
-}
-.sheet-ticks i {
-  min-width: 1px;
-  max-width: 5px;
-  height: 14px;
-  flex: 1;
-  box-shadow: inset 0 0 0 1px var(--label-3);
-}
-.sheet-ticks i[data-s="done"] {
-  background: var(--ink);
-  box-shadow: none;
-}
-.sheet-ticks i[data-s="now"] {
-  background: var(--accent);
-  box-shadow: none;
-}
 .sheet kbd {
   padding: 1px 6px;
   border: 1px solid var(--label-2);
   border-radius: 3px;
   font: 500 12px var(--font-mono);
 }
-@container (max-width: 860px) {
-  .sheet-block {
-    grid-template-columns: 1fr 1fr;
-  }
-  .sheet-block > div {
-    border-bottom: 1px solid var(--ink);
-  }
-  .sheet-block > div:nth-child(even) {
-    border-right: 0;
-  }
-  .sheet-block > div:last-child {
-    grid-column: 1 / -1;
-    border-bottom: 0;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .fig-part,
-  .fig-mark,
-  .sheet-dim {
+  .fig-mark {
     animation: none !important;
   }
 }

@@ -8,12 +8,12 @@ import type { AxHelper } from "../core/ax.ts";
 import { runCheck } from "../core/checks/run.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
-import { aiWhere, type AiWhere } from "../core/observe/aiOpen.ts";
+import { aiRunsElsewhere, aiWhere, appLabel, type AiSeen } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { StepRunner, type First, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
-import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target } from "../core/targets.ts";
+import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, targetFor, type Target } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import { fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { wantsPrompt } from "../core/teach.ts";
@@ -260,11 +260,12 @@ export class GuideService {
   }
 
   /** Where the coding AI was last seen open (looked up at most this often: a few small programs run each time). */
-  private aiSeen: { dir: string; ai: string; at: number; where: AiWhere } | null = null;
+  private aiSeen: { dir: string; ai: string; at: number; seen: AiSeen } | null = null;
 
   /**
    * On a step where they ask the coding AI for something, it has to be open in the project folder. Until it is, the
-   * bubble says to start it there (with the command to copy) instead of the step.
+   * bubble says to start it there (with the command to copy) instead of the step. When it is open, but in another app
+   * than the one the arrow points at (VS Code's terminal, not Terminal), the bubble says where to paste the prompt.
    */
   private async aiFirst(step: Step): Promise<First | null> {
     const plan = this.activePlan();
@@ -272,10 +273,16 @@ export class GuideService {
     if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
     const now = Date.now();
     const id = plan.codingAi;
-    if (this.aiSeen?.dir !== dir || this.aiSeen.ai !== id || now - this.aiSeen.at > AI_LOOK_MS) this.aiSeen = { dir, ai: id, at: now, where: await aiWhere(dir, id) };
-    const where = this.aiSeen.where;
-    if (where === "here") return null;
+    if (this.aiSeen?.dir !== dir || this.aiSeen.ai !== id || now - this.aiSeen.at > AI_LOOK_MS) this.aiSeen = { dir, ai: id, at: now, seen: await aiWhere(dir, id) };
+    const { where, apps } = this.aiSeen.seen;
     const a = CODING_AIS[id];
+    if (where === "here") {
+      const t = targetFor(step);
+      const app = aiRunsElsewhere(t && "name" in t ? t.name : undefined, apps);
+      if (!app) return null;
+      const place = appLabel(app);
+      return { say: `Not here: ${a.name} is open in ${place}${place === "VS Code" ? "'s terminal" : ""}. Paste the prompt there and press Return`, copy: this.prompts.get(step.id) };
+    }
     const copy = fillText(`cd {project} && ${a.command}`, this.vars());
     return where === "elsewhere"
       ? { say: `${a.name} is open in another folder. Type ${a.exit} there, then paste this here and press Return`, copy }

@@ -226,7 +226,7 @@ export default function NewProject({
 
         {hasIdeas && (
           <section className="mt-8" aria-busy={view.busy === "ideas"}>
-            <h2 className="mb-2 px-1 text-[13px] font-semibold">Suggestions</h2>
+            <h2 className="glass-title mb-2 px-1">Suggestions</h2>
             <div
               role="radiogroup"
               aria-label="Suggested projects"

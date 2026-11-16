@@ -200,12 +200,12 @@ export function Group({
       {(title || action) && (
         <div className="mb-1.5 flex min-h-6 items-center justify-between gap-3 px-1">
           {title && (
-            <h2 className="min-w-0 text-[13px] font-semibold">{title}</h2>
+            <h2 className="glass-title min-w-0">{title}</h2>
           )}
           {action}
         </div>
       )}
-      <div className="overflow-hidden rounded-[9px] bg-fill [&>*+*]:border-t [&>*+*]:border-sep">
+      <div className="glass overflow-hidden rounded-[9px] [&>*+*]:border-t [&>*+*]:border-sep">
         {children}
       </div>
       {footer && (
@@ -465,7 +465,7 @@ export function Notice({
   children: ReactNode;
   action?: ReactNode;
 }) {
-  const t = { neutral: "bg-fill", warn: "bg-orange-soft", bad: "bg-red-soft" }[
+  const t = { neutral: "glass", warn: "bg-orange-soft", bad: "bg-red-soft" }[
     tone
   ];
   return (
@@ -484,7 +484,7 @@ export function Notice({
             ? "bg-red"
             : tone === "warn"
               ? "bg-orange"
-              : "bg-label-3",
+              : "bg-holo",
         )}
       />
       <div className="min-w-0 flex-1">{children}</div>
