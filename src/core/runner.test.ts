@@ -95,6 +95,18 @@ test("steps already done are ticked off at start; the arrow goes to the first on
   t.runner.stop();
 });
 
+test("before guiding starts, a recheck doesn't poll, tick off steps or point", async () => {
+  const t = setup(["a", "bb"]);
+  t.done.add("a");
+  await t.runner.refresh(); // a project was picked: the runner knows its plan, but guiding hasn't started
+  t.runner.recheck();
+  await wait(30);
+  assert.equal(t.calls.length, 0);
+  assert.equal(t.locates(), 0);
+  assert.deepEqual(t.runner.view().steps.map((s) => s.status), ["todo", "todo"]);
+  t.runner.stop();
+});
+
 test("when a check passes, the next arrow shows fast, using the prefetched target", async () => {
   const t = setup(["a", "bb", "ccc"]);
   await t.runner.start();

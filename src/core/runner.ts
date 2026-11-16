@@ -228,7 +228,8 @@ export class StepRunner {
 
   /** Checks the current step right now. The regular sweep uses this: it isn't a sign that anything happened. */
   private pollNow() {
-    if (!this.step || this.paused) return;
+    // Not guiding yet (or stopped): a recheck (the user typed their GitHub username) mustn't start the arrow.
+    if (!this.step || this.paused || !this.running) return;
     clearTimeout(this.timer);
     void this.poll(this.epoch, 0, ++this.pollSeq);
   }
