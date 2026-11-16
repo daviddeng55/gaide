@@ -671,25 +671,31 @@ select:focus {
 }
 
 /* ----- layer 2: the foreground ----- */
+/* The main thing is in the middle (the name, what Gaide does, the project to continue). The stack is on the left, the
+   plan on the right. */
 .sheet-main {
   position: relative;
   display: grid;
-  max-width: 1240px;
-  grid-template-columns: minmax(270px, 350px) minmax(320px, 1fr) minmax(236px, 290px);
+  max-width: 1280px;
+  margin-inline: auto;
+  grid-template-columns: minmax(180px, 0.85fr) minmax(340px, 1.25fr) minmax(220px, 0.9fr);
   grid-template-areas:
-    "lead fig parts"
-    "list fig parts";
-  gap: 36px 28px;
+    "fig lead parts"
+    "fig list parts";
+  grid-template-rows: auto 1fr;
+  gap: 28px 32px;
   width: 100%;
-  padding: 64px 44px 36px 56px;
+  padding: 56px 44px 36px 48px;
 }
 .sheet-lead {
   grid-area: lead;
   min-width: 0;
+  text-align: center;
 }
 .sheet-fig {
   grid-area: fig;
   min-width: 0;
+  align-self: center;
 }
 .sheet-parts {
   grid-area: parts;
@@ -697,27 +703,166 @@ select:focus {
 }
 .sheet-list {
   grid-area: list;
-  align-self: end;
   min-width: 0;
 }
-@container (max-width: 1000px) {
+@container (max-width: 880px) {
   .sheet-main {
-    grid-template-columns: minmax(250px, 1fr) minmax(300px, 1.1fr);
+    grid-template-columns: minmax(200px, 0.8fr) minmax(260px, 1fr);
     grid-template-areas:
-      "lead fig"
-      "parts fig"
+      "lead lead"
+      "fig parts"
       "list list";
-    padding-inline: 44px 36px;
+    grid-template-rows: none;
+    padding-inline: 40px 36px;
   }
-  .sheet-list {
-    align-self: start;
+  .sheet-lead {
+    width: min(100%, 520px);
+    justify-self: center;
   }
 }
-@container (max-width: 680px) {
+@container (max-width: 600px) {
   .sheet-main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "lead" "fig" "parts" "list";
   }
+}
+
+/* The app's name and what it does. */
+.sheet-brand h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(44px, 5.4cqw, 60px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.sheet-brand h1::after {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 3px;
+  margin: 14px auto 0;
+  background: var(--accent);
+}
+.sheet-brand p {
+  margin: 14px auto 0;
+  max-width: 40ch;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--label-2);
+  text-wrap: balance;
+}
+/* The project to go back to. */
+.sheet-card {
+  position: relative;
+  margin-top: 28px;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(2px);
+}
+.sheet-card .sheet-here-tag {
+  justify-content: center;
+}
+.sheet-card .sheet-title {
+  margin-top: 10px;
+}
+.sheet-card-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.sheet-card-pitch {
+  margin: 8px auto 0;
+  max-width: 38ch;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.sheet-card-bar {
+  height: 4px;
+  margin: 18px auto 0;
+  max-width: 280px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.sheet-card-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-card-next {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--soft);
+}
+.sheet-card-meta {
+  margin-top: 10px;
+  font: 400 11px/1.4 var(--font-mono);
+  color: var(--label-3);
+}
+
+.sheet-title {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.sheet-title-l {
+  font-size: clamp(36px, 4.6cqw, 46px);
+}
+.sheet-title-m {
+  font-size: clamp(28px, 3.5cqw, 36px);
+}
+.sheet-title-s {
+  font-size: clamp(22px, 2.8cqw, 28px);
+  line-height: 1.12;
+}
+.sheet-here-tag {
+  justify-content: center;
+}
+.sheet-card .sheet-title {
+  margin-top: 10px;
+}
+.sheet-card-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.sheet-card-pitch {
+  margin: 8px auto 0;
+  max-width: 38ch;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.sheet-card-bar {
+  height: 4px;
+  margin: 18px auto 0;
+  max-width: 280px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.sheet-card-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-card-next {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--soft);
+}
+.sheet-card-meta {
+  margin-top: 10px;
+  font: 400 11px/1.4 var(--font-mono);
+  color: var(--label-3);
 }
 
 .sheet-title {

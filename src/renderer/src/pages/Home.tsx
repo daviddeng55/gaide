@@ -151,36 +151,55 @@ function Sheet({
   const shownPct = useCountUp(pct);
   const shownDone = useCountUp(project.done);
   const size = project.title.length <= 12 ? "sheet-title-l" : project.title.length <= 26 ? "sheet-title-m" : "sheet-title-s";
+  const others = projects.filter((p) => p.id !== project.id);
   return (
     <>
       <div className="sheet-main">
         <section className="sheet-lead">
-          <h2 className={cx("sheet-title", size)}>{project.title}</h2>
-          {project.pitch && <p className="sheet-pitch">{project.pitch}</p>}
+          <Brand />
 
-          <div className="sheet-here">
+          {/* The project you were on: a card, so it reads as "go back to it", not "start something". */}
+          <div className="sheet-card">
+            <span className="sheet-card-more">
+              <MoreMenu label={`More for ${project.title}`} items={[{ label: "Remove from Gaide…", destructive: true, onSelect: () => onRemove(project) }]} />
+            </span>
             <p className="caps sheet-here-tag">
               {guiding && <Dot state="live" />}
-              {guiding ? "Guiding now" : finished ? "Finished" : project.done ? "You are here" : "Ready to start"}
-              {at >= 0 && total > 0 && ` · step ${before + 1} of ${total}`}
+              {guiding ? "Guiding now" : finished ? "Finished" : project.done ? "Continue your project" : "Ready to start"}
             </p>
-            <p className="sheet-step">{project.currentStep ?? "Every step is done."}</p>
-            {at >= 0 && parts.length > 1 && (
-              <p className="sheet-where">
-                Part {at + 1}, {parts[at].title}
-              </p>
+            <h2 className={cx("sheet-title", size)}>{project.title}</h2>
+            {project.pitch && <p className="sheet-card-pitch">{project.pitch}</p>}
+            {project.total > 0 && (
+              <div className="sheet-card-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress">
+                <i style={{ width: `${pct}%` }} />
+              </div>
             )}
+            <p className="sheet-num mt-2">
+              {project.done} of {project.total} steps done · {shownPct}%
+            </p>
+            <div className="sheet-card-next">
+              <p className="caps">{finished ? "Done" : at >= 0 && total > 0 ? `Next · step ${before + 1} of ${total}` : "Next"}</p>
+              <p className="sheet-step">{project.currentStep ?? "Every step is done."}</p>
+              {at >= 0 && parts.length > 1 && (
+                <p className="sheet-where">
+                  Part {at + 1}, {parts[at].title}
+                </p>
+              )}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+              <button className="sheet-go" onClick={() => onOpen(project)}>
+                {finished ? "Open Project" : project.done ? "Continue Project" : "Start Project"}
+                <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+              </button>
+              <button className="sheet-link" onClick={onPlan}>
+                See the plan
+              </button>
+            </div>
           </div>
-
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button className="sheet-go" onClick={() => onOpen(project)}>
-              {finished ? "Open Project" : "Continue"}
-              <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-            </button>
-            <button className="sheet-link" onClick={onPlan}>
-              See the plan
-            </button>
-          </div>
+          <p className="sheet-card-meta">
+            Last worked on {ago(project.updatedAt).toLowerCase()}
+            {project.folder && <> · {folderName(project.folder)}</>}
+          </p>
         </section>
 
         <div className="sheet-fig">
@@ -191,11 +210,11 @@ function Sheet({
         <PartsList parts={parts} />
 
         <section className="sheet-list">
-          <h3 className="caps">All projects</h3>
+          {others.length > 0 && <h3 className="caps">Your other projects</h3>}
           <ul>
-            {projects.map((p, i) => (
-              <li key={p.id} {...press(() => onOpen(p))} aria-current={p.id === project.id ? "true" : undefined}>
-                <span className="caps">Sheet {i + 1}</span>
+            {others.map((p, i) => (
+              <li key={p.id} {...press(() => onOpen(p))}>
+                <span className="caps">Sheet {i + 2}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13.5px]" title={p.title}>
                     {p.title}
@@ -262,6 +281,16 @@ function Sheet({
   );
 }
 
+/** The name of the app and what it does: the top of the page. */
+function Brand() {
+  return (
+    <header className="sheet-brand">
+      <h1>Gaide</h1>
+      <p>Build a real project, one step at a time. Gaide shows you the next step on your screen, from the first idea to a live link.</p>
+    </header>
+  );
+}
+
 /** No projects yet: what Gaide does, the two ways in, and how it goes from there. */
 function Welcome({ go }: { go: Go }) {
   const todo = (n: number) => Array.from({ length: n }, () => ({ title: null, seg: "todo" as Seg }));
@@ -273,9 +302,12 @@ function Welcome({ go }: { go: Go }) {
   return (
     <div className="sheet-main">
       <section className="sheet-lead">
-        <h2 className="sheet-title sheet-title-m">Your first project starts here.</h2>
-        <p className="sheet-pitch">Pick a project you like. A guide on your screen shows you each step until it is online.</p>
-        <div className="mt-7 flex flex-wrap items-center gap-3">
+        <Brand />
+        <div className="sheet-card">
+          <p className="caps sheet-here-tag">Start here</p>
+          <h2 className="sheet-title sheet-title-m">Your first project</h2>
+          <p className="sheet-card-pitch">Pick a project you like. Gaide shows you each step until it is online.</p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button className="sheet-go" onClick={() => go("new")}>
             New Project
             <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
@@ -284,9 +316,10 @@ function Welcome({ go }: { go: Go }) {
             Set Up My Mac First
           </button>
         </div>
-        <p className="mt-4 max-w-[44ch] text-[12px] leading-snug text-label-2">
+        <p className="mx-auto mt-4 max-w-[44ch] text-[12px] leading-snug text-label-2">
           Setting up checks for Git, Node, VS Code, GitHub and your coding AI (Claude Code or Codex), and walks you through anything missing. It doesn’t need the AI.
         </p>
+        </div>
       </section>
 
       <div className="sheet-fig">
