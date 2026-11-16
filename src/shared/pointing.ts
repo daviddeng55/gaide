@@ -19,6 +19,55 @@ export function anchorPoint(frame: Rect, anchor?: Anchor): Point {
   return { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 };
 }
 
+/** The part two rectangles share (null = none). */
+export function intersect(a: Rect, b: Rect): Rect | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+/**
+ * The part of `frame` that is on a display: a window can hang off the screen's edge, and its middle (or its corner)
+ * with it. On two displays: the part on the display that holds most of it. No displays known, or none holds it: the
+ * frame itself.
+ */
+export function visiblePart(frame: Rect, displays: Rect[]): Rect {
+  let best: Rect | null = null;
+  for (const d of displays) {
+    const part = intersect(frame, d);
+    if (part && (!best || part.w * part.h > best.w * best.h)) best = part;
+  }
+  return best ?? frame;
+}
+
+/**
+ * Places to point at on an element, best first: the usual one (`anchorPoint`), then, for an area (a window, a page),
+ * its middle and a spot well inside each corner. When another window covers the first place, the arrow goes to the
+ * first one that shows. A small element (a button) has only its one place. Corner spots stay clear of a window's
+ * close, minimize and zoom buttons.
+ */
+export function spots(frame: Rect, anchor?: Anchor): Point[] {
+  const first = anchorPoint(frame, anchor);
+  if (frame.w <= AREA.w && frame.h <= AREA.h) return [first];
+  const dx = Math.min(64, frame.w / 4);
+  const dy = Math.min(56, frame.h / 4);
+  const more = [
+    { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 },
+    { x: frame.x + dx, y: frame.y + dy },
+    { x: frame.x + frame.w - dx, y: frame.y + dy },
+    { x: frame.x + dx, y: frame.y + frame.h - dy },
+    { x: frame.x + frame.w - dx, y: frame.y + frame.h - dy },
+  ];
+  return [first, ...more.filter((p) => Math.hypot(p.x - first.x, p.y - first.y) > 8)];
+}
+
+/** Whether two frames are the same place and size (to the pixel, give or take `slack`). */
+export function sameRect(a: Rect, b: Rect, slack = 1): boolean {
+  return Math.abs(a.x - b.x) <= slack && Math.abs(a.y - b.y) <= slack && Math.abs(a.w - b.w) <= slack && Math.abs(a.h - b.h) <= slack;
+}
+
 /**
  * Which way the arrow's body points away from the tip: "se" = classic cursor (tip top-left, body and bubble
  * down-right). Flipped near the right or bottom edge of the display so the bubble stays on screen.

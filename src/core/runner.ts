@@ -36,7 +36,12 @@ export interface Pointer {
  * opens a closed panel). Missing: "app" = not open; "element" = open but not showing; "covered" = showing, but
  * another app's window is on top of it.
  */
-export type Located = { tip: Point; say?: string; typing?: boolean; area?: Rect } | { missing: "app" | "element" | "covered"; appName: string };
+export type Located =
+  | { tip: Point; say?: string; typing?: boolean; area?: Rect; watch?: Watch }
+  | { missing: "app" | "element" | "covered"; appName: string };
+
+/** The element a spot was found on, and its frame then: for a cheap look at whether it moved (Locator.frameOf). */
+export type Watch = { ref: number; frame: Rect };
 
 /** Something to do before a step (start Claude Code in the project): the words for it, and what to copy (if any). */
 export type First = { say: string; copy?: string };
@@ -48,6 +53,8 @@ export interface Locator {
   locate(target: TargetRef): Promise<Located>;
   /** The way into `appName` when it isn't open (or to switch to it). Optional: without it the bubble alone says how. */
   opener?(appName: string, why?: "open" | "switch"): Promise<Opener | null>;
+  /** Where a found element is now, without a search (about 1 ms). null = it's gone. Optional: without it, only the regular lookup follows the target. */
+  frameOf?(watch: Watch): Promise<Rect | null>;
 }
 
 export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;

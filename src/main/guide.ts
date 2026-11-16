@@ -10,14 +10,14 @@ import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
-import { StepRunner, type First, type Located, type Locator, type Opener, type Pointer } from "../core/runner.ts";
+import { AxLocator } from "../core/locator.ts";
+import { StepRunner, type First, type Pointer } from "../core/runner.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
-import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, targetFor, type Target } from "../core/targets.ts";
+import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import { fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { wantsPrompt } from "../core/teach.ts";
-import { anchorPoint } from "../shared/pointing.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
@@ -36,93 +36,6 @@ const GITHUB_USER = "githubUser";
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
 export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-
-/** Finds targets with the accessibility helper. Never switches apps: if it can't see the app, it says so. */
-export class AxLocator implements Locator {
-  private ax: () => AxHelper | null;
-  constructor(ax: () => AxHelper | null) {
-    this.ax = ax;
-  }
-
-  private resolve(ref: TargetRef): Target | null {
-    if ("name" in ref) return isTargetName(ref.name) ? TARGETS[ref.name] : null;
-    if ("app" in ref) return appWindow(ref.app);
-    const appName = Object.entries(APPS).find(([, a]) => a.bundleId === ref.bundleId)?.[0];
-    const names: Record<string, string> = { vscode: "VS Code", terminal: "Terminal", chrome: "Chrome" };
-    return { app: { bundleId: ref.bundleId }, appName: appName ? (names[appName] ?? appName) : ref.bundleId, query: ref.query, anchor: ref.anchor };
-  }
-
-  async locate(ref: TargetRef, depth = 0): Promise<Located> {
-    const t = this.resolve(ref);
-    if (!t) return { missing: "element", appName: "" };
-    const helper = this.ax();
-    if (!helper) return { missing: "element", appName: t.appName };
-    if (!t.alts?.length) return this.locateIn(helper, t, depth);
-    // The same job in other apps (iTerm, Safari, Cursor…): the app in front first, so the guide follows the learner's choice.
-    const front = (await helper.frontmost().catch(() => null))?.bundleId;
-    const all = [t, ...t.alts];
-    const order = [...all.filter((c) => c.app.bundleId === front), ...all.filter((c) => c.app.bundleId !== front)];
-    let open: Located | null = null;
-    for (const c of order) {
-      const r = await this.locateIn(helper, c, depth);
-      if ("tip" in r) return r;
-      if (r.missing !== "app") open ??= r; // running, but covered or without the element: say so for that app
-    }
-    return open ?? { missing: "app", appName: t.appName };
-  }
-
-  private async locateIn(helper: AxHelper, t: Target, depth: number): Promise<Located> {
-    try {
-      const el = (await helper.find(t.app, t.query, { limit: 1 })).elements[0];
-      if (el?.frame) {
-        const tip = anchorPoint(el.frame, t.anchor);
-        if (await this.covered(helper, t, tip, el.ref)) return { missing: "covered", appName: t.appName };
-        const area = { x: el.frame.x, y: el.frame.y, w: el.frame.w, h: el.frame.h };
-        return t.query.caret ? { tip, typing: true, area } : { tip, area };
-      }
-      // Not showing (a closed panel): point at what brings it up, if we know.
-      if (t.reveal && depth < 2) {
-        const r = await this.locate({ name: t.reveal.name }, depth + 1);
-        if ("tip" in r) return { tip: r.tip, say: t.reveal.say, area: r.area };
-        if (r.missing === "covered") return r;
-      }
-      return { missing: "element", appName: t.appName };
-    } catch (e) {
-      // Not running, or no window on this desktop (macOS hides other desktops' windows).
-      const app = /not running|no windows|no menu bar/.test((e as Error).message);
-      return { missing: app ? "app" : "element", appName: t.appName };
-    }
-  }
-
-  /**
-   * Whether another app's window covers `tip` (the element is found, but you couldn't see or click it). Gaide's own
-   * windows don't count: the overlay sits over everything and lets clicks through.
-   */
-  private async covered(helper: AxHelper, t: Target, tip: { x: number; y: number }, ref: number): Promise<boolean> {
-    const hit = await helper.elementAt(tip.x, tip.y, ref).catch(() => null);
-    if (!hit || hit.same || hit.inside || hit.pid === process.pid) return false;
-    if (t.app.bundleId) return !!hit.bundleId && hit.bundleId !== t.app.bundleId;
-    return false;
-  }
-
-  /** The app's Dock icon if it's in the Dock, else the Spotlight icon in the menu bar. */
-  async opener(appName: string, why: "open" | "switch" = "open"): Promise<Opener | null> {
-    const helper = this.ax();
-    // A Python or Simulator window opens when their code runs: there's nothing to click to open it.
-    if (!helper || !appName || OPENED_BY_CODE.has(appName)) return null;
-    for (const [t, via] of [
-      [dockIcon(appName), "dock"],
-      [SPOTLIGHT, "spotlight"],
-    ] as const) {
-      const el = await helper
-        .find(t.app, t.query, { limit: 1 })
-        .then((r) => r.elements[0])
-        .catch(() => undefined);
-      if (el?.frame) return { tip: anchorPoint(el.frame), text: openerText(appName, via, why), area: { x: el.frame.x, y: el.frame.y, w: el.frame.w, h: el.frame.h } };
-    }
-    return null;
-  }
-}
 
 export class GuideService {
   private db: GuideDb;
@@ -242,12 +155,17 @@ export class GuideService {
     this.push();
   }
 
+  /** Finds targets on screen. It knows the displays, so a window that hangs off the screen's edge is pointed at where it shows. */
+  private locator() {
+    return new AxLocator(this.ax, { displays: () => screen.getAllDisplays().map((d) => ({ x: d.bounds.x, y: d.bounds.y, w: d.bounds.width, h: d.bounds.height })) });
+  }
+
   private makeRunner(projectId: string): StepRunner {
     return new StepRunner({
       db: this.db,
       projectId,
       pointer: this.pointer,
-      locator: new AxLocator(this.ax),
+      locator: this.locator(),
       checker: (check, vars) => runCheck(check, { vars, path: this.path, home: homedir() }),
       vars: () => this.vars(),
       onChange: () => this.push(),
@@ -403,7 +321,7 @@ export class GuideService {
 
   /** Finds a target without switching apps (the teaching layer points at files with it). */
   locate(ref: TargetRef) {
-    return new AxLocator(this.ax).locate(ref);
+    return this.locator().locate(ref);
   }
 
   /** Tells the teaching layer what changed since the last update. */

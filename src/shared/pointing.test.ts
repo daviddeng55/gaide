@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, keepClear, overlap, place, stage, travel, within, type Rect } from "./pointing.ts";
+import { anchorPoint, estimateBubble, intersect, keepClear, overlap, place, sameRect, spots, stage, travel, visiblePart, within, type Rect } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -193,4 +193,38 @@ test("without the character, the bubble goes to a side that leaves the target cl
   const area = { x: 200, y: 200, w: 300, h: 160 }; // the tip is near its top-left, so down-right would cover it
   const p = place(anchorPoint(area), display, { w: 200, h: 40 }, area);
   assert.equal(overlap({ ...p.bubble, w: 200, h: 40 }, area), 0);
+});
+
+test("only the part of an element that is on a display counts", () => {
+  const second = { x: 1440, y: 0, w: 1920, h: 1080 };
+  // Wholly on screen: itself.
+  assert.deepEqual(visiblePart({ x: 100, y: 100, w: 300, h: 200 }, [display]), { x: 100, y: 100, w: 300, h: 200 });
+  // Past the bottom-right corner: cut at the edges.
+  assert.deepEqual(visiblePart({ x: 1300, y: 800, w: 400, h: 300 }, [display]), { x: 1300, y: 800, w: 140, h: 100 });
+  // Across two displays: the part on the one that holds most of it.
+  assert.deepEqual(visiblePart({ x: 1300, y: 100, w: 600, h: 200 }, [display, second]), { x: 1440, y: 100, w: 460, h: 200 });
+  // Nowhere (or no displays known): the frame as it is.
+  assert.deepEqual(visiblePart({ x: 5000, y: 0, w: 10, h: 10 }, [display]), { x: 5000, y: 0, w: 10, h: 10 });
+  assert.deepEqual(visiblePart({ x: -50, y: 0, w: 100, h: 10 }, []), { x: -50, y: 0, w: 100, h: 10 });
+  assert.equal(intersect({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 }), null);
+});
+
+test("a button has one place to point at; an area has more, the usual one first", () => {
+  assert.deepEqual(spots({ x: 10, y: 20, w: 40, h: 30 }), [{ x: 30, y: 35 }]);
+  const area = { x: 100, y: 100, w: 800, h: 600 };
+  const s = spots(area, "center");
+  assert.deepEqual(s[0], { x: 500, y: 400 });
+  assert.equal(s.length, 5); // the middle once, then the four corners
+  for (const p of s) assert.ok(within(p, area));
+  // A window's close, minimize and zoom buttons are in its first 60 x 20 px: the corner spots are past them.
+  assert.deepEqual(s[1], { x: 164, y: 156 });
+  // An area pointed at near its start keeps that place first, and gets the middle next.
+  assert.deepEqual(spots(area).slice(0, 2), [{ x: 128, y: 122 }, { x: 500, y: 400 }]);
+});
+
+test("frames a pixel apart are the same place; more is a move", () => {
+  const f = { x: 10, y: 20, w: 300, h: 200 };
+  assert.ok(sameRect(f, { ...f, x: 10.6 }));
+  assert.ok(!sameRect(f, { ...f, x: 13 }));
+  assert.ok(!sameRect(f, { ...f, h: 260 }));
 });

@@ -36,7 +36,11 @@ export type AxElement = {
   value?: string;
   identifier?: string;
   enabled?: boolean;
+  /** Where it is. For a `caret` query that found the text cursor: the cursor's rectangle (and `caret` is true). */
   frame: Rect | null;
+  caret?: boolean;
+  /** With `caret`: the element's own frame (the whole text area). */
+  box?: Rect;
 };
 
 export type FindResult = { elements: AxElement[]; visited: number; truncated: boolean; ms: number };
@@ -128,6 +132,14 @@ export class AxHelper {
    */
   async warm(apps: AppRef[]): Promise<void> {
     for (const a of apps) await this.find(a, { role: "AXWindow" }, { limit: 1, maxNodes: 1, maxDepth: 1 }).catch(() => null);
+  }
+
+  /**
+   * Where an element from an earlier `find` is now (its own frame, never the text cursor's). About 1 ms: two reads,
+   * no walk through the tree. Rejects when the element is gone. The helper keeps the newest 256 refs.
+   */
+  async frameOf(ref: number): Promise<Rect> {
+    return (await this.request<{ frame: Rect }>("frame", { ref })).frame;
   }
 
   /** What is on screen at (x, y). With `ref` (from the last `find`), also whether it's that element or inside it. */

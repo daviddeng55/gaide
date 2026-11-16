@@ -141,9 +141,11 @@ func appElement(_ app: NSRunningApplication) -> AXUIElement {
 
 // MARK: - Finding elements
 
-/// Elements returned by `find`, so `hitTest` can compare against the exact element later.
+/// Elements returned by `find`, so `elementAt` can compare against the exact element later and `frame` can read
+/// where it is now. The newest KEPT_REFS are kept: the guide follows one element while it looks up others.
 var lastFound: [Int: AXUIElement] = [:]
 var nextRef = 1
+let KEPT_REFS = 256
 
 struct Query {
     var role: String?
@@ -189,6 +191,14 @@ struct Query {
 let ACTIONABLE: Set<String> = ["AXButton", "AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXMenuButton", "AXMenuBarItem",
                                "AXMenuItem", "AXTextField", "AXTextArea", "AXComboBox", "AXLink", "AXTab"]
 
+/// Which window is "the app's window": a normal one first, a dialog or panel next. Last, the windows without a kind:
+/// a full-screen app has one for the strip along the top of the screen, listed before its real window.
+/// Anything that isn't a window: 0.
+func windowRank(_ n: Node) -> Int {
+    if n.role != "AXWindow" { return 0 }
+    return n.subrole == "AXStandardWindow" ? 0 : (n.subrole == "AXUnknown" || n.subrole.isEmpty ? 2 : 1)
+}
+
 func find(_ req: [String: Any]) throws -> [String: Any] {
     let start = Date()
     let app = try runningApp(req)
@@ -215,34 +225,42 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
     }
     if roots.isEmpty { throw HelperError(q.inMenuBar ? "no menu bar" : "no windows (is the app open, and is Accessibility allowed?)") }
 
-    var queue: [(AXUIElement, Int, Int)] = roots.enumerated().map { ($0.element, 0, $0.offset) } // element, depth, window index
+    // element, depth, window index, inside a web page (under an AXWebArea)
+    var queue: [(AXUIElement, Int, Int, Bool)] = roots.enumerated().map { ($0.element, 0, $0.offset, false) }
     var head = 0
     var visited = 0
-    var hits: [(score: Int, window: Int, area: Double, node: Node)] = []
+    var hits: [(score: Int, window: Int, area: Double, web: Bool, node: Node)] = []
     while head < queue.count && visited < maxNodes {
-        let (el, depth, win) = queue[head]; head += 1
+        let (el, depth, win, web) = queue[head]; head += 1
         visited += 1
         let n = read(el)
         let s = q.score(n)
         if s > 0, let f = n.frame, f.width >= 1, f.height >= 1, screens.intersects(f) {
-            hits.append((s, win, Double(f.width * f.height), n))
+            hits.append((s, win, Double(f.width * f.height), web, n))
         }
-        if depth < maxDepth { for c in n.children { queue.append((c, depth + 1, win)) } }
+        let inWeb = web || n.role == "AXWebArea"
+        if depth < maxDepth { for c in n.children { queue.append((c, depth + 1, win, inWeb)) } }
     }
-    // Best text match first, then something clickable, then the frontmost window, then the smallest element.
+    // Best text match first, then the app's own controls before a web page's (a page's "Reload" button must not win
+    // over the toolbar's), then a real window, then something clickable, then the frontmost window, then the
+    // smallest element.
     hits.sort { a, b in
         if a.score != b.score { return a.score > b.score }
+        if a.web != b.web { return !a.web }
+        let wa = windowRank(a.node), wb = windowRank(b.node)
+        if wa != wb { return wa < wb }
         let ca = ACTIONABLE.contains(a.node.role), cb = ACTIONABLE.contains(b.node.role)
         if ca != cb { return ca }
         return a.window != b.window ? a.window < b.window : a.area < b.area
     }
-    lastFound.removeAll()
+    lastFound = lastFound.filter { $0.key > nextRef - KEPT_REFS }
     var out: [[String: Any]] = []
     for h in hits.prefix(limit) {
         let ref = nextRef; nextRef += 1
         lastFound[ref] = h.node.el
         var d = describe(h.node)
         if q.caret, let c = caretRect(h.node.el), screens.intersects(c) {
+            d["box"] = d["frame"] // the element's own frame (`frame` below asks about this one)
             d["frame"] = frameJSON(c)
             d["caret"] = true
         }
@@ -252,6 +270,23 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
     }
     return ["ok": true, "elements": out, "visited": visited, "truncated": head < queue.count,
             "ms": Int(Date().timeIntervalSince(start) * 1000)]
+}
+
+// MARK: - Following an element
+
+/// Where an element from an earlier `find` is now: two attribute reads, no walk through the tree. An error when it's
+/// gone (its window closed, or the app made a new element for it).
+func frameOf(_ req: [String: Any]) throws -> [String: Any] {
+    guard let ref = req["ref"] as? Int, let el = lastFound[ref] else { throw HelperError("unknown ref") }
+    var pv: AnyObject?, sv: AnyObject?
+    var p = CGPoint.zero, s = CGSize.zero
+    guard AXUIElementCopyAttributeValue(el, "AXPosition" as CFString, &pv) == .success,
+          AXUIElementCopyAttributeValue(el, "AXSize" as CFString, &sv) == .success,
+          let pv, let sv, CFGetTypeID(pv) == AXValueGetTypeID(), CFGetTypeID(sv) == AXValueGetTypeID(),
+          AXValueGetValue(pv as! AXValue, .cgPoint, &p), AXValueGetValue(sv as! AXValue, .cgSize, &s) else {
+        throw HelperError("element gone")
+    }
+    return ["ok": true, "frame": frameJSON(CGRect(origin: p, size: s))]
 }
 
 // MARK: - Hit testing
@@ -394,6 +429,9 @@ func handle(_ req: [String: Any]) -> [String: Any] {
         case "elementAt":
             guard AXIsProcessTrusted() else { throw HelperError("no permission") }
             return try elementAt(req)
+        case "frame":
+            guard AXIsProcessTrusted() else { throw HelperError("no permission") }
+            return try frameOf(req)
         case "dump":
             guard AXIsProcessTrusted() else { throw HelperError("no permission") }
             return try dump(req)
