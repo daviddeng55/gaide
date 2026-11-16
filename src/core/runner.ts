@@ -328,15 +328,16 @@ export class StepRunner {
     }
   }
 
-  private async locate(step: Step): Promise<Located | null> {
-    if (!step.target) return null;
+  /** Where the step's target is: the prefetched spot if it's fresh enough (`prefetched` true), else a new lookup. */
+  private async locate(step: Step): Promise<{ located: Located | null; prefetched?: boolean }> {
+    if (!step.target) return { located: null };
     const hit = this.prefetched.get(step.id);
     this.prefetched.delete(step.id);
-    if (hit && "tip" in hit.located && Date.now() - hit.at <= (this.o.prefetchMaxAgeMs ?? 5000)) {
-      // Use it now; confirm it in the background in case the window moved since.
-      void this.o.locator.locate(targetFor(step)!).then((fresh) => this.repointIfMoved(step, hit.located, fresh));
-      return hit.located;
-    }
+    if (hit && "tip" in hit.located && Date.now() - hit.at <= (this.o.prefetchMaxAgeMs ?? 5000)) return { located: hit.located, prefetched: true };
+    return { located: await this.lookup(step) };
+  }
+
+  private async lookup(step: Step): Promise<Located> {
     try {
       return await this.o.locator.locate(targetFor(step)!);
     } catch {
@@ -365,9 +366,12 @@ export class StepRunner {
   }
 
   private async show(step: Step, epoch: number) {
-    const located = await this.locate(step);
+    const { located, prefetched } = await this.locate(step);
     if (epoch !== this.epoch) return;
     await this.present(step, located, epoch);
+    // A prefetched spot is used at once, then checked in case the window moved since. Only after it is drawn: a fresh
+    // answer that came first would be drawn over by the older spot.
+    if (prefetched && located) void this.lookup(step).then((fresh) => this.repointIfMoved(step, epoch, located, fresh));
   }
 
   /** What's on screen for the current step: "tip" (its target), "opener" (the way into its app) or "bubble". */
@@ -380,6 +384,15 @@ export class StepRunner {
     return this.o.before ? await this.o.before(step).catch(() => null) : null;
   }
 
+  /**
+   * Looks for the target again in `ms`. The only place the lookup timer is set: it always clears the old one first,
+   * so two lookups that end close together (the prefetch check and a relocate) can't leave two loops running.
+   */
+  private track(step: Step, epoch: number, ms: number) {
+    clearTimeout(this.relocateTimer);
+    if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), ms);
+  }
+
   /** A change to a way into an app, seen once and waiting for a second look (see CONFIRM_MS). */
   private unconfirmed: string | null = null;
 
@@ -387,7 +400,7 @@ export class StepRunner {
   private confirmed(change: string, step: Step, epoch: number): boolean {
     if (this.unconfirmed === change) return true;
     this.unconfirmed = change;
-    this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), CONFIRM_MS);
+    this.track(step, epoch, CONFIRM_MS);
     return false;
   }
 
@@ -403,7 +416,7 @@ export class StepRunner {
       const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
       await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
-      if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
+      this.track(step, epoch, this.trackMs);
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
@@ -415,7 +428,7 @@ export class StepRunner {
       if (way) {
         this.shown = { kind: "opener", missing: located.missing, at: way.tip };
         await this.o.pointer.point(way.tip, way.text, { area: way.area });
-        this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+        this.track(step, epoch, 1200);
         return;
       }
     }
@@ -426,13 +439,14 @@ export class StepRunner {
     const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
     await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
     // Keep looking: the user may open or switch to the app.
-    if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+    if (located) this.track(step, epoch, 1200);
   }
 
   private async relocate(step: Step, epoch: number) {
     if (epoch !== this.epoch) return;
     const t0 = Date.now();
-    const located = await this.o.locator.locate(targetFor(step)!).catch(() => null);
+    // A lookup that fails (the helper restarting) counts as "not showing": the guide keeps looking, as at the start.
+    const located: Located = await this.o.locator.locate(targetFor(step)!).catch(() => ({ missing: "element" as const, appName: "" }));
     if (epoch !== this.epoch) return;
     // Lookups in big apps (Chrome, VS Code) can take a few hundred ms: then follow less often (at most ~10% busy).
     this.trackMs = Math.max(TRACK_MS, (Date.now() - t0) * 10);
@@ -443,7 +457,7 @@ export class StepRunner {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
       if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.unconfirmed = null;
-        this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
+        this.track(step, epoch, this.trackMs);
         return;
       }
       await this.present(step, located, epoch);
@@ -468,13 +482,13 @@ export class StepRunner {
       }
     }
     this.unconfirmed = null;
-    this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
+    this.track(step, epoch, 1200);
   }
 
-  private repointIfMoved(step: Step, was: Located, now: Located) {
-    if (this.step?.id !== step.id || this.paused || !("tip" in was) || !("tip" in now)) return;
+  private repointIfMoved(step: Step, epoch: number, was: Located, now: Located) {
+    if (epoch !== this.epoch || !("tip" in was) || !("tip" in now)) return;
     if (Math.hypot(was.tip.x - now.tip.x, was.tip.y - now.tip.y) <= 4) return;
-    void this.present(step, now, this.epoch);
+    void this.present(step, now, epoch);
   }
 
   /** How to point at a found target. The Copy button comes with the step's own words, not with `say` (a way there). */

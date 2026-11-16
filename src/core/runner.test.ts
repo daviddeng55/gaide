@@ -512,3 +512,31 @@ test("commit steps (\"everything is committed\") pass only after a commit during
   assert.ok(noEvidence({ kind: "all", checks: [clean] }));
   assert.ok(!noEvidence({ kind: "all", checks: [clean, { kind: "file", path: "x" }] }));
 });
+
+test("a lookup that fails while following a target doesn't stop the guide: it points again once the target is back", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 100, y: 100 } } };
+  const t = setup(["a"], targets);
+  await t.runner.start();
+  targets.a = "throws";
+  await wait(2200);
+  targets.a = { tip: { x: 200, y: 100 } };
+  await wait(1500);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 200, y: 100 });
+  t.runner.stop();
+});
+
+test("a moved prefetched target never leaves two lookup loops running", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 10, y: 5 } }, bb: { tip: { x: 20, y: 5 } } };
+  const t = setup(["a", "bb"], targets);
+  await t.runner.start();
+  await wait(30); // "bb" is prefetched here
+  targets.bb = { tip: { x: 300, y: 5 } }; // the window moved before the step shows
+  t.done.add("a");
+  await wait(400);
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 300, y: 5 });
+  const before = t.locates();
+  await wait(4500);
+  // One loop looks every 2 s: 2 lookups in 4.5 s (two loops would make 4).
+  assert.ok(t.locates() - before <= 3, `lookups: ${t.locates() - before}`);
+  t.runner.stop();
+});
