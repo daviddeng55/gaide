@@ -2,7 +2,7 @@
 // each turn of the coding AI is marked so the guide knows what it changed. Claude Code's hooks mark the start and
 // end of a turn. A tool without hooks here (Codex) ends a turn when its files go quiet for a moment.
 import { existsSync, mkdirSync, watch, writeFileSync, type FSWatcher } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { hooksInstalled, installHooks, readEvents } from "../core/observe/claudeHooks.ts";
 import { changesBetween, snapshot, type Changes } from "../core/observe/snapshot.ts";
 import { ProjectWatcher, throttle } from "../core/observe/watch.ts";
@@ -16,6 +16,8 @@ export class ProjectObserver {
   private dir: string | null = null;
   private files: ProjectWatcher | null = null;
   private eventsWatcher: FSWatcher | null = null;
+  /** Until the project folder exists: its parent, so making it ("Make your project folder") is seen at once. */
+  private parentWatcher: FSWatcher | null = null;
   private offset = 0;
   /** The project's contents when Claude's current turn started (or when watching began). */
   private baseline: string | null = null;
@@ -51,6 +53,11 @@ export class ProjectObserver {
       this.stop();
       this.dir = dir;
       this.hooks = hooks;
+    }
+    if (!existsSync(dir)) this.watchParent(dir);
+    else if (this.parentWatcher) {
+      this.parentWatcher.close();
+      this.parentWatcher = null;
     }
     if (!this.files?.running && existsSync(dir)) {
       this.files = new ProjectWatcher(dir, (c) => {
@@ -118,7 +125,25 @@ export class ProjectObserver {
     this.onActivity();
   }
 
+  private watchParent(dir: string) {
+    if (this.parentWatcher || !existsSync(dirname(dir))) return;
+    try {
+      const name = basename(dir);
+      this.parentWatcher = watch(dirname(dir), (_e, f) => {
+        if (f === null || String(f) === name) this.onActivity();
+      });
+      this.parentWatcher.on("error", () => {
+        this.parentWatcher?.close();
+        this.parentWatcher = null;
+      });
+    } catch {
+      this.parentWatcher = null; // the normal poll still sees it
+    }
+  }
+
   stop() {
+    this.parentWatcher?.close();
+    this.parentWatcher = null;
     this.files?.stop();
     this.files = null;
     this.eventsWatcher?.close();
