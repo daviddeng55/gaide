@@ -1,9 +1,9 @@
-// Home: continue where you left off, or start something new (PRD §5.1, §5.6). The page is a drawing sheet on a dark
-// drafting table. The project you're on is the figure: each milestone is a plate, each step is a peg on it, and the
-// stack is drawn taken apart. The plan beside it is the parts list. Two layers: a faint, dense background (grid,
-// dimension lines, small notes, stippled shading) and a plain foreground (the name, the step, one Continue button).
-import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+// Home: continue where you left off, or start something new (PRD §5.1, §5.6). The page is a workshop lit by a
+// hologram. Gaide's name and what it does are on top. In the middle the project you're on floats over a projector,
+// taken apart: each milestone is a plate, each step is a peg on it. A glass screen on the left takes you back to it
+// (Continue); the screen on the right is the plan.
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
 import { useGuide, useHome, type Route } from "../hooks.ts";
 import { Button, Confirm, cx, Dot, MoreMenu, Toolbar } from "../ui.tsx";
@@ -21,18 +21,6 @@ const ago = (iso: string) => {
 
 /** The folder's own name ("send-log-2"): the part that tells two projects apart. */
 const folderName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
-
-/** Makes a row work as a button: a click, Return or Space. Keys pressed on a control inside it are left alone. */
-const press = (run: () => void) => ({
-  role: "button",
-  tabIndex: 0,
-  onClick: run,
-  onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    run();
-  },
-});
 
 const reducedMotion = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -62,18 +50,16 @@ export default function Home({ go }: { go: Go }) {
         </div>
       )}
       <div className="sheet-body">
-        <Backdrop sheets={home.projects.length} rev={current?.done ?? 0} />
+        <Backdrop />
         {!hasProjects ? (
           <Welcome go={go} />
         ) : (
           <Sheet
             project={current}
-            projects={home.projects}
             parts={partsOf(current, run)}
             guiding={guiding}
             onOpen={open}
             onPlan={() => go({ page: "project", id: current.id, tab: "plan" })}
-            onNew={() => go("new")}
             onRemove={setRemoving}
           />
         )}
@@ -126,21 +112,17 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Sheet({
   project,
-  projects,
   parts,
   guiding,
   onOpen,
   onPlan,
-  onNew,
   onRemove,
 }: {
   project: ProjectSummary;
-  projects: ProjectSummary[];
   parts: Part[];
   guiding: boolean;
   onOpen: (p: ProjectSummary) => void;
   onPlan: () => void;
-  onNew: () => void;
   onRemove: (p: ProjectSummary) => void;
 }) {
   const finished = !project.currentStep;
@@ -149,142 +131,76 @@ function Sheet({
   const before = at < 0 ? 0 : parts.slice(0, at).reduce((n, m) => n + m.steps.length, 0) + parts[at].steps.findIndex((s) => s.seg === "now");
   const pct = project.total > 0 ? Math.round((Math.min(project.done, project.total) / project.total) * 100) : 0;
   const shownPct = useCountUp(pct);
-  const shownDone = useCountUp(project.done);
-  const size = project.title.length <= 12 ? "sheet-title-l" : project.title.length <= 26 ? "sheet-title-m" : "sheet-title-s";
-  const others = projects.filter((p) => p.id !== project.id);
+  const size = project.title.length <= 14 ? "sheet-title-l" : project.title.length <= 26 ? "sheet-title-m" : "sheet-title-s";
   return (
-    <>
-      <div className="sheet-main">
-        <section className="sheet-lead">
-          <Brand />
+    <div className="holo">
+      <Brand />
 
-          {/* The project you were on: a card, so it reads as "go back to it", not "start something". */}
-          <div className="sheet-card">
-            <span className="sheet-card-more">
-              <MoreMenu label={`More for ${project.title}`} items={[{ label: "Remove from Gaide…", destructive: true, onSelect: () => onRemove(project) }]} />
-            </span>
-            <p className="caps sheet-here-tag">
-              {guiding && <Dot state="live" />}
-              {guiding ? "Guiding now" : finished ? "Finished" : project.done ? "Continue your project" : "Ready to start"}
-            </p>
-            <h2 className={cx("sheet-title", size)}>{project.title}</h2>
-            {project.pitch && <p className="sheet-card-pitch">{project.pitch}</p>}
-            {project.total > 0 && (
-              <div className="sheet-card-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress">
-                <i style={{ width: `${pct}%` }} />
-              </div>
-            )}
-            <p className="sheet-num mt-2">
-              {project.done} of {project.total} steps done · {shownPct}%
-            </p>
-            <div className="sheet-card-next">
-              <p className="caps">{finished ? "Done" : at >= 0 && total > 0 ? `Next · step ${before + 1} of ${total}` : "Next"}</p>
-              <p className="sheet-step">{project.currentStep ?? "Every step is done."}</p>
-              {at >= 0 && parts.length > 1 && (
-                <p className="sheet-where">
-                  Part {at + 1}, {parts[at].title}
-                </p>
-              )}
-            </div>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-              <button className="sheet-go" onClick={() => onOpen(project)}>
-                {finished ? "Open Project" : project.done ? "Continue Project" : "Start Project"}
-                <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-              </button>
-              <button className="sheet-link" onClick={onPlan}>
-                See the plan
-              </button>
-            </div>
+      {/* Left screen: the project you were on, to go back to. */}
+      <section className="holo-panel holo-left" aria-label="Continue your project">
+        <header className="holo-panel-bar">
+          <span className="caps">
+            {guiding && <Dot state="live" />}
+            {guiding ? "Guiding now" : finished ? "Finished" : project.done ? "Continue your project" : "Ready to start"}
+          </span>
+          <MoreMenu label={`More for ${project.title}`} items={[{ label: "Remove from Gaide…", destructive: true, onSelect: () => onRemove(project) }]} />
+        </header>
+        <h2 className={cx("sheet-title", size)}>{project.title}</h2>
+        {project.pitch && <p className="holo-pitch">{project.pitch}</p>}
+
+        <div className="holo-meter">
+          <b>{shownPct}%</b>
+          <span className="sheet-num">
+            {project.done} of {project.total} steps
+          </span>
+        </div>
+        {project.total > 0 && (
+          <div className="holo-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress">
+            <i style={{ width: `${pct}%` }} />
           </div>
-          <p className="sheet-card-meta">
-            Last worked on {ago(project.updatedAt).toLowerCase()}
-            {project.folder && <> · {folderName(project.folder)}</>}
-          </p>
-        </section>
+        )}
 
-        <div className="sheet-fig">
-          <Figure parts={parts} label={`${project.title}: ${project.done} of ${project.total} steps done`} note={`${plural(total, "step")}, start to finish`} />
-          <p className="caps sheet-figcap">Fig. 1 · {project.title}, taken apart. Solid parts are built.</p>
+        <div className="holo-next">
+          <p className="caps">{finished ? "Done" : at >= 0 && total > 0 ? `Next · step ${before + 1} of ${total}` : "Next"}</p>
+          <p className="sheet-step">{project.currentStep ?? "Every step is done."}</p>
+          {at >= 0 && parts.length > 1 && (
+            <p className="sheet-where">
+              Part {at + 1}, {parts[at].title}
+            </p>
+          )}
         </div>
 
-        <PartsList parts={parts} />
+        <button className="sheet-go holo-go" onClick={() => onOpen(project)}>
+          {finished ? "Open Project" : project.done ? "Continue Project" : "Start Project"}
+          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+        </button>
+        <p className="holo-meta">
+          {ago(project.updatedAt)}
+          {project.folder && <> · {folderName(project.folder)}</>}
+          {" · "}
+          <button className="sheet-link" onClick={onPlan}>
+            See the plan
+          </button>
+        </p>
+      </section>
 
-        <section className="sheet-list">
-          {others.length > 0 && <h3 className="caps">Your other projects</h3>}
-          <ul>
-            {others.map((p, i) => (
-              <li key={p.id} {...press(() => onOpen(p))}>
-                <span className="caps">Sheet {i + 2}</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[13.5px]" title={p.title}>
-                    {p.title}
-                  </span>
-                  <span className="block truncate text-[11.5px] text-label-2" title={p.folder ?? undefined}>
-                    {p.currentMilestone ?? "Done"}
-                    {p.folder && <> · {folderName(p.folder)}</>}
-                  </span>
-                </span>
-                <span className="sheet-num text-right">
-                  {p.done} of {p.total}
-                  <span className="block text-label-3">{ago(p.updatedAt)}</span>
-                </span>
-                <MoreMenu label={`More for ${p.title}`} items={[{ label: "Remove from Gaide…", destructive: true, onSelect: () => onRemove(p) }]} />
-              </li>
-            ))}
-            <li {...press(onNew)} className="text-label-2">
-              <Plus size={14} strokeWidth={2} aria-hidden />
-              <span className="text-[13.5px]">Start a new project</span>
-            </li>
-          </ul>
-        </section>
+      {/* The middle: the project as a hologram, taken apart. */}
+      <div className="holo-stage">
+        <Figure parts={parts} label={`${project.title}: ${project.done} of ${project.total} steps done`} />
       </div>
 
-      {/* The title block of the drawing: progress, as a spec sheet. */}
-      <footer className="sheet-block">
-        <div>
-          <p className="caps">Progress</p>
-          <div className="flex items-center gap-3">
-            <b>{shownPct}%</b>
-            {project.total > 0 && project.total <= 80 && (
-              <span className="sheet-ticks" aria-hidden>
-                {Array.from({ length: project.total }, (_, i) => (
-                  <i key={i} data-s={i < project.done ? "done" : i === project.done && !finished ? "now" : undefined} />
-                ))}
-              </span>
-            )}
-          </div>
-        </div>
-        <div>
-          <p className="caps">Steps done</p>
-          <b>
-            {shownDone} <small>of {project.total}</small>
-          </b>
-        </div>
-        <div>
-          <p className="caps">Folder</p>
-          <b className="truncate text-[13px]!" title={project.folder ?? undefined}>
-            {project.folder ?? "Not made yet"}
-          </b>
-        </div>
-        <div>
-          <p className="caps">Last worked on</p>
-          <b className="text-[13px]!">{ago(project.updatedAt)}</b>
-        </div>
-        <div>
-          <p className="caps">Stuck?</p>
-          <p className="mt-[5px] text-[12.5px] leading-snug">
-            Press <kbd>⌥</kbd> <kbd>G</kbd> in any app and ask.
-          </p>
-        </div>
-      </footer>
-    </>
+      {/* Right screen: the plan. */}
+      <section className="holo-panel holo-right" aria-label="The plan">
+        <PartsList parts={parts} />
+      </section>
+    </div>
   );
 }
 
 /** The name of the app and what it does: the top of the page. */
 function Brand() {
   return (
-    <header className="sheet-brand">
+    <header className="holo-brand">
       <h1>Gaide</h1>
       <p>Build a real project, one step at a time. Gaide shows you the next step on your screen, from the first idea to a live link.</p>
     </header>
@@ -300,54 +216,52 @@ function Welcome({ go }: { go: Go }) {
     { title: "Finish", steps: todo(2), what: "It goes online. You get a live link, a README and a line for your resume." },
   ];
   return (
-    <div className="sheet-main">
-      <section className="sheet-lead">
-        <Brand />
-        <div className="sheet-card">
-          <p className="caps sheet-here-tag">Start here</p>
-          <h2 className="sheet-title sheet-title-m">Your first project</h2>
-          <p className="sheet-card-pitch">Pick a project you like. Gaide shows you each step until it is online.</p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <button className="sheet-go" onClick={() => go("new")}>
-            New Project
-            <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-          <button className="sheet-go sheet-go-2" onClick={async () => go({ page: "project", id: await window.api.projects.startSetup(), tab: "now" })}>
-            Set Up My Mac First
-          </button>
-        </div>
-        <p className="mx-auto mt-4 max-w-[44ch] text-[12px] leading-snug text-label-2">
-          Setting up checks for Git, Node, VS Code, GitHub and your coding AI (Claude Code or Codex), and walks you through anything missing. It doesn’t need the AI.
-        </p>
-        </div>
+    <div className="holo">
+      <Brand />
+
+      <section className="holo-panel holo-left" aria-label="Start here">
+        <header className="holo-panel-bar">
+          <span className="caps">Start here</span>
+        </header>
+        <h2 className="sheet-title sheet-title-m">Your first project</h2>
+        <p className="holo-pitch">Pick a project you like. Gaide shows you each step until it is online.</p>
+        <button className="sheet-go holo-go" onClick={() => go("new")}>
+          New Project
+          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+        </button>
+        <button className="sheet-go sheet-go-2 holo-go" onClick={async () => go({ page: "project", id: await window.api.projects.startSetup(), tab: "now" })}>
+          Set Up My Mac First
+        </button>
+        <p className="holo-meta">Setup checks for Git, Node, VS Code, GitHub and your coding AI, and helps you add what is missing. It does not need the AI.</p>
       </section>
 
-      <div className="sheet-fig">
+      <div className="holo-stage">
         <Figure parts={stages} label="A project in three parts: pick, build, finish" />
-        <p className="caps sheet-figcap">Fig. 1 · A project, before you start. Broken lines are not built yet.</p>
       </div>
 
-      <section className="sheet-parts">
-        <h3 className="caps">Parts list · how it goes</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>No.</th>
-              <th>Part</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stages.map((s, i) => (
-              <tr key={s.title}>
-                <td>{i + 1}</td>
-                <td>
-                  <span className="font-semibold">{s.title}</span>
-                  <span className="mt-0.5 block text-[12.5px] text-label-2">{s.what}</span>
-                </td>
+      <section className="holo-panel holo-right" aria-label="How it goes">
+        <div className="sheet-parts">
+          <h3 className="caps">How it goes</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Part</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {stages.map((s, i) => (
+                <tr key={s.title}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <span className="font-semibold">{s.title}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-label-2">{s.what}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );
@@ -360,7 +274,7 @@ function PartsList({ parts }: { parts: Part[] }) {
   let n = 0;
   return (
     <section className="sheet-parts">
-      <h3 className="caps">Parts list · the plan</h3>
+      <h3 className="caps">The plan</h3>
       <table>
         <thead>
           <tr>
@@ -402,9 +316,6 @@ function PartsList({ parts }: { parts: Part[] }) {
           })}
         </tbody>
       </table>
-      <p className="sheet-note" aria-hidden>
-        {"Notes\n1. One step at a time.\n2. Parts fit in order, from 1 up.\n3. Broken lines: not built yet."}
-      </p>
     </section>
   );
 }
@@ -453,9 +364,21 @@ function Figure({ parts, label, note }: { parts: Part[]; label: string; note?: s
   const radius = Math.min(196, mid - 8);
   let flag: ReactNode = null;
   return (
-    <div className="fig" style={{ aspectRatio: `${FIG_W} / ${L.height}` }}>
+    <div className="fig" style={{ aspectRatio: `${FIG_W} / ${L.height}`, "--ar": FIG_W / L.height } as CSSProperties}>
       <Stipple weights={parts.map((m) => (isBuilt(m) ? 1 : isNext(m) ? 0.35 : 0.8))} />
       <svg viewBox={`0 0 ${FIG_W} ${L.height}`} role="img" aria-label={label}>
+        {/* the projector: a disc under the stack and a beam of light up through it */}
+        <defs>
+          <linearGradient id="holo-beam" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="currentColor" stopOpacity="0.32" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g className="fig-projector">
+          <path className="fig-beam" d={`M${CX - 46} ${L.height - 12} L${CX - PW - 26} ${L.cy(parts.length - 1) - L.ph - 20} H${CX + PW + 26} L${CX + 46} ${L.height - 12} Z`} />
+          <ellipse cx={CX} cy={L.height - 12} rx={PW + 30} ry={12} />
+          <ellipse cx={CX} cy={L.height - 12} rx={54} ry={5.5} className="fig-lens" />
+        </g>
         {/* construction lines: faint, behind the parts */}
         <g className="fig-faint">
           <circle cx={CX} cy={mid} r={radius} />
@@ -694,37 +617,12 @@ function useCountUp(to: number) {
 
 // ---------- the background ----------
 
-/**
- * The faint layer under everything: a fine grid, the sheet's border with its zone letters and numbers, dimension
- * lines and small notes. Decoration only (hidden from screen readers). The lines draw in once; nothing loops.
- */
-function Backdrop({ sheets, rev }: { sheets: number; rev: number }) {
+/** The room behind everything: a glow where the hologram stands and a floor grid that runs away from you. Decoration only. */
+function Backdrop() {
   return (
     <div className="sheet-bg" aria-hidden>
-      <div className="sheet-grid" />
-      <div className="sheet-border" />
-      {"ABCDEFGH".split("").map((c, i) => (
-        <span key={c} className="sheet-zone" style={{ left: `${6 + i * 12.5}%`, top: 5 }}>
-          {c}
-        </span>
-      ))}
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} className="sheet-zone" style={{ left: 6, top: `${n * 18 - 6}%` }}>
-          {n}
-        </span>
-      ))}
-      <span className="sheet-anno" style={{ left: 34, top: 26 }}>
-        Gaide / Home / Sheet 1 of {Math.max(1, sheets)}
-      </span>
-      <span className="sheet-anno" style={{ right: 34, top: 26 }}>
-        Dwg GD-0001 · Rev {rev}
-      </span>
-      <span className="sheet-dim" style={{ left: 56, top: 44, width: "min(330px, 30%)" }} />
-      <span className="sheet-dim" style={{ right: 44, top: 44, width: "min(280px, 24%)", "--i": 1 } as CSSProperties} />
-      <span className="sheet-cross" style={{ right: 70, bottom: 150 }} />
-      <span className="sheet-anno" style={{ right: 60, bottom: 104 }}>
-        {"Detail B\nScale 4 : 1"}
-      </span>
+      <div className="holo-glow" />
+      <div className="holo-floor" />
     </div>
   );
 }
