@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hooksInstalled, installHooks, readEvents, removeHooks, settingsPath } from "./claudeHooks.ts";
-import { foldersIn, pidsIn, whereFrom } from "./aiOpen.ts";
+import { aiRunsElsewhere, appLabel, cwdsIn, foldersIn, hostApp, isSession, pidsIn, procsIn, whereFrom } from "./aiOpen.ts";
 import { budgetDiff, changesBetween, diffPriority, MAX_DIFF_CHARS, snapshot } from "./snapshot.ts";
 import { ProjectWatcher, throttle, type ProjectChange } from "./watch.ts";
 
@@ -187,4 +187,40 @@ test("Claude Code open in the project: its process's folder is the project or in
   assert.equal(whereFrom(["/Users/a/Projects/x-2"], "/Users/a/Projects/x"), "elsewhere"); // a folder with a longer name isn't inside
   assert.equal(whereFrom(["/Users/a"], "/Users/a/Projects/x"), "elsewhere");
   assert.equal(whereFrom([], "/Users/a/Projects/x"), "none");
+});
+
+test("Claude Code's sessions: only ones in a terminal count, and each one's app is found", () => {
+  const ps = [
+    "  1     0 ??       /sbin/launchd",
+    "38565     1 ??       /Applications/Visual Studio Code.app/Contents/MacOS/Code",
+    "38608 38565 ??       /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper",
+    "39488 38608 ttys002  /bin/zsh",
+    "39545 39488 ttys002  claude",
+    "500     1 ??       /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
+    "501   500 ttys004  login -pf david",
+    "502   501 ttys004  -zsh",
+    "503   502 ttys004  claude --continue",
+    "62529     1 ??       /Users/david/.local/bin/claude daemon run --origin transient",
+  ].join("\n");
+  const procs = procsIn(ps);
+  assert.ok(isSession(procs.get("39545")));
+  assert.ok(isSession(procs.get("503")));
+  assert.ok(!isSession(procs.get("62529")), "a background helper has no terminal");
+  assert.ok(!isSession(procsIn("7 1 ttys001 /Users/a/.local/bin/claude daemon run").get("7")), "nor is a daemon a session");
+  assert.equal(hostApp(procs, "39545"), "Visual Studio Code");
+  assert.equal(hostApp(procs, "503"), "Terminal");
+  assert.equal(hostApp(procs, "62529"), null);
+  assert.deepEqual([...cwdsIn("p39545\nfcwd\nn/Users/a/x\np503\nfcwd\nn/Users/a\n")], [["39545", "/Users/a/x"], ["503", "/Users/a"]]);
+});
+
+test("the prompt goes where Claude Code runs: Terminal's arrow says so when it runs in VS Code", () => {
+  // The bug: Claude Code open in VS Code's terminal, Terminal in front, and the guide said to paste the prompt there.
+  assert.equal(aiRunsElsewhere("terminal.input", ["Visual Studio Code"]), "Visual Studio Code");
+  assert.equal(appLabel("Visual Studio Code"), "VS Code");
+  assert.equal(aiRunsElsewhere("vscode.panel.terminal", ["Terminal"]), "Terminal");
+  assert.equal(aiRunsElsewhere("vscode.panel.terminal", ["Cursor"]), null);
+  assert.equal(aiRunsElsewhere("terminal.input", ["iTerm2"]), null, "any terminal app is a terminal");
+  assert.equal(aiRunsElsewhere("terminal.input", ["Visual Studio Code", "Terminal"]), null, "one of them fits");
+  assert.equal(aiRunsElsewhere("terminal.input", []), null, "app not known: no change");
+  assert.equal(aiRunsElsewhere("chrome.address", ["Visual Studio Code"]), null, "not a terminal step");
 });

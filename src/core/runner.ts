@@ -36,8 +36,8 @@ export interface Pointer {
  */
 export type Located = { tip: Point; say?: string; typing?: boolean; area?: Rect } | { missing: "app" | "element" | "covered"; appName: string };
 
-/** Something to do before a step (start Claude Code in the project): the words for it, and a command to copy. */
-export type First = { say: string; copy: string };
+/** Something to do before a step (start Claude Code in the project): the words for it, and what to copy (if any). */
+export type First = { say: string; copy?: string };
 
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string; area?: Rect };
@@ -371,7 +371,7 @@ export class StepRunner {
       this.targetFound = true;
       const say = first?.say ?? located.say;
       this.shown = { kind: "tip", at: located.tip, say };
-      const opts = first ? { typing: located.typing, area: located.area, copy: { text: first.copy } } : this.pointOpts(step, located);
+      const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
       await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       if (epoch === this.epoch) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), this.trackMs);
@@ -394,7 +394,7 @@ export class StepRunner {
     const where = located?.appName ? `In ${located.appName}: ` : "";
     this.shown = { kind: "bubble", missing: located?.missing, say: first?.say };
     // The step's own words come with its Copy button; a hint about opening an app doesn't.
-    const copy = first ? { text: first.copy } : this.copy(step);
+    const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
     await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
     // Keep looking: the user may open or switch to the app.
     if (located) this.relocateTimer = setTimeout(() => void this.relocate(step, epoch), 1200);
