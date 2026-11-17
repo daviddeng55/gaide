@@ -163,6 +163,7 @@ function StepDetail({ s, readOnly }: { s: Step; readOnly: boolean }) {
     <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 border-t border-sep py-3 pr-3 pl-[37px]">
       <Detail label="Step" value={s.title} readOnly={readOnly} onSave={(title) => save({ title })} />
       <Detail label="What to do" value={s.instructions} readOnly={readOnly} multiline onSave={(instructions) => save({ instructions })} />
+      {(s.expect || !readOnly) && <Detail label="You should see" value={s.expect ?? ""} readOnly={readOnly} multiline onSave={(expect) => save({ expect })} />}
       <Detail label="Bubble text" value={s.bubble} readOnly={readOnly} onSave={(bubble) => save({ bubble })} />
       <Detail label="Done when" value={s.doneWhen} readOnly={readOnly} onSave={(doneWhen) => save({ doneWhen })} />
       <span className="pt-px text-[12px] text-label-2">Gaide checks</span>
