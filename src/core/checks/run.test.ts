@@ -38,6 +38,7 @@ test("checks run with a small environment that still says who the user is (Claud
   assert.ok(env.USER && env.USER === env.LOGNAME);
   assert.equal(env.HOME, dir);
   assert.ok(!Object.keys(env).some((k) => k.startsWith("ELECTRON")));
+  assert.equal(env.GIT_OPTIONAL_LOCKS, "0", "a check never takes Git's lock: the learner's own git add would fail");
 });
 
 test("file checks: exists, must not exist, contains", async () => {

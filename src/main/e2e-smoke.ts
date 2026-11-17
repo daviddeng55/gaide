@@ -92,37 +92,43 @@ export async function smokeE2E(o: {
   };
 
   /** What the user does for a step (by title). Returns false when this run can't do it. */
-  const act = async (step: string): Promise<boolean | "auto"> => {
+  const act = async (step: string): Promise<boolean | "ask" | "skip"> => {
     if (step === "Make your project folder") return mkdirSync(project, { recursive: true }), true;
     if (step === "Make it a Git repository") return git(project, "init", "-q"), true;
-    if (/create a Next\.js app/i.test(step))
-      return (
-        await claudeTurn(() => {
-          writeFileSync(join(project, "package.json"), JSON.stringify({ name: "send-log", private: true, scripts: { dev: "next dev" }, dependencies: { next: "16.0.0", react: "19.0.0" } }, null, 2));
-          writePage("export default function Home() {\n  return <main>Hello</main>;\n}\n");
-          writeFileSync(join(project, ".gitignore"), "node_modules\n.next\n");
-        }),
-        true
-      );
-    if (step === "Start the dev server") {
+    // The pre-written start. What create-next-app would leave: the app's files, with its packages installed.
+    if (step === "Create the Next.js app") {
+      if (existsSync(join(project, ".claude"))) throw new Error("Gaide wrote .claude into the empty project folder: create-next-app would refuse it");
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "send-log", private: true, scripts: { dev: "next dev" }, dependencies: { next: "16.0.0", react: "19.0.0" } }, null, 2));
+      mkdirSync(join(project, "node_modules", "next"), { recursive: true });
+      writeFileSync(join(project, "node_modules", "next", "package.json"), '{"name":"next"}');
+      writePage("export default function Home() {\n  return <main>Hello</main>;\n}\n");
+      writeFileSync(join(project, ".gitignore"), "node_modules\n.next\n");
+      return true;
+    }
+    // These need the real apps (VS Code with the folder, a browser at localhost, the coding AI in Terminal): not played.
+    if (step === "Open your project in VS Code" || step === "Look at your website" || /^Start (Claude Code|Codex) in your project$/.test(step)) return "skip";
+    if (step === "Save your first version") return git(project, "add", "-A"), git(project, "commit", "-qm", "Start my project"), true;
+    if (/starter page into a Send Log page/i.test(step))
+      return await claudeTurn(() => writePage("export default function Home() {\n  return <main>Send Log</main>;\n}\n")), true;
+    if (step === "Start your website") {
       // A stand-in for `next dev`: serves app/page.tsx's text, read fresh on every request.
       const code = `require("http").createServer((q, s) => { let b = ""; try { b = require("fs").readFileSync(${JSON.stringify(page)}, "utf8"); } catch {} s.end("<html><body>" + b + "</body></html>"); }).listen(3000, "127.0.0.1");`;
       box.server = spawn(process.execPath, ["-e", code], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore" });
       return true;
     }
-    if (step === "Open your page") return "auto"; // same check as the step before: should pass at once
     if (/commit/i.test(step)) return git(project, "add", "-A"), git(project, "commit", "-qm", step), true;
     if (/form with route, grade and date/i.test(step))
       return await claudeTurn(() => writePage("export default function Home() {\n  // Send Log\n  return <form><input name=\"route\" /><input name=\"grade\" /><input name=\"date\" /></form>;\n}\n")), true;
     if (/after a refresh/i.test(step))
       return await claudeTurn(() => writePage(readFileSync(page, "utf8") + "// saved with localStorage.setItem('climbs', ...)\n")), true;
-    if (/^Try it/.test(step)) return "auto"; // the page already shows "Send Log"
+    // The page already shows "Send Log", so the check was true before the step: Gaide must ask, not jump over it.
+    if (/^Try it/.test(step)) return "ask";
     if (step === "Connect GitHub") {
       if (!existsSync(remote)) execFileSync("git", ["init", "-q", "--bare", remote]);
       return git(project, "remote", "add", "origin", remote), true;
     }
     if (step === "Push your code") return git(project, "push", "-q", "-u", "origin", "HEAD"), true;
-    if (/Deploy on Vercel/.test(step)) return "auto";
+    if (/Deploy on Vercel/.test(step)) return "ask"; // vercel.com answers before the learner did anything
     return false;
   };
 
@@ -138,6 +144,22 @@ export async function smokeE2E(o: {
       seen.add(step);
       const t0 = performance.now();
       const how = await act(step);
+      if (how === "skip") {
+        timings.push({ step, how: "not played", ms: null });
+        await guide.skip();
+        await moved(step, 3000);
+        continue;
+      }
+      if (how === "ask") {
+        // Gaide must not move on by itself; it asks, and "Done" moves on.
+        const alone = await moved(step, 1500);
+        const asked = current()?.ask === true;
+        if (alone !== null || !asked) log(`BUG? "${step}" ${alone !== null ? "was jumped over" : "doesn't ask for Done"} (${current()?.detail})`);
+        if (step.startsWith("Try it")) await shot("e2e-ask", `project/${id}`);
+        const ok = alone === null && (await guide.confirm());
+        timings.push({ step, how: ok ? "asked, Done" : "NOT ASKED", ms: ok ? await moved(step, 3000) : null });
+        continue;
+      }
       if (how === false) {
         // Already done on this Mac (it passes during the wait), or a step this run can't do (skipped).
         const ms = await moved(step, 6000);
@@ -152,12 +174,12 @@ export async function smokeE2E(o: {
       }
       const ms = await moved(step, 20_000);
       const total = ms === null ? null : Math.round(performance.now() - t0);
-      timings.push({ step, how: how === "auto" ? "no action" : "acted", ms: total });
+      timings.push({ step, how: "acted", ms: total });
       if (ms === null) {
         log(`STUCK at "${step}": ${current()?.detail}`);
         await guide.skip();
       }
-      if (step === "Start the dev server") await shot("e2e-mid", `project/${id}`);
+      if (step === "Start your website") await shot("e2e-mid", `project/${id}`);
     }
   } finally {
     box.server?.kill();

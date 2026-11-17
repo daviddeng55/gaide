@@ -1,7 +1,7 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
 import { screen } from "electron";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
@@ -134,14 +134,23 @@ export class GuideService {
   /** Reads window titles and the browser's address for `window` checks (plain code, through Accessibility). */
   private screenReader = new ScreenReader(() => this.ax());
 
-  /** Where the project's coding AI is open, for `codingAi` checks. Before the project folder exists: anywhere at all. */
+  /**
+   * Where the project's coding AI is open, for `codingAi` checks: in the project folder, or in the home folder itself
+   * (where a new Terminal window starts: the session the learner opened to sign in). A session in any other folder is
+   * someone's other work (a second project, a developer's own): it doesn't keep "Leave Claude Code" waiting.
+   */
   private async codingAiOpen(): Promise<CodingAiOpen> {
     const id = this.activePlan()?.codingAi ?? DEFAULT_CODING_AI;
     const dir = this.vars().project;
-    const here = dir && existsSync(dir);
-    // From "/", no session counts as "here": the answer is "elsewhere" (one is open) or "none".
-    const { where } = await this.aiSeen.now(here ? dir : "/", id);
-    return where === "here" ? "project" : where;
+    const seen = await this.aiSeen.now(dir && existsSync(dir) ? dir : homedir(), id);
+    if (dir && existsSync(dir) && seen.where === "here") return "project";
+    let home = homedir();
+    try {
+      home = realpathSync(home);
+    } catch {
+      /* as it is */
+    }
+    return (seen.folders ?? []).includes(home) ? "elsewhere" : "none";
   }
 
   /** What GitHub said about `login` (saved, so it's asked once). */

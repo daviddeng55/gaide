@@ -35,7 +35,8 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   const project = plan.projectDir!;
   mkdirSync(project, { recursive: true });
   execFileSync("git", ["init", "-q", project]);
-  for (const s of plan.milestones[0].steps) o.db.setStepStatus(s.id, "done");
+  // Setup, the tools and the project's start are pre-written (no teaching there): begin at the plan's own first step.
+  for (const m of plan.milestones.filter((m) => m.kind === "setup")) for (const s of m.steps) o.db.setStepStatus(s.id, "done");
   await o.guide.planChanged(plan.id);
   // The app window opens on Home, and Home puts the guide back to idle when it loads: be on the project's page first.
   o.navigate(`project/${plan.id}`);
@@ -60,12 +61,15 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   line("stop");
   await until("explanation", () => !!o.teach.view().explanation?.done);
   log("explained:", o.teach.view().explanation!.text.slice(0, 80) + "…");
-  await until("step advanced", () => cur() === "Start the dev server");
+  await until("step advanced", () => cur() === "Ask Claude Code to commit your first screen");
   log("check passed by itself → now:", cur());
-  await until("predict question", () => !!o.teach.view().predict);
-  log("predict:", o.teach.view().predict!.question);
-  o.teach.predict(0);
-  log("picked 0; right answer was", o.teach.view().predict!.answer);
+  // Predict before you run: only steps where something runs get a question.
+  await wait(1500);
+  if (o.teach.view().predict) {
+    log("predict:", o.teach.view().predict!.question);
+    o.teach.predict(0);
+    log("picked 0; right answer was", o.teach.view().predict!.answer);
+  } else log("predict: no question for this step");
   await shot("teach-explained");
 
   // Finish the milestone: explain it back.

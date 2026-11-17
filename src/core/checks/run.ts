@@ -84,6 +84,9 @@ export function commandEnv(ctx: CheckContext): NodeJS.ProcessEnv {
     TMPDIR: process.env.TMPDIR ?? tmpdir(),
     LANG: "en_US.UTF-8",
     NO_COLOR: "1",
+    // A check only looks. Without this, `git status` takes the repository's lock for a moment to tidy its index, and
+    // a `git add` or `git commit` by the learner (or the coding AI) at that moment fails with "index.lock exists".
+    GIT_OPTIONAL_LOCKS: "0",
   };
 }
 

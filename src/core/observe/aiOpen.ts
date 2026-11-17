@@ -9,7 +9,7 @@ import { CODING_AIS, type CodingAiId } from "../../shared/codingAi.ts";
 
 export type AiWhere = "here" | "elsewhere" | "none";
 /** Where the coding AI is open, and the apps its sessions in the project folder run in ("Terminal", "Visual Studio Code"). */
-export type AiSeen = { where: AiWhere; apps: string[] };
+export type AiSeen = { where: AiWhere; apps: string[]; /** The folder each open session is in. */ folders?: string[] };
 
 type Proc = { ppid: string; tty: string; command: string };
 
@@ -103,9 +103,10 @@ export async function aiWhere(dir: string, id: CodingAiId): Promise<AiSeen> {
   const pids = found.filter((x) => isSession(procs.get(x)) && !ignore?.test(procs.get(x)!.command));
   if (!pids.length) return none;
   const cwds = cwdsIn(await output("/usr/sbin/lsof", ["-a", "-p", pids.join(","), "-d", "cwd", "-Fpn"]));
-  const where = whereFrom([...cwds.values()], real);
+  const folders = [...cwds.values()];
+  const where = whereFrom(folders, real);
   const apps = [...new Set(pids.filter((x) => inside(cwds.get(x) ?? "", real)).map((x) => hostApp(procs, x)).filter((a): a is string => !!a))];
-  return { where, apps };
+  return { where, apps, folders };
 }
 
 /** How often to look whether the coding AI is open, at most (the guide asks every couple of seconds). */

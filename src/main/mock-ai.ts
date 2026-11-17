@@ -52,14 +52,13 @@ const IDEAS = {
 
 const PLAN = {
   milestones: [
+    // The plan starts where the pre-written start ends: the Next.js app runs, VS Code and Claude Code are open.
     {
-      title: "Your app on screen",
-      goal: "By the end of this milestone you'll have a Next.js page running at localhost:3000.",
+      title: "Your own first screen",
+      goal: "By the end of this milestone you'll have your own page at localhost:3000, with your project's name on it.",
       steps: [
-        step("Ask Claude Code to create a Next.js app in this folder", { kind: "file", path: "{project}/package.json", contains: "next" }, "terminal.input", "Ask Claude Code to create the Next.js app here"),
-        step("Start the dev server", { kind: "http", url: "http://localhost:3000" }, "terminal.input", "Run npm run dev", 5),
-        step("Open your page", { kind: "http", url: "http://localhost:3000" }, "chrome.address", "Go to localhost:3000", 2),
-        step("Make your first commit", { kind: "git", is: "hasCommits" }, "vscode.sourceControl", "Commit your first version", 5),
+        step("Ask Claude Code to change the starter page into a Send Log page", { kind: "file", path: "{project}/app/page.tsx", contains: "Send Log" }, "terminal.input", "Ask Claude Code here to make the page yours"),
+        step("Ask Claude Code to commit your first screen", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit your first screen", 5),
       ],
     },
     {
