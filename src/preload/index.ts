@@ -78,6 +78,7 @@ const api: Api = {
     saveKey: (key) => ipcRenderer.invoke("ai:save-key", key),
     deleteKey: () => ipcRenderer.invoke("ai:delete-key"),
     setProvider: (p) => ipcRenderer.invoke("ai:set-provider", p),
+    setGeminiModel: (name) => ipcRenderer.invoke("ai:set-gemini-model", name),
     setOllamaModel: (name) => ipcRenderer.invoke("ai:set-ollama-model", name),
     speedTest: () => ipcRenderer.invoke("ai:speed-test"),
     onView: (callback) => on<AiView>("ai:view", callback),

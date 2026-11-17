@@ -96,6 +96,10 @@ export type AiView = {
   model: string;
   hasKey: boolean;
   keyNote: string;
+  /** The Gemini model in use (set in Settings, or the default), and what the last change to it came to. */
+  geminiModel: string;
+  defaultGeminiModel: string;
+  modelNote: string;
   /** False in development runs with a throwaway database. */
   keychainAvailable: boolean;
   ollamaModel: string;
@@ -298,6 +302,8 @@ export type Api = {
     saveKey: (key: string) => Promise<boolean>;
     deleteKey: () => Promise<void>;
     setProvider: (p: "gemini" | "ollama") => Promise<void>;
+    /** The Gemini model for every AI call ("" = the default). Resolves to false if the name isn't one Google knows. */
+    setGeminiModel: (name: string) => Promise<boolean>;
     setOllamaModel: (name: string) => Promise<void>;
     speedTest: () => Promise<void>;
     onView: (callback: (view: AiView) => void) => () => void;

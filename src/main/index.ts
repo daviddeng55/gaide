@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
-import { APP_NAME, MODEL_ID } from "../shared/config.ts";
+import { APP_NAME, DEFAULT_MODEL_ID } from "../shared/config.ts";
 import type { AppStatus, Dial, GuideView, HintLevel, PlanEdit } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AiService } from "./ai.ts";
@@ -249,7 +249,7 @@ function accent(): string {
 // ---------- IPC ----------
 
 function status(): AppStatus {
-  return { appName: APP_NAME, version: app.getVersion(), model: MODEL_ID };
+  return { appName: APP_NAME, version: app.getVersion(), model: ai?.view().model ?? DEFAULT_MODEL_ID };
 }
 
 /** Every channel the windows can call. Arguments from a window are checked or coerced here. */
@@ -326,6 +326,7 @@ function registerIpc() {
   ipcMain.handle("ai:save-key", (_e, key: unknown) => ai.saveKey(str(key, 500)));
   ipcMain.handle("ai:delete-key", () => ai.deleteKey());
   ipcMain.handle("ai:set-provider", (_e, p: unknown) => ai.setProvider(p === "ollama" ? "ollama" : "gemini"));
+  ipcMain.handle("ai:set-gemini-model", (_e, name: unknown) => ai.setGeminiModel(str(name, 100)));
   ipcMain.handle("ai:set-ollama-model", (_e, name: unknown) => ai.setOllamaModel(str(name, 100)));
   ipcMain.handle("ai:speed-test", () => ai.runSpeedTest());
 }

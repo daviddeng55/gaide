@@ -21,6 +21,7 @@ export default function Settings() {
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [model, setModel] = useState("");
+  const [geminiModel, setGeminiModel] = useState<string | null>(null);
   const [report, setReport] = useState<{ busy: boolean; note: string }>({ busy: false, note: "" });
   useEffect(() => {
     if (ai && !model) setModel(ai.ollamaModel);
@@ -50,6 +51,7 @@ export default function Settings() {
               gemini ? (
                 <>
                   {ai.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
+                  {ai.modelNote && <span className="mb-1 block text-label">{ai.modelNote}</span>}
                   Keys come from Google AI Studio. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
                   Gemini’s free tier Google may use what’s sent to improve its products. Passwords and card numbers on screen are blanked out
                   before anything is sent.
@@ -106,7 +108,36 @@ export default function Settings() {
                     )
                   }
                 </FormRow>
-                <FormRow label="Model">{(id) => <span id={id} className="text-[13px] text-label-2">{ai.model}</span>}</FormRow>
+                <FormRow label="Model">
+                  {(id) => (
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        // On a name Google doesn't know, the field goes back to the model in use (the note says why).
+                        void window.api.ai.setGeminiModel(geminiModel ?? ai.geminiModel).then(() => setGeminiModel(null));
+                      }}
+                    >
+                      <Input
+                        id={id}
+                        value={geminiModel ?? ai.geminiModel}
+                        onChange={(e) => setGeminiModel(e.target.value)}
+                        placeholder={ai.defaultGeminiModel}
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="max-w-[240px]"
+                      />
+                      <Button type="submit" disabled={geminiModel === null || geminiModel.trim() === ai.geminiModel}>
+                        Use
+                      </Button>
+                      {ai.geminiModel !== ai.defaultGeminiModel && (
+                        <Button type="button" variant="plain" onClick={() => void window.api.ai.setGeminiModel("").then(() => setGeminiModel(null))}>
+                          Use Default
+                        </Button>
+                      )}
+                    </form>
+                  )}
+                </FormRow>
               </>
             ) : (
               <>

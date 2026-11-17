@@ -1,5 +1,5 @@
 // Where the AI runs (from Gloss). Every model call goes through one `ModelProvider`, so the place the model runs
-// can be swapped without touching the features that use it: Gemini Flash-Lite in the cloud (the default, PRD §8)
+// can be swapped without touching the features that use it: Gemini in the cloud (the default; the model is set in Settings)
 // or Ollama on this Mac (the option). client.ts holds the retry and timing logic; this file only moves bytes.
 import { redact } from "./redact.ts";
 

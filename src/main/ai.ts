@@ -6,12 +6,14 @@ import { speedTest } from "../core/ai/speed.ts";
 import type { GuideDb } from "../core/db.ts";
 import { deleteApiKey, looksLikeApiKey, readApiKey, saveApiKey } from "../core/keychain.ts";
 import { DEFAULT_CODING_AI } from "../shared/codingAi.ts";
-import { MODEL_ID } from "../shared/config.ts";
+import { cleanModelId, DEFAULT_MODEL_ID } from "../shared/config.ts";
 import type { AiView } from "../shared/ipc.ts";
 import { mockAi } from "./mock-ai.ts";
 
 const PROVIDER = "ai.provider";
 const OLLAMA_MODEL = "ai.ollamaModel";
+/** The Gemini model picked in Settings (not set = the default). */
+const GEMINI_MODEL = "ai.geminiModel";
 const LAST_SPEED = "ai.lastSpeed";
 
 export class AiService {
@@ -21,6 +23,7 @@ export class AiService {
   /** The key, in memory only. */
   private key: string | null = null;
   private keyNote = "";
+  private modelNote = "";
   private ollamaRunning: boolean | null = null;
   private testing = false;
   /** Development runs (a throwaway database) never touch the Keychain. */
@@ -65,8 +68,13 @@ export class AiService {
     return this.db.getState(OLLAMA_MODEL) ?? DEFAULT_OLLAMA_MODEL;
   }
 
+  /** The Gemini model in use: the one set in Settings, or the default. A saved name that isn't one any more → the default. */
+  private geminiModel() {
+    return cleanModelId(this.db.getState(GEMINI_MODEL) ?? "") ?? DEFAULT_MODEL_ID;
+  }
+
   private modelName() {
-    return this.choice() === "ollama" ? this.ollamaModel() : MODEL_ID;
+    return this.choice() === "ollama" ? this.ollamaModel() : this.geminiModel();
   }
 
   private provider(): ModelProvider | null {
@@ -88,6 +96,9 @@ export class AiService {
       model: this.modelName(),
       hasKey: !!this.key,
       keyNote: this.keyNote,
+      geminiModel: this.geminiModel(),
+      defaultGeminiModel: DEFAULT_MODEL_ID,
+      modelNote: this.modelNote,
       keychainAvailable: this.useKeychain,
       ollamaModel: this.ollamaModel(),
       ollamaRunning: this.ollamaRunning,
@@ -114,8 +125,9 @@ export class AiService {
       return false;
     }
     try {
-      await new GeminiProvider(key).chat({ model: MODEL_ID, messages: [{ role: "user", content: "Reply with: OK" }], maxTokens: 5 });
-      this.keyNote = `Google accepted the key; ${MODEL_ID} answered.`;
+      const model = this.geminiModel();
+      await new GeminiProvider(key).chat({ model, messages: [{ role: "user", content: "Reply with: OK" }], maxTokens: 5 });
+      this.keyNote = `Google accepted the key; ${model} answered.`;
     } catch (e) {
       const err = e as AiError;
       if (err.code === "bad-key" || err.code === "model-missing") {
@@ -150,6 +162,30 @@ export class AiService {
     this.db.setState(PROVIDER, p);
     if (p === "ollama") void this.checkOllama();
     this.push();
+  }
+
+  /**
+   * Picks the Gemini model for every AI call (empty = back to the default). The name is checked in plain code first,
+   * then against the list of models this key can use, so a typing mistake is caught here and not at the next AI call.
+   * No key yet, or Google can't be reached: the name is saved as it is.
+   */
+  async setGeminiModel(raw: string): Promise<boolean> {
+    const name = cleanModelId(raw);
+    if (!name) {
+      this.modelNote = `"${raw.trim().slice(0, 60)}" isn't a Gemini model name. They look like ${DEFAULT_MODEL_ID}.`;
+      this.push();
+      return false;
+    }
+    const known = this.key && !this.mock ? await new GeminiProvider(this.key).models() : null;
+    if (known && !known.includes(name)) {
+      this.modelNote = `Google has no model called ${name} for this key. Still using ${this.geminiModel()}.`;
+      this.push();
+      return false;
+    }
+    this.db.setState(GEMINI_MODEL, name === DEFAULT_MODEL_ID ? null : name);
+    this.modelNote = known ? `Using ${name}.` : `Using ${name} (not checked with Google yet).`;
+    this.push();
+    return true;
   }
 
   setOllamaModel(name: string) {
