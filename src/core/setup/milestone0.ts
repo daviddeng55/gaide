@@ -145,7 +145,7 @@ export type CodingAiRole = "install" | "signIn" | "leave" | "start";
  * ("type claude") then says "command not found". So the install line also adds that folder to the shell's start-up
  * file (once), and to this Terminal window right away.
  */
-const LOCAL_BIN = `(grep -qs '\\.local/bin' ~/.zshrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc) && export PATH="$HOME/.local/bin:$PATH"`;
+export const LOCAL_BIN = `(grep -qs '\\.local/bin' ~/.zshrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc) && export PATH="$HOME/.local/bin:$PATH"`;
 
 /**
  * The coding AI's steps, for the tool this project uses. Swapped when the learner picks another tool

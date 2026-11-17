@@ -1,0 +1,179 @@
+// The coach: for each step, who does it and how much help the learner gets. Plain code, no AI.
+//  - Boring one-time setup (install a tool, set Git's name, make the folder, start a new app from a template) is
+//    work Gaide can do itself, when the learner says yes. Only commands from a fixed list, never sudo.
+//  - Everything else is the learner's, and the help fades with their own record: the first time a skill comes up
+//    they get every part and a Copy button; then they type it themselves; then they do it from memory. "Show me"
+//    is always one click away, and using it brings more help back the next time.
+import { CODING_AIS } from "../shared/codingAi.ts";
+import { commandToCopy } from "../shared/bubble.ts";
+import { NAMES_CODING_AI } from "../shared/codingAi.ts";
+import { fillText, type FillVars, type Step } from "../shared/plan.ts";
+import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN } from "./setup/milestone0.ts";
+
+// ---------- what Gaide can do itself ----------
+
+/** One program to run, without a shell unless the line is one of ours (`zsh -lc` with a fixed text). */
+export type Run = { argv: string[]; cwd: "home" | "project" };
+export type Doable = { /** The command as the learner would have typed it (shown before they say yes). */ command: string; runs: Run[] };
+
+const sh = (script: string, cwd: Run["cwd"]): Run => ({ argv: ["/bin/zsh", "-lc", script], cwd });
+const IN_PROJECT = "cd {project} && ";
+/** Fixed lines that run inside the project folder. Nothing the learner typed is ever part of them. */
+const PROJECT_LINES = [
+  /^git init$/,
+  /^python3 -m venv \.venv$/,
+  /^\.venv\/bin\/pip install [\w .[\]=<>~,-]+ && \.venv\/bin\/pip freeze > requirements\.txt$/,
+  /^npx --yes create-next-app@latest \. [\w -]+$/,
+];
+const INSTALL_LINES = new Set(Object.values(CODING_AIS).flatMap((a) => [a.install, `${a.install} && ${LOCAL_BIN}`]));
+
+/**
+ * What Gaide would run to do this step itself, or null when the step is the learner's. Only pre-written setup steps
+ * (`prewritten`), matched by their own command text: a step the AI wrote is never run by Gaide.
+ */
+export function doable(step: Pick<Step, "copyText">, vars: FillVars, prewritten: boolean): Doable | null {
+  const c = step.copyText;
+  if (!prewritten || !c || /\bsudo\b/.test(c)) return null;
+  const project = vars.project;
+  const command = fillText(c, vars);
+  const done = (runs: Run[]): Doable => ({ command, runs });
+  if (c === "xcode-select --install") return done([{ argv: ["xcode-select", "--install"], cwd: "home" }]);
+  if (INSTALL_LINES.has(c)) return done([sh(c, "home")]);
+  if (c === GIT_IDENTITY.copyText) {
+    const { gitName, gitEmail } = vars;
+    if (!gitName || !gitEmail) return null; // not known yet: the learner fills them in
+    return done([
+      { argv: ["git", "config", "--global", "user.name", gitName], cwd: "home" },
+      { argv: ["git", "config", "--global", "user.email", gitEmail], cwd: "home" },
+    ]);
+  }
+  if (!project) return null;
+  if (c === "mkdir -p {project}") return done([{ argv: ["mkdir", "-p", project], cwd: "home" }]);
+  if (c === 'open -a "{editor}" {project}' && vars.editor) return done([{ argv: ["open", "-a", vars.editor, project], cwd: "home" }]);
+  if (c.startsWith(IN_PROJECT)) {
+    const rest = c.slice(IN_PROJECT.length);
+    if (PROJECT_LINES.some((p) => p.test(rest))) return done([sh(rest, "project")]);
+  }
+  return null;
+}
+
+// ---------- skills: what the learner has done before ----------
+
+export type Skill = { id: string; label: string; kind: "command" | "prompt" | "click" };
+
+const RUNS_APP = /^(?:npm (?:run dev|start)|(?:\.venv\/bin\/)?(?:streamlit run|uvicorn|flask run)\b|docker compose up|(?:\.venv\/bin\/python|python3?) \S+\.py)/;
+const GIT_LABEL: Record<string, string> = { status: "See what changed with Git", push: "Send your commits to GitHub", pull: "Get changes from GitHub", log: "Read your project's history" };
+
+/** A step that asks the coding AI for something (not installing it, signing in, starting or leaving it). */
+export function asksCodingAi(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText">): boolean {
+  if (codingAiStepRole(step)) return false;
+  return /\b(?:ask|request)\b/i.test(`${step.title} ${step.bubble}`) && NAMES_CODING_AI.test(`${step.title} ${step.instructions} ${step.bubble}`);
+}
+
+/**
+ * The skill a step practises, or null when there's nothing to get better at (a one-time visit to a website, an
+ * installer's buttons). The same skill comes back in later steps: that's when the help fades.
+ */
+export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText" | "target">): Skill | null {
+  const role = codingAiStepRole(step);
+  if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
+  if (role) return null;
+  if (asksCodingAi(step)) return { id: "prompt", label: "Ask the coding AI for a change", kind: "prompt" };
+  const whole = step.copyText ?? commandToCopy(step);
+  if (whole) {
+    const c = whole.startsWith(IN_PROJECT) ? whole.slice(IN_PROJECT.length) : whole;
+    if (/^https?:\/\/(?:localhost|127\.0\.0\.1)/.test(c)) return { id: "open-local", label: "Open your app in the browser", kind: "command" };
+    if (/^[a-z]+:\/\//.test(c) || !/^[\w./-]+(?:\s|$)/.test(c)) return null; // a website, a folder to pick, a name to search for
+    if (RUNS_APP.test(c)) return { id: "run-app", label: "Start your app", kind: "command" };
+    const git = /^git (\w[\w-]*)/.exec(c)?.[1];
+    if (git === "add" || git === "commit") return { id: "git-commit", label: "Save a version with Git", kind: "command" };
+    if (git) return { id: `git-${git}`, label: GIT_LABEL[git] ?? `git ${git}`, kind: "command" };
+    const [prog, sub] = c.split(/\s+/);
+    const two = ["npm", "npx", "docker", "pip", "pip3", "gh", "vercel"].includes(prog) && sub && /^[a-z][\w-]*$/.test(sub);
+    return { id: two ? `${prog}-${sub}` : prog, label: two ? `${prog} ${sub}` : `${prog} in the terminal`, kind: "command" };
+  }
+  const t = step.target && "name" in step.target ? step.target.name : "";
+  if (t === "vscode.sourceControl") return { id: "source-control", label: "Commit and push in VS Code", kind: "click" };
+  if (t === "chrome.reload") return { id: "reload", label: "Reload the page to see a change", kind: "click" };
+  return null;
+}
+
+/** How often a skill was done: `solo` without the answer shown, `helped` with it (copied, or "Show me"). */
+export type SkillRecord = { solo: number; helped: number };
+export type SkillBook = Record<string, SkillRecord>;
+
+/**
+ * How much help a step gets:
+ *  - "show": every part, with a Copy button (the first time);
+ *  - "type": the command is shown, but they type it themselves (a request to the coding AI: they write their own);
+ *  - "recall": only the goal. They do it from memory.
+ */
+export type Level = "show" | "type" | "recall";
+
+/** Done alone this many times: the next time is from memory. */
+const KNOWN_AFTER = 2;
+
+export function levelOf(rec: SkillRecord | undefined, o: { ship?: boolean } = {}): Level {
+  if (o.ship || !rec || rec.solo + rec.helped === 0) return "show"; // "Just ship it": the help never fades
+  return rec.solo >= KNOWN_AFTER ? "recall" : "type";
+}
+
+/** The record after a step was done. Help at "from memory" takes one step back: the next time shows the command again. */
+export function after(rec: SkillRecord | undefined, o: { helped: boolean; level: Level }): SkillRecord {
+  const r = rec ?? { solo: 0, helped: 0 };
+  if (!o.helped) return { ...r, solo: r.solo + 1 };
+  return { helped: r.helped + 1, solo: o.level === "recall" ? Math.min(r.solo, KNOWN_AFTER - 1) : r.solo };
+}
+
+export function readSkills(json: string | null): SkillBook {
+  try {
+    const v = JSON.parse(json ?? "{}") as unknown;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const book: SkillBook = {};
+    for (const [k, r] of Object.entries(v as Record<string, { solo?: unknown; helped?: unknown }>)) {
+      const solo = Number(r?.solo), helped = Number(r?.helped);
+      if (Number.isInteger(solo) && Number.isInteger(helped) && solo >= 0 && helped >= 0) book[k] = { solo, helped };
+    }
+    return book;
+  } catch {
+    return {};
+  }
+}
+
+// ---------- the help for one step ----------
+
+export type Coaching = {
+  skill: Skill;
+  level: Level;
+  /** How often they have done this skill before. */
+  times: number;
+  /** The bubble's words in place of the step's own (undefined: the step's own). */
+  say?: string;
+  /** The bubble's button: Copy (the command or prompt), "Show me" (bring the full help back), or none. */
+  button: "copy" | "show" | "none";
+  /** One line for Gaide's window: why the help looks like this. */
+  note: string;
+};
+
+const stop = (s: string) => s.replace(/[.\s]+$/, "");
+const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+
+/**
+ * The help a step gets from the learner's record. `command`: the step's command with its values filled in (none for
+ * a request to the coding AI or a click). `revealed`: they asked to be shown, so everything is back for this step.
+ */
+export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillRecord | undefined, o: { command?: string; revealed?: boolean; ship?: boolean } = {}): Coaching {
+  const times = (rec?.solo ?? 0) + (rec?.helped ?? 0);
+  const level = levelOf(rec, o);
+  const base = { skill, level, times };
+  if (level === "show" || o.revealed)
+    return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${skill.label.toLowerCase()}. Gaide shows every part this time.` };
+  const title = stop(step.title);
+  if (level === "recall")
+    return { ...base, say: `${title}. You know this one: do it from memory`, button: "show", note: `You did this ${nth(rec!.solo)} by yourself. This time, do it from memory.` };
+  if (skill.kind === "prompt")
+    return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
+  if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
+    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, button: "none", note: `You did this ${nth(times)} before. This time, type the command yourself: typing it is how it sticks.` };
+  return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
+}
