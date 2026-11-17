@@ -28,6 +28,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 
 **While you test:**
 - Do what the arrow says. If you get stuck, use the hints in the Gaide window, or press **⌥G** (Option-G) to ask about anything on your screen.
+- When a command gives an error, wait a moment: the message changes to say what went wrong and what to do. Tell David if it did not, or if the advice was wrong.
 - A few steps Gaide can't check by itself. The message then ends with "click Done in Gaide": do the step, look at **You should see** in the Gaide window, and click **Done**.
 - In the **Now** tab, choose the coding AI you have (Codex or Claude Code).
 - Think out loud if David is with you. Wrong, slow or confusing parts are the most useful things to find.
@@ -36,5 +37,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 
 **What Gaide sends, and where:**
 - To **Google Gemini** (the guide's AI): the text in the window you look at, your questions, and the changes the coding AI makes to your project. Passwords and card numbers are blanked out first.
+- When a command fails in a terminal, the failed command and the end of what it printed also go to Gemini. Keys, tokens and passwords are taken out first.
+- Gaide adds a small helper to **VS Code** (and Cursor), named **Gaide Terminal Helper**. It tells Gaide when a command in VS Code's terminal fails. It records only while Gaide is guiding. To remove it, run `code --uninstall-extension gaide.gaide-terminal` in Terminal.
 - To **Codex or Claude Code**: only what you type into them yourself.
 - The test report holds step names, times, hints, error messages and your questions. It has no code and no screen text. Nothing goes to David unless you send it.

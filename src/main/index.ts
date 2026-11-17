@@ -398,8 +398,8 @@ else {
       setLiveUrl: (url) => guide.setLiveUrl(url),
     });
     // Not in development checks: they must leave the editor on this Mac as it is.
-    // `install: false` for now: Gaide does not put its helper into the editor by itself until David has said yes to that.
-    if (!isDevRun) editorTerminal = new EditorTerminal({ install: false, ...(app.isPackaged ? { helperDir: join(process.resourcesPath, "gaide-vscode") } : {}) });
+    // While guiding, it also puts Gaide's helper into VS Code (and Cursor) when it isn't there yet (David said yes, 2026-11-17).
+    if (!isDevRun) editorTerminal = new EditorTerminal(app.isPackaged ? { helperDir: join(process.resourcesPath, "gaide-vscode") } : {});
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on), ax: axHelper, editor: editorTerminal ?? undefined });
     asker = new AskService({
       preload,

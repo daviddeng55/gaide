@@ -749,9 +749,9 @@ David's report: a pasted command gave an error in the terminal, and the guide ke
   guessing from words. Exit 0 after an error brings the step's words back; above 128 (Control-C) is the learner's
   own doing. Then the same path as above: scrub, AI, bubble ("Paste this in VS Code's terminal").
 - **Install of the helper:** `EditorTerminal.install()` packs a `.vsix` and runs the editor's own tool
-  (`code --install-extension`). It is switched off in `main/index.ts` (`install: false`): David said yes for his own
-  Mac only (2026-11-17), so testers do not get the extension yet. To remove it: `code --uninstall-extension
-  gaide.gaide-terminal`.
+  (`code --install-extension`). It runs by itself while Gaide guides, when the editor is on the Mac and does not
+  have this version yet (tried again every minute: the editor may be installed during setup). David said yes to
+  this on 2026-11-17. Not in development checks. To remove it: `code --uninstall-extension gaide.gaide-terminal`.
 - **Checked (VS Code part):** 5 more tests (274 pass): the file reader, the `.vsix` contents, raw output to plain
   text, exit codes, and the bubble's words. In David's real VS Code (1.146), with his yes: the helper installed with
   `code --install-extension`, started without a restart, and reported two failing commands run in a new terminal
