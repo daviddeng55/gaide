@@ -101,6 +101,9 @@ export function autoFix(c: LooseCheck): LooseCheck {
   if (c.kind !== "http") return c;
   // The deployed site's address already starts with https://: "https://{liveUrl}" is the same thing written twice.
   c = { ...c, url: user(c.url).replace(/^https?:\/\/(?=\{)/i, "") };
+  // An address the AI made up for the deployed site (https://my-project.vercel.app): nobody knows it before the
+  // deploy. The learner gives the real one at that step, as {liveUrl}.
+  c = { ...c, url: c.url.replace(/^(?:https?:\/\/)?[a-z0-9-]+\.(?:vercel|streamlit)\.app(?=\/|$)/i, "{liveUrl}") };
   // {vercel_url}, {deployUrl}, {live_site}… all mean the deployed site.
   const named = c.url.replace(/^\{[^}]*(url|vercel|deploy|live|site)[^}]*\}/i, "{liveUrl}");
   if (named !== c.url || c.url.startsWith("{liveUrl}")) return { ...c, url: named };
@@ -223,6 +226,11 @@ export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
 const PLAN_TIMEOUT_MS = 10 * 60_000;
 /** Room for the longest plan: up to 7 milestones of 12 steps, each with its instructions and what shows after. */
 const PLAN_MAX_TOKENS = 24_000;
+/**
+ * A local model's view for a plan (Ollama's usual 8192 tokens holds the rules and about half a plan: the model then
+ * loses the rules, and writes on until the time is up). Gemini's own view is far larger and ignores this.
+ */
+const PLAN_CTX = 16_384;
 
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
@@ -231,13 +239,13 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 
 /** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
-  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS });
+  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, idea.stack);
 }
 
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
 export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<PlanResult> {
   const stack = plan.idea.stack;
-  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS });
+  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, stack);
 }

@@ -114,7 +114,7 @@ export class AiClient {
   }
 
   /** Structured output, validated with `schema`. One corrected retry, then a clear error. */
-  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number }): Promise<T> {
+  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number; /** For a local model: how much text it keeps in view (prompt and answer together), in tokens. */ numCtx?: number }): Promise<T> {
     const p = this.need(o.label);
     const jsonSchema = toGeminiSchema(o.schema) as object;
     let prompt = o.prompt;
@@ -134,6 +134,7 @@ export class AiClient {
             temperature: o.temperature,
             maxTokens: o.maxTokens,
             timeoutMs: o.timeoutMs,
+            numCtx: o.numCtx,
           });
           break;
         } catch (e) {

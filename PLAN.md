@@ -706,4 +706,11 @@ instructions were wrong. What was found in the code, and what changed:
   window, not in the bubble. A step whose check turns true as a side effect of an earlier step is still ticked off
   ahead of time (the sweep): the prompt now forbids steps that only look. The last milestone (GitHub, deploy) is
   still written by the AI.
+- **A plan from the local model (`qwen3.5:4b`, `scripts/try-planner.ts`):** with the new prompt it first ran out of
+  time (10 minutes): Ollama's view of 8192 tokens held the rules and about half a plan. Plan calls now ask for 16,384
+  (`numCtx`; Gemini ignores it): 5 minutes for the plan, 30 s for the repair, 3 milestones and 13 steps. The words
+  follow the rules (the app, the place, "You should see"), Terminal and VS Code's terminal are used as told, and
+  setup is not repeated. Still weak, as a 4 GB model is: it runs `npm run dev` again while it runs, some checks are
+  already true (those steps now ask for Done and are not jumped over), and it made up the deployed address
+  (now mapped to `{liveUrl}` in plain code). No GitHub step. Gemini Flash should do better: not tried.
 - 43 new tests (256 pass).

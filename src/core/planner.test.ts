@@ -98,7 +98,7 @@ test("plan: a step still unfixable after repair is left out and named; an empty 
 
 test("plan: obvious slips are fixed in code; {liveUrl} (the deployed site) is allowed; 2-step milestones are fine", async () => {
   assert.deepEqual(autoFix({ kind: "http", url: "localhost:3000" }), { kind: "http", url: "http://localhost:3000" });
-  assert.deepEqual(autoFix({ kind: "http", url: "send-log.vercel.app" }), { kind: "http", url: "https://send-log.vercel.app" });
+  assert.deepEqual(autoFix({ kind: "http", url: "docs.github.com/en" }), { kind: "http", url: "https://docs.github.com/en" });
   assert.equal(checkProblem({ kind: "http", url: "{liveUrl}", contains: "Send Log" }), null);
   assert.match(checkProblem({ kind: "http", url: "{vercel_url}" })!, /http/);
   assert.deepEqual(autoFix({ kind: "http", url: "{vercel_url}", contains: "x" }), { kind: "http", url: "{liveUrl}", contains: "x" });
@@ -109,6 +109,10 @@ test("plan: obvious slips are fixed in code; {liveUrl} (the deployed site) is al
   assert.deepEqual(autoFix({ kind: "http", url: "{liveUrl}/about" }), { kind: "http", url: "{liveUrl}/about" });
   assert.deepEqual(autoFix({ kind: "http", url: "https://{liveUrl}" }), { kind: "http", url: "{liveUrl}" });
   assert.deepEqual(autoFix({ kind: "http", url: "https://{vercel_url}" }), { kind: "http", url: "{liveUrl}" });
+  // A made-up address for the deployed site (seen from a local model): the learner's real one is asked for instead.
+  assert.deepEqual(autoFix({ kind: "http", url: "https://peakpoint-planner.vercel.app", contains: "Route" }), { kind: "http", url: "{liveUrl}", contains: "Route" });
+  assert.deepEqual(autoFix({ kind: "http", url: "my-app.streamlit.app/about" }), { kind: "http", url: "{liveUrl}/about" });
+  assert.deepEqual(autoFix({ kind: "http", url: "https://vercel.com" }), { kind: "http", url: "https://vercel.com" });
   const two = { ...milestone("Two"), steps: milestone("Two").steps.slice(0, 2) };
   const { ai } = client([JSON.stringify({ milestones: [two, milestone("B"), milestone("C")] })]);
   assert.equal((await generatePlan(ai, idea("X"), profile)).milestones[0].steps.length, 2);
