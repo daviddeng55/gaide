@@ -290,6 +290,9 @@ function registerIpc() {
   ipcMain.handle("guide:recheck", () => guide.recheck());
   ipcMain.handle("guide:github-user", (_e, name: unknown) => guide.setGithubUser(str(name, 100)));
   ipcMain.handle("guide:copy", (_e, text: unknown) => clipboard.writeText(str(text, 4000)));
+  ipcMain.handle("guide:reveal", () => guide.reveal());
+  ipcMain.handle("guide:do-setup", (_e, always: unknown) => guide.doSetup(always === true));
+  ipcMain.handle("guide:stop-auto-setup", () => guide.stopAutoSetup());
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
   ipcMain.handle("guide:accessibility-settings", () =>
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
@@ -380,6 +383,8 @@ else {
       },
       eventsFile(dataDir),
     );
+    // The bubble's own button, when it isn't Copy: "Show me" (the full help again) or "Do it for me" (the learner's yes to a setup step).
+    overlay.onAction = (action) => void (action === "show" ? guide.reveal() : guide.doSetup());
     ai = new AiService(db, !!throwawayDb, (v) => {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker

@@ -49,6 +49,8 @@ export type RunnerView = {
     doneWhen: string;
     /** What shows on screen right after the action, when it worked. */
     expect?: string;
+    /** Why this step matters (one or two sentences). */
+    why: string;
     /** Plain code can't tell whether this step is done: the learner says so (the Done button). */
     ask: boolean;
     bubble: string;
@@ -81,6 +83,25 @@ export type GuideView = {
   aiConnected: boolean;
   /** What Claude Code changed in its last turn (file names and line counts only). */
   lastChange: { at: string; files: { path: string; status: string; added: number; removed: number }[] } | null;
+  /** The coach (core/coach.ts), for the step on screen. */
+  coach: CoachView;
+};
+
+/** Who does the current step, and how much help the learner gets. */
+export type CoachView = {
+  /**
+   * One-time setup that Gaide can do itself, once the learner says yes. `state`: "offer" (waiting for the yes),
+   * "running", "ran" (the step's check has the last word), "failed" (the learner does it; `output` says what happened).
+   */
+  setup: { command: string; state: "offer" | "running" | "ran" | "failed"; output: string } | null;
+  /** The learner said yes to every setup step of this kind: Gaide does them as they come up. */
+  autoSetup: boolean;
+  /** The learner's own step: how much help it gets from their record. Null: no skill to get better at (the step shows as written). */
+  help: { skill: string; level: "show" | "type" | "recall"; note: string; revealed: boolean } | null;
+  /** What happened at the last step they did themselves (shown once, with the next step). */
+  lastWin: { title: string; text: string } | null;
+  /** Their record: each skill they have practised, and how much help it gets now. */
+  skills: { label: string; level: "show" | "type" | "recall"; solo: number; helped: number }[];
 };
 
 export type SpeedSummary = {
@@ -266,6 +287,12 @@ export type Api = {
     recheck: () => Promise<void>;
     setGithubUser: (name: string) => Promise<boolean>;
     copy: (text: string) => Promise<void>;
+    /** "Show me": the full help for the current step (it then counts as done with help). */
+    reveal: () => Promise<void>;
+    /** The learner's yes: Gaide does the current setup step itself. `always`: and every setup step like it from now on. */
+    doSetup: (always?: boolean) => Promise<boolean>;
+    /** Gaide stops doing setup steps by itself (each one asks again). */
+    stopAutoSetup: () => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
     /** Asks macOS whether Accessibility is allowed (no prompt). */
     checkAccessibility: () => Promise<boolean>;

@@ -378,6 +378,7 @@ export class StepRunner {
             instructions: fill(this.step.instructions),
             doneWhen: fill(this.step.doneWhen),
             expect: this.step.expect ? fill(this.step.expect) : undefined,
+            why: fill(this.step.whyItMatters),
             ask: this.ask || this.step.check.kind === "confirm",
             bubble: fill(this.step.bubble),
             copyText: (() => {

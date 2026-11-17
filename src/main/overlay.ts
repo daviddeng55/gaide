@@ -115,7 +115,8 @@ export class Overlay {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
-    this.copyText = opts.copy?.text || null;
+    this.copyAction = opts.copy?.action ?? null;
+    this.copyText = opts.copy?.text || (this.copyAction ? " " : null);
     this.send({
       type: "point",
       tip: { x: tip.x - display.x, y: tip.y - display.y },
@@ -125,7 +126,7 @@ export class Overlay {
       arrow: opts.arrow !== false,
       typing: !!opts.typing,
       area: opts.area ? { x: opts.area.x - display.x, y: opts.area.y - display.y, w: opts.area.w, h: opts.area.h } : null,
-      copy: this.copyText ? { text: this.copyText, prompt: opts.copy?.prompt } : null,
+      copy: this.copyText ? { text: this.copyText.trim(), prompt: opts.copy?.prompt, action: opts.copy?.action } : null,
     });
     if (!this.visible && this.live) {
       this.live.showInactive();
@@ -141,6 +142,9 @@ export class Overlay {
   private peekTimer: NodeJS.Timeout | undefined;
   /** The step's command for the bubble's Copy button (null = no button). */
   private copyText: string | null = null;
+  private copyAction: "show" | "do" | null = null;
+  /** The bubble's button was clicked and it isn't a Copy button ("Show me", "Do it for me"). */
+  onAction: ((action: "show" | "do") => void) | null = null;
   /** The overlay takes clicks (only while the cursor is on the Copy button). */
   private clickable = false;
 
@@ -209,6 +213,11 @@ export class Overlay {
   /** The Copy button was clicked: the step's command goes on the clipboard. Only the overlay window may ask. */
   async copy(from: WebContents): Promise<boolean> {
     if (from !== this.live?.webContents || !this.copyText) return false;
+    // "Show me" and "Do it for me" copy nothing: the guide acts on them (and then shows other words).
+    if (this.copyAction) {
+      this.onAction?.(this.copyAction);
+      return false;
+    }
     await clipboard.writeText(this.copyText);
     this.copies++;
     return true;

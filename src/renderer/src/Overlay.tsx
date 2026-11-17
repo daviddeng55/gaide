@@ -3,7 +3,7 @@
 // exact spot and is never held up); the character walks or hops after it. The window is see-through and click-through.
 // If the character can't be shown (its files aren't downloaded yet), the arrow and bubble work on their own.
 // A step with a command has a Copy button in its bubble: the one place the window takes a click (src/main/overlay.ts).
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Eye, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { OverlayEvent } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
@@ -74,7 +74,8 @@ const PASTE = { there: "Click there, then ", anywhere: "Paste with ", key: "⌘V
 /** What the bubble's Copy button copies, and whether the guide points at where it goes (`there`). */
 type BubbleCopy = Copyable & { there: boolean };
 /** The button's label: before a click (a command or link, or a prompt for Claude Code) and after. */
-const copyLabel = (copy: BubbleCopy, copied: boolean) => (copied ? "Copied" : copy.prompt ? "Copy prompt" : "Copy");
+const copyLabel = (copy: BubbleCopy, copied: boolean) =>
+  copy.action === "show" ? "Show me" : copy.action === "do" ? "Do it for me" : copied ? "Copied" : copy.prompt ? "Copy prompt" : "Copy";
 
 /**
  * The Copy button under the words (the whole row, so it's easy to hit). It shows what it copies, unless the words
@@ -82,7 +83,7 @@ const copyLabel = (copy: BubbleCopy, copied: boolean) => (copied ? "Copied" : co
  * keeps it, and ⌘V pastes there.
  */
 function CopyRow({ copy, note, copied, hot, onCopy }: { copy: BubbleCopy; note: string | null; copied: boolean; hot: boolean; onCopy: () => void }) {
-  const Icon = copied ? Check : Copy;
+  const Icon = copy.action === "show" ? Eye : copy.action === "do" ? Play : copied ? Check : Copy;
   return (
     <button
       type="button"

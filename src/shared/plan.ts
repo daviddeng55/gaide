@@ -405,6 +405,8 @@ export const EVENT_KINDS = [
   "ai_call",
   "ai_error",
   "claude_changed",
+  /** Gaide did a setup step itself, after the learner said yes (text: the command). */
+  "gaide_did",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 

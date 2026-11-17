@@ -12,11 +12,14 @@ import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { AxLocator } from "../core/locator.ts";
-import { StepRunner, type First, type Pointer } from "../core/runner.ts";
+import { StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
+import { after, coachFor, doable, levelOf, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
+import { SetupAgent } from "../core/setupAgent.ts";
+import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
-import type { GuideView } from "../shared/ipc.ts";
+import type { CoachView, GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { wantsPrompt } from "../core/teach.ts";
 import type { Overlay } from "./overlay.ts";
@@ -33,6 +36,12 @@ export type GuideListener = {
   turn?: (c: TurnChanges) => void;
 };
 const GITHUB_USER = "githubUser";
+/** The learner's record, for every project: each skill, and how often they did it alone or with help (core/coach.ts). */
+const SKILLS = "coach.skills";
+/** "1": the learner said yes to every setup step Gaide can do itself. */
+const AUTO_SETUP = "coach.autoSetup";
+/** The understanding dial (main/teach.ts). "ship" = Just ship it: the help never fades. */
+const DIAL = "teach.dial";
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
@@ -209,7 +218,146 @@ export class GuideService {
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
       before: (step) => this.aiFirst(step),
+      help: (step, revealed) => this.stepHelp(step, revealed),
+      onPassed: (step, o) => this.learnerDid(step, o.revealed),
     });
+  }
+
+  // ---------- the coach: Gaide does the boring setup (after a yes); the learner does the rest, with help that fades ----------
+
+  private skills: SkillBook | null = null;
+  private agent = new SetupAgent();
+  private lastWin: CoachView["lastWin"] = null;
+  /** How many steps have come up since `lastWin` was set. */
+  private winAge = 0;
+
+  private book(): SkillBook {
+    return (this.skills ??= readSkills(this.db.getState(SKILLS)));
+  }
+
+  /** "Just ship it": they want the result, not the practice. The help stays as written. */
+  private ships(): boolean {
+    return this.db.getState(DIAL) === "ship";
+  }
+
+  /** A pre-written step (setup, tools, the project's start): only those can be Gaide's own work. */
+  private prewritten(step: Step): boolean {
+    return this.activePlan()?.milestones.find((m) => m.steps.some((x) => x.id === step.id))?.kind === "setup";
+  }
+
+  /** What Gaide would run to do this step itself (null: the step is the learner's). */
+  private setupFor(step: Step): Doable | null {
+    return doable(step, this.vars(), this.prewritten(step));
+  }
+
+  /** The help the learner's record gives this step (null: nothing to get better at, or "Just ship it"). */
+  private coaching(step: Step, revealed: boolean): Coaching | null {
+    const skill = skillOf(step);
+    if (!skill || this.ships()) return null;
+    const command = skill.kind === "command" ? step.copyText ?? commandToCopy(step) : undefined;
+    return coachFor(step, skill, this.book()[skill.id], { command: command && fillText(command, this.vars()), revealed });
+  }
+
+  /** For the runner: how the step on screen is shown (see StepHelp). */
+  private stepHelp(step: Step, revealed: boolean): StepHelp | null {
+    const title = step.title.replace(/[.\s]+$/, "");
+    const job = this.agent.for(step.id);
+    if (job?.state === "running") return { say: `Gaide is doing this step for you (${title}). One moment`, button: "none" };
+    if (job?.state === "ran") return { say: `Gaide ran the command for you.${step.expect ? ` You should see: ${step.expect}` : ""}`, button: "none" };
+    const setup = job?.state === "failed" ? null : this.setupFor(step); // it failed: the step as written, for the learner
+    if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command };
+    const c = this.coaching(step, revealed);
+    if (!c) return null;
+    // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
+    const why = c.level === "show" && c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
+    return { say: c.say, why, button: c.button };
+  }
+
+  /** The step on screen, as saved (the view only has its words). */
+  private currentStep(): Step | null {
+    const id = this.runner?.view().current?.id;
+    return (id && this.activePlan()?.milestones.flatMap((m) => m.steps).find((x) => x.id === id)) || null;
+  }
+
+  /** The learner did a step (its check passed while they were on it): their record moves, and so does the help next time. */
+  private learnerDid(step: Step, revealed: boolean) {
+    if (this.agent.for(step.id)) return; // Gaide did this one
+    const skill = skillOf(step);
+    if (!skill || this.ships()) return;
+    const book = this.book();
+    const level = levelOf(book[skill.id]);
+    const helped = level === "show" || revealed;
+    book[skill.id] = after(book[skill.id], { helped, level });
+    this.db.setState(SKILLS, JSON.stringify(book));
+    const next = levelOf(book[skill.id]);
+    const then = next === "recall" ? "Next time: from memory." : next === "type" ? "Next time you type it yourself." : "";
+    this.winAge = 0;
+    this.lastWin = {
+      title: step.title,
+      text: helped
+        ? level === "show"
+          ? `First time: ${skill.label.toLowerCase()}. ${then}`
+          : `Done, with the steps shown. ${then}`
+        : `You did that yourself, without the answer. ${then}`,
+    };
+    this.db.logEvent({ projectId: this.db.getState(ACTIVE), stepId: step.id, kind: "understanding", text: skill.label, data: { kind: "skill", skill: skill.id, level, helped, next } });
+  }
+
+  /** "Show me": the full help for the step on screen. */
+  async reveal() {
+    await this.runner?.reveal();
+    this.push();
+  }
+
+  /**
+   * The learner's yes: Gaide does the setup step on screen itself. `always`: and each one like it from now on (they
+   * still see what runs, in the bubble and in the window). The step's check decides whether it worked.
+   */
+  async doSetup(always = false): Promise<boolean> {
+    if (always) this.db.setState(AUTO_SETUP, "1");
+    const step = this.currentStep();
+    const setup = step && this.setupFor(step);
+    if (!step || !setup || !this.started || this.runner?.view().paused || this.agent.busy) {
+      if (always) this.push();
+      return false;
+    }
+    const projectId = this.db.getState(ACTIVE);
+    this.db.logEvent({ projectId, stepId: step.id, kind: "gaide_did", text: setup.command.slice(0, 300), data: { auto: this.db.getState(AUTO_SETUP) === "1" } });
+    const dir = this.vars().project;
+    const job = await this.agent.do(step.id, setup, {
+      dirs: { home: homedir(), project: dir && existsSync(dir) ? dir : undefined },
+      env: { ...process.env, PATH: this.path },
+      changed: () => {
+        this.push();
+        void this.runner?.reshow();
+      },
+    });
+    await this.refreshPath(); // a tool it installed is found by the next check
+    this.runner?.recheck();
+    return job?.state === "ran";
+  }
+
+  stopAutoSetup() {
+    this.db.setState(AUTO_SETUP, null);
+    this.push();
+  }
+
+  private coachView(): CoachView {
+    const step = this.started ? this.currentStep() : null;
+    const job = this.agent.for(step?.id);
+    const setup = step && (job ?? this.setupFor(step));
+    const c = step && !setup ? this.coaching(step, this.runner?.shownInFull ?? false) : null;
+    const book = this.book();
+    const labels = new Map((this.activePlan()?.milestones ?? []).flatMap((m) => m.steps).flatMap((x) => (skillOf(x) ? [[skillOf(x)!.id, skillOf(x)!.label] as const] : [])));
+    return {
+      setup: setup ? { command: setup.command, state: job?.state ?? "offer", output: job?.state === "failed" ? job.output : "" } : null,
+      autoSetup: this.db.getState(AUTO_SETUP) === "1",
+      help: c ? { skill: c.skill.label, level: c.level, note: c.note, revealed: this.runner?.shownInFull ?? false } : null,
+      lastWin: this.lastWin,
+      skills: Object.entries(book)
+        .filter(([id]) => labels.has(id))
+        .map(([id, r]) => ({ label: labels.get(id)!, level: levelOf(r, { ship: this.ships() }), solo: r.solo, helped: r.helped })),
+    };
   }
 
   /** Where the coding AI is open (a few small programs run for each look, so answers are kept a moment). */
@@ -306,6 +454,7 @@ export class GuideService {
       accessibility: this.accessibility,
       aiConnected: this.observer.connected,
       lastChange: this.lastChange,
+      coach: this.coachView(),
     };
   }
 
@@ -369,6 +518,10 @@ export class GuideService {
     if (stepId !== this.lastStepId) {
       this.lastStepId = stepId;
       this.listener.stepShown?.(run.projectId, stepId);
+      this.agent.clear(); // the step Gaide did is behind us
+      if (this.winAge++ >= 1) this.lastWin = null; // said once, with the step that came next
+      // They said yes to all setup steps of this kind: Gaide does this one too (what it runs shows in the bubble and the window).
+      if (this.db.getState(AUTO_SETUP) === "1" && !run.paused) queueMicrotask(() => void this.doSetup());
     }
     const detail = run.current?.detail ?? "";
     if (detail && detail !== this.lastDetail) this.listener.checked?.(detail);
