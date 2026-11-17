@@ -116,6 +116,7 @@ export class GuideService {
       gitName: this.macName ?? gh?.name,
       gitEmail: gh?.email,
       editor: this.editor(),
+      chip: process.arch === "arm64" ? "Apple silicon" : "Intel chip",
     };
   }
 

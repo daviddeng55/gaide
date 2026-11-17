@@ -339,6 +339,8 @@ export type FillVars = {
   gitEmail?: string;
   /** The code editor on this Mac, by its app name ("Visual Studio Code", or "Cursor" when only that one is installed). */
   editor?: string;
+  /** This Mac's chip, as download pages name it ("Apple silicon" or "Intel chip"). */
+  chip?: string;
 };
 
 /** The editor's app name when it isn't known which one is installed. */
@@ -349,10 +351,11 @@ export const DEFAULT_EDITOR = "Visual Studio Code";
  * Unknown values stay as they are, so a missing one is visible rather than silently blank.
  * {gitName} and {gitEmail} are for commands, between double quotes: filled in shell-safe, or with the examples
  * (GIT_EXAMPLE), which the learner then changes. {editor} is the code editor's app name; {projectName} is the
- * project folder's own name.
+ * project folder's own name; {chip} is this Mac's chip, for download pages that ask.
  */
 export function fillText(text: string, vars: FillVars): string {
-  return text.replace(/\{(project|projectName|githubUser|gitName|gitEmail|editor)\}/g, (m, key: string) => {
+  return text.replace(/\{(project|projectName|githubUser|gitName|gitEmail|editor|chip)\}/g, (m, key: string) => {
+    if (key === "chip") return vars.chip ?? "Apple silicon";
     if (key === "githubUser") return vars.githubUser ?? m;
     if (key === "editor") return vars.editor ?? DEFAULT_EDITOR;
     if (key === "projectName") return vars.project ? (vars.project.replace(/\/+$/, "").split("/").pop() ?? m) : m;

@@ -1,7 +1,7 @@
 // Watches the active project (PRD §5.4 "Observe"): file changes make the current step's check run at once, and
 // each turn of the coding AI is marked so the guide knows what it changed. Claude Code's hooks mark the start and
 // end of a turn. A tool without hooks here (Codex) ends a turn when its files go quiet for a moment.
-import { existsSync, mkdirSync, watch, writeFileSync, type FSWatcher } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { hooksInstalled, installHooks, readEvents } from "../core/observe/claudeHooks.ts";
 import { changesBetween, snapshot, type Changes } from "../core/observe/snapshot.ts";
@@ -11,6 +11,18 @@ export type TurnChanges = Changes & { at: string };
 
 /** Without hooks: this long with no file changes ends a turn (the tool writes its files in bursts, seconds apart). */
 export const QUIET_TURN_MS = 4000;
+
+/**
+ * The project folder holds something besides Git's own folder. Until then Gaide writes nothing into it: tools that
+ * set a project up (create-next-app) refuse a folder with files they don't know, and Gaide's hooks file would be one.
+ */
+export function hasOwnFiles(dir: string): boolean {
+  try {
+    return readdirSync(dir).some((n) => n !== ".git" && n !== ".DS_Store");
+  } catch {
+    return false;
+  }
+}
 
 export class ProjectObserver {
   private dir: string | null = null;
@@ -25,6 +37,8 @@ export class ProjectObserver {
   private readonly onActivity: () => void;
   private readonly onTurn: (c: TurnChanges) => void;
   private isConnected = false;
+  /** Our hooks are in the project (only for a tool that has hooks, and only once the project has its first file). */
+  private hooked = false;
   /** How turns are seen: the tool's hooks, or quiet moments in the file changes. */
   private hooks = true;
   private quiet: ReturnType<typeof setTimeout> | null = null;
@@ -66,14 +80,22 @@ export class ProjectObserver {
       });
       this.files.start();
     }
-    if (!this.isConnected && existsSync(join(dir, ".git"))) {
+    if (!existsSync(join(dir, ".git"))) return;
+    if (hooks && !this.hooked && hasOwnFiles(dir)) {
       try {
-        if (hooks && !hooksInstalled(dir)) installHooks(dir, this.eventsFile);
-        this.isConnected = true;
-        this.baseline = await snapshot(dir);
-        if (hooks) this.watchEvents();
+        if (!hooksInstalled(dir)) installHooks(dir, this.eventsFile);
+        this.hooked = true;
+        this.watchEvents();
       } catch {
-        this.isConnected = false; // e.g. the learner's settings file isn't valid JSON: leave it alone
+        /* e.g. the learner's settings file isn't valid JSON: leave it alone, and try again at the next update */
+      }
+    }
+    if (!this.isConnected) {
+      this.isConnected = true;
+      try {
+        this.baseline = await snapshot(dir);
+      } catch {
+        this.isConnected = false;
       }
     }
   }
@@ -151,6 +173,7 @@ export class ProjectObserver {
     if (this.quiet) clearTimeout(this.quiet);
     this.quiet = null;
     this.isConnected = false;
+    this.hooked = false;
     this.dir = null;
   }
 }
