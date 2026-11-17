@@ -661,3 +661,49 @@ lists two windows, and the first is the strip along the top of the screen; Finde
 - **Not checked:** the page-against-toolbar rule in a real browser (Chrome had no window on this desktop), and the
   whole thing in the running app. The helper changed: run `npm run build:helper` (done here) and start Gaide again.
 - 19 new tests (224 pass).
+
+## Guide quality (2026-11-16, `fix/guide-quality`)
+
+A friend tested the guide. Three problems: steps were not detailed enough, there were gaps between steps, and some
+instructions were wrong. What was found in the code, and what changed:
+
+| Problem | Cause | Fix |
+|---|---|---|
+| "Create the Next.js app in your project folder" could not work | Gaide wrote its hooks file (`.claude/settings.local.json`) into the folder as soon as it was a Git repo. `create-next-app` refuses a folder with files it does not know (read from create-next-app 16.4.6: `.git` and `.vscode` are allowed, `.claude` is not). | The hooks go in when the project has its first file (`hasOwnFiles`). |
+| The deploy step never ticked off | The planner's auto-fix turned a correct `{liveUrl}` check into `https://{liveUrl}`: the address then started with `https://` twice. | Fixed in `autoFix`; a saved plan with the doubled address works too (`run.ts`). |
+| `git add` or `git commit` failed now and then on a commit step | Gaide's check ran `git status` several times a second, and `git status` takes the repository's lock for a moment. | Checks run with `GIT_OPTIONAL_LOCKS=0`. |
+| "Type `claude`" said "command not found" on a new Mac | Claude Code's installer puts it in `~/.local/bin`, which Terminal does not search. | The install line also adds that folder to `~/.zshrc` (once) and to the open Terminal window. |
+| Commands after sign-in went to Claude Code | "Sign in, then type /exit" was one step; only the sign-in was checked. | "Leave Claude Code" is its own step, checked (no session open in the home folder or the project). |
+| The arrow stayed in the browser while the learner was in Finder | "Download VS Code and drag it to Applications" was one step. | A download and its install are two steps. The download step is checked in `~/Downloads`. |
+| The AI made up the project's first steps, with wrong commands and order | The plan writer wrote "create the app, start it, first commit" for each project. | Pre-written "Start your project" checklist for each of the 8 kinds (`src/core/setup/start.ts`). |
+| A step was jumped over | A check the AI wrote that was already true (the page already answered) passed at once. | Such a step is shown, and the learner clicks **Done**. |
+
+- **Pre-written steps (no AI):** setup (10 steps), the tools for each kind, and the new start. Every step names the
+  app, the exact place, what to click or paste, and has `expect`: what shows on the screen right after ("You should
+  see" on the Now page; database version 6). `src/core/stepRules.ts` holds the wording rules in plain code; every
+  pre-written step is tested against them.
+- **Where things happen:** Terminal is for the coding AI. VS Code's own terminal runs the project (a server that
+  keeps running does not block the coding AI). GitHub goes through VS Code's Source Control. The plan writer is told
+  this, and what the start left, and must not repeat it.
+- **Proof before the next step:** four new checks in plain code: `download` (a finished download), `window` (an app's
+  window title, or the browser's address, read through Accessibility), `codingAi` (open in the project, or closed),
+  `confirm` (only the learner can see it: the Done button). No screenshot and no AI in a check: a screenshot needs
+  the Screen Recording permission and sends the whole screen to Gemini (PRD §12). A check that is only true at this
+  moment never ticks a step off ahead of time. Which checks were seen failing is saved per project.
+- **The AI's steps:** same rules. The plan prompt says how to word a step and what makes a gap. Plain code checks the
+  words of every step; what fails goes to the AI in the one repair request (with bad checks); what it leaves is
+  filled in by plain code (the place from the arrow's target, `expect` from `doneWhen`). A typed command aimed at
+  Terminal is aimed at VS Code's terminal.
+- **Model:** set in Settings → AI. The default is `gemini-3.5-flash` (was `gemini-3.5-flash-lite`, fixed in code).
+  PRD §8 and §10 still say Flash-Lite: the cost per session goes up with Flash.
+- **Checked:** `GAIDE_SMOKE_E2E` with the stand-in model, 3 runs, 26 of 26 steps: the start checklist, a step that
+  asks for Done, and the empty project folder stays free of `.claude`. Window titles read live from VS Code with the
+  helper.
+- **Not checked:** the new steps with a real learner; the browser's address check in a real browser (no browser
+  window was open); `create-next-app` itself was read, not run; Codex's installer (where it puts `codex`); a plan
+  from Gemini with the new prompt (the key is in the Keychain, entered in the app).
+- **Limits:** saved projects keep their old steps (new projects get the new ones). Done is a button in Gaide's
+  window, not in the bubble. A step whose check turns true as a side effect of an earlier step is still ticked off
+  ahead of time (the sweep): the prompt now forbids steps that only look. The last milestone (GitHub, deploy) is
+  still written by the AI.
+- 43 new tests (256 pass).

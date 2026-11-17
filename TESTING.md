@@ -28,6 +28,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 
 **While you test:**
 - Do what the arrow says. If you get stuck, use the hints in the Gaide window, or press **⌥G** (Option-G) to ask about anything on your screen.
+- A few steps Gaide can't check by itself. The message then ends with "click Done in Gaide": do the step, look at **You should see** in the Gaide window, and click **Done**.
 - In the **Now** tab, choose the coding AI you have (Codex or Claude Code).
 - Think out loud if David is with you. Wrong, slow or confusing parts are the most useful things to find.
 
