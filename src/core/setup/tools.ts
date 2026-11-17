@@ -1,41 +1,78 @@
 // The tools one kind of project needs (PRD §5.3, §7), after the common setup: Node for a website, Python for the
 // Python kinds, Docker Desktop, Xcode. Scripted, no AI, every step checked by plain code. A step whose check already
-// passes (the tool is there from before) is marked done by the guide on its own.
+// passes (the tool is there from before) is marked done by the guide on its own: a download step also passes when the
+// tool is installed, so nobody downloads what they have.
 import type { Check } from "../../shared/plan.ts";
 import type { StackId } from "../../shared/stacks.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
-import { withTools } from "./milestone0.ts";
+import { PASTE, withTools } from "./milestone0.ts";
 
 /** Next.js 16 needs Node 20.9 or newer. */
 export const MIN_NODE = "20.9.0";
 /** Apple's own python3 (from the command line tools) is 3.9: too old for current libraries, and has no window support. */
 export const MIN_PYTHON = "3.10.0";
 
+// Worded like milestone 0: the app, the exact place, the exact thing to click or paste, and what shows after.
+// A download and its install are two steps, each with its own check, so the arrow moves from the browser to Finder.
+const ADDRESS = "In your browser, click the address bar at the top, paste the address (press ⌘V) and press Return.";
+const INSTALLER = "Click **Continue** until you can click **Install**, type your Mac password when it asks, and at the end click **Close**.";
+
+const nodeIsNew: Check = { kind: "command", argv: ["node", "--version"], cwd: "home", minVersion: MIN_NODE };
+
+const NODE_DOWNLOAD: NewStep = {
+  title: "Download Node.js",
+  instructions: `${ADDRESS} On the page that opens, click the green **macOS Installer (.pkg)** button.`,
+  whyItMatters: "Node runs JavaScript outside the browser. Your project's tools (Next.js, npm) need it.",
+  doneWhen: "The Node.js installer is in your Downloads folder.",
+  expect: "A file whose name starts with node-v and ends in .pkg arrives in your Downloads folder.",
+  estimatedMinutes: 2,
+  searchTerms: ["node.js download mac installer"],
+  check: { kind: "any", checks: [nodeIsNew, { kind: "download", name: "^node-v.*\\.pkg$" }] },
+  target: { name: "chrome.address" },
+  bubble: "Click here, paste this address and press Return. Then click the green macOS Installer (.pkg) button",
+  copyText: "https://nodejs.org/en/download",
+};
+
 const NODE: NewStep = {
   title: "Install Node.js",
-  instructions: "Go to nodejs.org, download the **LTS** installer for macOS, open it and click through. Then come back here.",
-  whyItMatters: "Node runs JavaScript outside the browser. Your project's tools (Next.js, npm) need it.",
+  instructions: `In Finder, click **Downloads** in the left sidebar and double-click the file that starts with **node-v**. An installer window opens. ${INSTALLER}`,
+  whyItMatters: "The installer puts `node` and `npm` on your Mac, where Terminal can find them.",
   doneWhen: `\`node --version\` prints ${MIN_NODE.split(".")[0]} or newer.`,
-  estimatedMinutes: 5,
-  searchTerms: ["node.js LTS download"],
-  check: { kind: "command", argv: ["node", "--version"], cwd: "home", minVersion: MIN_NODE },
+  expect: "The installer's last page says \"The installation was completed successfully.\"",
+  estimatedMinutes: 3,
+  searchTerms: ["install node.js mac pkg"],
+  check: nodeIsNew,
+  target: { name: "finder.window" },
+  bubble: "Click Downloads and double-click the node-v file. In the installer: Continue, Install, your password, Close",
+};
+
+const pythonIsNew: Check = { kind: "command", argv: ["python3", "--version"], cwd: "home", minVersion: MIN_PYTHON };
+
+const PYTHON_DOWNLOAD: NewStep = {
+  title: "Download Python",
+  instructions: `${ADDRESS} On the page that opens, click the yellow **Download Python 3** button near the top.`,
+  whyItMatters: "Python runs your code. The version from python.org is new, and can open windows (charts, games).",
+  doneWhen: "The Python installer is in your Downloads folder.",
+  expect: "A file whose name starts with python-3 and ends in .pkg arrives in your Downloads folder.",
+  estimatedMinutes: 2,
+  searchTerms: ["python.org download mac"],
+  check: withTools({ kind: "any", checks: [pythonIsNew, { kind: "download", name: "^python-3.*\\.pkg$" }] }),
   target: { name: "chrome.address" },
-  bubble: "Go to nodejs.org and download the LTS installer",
-  copyText: "https://nodejs.org/en/download",
+  bubble: "Click here, paste this address and press Return. Then click the yellow Download Python 3 button",
+  copyText: "https://www.python.org/downloads/",
 };
 
 const PYTHON: NewStep = {
   title: "Install Python",
-  instructions:
-    "Go to python.org, download the latest Python 3 installer for macOS, open it and click through. When it finishes, double-click **Install Certificates.command** in the folder that opens.",
-  whyItMatters: "Python runs your code. The version from python.org is new, and can open windows (charts, games).",
+  instructions: `In Finder, click **Downloads** in the left sidebar and double-click the file that starts with **python-3**. An installer window opens. ${INSTALLER} A Finder window with Python's folder opens: in it, double-click **Install Certificates.command**.`,
+  whyItMatters: "The installer puts a new `python3` on your Mac. The certificates let Python download packages safely.",
   doneWhen: `\`python3 --version\` prints ${MIN_PYTHON.split(".").slice(0, 2).join(".")} or newer.`,
-  estimatedMinutes: 6,
-  searchTerms: ["python.org download mac"],
-  check: withTools({ kind: "command", argv: ["python3", "--version"], cwd: "home", minVersion: MIN_PYTHON }),
-  target: { name: "chrome.address" },
-  bubble: "Go to python.org and download Python 3 for macOS",
-  copyText: "https://www.python.org/downloads/macos/",
+  expect: "The installer's last page says \"The installation was successful.\" Then a small Terminal window runs for a few seconds and ends with \"[Process completed]\".",
+  estimatedMinutes: 4,
+  searchTerms: ["install python mac pkg"],
+  check: withTools(pythonIsNew),
+  target: { name: "finder.window" },
+  bubble: "Click Downloads and double-click the python-3 file. In the installer: Continue, Install, your password, Close",
 };
 
 /** VS Code keeps a list of its installed extensions in this file (Cursor in its own folder). */
@@ -47,74 +84,83 @@ const hasExtension = (id: string): Check => ({
   ],
 });
 
-const PYTHON_EXTENSION: NewStep = {
-  title: "Add Python to VS Code",
-  instructions: "In VS Code, open **Extensions**, search for `Python`, and install the one by Microsoft.",
-  whyItMatters: "The extension lets VS Code run your Python, show mistakes as you type, and pick your project's Python.",
-  doneWhen: "The Python extension is installed in VS Code.",
+/** Installing one VS Code extension: the same four moves each time. */
+const extension = (name: string, id: string, why: string): NewStep => ({
+  title: `Add ${name} to VS Code`,
+  instructions: `In VS Code, click the **Extensions** icon in the bar on the left (four small squares). In the search box at the top of that list, type \`${name}\` and press Return. On the first result, **${name}** by Microsoft, click the blue **Install** button.`,
+  whyItMatters: why,
+  doneWhen: `The ${name} extension is installed in VS Code.`,
+  expect: `After a few seconds the blue Install button is gone, and ${name} shows a small gear instead.`,
   estimatedMinutes: 2,
-  searchTerms: ["vs code python extension"],
-  check: hasExtension("ms-python.python"),
+  searchTerms: [`vs code ${name.toLowerCase()} extension`],
+  check: hasExtension(id),
   target: { name: "vscode.extensions" },
-  bubble: "Open Extensions, search Python, install the one by Microsoft",
-  copyText: "ms-python.python",
-};
+  bubble: `Click Extensions here, type ${name} in the search box, then click Install on ${name} by Microsoft`,
+  copyText: name,
+});
 
-const JUPYTER_EXTENSION: NewStep = {
-  title: "Add Jupyter to VS Code",
-  instructions: "In VS Code, open **Extensions**, search for `Jupyter`, and install the one by Microsoft.",
-  whyItMatters: "Jupyter notebooks mix code, charts and notes in one file: you run a bit, look at the result, and go on.",
-  doneWhen: "The Jupyter extension is installed in VS Code.",
-  estimatedMinutes: 2,
-  searchTerms: ["vs code jupyter extension"],
-  check: hasExtension("ms-toolsai.jupyter"),
-  target: { name: "vscode.extensions" },
-  bubble: "Open Extensions, search Jupyter, install the one by Microsoft",
-  copyText: "ms-toolsai.jupyter",
+const PYTHON_EXTENSION = extension("Python", "ms-python.python", "The extension lets VS Code run your Python, show mistakes as you type, and pick your project's Python.");
+const JUPYTER_EXTENSION = extension("Jupyter", "ms-toolsai.jupyter", "Jupyter notebooks mix code, charts and notes in one file: you run a bit, look at the result, and go on.");
+
+const DOCKER_DOWNLOAD: NewStep = {
+  title: "Download Docker Desktop",
+  instructions: `${ADDRESS} On the page that opens, click **Download Docker Desktop** and choose **Mac with {chip}** (that is this Mac).`,
+  whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
+  doneWhen: "Docker.dmg is in your Downloads folder.",
+  expect: "A file named Docker.dmg arrives in your Downloads folder. It is big, so it can take a few minutes.",
+  estimatedMinutes: 4,
+  searchTerms: ["docker desktop mac download"],
+  check: { kind: "any", checks: [{ kind: "app", names: ["Docker"] }, { kind: "download", name: "^Docker.*\\.dmg$" }] },
+  target: { name: "chrome.address" },
+  bubble: "Click here, paste this address and press Return. Click Download Docker Desktop, then Mac with {chip}",
+  copyText: "https://www.docker.com/products/docker-desktop/",
 };
 
 const DOCKER: NewStep = {
   title: "Install Docker Desktop",
-  instructions: "Go to docker.com, download Docker Desktop for Mac (pick Apple chip or Intel chip, to match your Mac), and drag it into Applications.",
-  whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
+  instructions: "In Finder, click **Downloads** in the left sidebar and double-click **Docker.dmg**. A window with two icons opens: drag the **Docker** icon onto the **Applications** folder next to it.",
+  whyItMatters: "Dragging the app into Applications is how most Mac apps are installed.",
   doneWhen: "Docker is in Applications.",
-  estimatedMinutes: 8,
-  searchTerms: ["docker desktop mac download"],
+  expect: "A bar shows the copy for a moment. After it, Docker is in your Applications folder.",
+  estimatedMinutes: 3,
+  searchTerms: ["install docker desktop mac"],
   check: { kind: "app", names: ["Docker"] },
-  target: { name: "chrome.address" },
-  bubble: "Go to docker.com and download Docker Desktop for Mac",
-  copyText: "https://www.docker.com/products/docker-desktop/",
+  target: { name: "finder.window" },
+  bubble: "Click Downloads, double-click Docker.dmg, then drag the Docker icon onto the Applications folder",
 };
 
 const DOCKER_RUNNING: NewStep = {
   title: "Start Docker",
-  instructions: "Open Docker Desktop, accept its terms and skip the sign-in. Wait until it says the engine is running.",
+  instructions: "Press ⌘ Space, type `Docker` and press Return to open Docker Desktop. If the Mac asks whether to open it, click **Open**. Click **Accept** for its terms, choose **Use recommended settings**, type your Mac password, and skip the sign-in and the questions. Then wait until the bottom left corner of its window says **Engine running**.",
   whyItMatters: "The Docker engine runs in the background. Your `docker` commands talk to it.",
   doneWhen: "`docker info` works.",
+  expect: "Docker Desktop's window shows an empty Containers list, and the bottom left corner is green and says \"Engine running\".",
   estimatedMinutes: 3,
   searchTerms: ["docker desktop engine running"],
   check: { kind: "command", argv: ["docker", "info"], cwd: "home" },
   target: { name: "docker.window" },
-  bubble: "Open Docker Desktop and wait until the engine is running",
+  bubble: "In Docker Desktop: Accept, Use recommended settings, skip the sign-in. Wait for Engine running at the bottom left",
 };
 
 const XCODE: NewStep = {
   title: "Install Xcode",
-  instructions: "Open the App Store, search for **Xcode**, and click Get. It's big: it can take an hour. Then open Xcode once and let it install the iOS parts.",
+  instructions: "Press ⌘ Space, type `App Store` and press Return. In the App Store, click **Search** at the top left, type `Xcode` and press Return. On Xcode's row, click **Get**, then **Install** (sign in with your Apple Account if it asks). It is big: it can take an hour. You can do other things while it downloads.",
   whyItMatters: "Xcode is Apple's tool for making iPhone apps. It has the Simulator, a pretend iPhone on your Mac.",
   doneWhen: "Xcode is in Applications.",
+  expect: "The Get button turns into a circle that fills up. When it is full, the button says **Open**.",
   estimatedMinutes: 60,
   searchTerms: ["install xcode app store"],
   check: { kind: "app", names: ["Xcode"] },
   target: { app: "App Store" },
-  bubble: "In the App Store, search Xcode and click Get",
+  bubble: "In the App Store: click Search, type Xcode, press Return, then click Get and Install. It takes up to an hour",
 };
 
 const XCODE_SELECTED: NewStep = {
   title: "Point the tools at Xcode",
-  instructions: "In Terminal, paste the command from Gaide, press Return and type your Mac password (Terminal shows nothing as you type it: that's normal). It tells your Mac's developer tools to use Xcode.",
+  instructions: `In Terminal, ${PASTE}. It asks for your Mac password: type it and press Return. Terminal shows nothing while you type a password: that is normal.`,
   whyItMatters: "Your Mac had only the small command line tools. Now the full Xcode builds your app.",
   doneWhen: "`xcodebuild -version` prints a version.",
+  expect: "After your password, Terminal shows a new empty line and no error.",
   estimatedMinutes: 2,
   searchTerms: ["xcode-select switch"],
   check: { kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home", output: "Xcode" }, { kind: "command", argv: ["xcodebuild", "-version"], cwd: "home" }] },
@@ -123,28 +169,57 @@ const XCODE_SELECTED: NewStep = {
   copyText: "sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept",
 };
 
-const CHROME: NewStep = {
-  title: "Install Chrome",
-  instructions: "Go to google.com/chrome, download Chrome and drag it into Applications. You'll load your extension into it.",
+const XCODE_IOS: NewStep = {
+  title: "Let Xcode get the iPhone parts",
+  instructions: "Press ⌘ Space, type `Xcode` and press Return. The first time, Xcode asks which platforms to develop for: keep **iOS** ticked and click **Download & Install**. Wait until the download bar is gone. (If Xcode shows its welcome window with no question, the iPhone parts are there already.)",
+  whyItMatters: "The Simulator needs a copy of iOS to run your app in. Xcode downloads it once.",
+  doneWhen: "Xcode is open and its welcome window shows.",
+  expect: "Xcode's welcome window, with **Create New Project…** in it.",
+  estimatedMinutes: 15,
+  searchTerms: ["xcode download ios simulator"],
+  check: { kind: "window", app: "xcode" },
+  target: { name: "xcode.window" },
+  bubble: "Open Xcode. Keep iOS ticked, click Download & Install, and wait until the download bar is gone",
+};
+
+const CHROME_DOWNLOAD: NewStep = {
+  title: "Download Chrome",
+  instructions: `${ADDRESS} On the page that opens, click the blue **Download Chrome** button.`,
   whyItMatters: "A Chrome extension runs inside Chrome, so you need Chrome to try yours.",
-  doneWhen: "Google Chrome is in Applications.",
-  estimatedMinutes: 4,
+  doneWhen: "googlechrome.dmg is in your Downloads folder.",
+  expect: "A file named googlechrome.dmg arrives in your Downloads folder.",
+  estimatedMinutes: 2,
   searchTerms: ["download chrome mac"],
-  check: { kind: "app", names: ["Google Chrome"] },
+  check: { kind: "any", checks: [{ kind: "app", names: ["Google Chrome"] }, { kind: "download", name: "^googlechrome.*\\.dmg$" }] },
   target: { name: "chrome.address" },
-  bubble: "Go to google.com/chrome and download Chrome",
+  bubble: "Click here, paste this address and press Return. Then click the blue Download Chrome button",
   copyText: "https://www.google.com/chrome/",
 };
 
+const CHROME: NewStep = {
+  title: "Install Chrome",
+  instructions: "In Finder, click **Downloads** in the left sidebar and double-click **googlechrome.dmg**. A window with two icons opens: drag the **Google Chrome** icon onto the **Applications** folder next to it.",
+  whyItMatters: "You'll load your extension into Chrome to try it.",
+  doneWhen: "Google Chrome is in Applications.",
+  expect: "A bar shows the copy for a moment. After it, Google Chrome is in your Applications folder.",
+  estimatedMinutes: 2,
+  searchTerms: ["install chrome mac"],
+  check: { kind: "app", names: ["Google Chrome"] },
+  target: { name: "finder.window" },
+  bubble: "Click Downloads, double-click googlechrome.dmg, then drag Google Chrome onto the Applications folder",
+};
+
+const PYTHON_TOOLS = [PYTHON_DOWNLOAD, PYTHON, PYTHON_EXTENSION];
+
 const STEPS: Record<StackId, NewStep[]> = {
-  web: [NODE],
-  python: [PYTHON, PYTHON_EXTENSION],
-  data: [PYTHON, PYTHON_EXTENSION, JUPYTER_EXTENSION],
-  streamlit: [PYTHON, PYTHON_EXTENSION],
-  game: [PYTHON, PYTHON_EXTENSION],
-  docker: [DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
-  ios: [XCODE, XCODE_SELECTED],
-  extension: [CHROME],
+  web: [NODE_DOWNLOAD, NODE],
+  python: PYTHON_TOOLS,
+  data: [...PYTHON_TOOLS, JUPYTER_EXTENSION],
+  streamlit: PYTHON_TOOLS,
+  game: PYTHON_TOOLS,
+  docker: [DOCKER_DOWNLOAD, DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
+  ios: [XCODE, XCODE_SELECTED, XCODE_IOS],
+  extension: [CHROME_DOWNLOAD, CHROME],
 };
 
 /** The tools milestone for this kind of project, right after the common setup. */

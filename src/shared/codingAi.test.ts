@@ -31,13 +31,13 @@ test("setup installs and signs in to the chosen tool, with checks that only look
     const install = steps.find((s) => codingAiStepRole(s) === "install")!;
     const signIn = steps.find((s) => codingAiStepRole(s) === "signIn")!;
     assert.equal(install.title, `Install ${CODING_AIS[id].name}`);
-    assert.equal(install.copyText, CODING_AIS[id].install);
+    assert.ok(install.copyText!.startsWith(CODING_AIS[id].install));
     assert.equal(signIn.title, `Sign in to ${CODING_AIS[id].name}`);
     for (const c of [install.check, signIn.check]) {
       assert.ok(CommandCheckSchema.safeParse(c).success);
       assert.equal(c.kind === "command" && aiArgvProblem(c.argv), null);
     }
-    assert.equal(steps.filter((s) => codingAiStepRole(s)).length, 2);
+    assert.deepEqual(steps.map((s) => codingAiStepRole(s)).filter(Boolean), ["install", "signIn", "leave"]);
   }
   assert.ok(aiArgvProblem(["codex", "exec", "rm -rf ~"]));
 });

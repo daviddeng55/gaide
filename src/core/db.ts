@@ -307,7 +307,7 @@ export class GuideDb {
       for (const m of plan.milestones) {
         for (const s of m.steps) {
           const role = m.kind === "setup" ? codingAiStepRole(s) : null;
-          const next = role ? { ...s, ...fresh[role === "install" ? 0 : 1], status: "todo" as const, completedAt: undefined } : renamedStep(s, id);
+          const next = role ? { ...s, ...fresh[role], status: "todo" as const, completedAt: undefined } : renamedStep(s, id);
           this.db
             .prepare(
               `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, search_terms = ?, check_spec = ?, bubble = ?,

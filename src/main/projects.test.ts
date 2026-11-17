@@ -77,8 +77,10 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   const id = await t.svc.pick(0);
   assert.ok(id);
   const plan = t.db.getPlan(id!)!;
-  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "setup", "build", "build", "build"]);
+  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "setup", "setup", "build", "build", "build"]);
   assert.equal(plan.milestones[1].title, "Get the tools for this project"); // the web kind: Node
+  assert.equal(plan.milestones[2].title, "Start your project"); // pre-written: the Next.js app, running, with a first commit
+  assert.equal(plan.milestones[2].steps[0].title, "Create the Next.js app");
   assert.equal(plan.projectDir, join(t.projectsDir, "send-log"));
   assert.deepEqual(t.changed, [id]);
   assert.equal(t.plan().ideas.length, 0, "the picker is cleared");
@@ -151,7 +153,7 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
   assert.equal(picked, id, "same project");
   const after = t.db.getPlan(id)!;
   assert.equal(after.idea.title, "Send Log");
-  assert.deepEqual(after.milestones.map((m) => m.kind), ["setup", "setup", "build", "build", "build"]);
+  assert.deepEqual(after.milestones.map((m) => m.kind), ["setup", "setup", "setup", "build", "build", "build"]);
   assert.equal(after.milestones[0].steps[0].status, "done", "setup progress kept");
   assert.equal(t.home().projects.length, 1);
   // The next pick is a new project as usual.

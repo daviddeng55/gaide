@@ -12,6 +12,7 @@ import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { drawsPreviews, generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
+import { startMilestone } from "../core/setup/start.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -300,9 +301,11 @@ export class ProjectService {
     const ok = await this.job("plan", async () => {
       const plan = await generatePlan(this.ai, idea, profile);
       dropped = plan.dropped;
-      // The tools this kind of project needs (scripted), then the AI's plan.
-      const after = [toolsMilestone(idea.stack), ...plan.milestones];
       const waiting = this.activeSetupOnly();
+      // The plan was written while another project was open, maybe for another coding AI: name this one's.
+      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
+      // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.
+      const after = [toolsMilestone(idea.stack), startMilestone(idea.stack, idea.title, ai), ...named(plan.milestones, ai)];
       if (waiting) {
         // Setup was done first: the idea and its plan go into that same project (and its folder, if already made).
         const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
@@ -310,9 +313,7 @@ export class ProjectService {
         this.db.replaceMilestonesAfter(waiting, setup.id, after);
         id = waiting;
       } else {
-        // The plan was written while another project was open, maybe for another coding AI: name this one's.
-        const ai = this.lastCodingAi();
-        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [setupMilestone(ai), ...named(after, ai)] });
+        id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [setupMilestone(ai), ...after] });
         this.db.setState(ACTIVE, id);
       }
       this.ideas = [];

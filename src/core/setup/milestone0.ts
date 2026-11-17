@@ -1,7 +1,7 @@
 // Milestone 0 (PRD §5.3): get a beginner's Mac ready. Scripted, no AI, every step checked by plain code.
 // Order: Apple's command line tools first (they bring Git), then VS Code, GitHub, Git's identity, the coding AI (Claude Code or Codex), and
 // the project folder. What only one kind of project needs (Node, Python, Docker, Xcode) comes later, with its plan
-// (src/core/setup/tools.ts).
+// (src/core/setup/tools.ts), and then the project's own start (src/core/setup/start.ts).
 import { CODING_AIS, DEFAULT_CODING_AI, type CodingAiId } from "../../shared/codingAi.ts";
 import { GIT_EXAMPLE, type Check, type Step } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
@@ -16,13 +16,22 @@ export const GIT_NAME_SET = `^(?!\\s*${esc(GIT_EXAMPLE.name)}\\s*$)\\s*\\S`;
 /** Git's email looks like one, and isn't the example (you@example.com). */
 export const GIT_EMAIL_SET = `^(?!\\s*${esc(GIT_EXAMPLE.email)}\\s*$)\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+`;
 
+/**
+ * How every pre-written step is worded (the tester's three problems: not enough detail, gaps, wrong instructions):
+ *  - `instructions` name the app, the exact place in it, and the exact thing to click, paste or type;
+ *  - `expect` says what shows on the screen right after, so the learner knows it worked;
+ *  - one action per step, each with a check of its own, so the arrow never waits in the wrong app.
+ */
+export const PASTE = "click its window, paste the command (press ⌘V) and press Return";
+
 /** Git's identity. Saved plans that still have the first version of this step get this one (db.ts, migration 4). */
 export const GIT_IDENTITY: NewStep = {
   title: "Tell Git your name and email",
   instructions:
-    'In Terminal, paste the command below and press Return. Gaide fills in your Mac\'s name and the private email GitHub gives your account, so your commits count as yours and your real email stays private. If it shows "Your Name" or "you@example.com", change them to your own before you press Return.',
+    `In Terminal, ${PASTE}. Gaide fills in your Mac's name and the private email GitHub gives your account, so your commits count as yours and your real email stays private. If the command shows "Your Name" or "you@example.com", change them to your own before you press Return.`,
   whyItMatters: "Every save point (commit) in Git is signed with your name, so your work is credited to you.",
   doneWhen: "`git config --global user.name` and `user.email` print your own name and email (not the examples).",
+  expect: "Nothing is printed. Terminal shows a new empty line: that means it worked.",
   estimatedMinutes: 2,
   searchTerms: ["git config user.name"],
   check: withTools(
@@ -35,111 +44,176 @@ export const GIT_IDENTITY: NewStep = {
   copyText: 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"',
 };
 
-const STEPS: NewStep[] = [
+/** What a finished download of VS Code is called in ~/Downloads: the zip (Chrome), or the app itself (Safari opens the zip). */
+const VSCODE_DOWNLOAD = "^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$";
+const EDITORS = ["Visual Studio Code", "Cursor"];
+
+const BEFORE_AI: NewStep[] = [
   {
     title: "Install Apple's command line tools",
     instructions:
-      "In Terminal, type `xcode-select --install` and press Return. A window opens: click **Install** and wait (5 to 15 minutes). This also installs Git.",
+      `In Terminal, ${PASTE}. A small window opens: click **Install**, then **Agree**. Wait until it says the software was installed (5 to 15 minutes), then click **Done**. This also installs Git.`,
     whyItMatters: "Git (which saves your project's history) and other developer tools come in this package from Apple.",
     doneWhen: "`xcode-select -p` prints a folder and `git --version` prints a version.",
+    expect: "First a small window with an **Install** button. About 10 minutes later it says \"The software was installed.\"",
     estimatedMinutes: 15,
     searchTerms: ["xcode command line tools"],
     check: withTools({ kind: "command", argv: ["git", "--version"], cwd: "home", output: "git version" }),
     target: { name: "terminal.input" },
     // Installing takes minutes after the command: say so, or the learner thinks it didn't work.
-    bubble: "Type xcode-select --install here and press Return. Then click Install and wait about 10 minutes",
+    bubble: "Paste this here and press Return. A window opens: click Install, then Agree. It takes about 10 minutes",
     copyText: "xcode-select --install",
   },
   {
-    title: "Install VS Code",
-    instructions: "Go to code.visualstudio.com, download VS Code, and drag it into your Applications folder. (Cursor works too.)",
-    whyItMatters: "This is where you'll see and edit your project's files.",
-    doneWhen: "VS Code (or Cursor) is in Applications.",
-    estimatedMinutes: 5,
+    title: "Download VS Code",
+    instructions:
+      "In your browser, click the address bar at the top, paste the address (press ⌘V) and press Return. On the page that opens, click the big blue **Mac** button. (If you already use Cursor, that works too.)",
+    whyItMatters: "VS Code is the editor: the app where you see and read your project's files.",
+    doneWhen: "The VS Code download is in your Downloads folder.",
+    expect: "A file named VSCode-darwin-universal.zip arrives in your Downloads folder. Safari opens it for you, so there it is named Visual Studio Code.",
+    estimatedMinutes: 3,
     searchTerms: ["download VS Code mac"],
-    check: { kind: "app", names: ["Visual Studio Code", "Cursor"] },
+    check: { kind: "any", checks: [{ kind: "app", names: EDITORS }, { kind: "download", name: VSCODE_DOWNLOAD }] },
     target: { name: "chrome.address" },
-    bubble: "Go to code.visualstudio.com and download VS Code",
+    bubble: "Click here, paste this address and press Return. Then click the big blue Mac button on the page",
     copyText: "https://code.visualstudio.com/download",
   },
   {
+    title: "Move VS Code to Applications",
+    instructions:
+      "In Finder, click **Downloads** in the left sidebar. If you see VSCode-darwin-universal.zip, double-click it: it turns into **Visual Studio Code**. Then drag **Visual Studio Code** onto **Applications** in the same sidebar.",
+    whyItMatters: "Apps live in the Applications folder. From there your Mac (and Gaide) can find VS Code.",
+    doneWhen: "Visual Studio Code (or Cursor) is in Applications.",
+    expect: "Visual Studio Code is gone from Downloads. Click **Applications** in the sidebar: it is in that list now.",
+    estimatedMinutes: 2,
+    searchTerms: ["install app drag to Applications mac"],
+    check: { kind: "app", names: EDITORS },
+    target: { name: "finder.window" },
+    bubble: "Click Downloads. Double-click the VSCode zip if it's there, then drag Visual Studio Code onto Applications",
+  },
+  {
     title: "Create a GitHub account",
-    instructions: "Go to github.com/signup and make a free account. Then type your username in Gaide (below) so it can check.",
+    instructions:
+      "In your browser, click the address bar, paste the address and press Return. Fill in your email, a password and a username, then type the code GitHub emails you. After that, come back to Gaide's window and type your username in the box below. (Already have an account? Only type your username below.)",
     whyItMatters: "GitHub stores your code online. It's where people see your work, and where it's put online from.",
     doneWhen: "github.com/<your username> exists.",
+    expect: "GitHub shows your own home page. Click the round picture at the top right: your username is at the top of that menu.",
     estimatedMinutes: 5,
     searchTerms: ["github sign up"],
     check: { kind: "http", url: "https://api.github.com/users/{githubUser}" },
     target: { name: "chrome.address" },
-    bubble: "Make a GitHub account at github.com/signup, then type your username in Gaide",
+    bubble: "Paste this address here, press Return and make a free account. Then type your username in Gaide's window",
     copyText: "https://github.com/signup",
   },
   GIT_IDENTITY,
-  ...codingAiSteps(DEFAULT_CODING_AI),
+];
+
+const AFTER_AI: NewStep[] = [
   {
     title: "Make your project folder",
-    instructions: "In Terminal, run `mkdir -p {project}` to make the folder your project will live in.",
+    instructions: `In Terminal, ${PASTE}. It makes the folder {project}, where your project will live.`,
     whyItMatters: "Every file of your project goes in this one folder.",
     doneWhen: "The folder {project} exists.",
+    expect: "Nothing is printed. Terminal shows a new empty line: that means it worked.",
     estimatedMinutes: 1,
     searchTerms: ["mkdir terminal"],
     check: { kind: "file", path: "{project}" },
     target: { name: "terminal.input" },
-    bubble: "Type mkdir -p {project} and press Return",
+    bubble: "Paste mkdir -p {project} here and press Return",
     copyText: "mkdir -p {project}",
   },
   {
     title: "Make it a Git repository",
-    instructions: "In Terminal, run `cd {project} && git init`. Git will now keep track of every change in the folder.",
+    instructions: `In Terminal, ${PASTE}. \`cd\` goes into your project folder, and \`git init\` tells Git to keep track of every change in it.`,
     whyItMatters: "With Git you can see what changed (including what your coding AI changed) and go back if something breaks.",
     doneWhen: "{project} is a Git repository.",
+    expect: "One line that starts with \"Initialized empty Git repository in\". The line you type on now shows your folder's name, {projectName}.",
     estimatedMinutes: 1,
     searchTerms: ["git init"],
     check: withTools({ kind: "git", is: "repo" }),
     target: { name: "terminal.input" },
-    bubble: "Type cd {project} && git init and press Return",
+    bubble: "Paste cd {project} && git init here and press Return",
     copyText: "cd {project} && git init",
   },
 ];
 
+/** The coding AI's pre-written steps: installing it, signing in and leaving it (setup), and starting it in the project (the project's start). */
+export type CodingAiRole = "install" | "signIn" | "leave" | "start";
+
 /**
- * Installing the coding AI and signing in to it, for the tool this project uses. Swapped when the learner picks
- * another tool (codingAiStepRole finds them in a saved plan).
+ * Claude Code's installer puts `claude` in ~/.local/bin, which a new Mac's Terminal doesn't search: the next step
+ * ("type claude") then says "command not found". So the install line also adds that folder to the shell's start-up
+ * file (once), and to this Terminal window right away.
  */
-export function codingAiSteps(id: CodingAiId): NewStep[] {
+const LOCAL_BIN = `(grep -qs '\\.local/bin' ~/.zshrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc) && export PATH="$HOME/.local/bin:$PATH"`;
+
+/**
+ * The coding AI's steps, for the tool this project uses. Swapped when the learner picks another tool
+ * (codingAiStepRole finds them in a saved plan).
+ */
+export function codingAiSteps(id: CodingAiId): Record<CodingAiRole, NewStep> {
   const a = CODING_AIS[id];
-  return [
-    {
+  return {
+    install: {
       title: `Install ${a.name}`,
-      instructions: `In Terminal, run ${a.maker}'s install command (copy it from Gaide) and press Return. If Terminal then says \`${a.command}\` isn't found, close the window and open a new one.`,
+      instructions: `In Terminal, ${PASTE}. It downloads ${a.name} from ${a.maker}${a.localBin ? " and makes sure Terminal can find it" : ""}. Wait until the line you type on comes back (about a minute).`,
       whyItMatters: `${a.name} is the AI that writes code with you. The guide explains what it changes.`,
       doneWhen: `\`${a.command} --version\` prints a version.`,
+      expect: `Lines of text for about a minute. The last ones say that ${a.name} was installed, then you get an empty line to type on again.`,
       estimatedMinutes: 3,
       searchTerms: [`install ${a.name.toLowerCase()}`],
       check: { kind: "command", argv: [a.command, "--version"], cwd: "home", output: a.versionOutput },
       target: { name: "terminal.input" },
-      bubble: "Paste the install command here and press Return",
-      copyText: a.install,
+      bubble: "Paste the install command here and press Return. Wait about a minute, until you can type again",
+      copyText: a.localBin ? `${a.install} && ${LOCAL_BIN}` : a.install,
     },
-    {
+    signIn: {
       title: `Sign in to ${a.name}`,
-      instructions: `In Terminal, type \`${a.command}\` and press Return, then follow the sign-in steps in your browser. You need ${a.account}. Once you're signed in, type \`${a.exit}\` and press Return: you'll start ${a.name} again inside your project, and the next steps are typed in Terminal itself.`,
+      instructions: `In Terminal, type \`${a.command}\` and press Return. ${a.name} starts and asks a few questions (colours, how to sign in): press Return to take the first answer each time. To sign in, choose ${a.account}. Your browser opens: sign in there and click the button that allows ${a.name}. Then go back to Terminal and press Return until you see a box you can type in.`,
       whyItMatters: `${a.name} runs on your own ${a.maker} account.`,
       doneWhen: `\`${a.signedIn.argv.join(" ")}\` says you're signed in.`,
+      expect: `Your browser says you can close the page. Terminal shows ${a.name}'s own screen: a box with a line to type on.`,
       estimatedMinutes: 3,
       searchTerms: [`${a.name.toLowerCase()} sign in`],
       check: { kind: "command", argv: a.signedIn.argv, cwd: "home", ...(a.signedIn.output ? { output: a.signedIn.output } : {}) },
       target: { name: "terminal.input" },
-      // Leave the tool afterwards: the next steps' commands are for the shell, not for the coding AI.
-      bubble: `Type ${a.command} and press Return, sign in in your browser, then type ${a.exit}`,
+      bubble: `Type ${a.command} here and press Return. Press Return at each question, sign in in your browser, then come back`,
       copyText: a.command,
     },
-  ];
+    // Its own step, with its own check: the next commands are for Terminal, and would go to the coding AI otherwise.
+    leave: {
+      title: `Leave ${a.name}`,
+      instructions: `In Terminal, in the box where ${a.name} waits, type \`${a.exit}\` and press Return. (You start it again later, inside your project.)`,
+      whyItMatters: `The next commands are for Terminal itself. While ${a.name} is open, it would read them as requests.`,
+      doneWhen: `${a.name} is closed.`,
+      expect: `${a.name}'s box is gone. The last line is Terminal's own again: it ends in % and waits for a command.`,
+      estimatedMinutes: 1,
+      searchTerms: [`${a.name.toLowerCase()} exit`],
+      check: { kind: "codingAi", open: "none" },
+      target: { name: "terminal.input" },
+      bubble: `Type ${a.exit} here and press Return to leave ${a.name}`,
+      copyText: a.exit,
+    },
+    start: {
+      title: `Start ${a.name} in your project`,
+      instructions: `In Terminal, ${PASTE}. It goes into your project folder and starts ${a.name} there. If ${a.name} asks whether you trust this folder, press Return to say yes. From now on, this Terminal window is where you talk to ${a.name}.`,
+      whyItMatters: `${a.name} works on the folder it is started in. Started in your project, it reads and changes only your project's files.`,
+      doneWhen: `${a.name} is open in {project}.`,
+      expect: `${a.name}'s box with a line to type on. Above or below it you can read your folder's name, {projectName}.`,
+      estimatedMinutes: 1,
+      searchTerms: [`start ${a.name.toLowerCase()}`],
+      check: { kind: "codingAi", open: "project" },
+      target: { name: "terminal.input" },
+      bubble: `Paste this here and press Return to start ${a.name} in your project. Press Return if it asks to trust the folder`,
+      copyText: `cd {project} && ${a.command}`,
+    },
+  };
 }
 
-/** Which coding-AI setup step this is, for any tool (by its check), or null. */
-export function codingAiStepRole(step: Pick<Step, "check">): "install" | "signIn" | null {
+/** Which of the coding AI's pre-written steps this is, for any tool (by its check), or null. */
+export function codingAiStepRole(step: Pick<Step, "check">): CodingAiRole | null {
   const c = step.check;
+  if (c.kind === "codingAi") return c.open === "none" ? "leave" : "start";
   if (c.kind !== "command") return null;
   for (const a of Object.values(CODING_AIS)) {
     if (c.argv.length === 2 && c.argv[0] === a.command && c.argv[1] === "--version") return "install";
@@ -149,11 +223,12 @@ export function codingAiStepRole(step: Pick<Step, "check">): "install" | "signIn
 }
 
 export function setupMilestone(codingAi: CodingAiId = DEFAULT_CODING_AI): NewMilestone {
+  const ai = codingAiSteps(codingAi);
   return {
     title: "Get your Mac ready",
     goal: "By the end of this milestone you'll have every tool installed and an empty project folder tracked by Git.",
     kind: "setup",
-    steps: STEPS.map((s) => (codingAiStepRole(s) ? codingAiSteps(codingAi)[codingAiStepRole(s) === "install" ? 0 : 1] : { ...s })),
+    steps: [...BEFORE_AI, ai.install, ai.signIn, ai.leave, ...AFTER_AI].map((s) => ({ ...s })),
   };
 }
 

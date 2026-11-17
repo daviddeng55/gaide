@@ -2,6 +2,7 @@
 // and an arrow target (PRD §5.2, PLAN.md decision 5). Adapted from Buildpath's lib/prompts/plan.ts.
 import type { Milestone, Plan, Profile, ProjectIdea } from "../../shared/plan.ts";
 import type { StackId } from "../../shared/stacks.ts";
+import { startedState } from "../setup/start.ts";
 import { STACKS, stackText } from "../stacks.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, scopeFor, targetList } from "./shared.ts";
 
@@ -16,9 +17,11 @@ ${STACKS[stack].checks}
 Never use a check that can't be true until the step is done, and never one that's already true before it.`;
 
 const planRules = (stack: StackId) => `Structure:
-- Setup (VS Code, GitHub, Claude Code, the tools this kind of project needs, an empty project folder with git init) is ALREADY DONE. Don't repeat it.
+- Setup AND the project's start are ALREADY DONE by pre-written steps: VS Code, GitHub, Claude Code and the tools this kind of project needs are installed, and this is there when your first step begins:
+  ${startedState(stack).replace(/\n/g, "\n  ")}
+  Never repeat any of it: no step creates the project, installs those tools, starts Claude Code, opens VS Code or makes the first commit.
 - 3 to 7 milestones. Each has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE working.
-- ${STACKS[stack].first}
+- The first milestone turns that starter into the first visible piece of THEIR project.
 - ${STACKS[stack].last}
 - 5 to 12 steps per milestone. Keep steps SMALL: one action each, about 5 to 15 minutes for a beginner. Split a big step into smaller ones: ask Claude Code for one thing, then run it or look at it, then commit, as separate steps. Never put two requests to Claude Code in one step.
 

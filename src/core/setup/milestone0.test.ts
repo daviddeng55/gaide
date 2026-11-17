@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { fillText, StepSchema, type Check } from "../../shared/plan.ts";
 import { GuideDb } from "../db.ts";
 import { isTargetName } from "../targets.ts";
-import { GIT_EMAIL_SET, GIT_NAME_SET, OPEN_APP_HINT, setupMilestone, slugify } from "./milestone0.ts";
+import { codingAiStepRole, GIT_EMAIL_SET, GIT_NAME_SET, OPEN_APP_HINT, setupMilestone, slugify } from "./milestone0.ts";
+import { momentary } from "../runner.ts";
+import { wordingProblem } from "../stepRules.ts";
 import { githubIdentity } from "./gitIdentity.ts";
 import { TARGETS } from "../targets.ts";
 
@@ -15,15 +17,53 @@ test("milestone 0 covers the PRD's setup list, in order", () => {
     m.steps.map((s) => s.title),
     [
       "Install Apple's command line tools",
-      "Install VS Code",
+      "Download VS Code",
+      "Move VS Code to Applications",
       "Create a GitHub account",
       "Tell Git your name and email",
       "Install Claude Code",
       "Sign in to Claude Code",
+      "Leave Claude Code",
       "Make your project folder",
       "Make it a Git repository",
     ],
   );
+});
+
+test("every step says in which app, what to do there and what shows after", () => {
+  for (const s of m.steps) {
+    assert.equal(wordingProblem(s), null, s.title);
+    assert.ok(s.expect && fillText(s.expect, { project: "/Users/a/Projects/my-climbing-log", home: "/Users/a" }).length <= 400, s.title);
+  }
+});
+
+test("a download counts as done when the app is already installed (nobody downloads what they have)", () => {
+  const download = m.steps.find((s) => s.title === "Download VS Code")!;
+  assert.deepEqual(download.check, {
+    kind: "any",
+    checks: [{ kind: "app", names: ["Visual Studio Code", "Cursor"] }, { kind: "download", name: "^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$" }],
+  });
+  const name = new RegExp("^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$", "i");
+  for (const ok of ["VSCode-darwin-universal.zip", "VSCode-darwin-arm64 (1).zip", "Visual Studio Code.app", "Visual Studio Code 2.app"]) assert.ok(name.test(ok), ok);
+  for (const no of ["VSCode-darwin-universal.zip.crdownload", "VSCode-darwin-universal.zip.download", "notes.zip"]) assert.ok(!name.test(no), no);
+});
+
+test("leaving the coding AI is its own step: checked, and never ticked off before its turn", () => {
+  const titles = m.steps.map((s) => s.title);
+  const leave = m.steps.find((s) => codingAiStepRole(s) === "leave")!;
+  assert.equal(titles.indexOf(leave.title), titles.indexOf("Sign in to Claude Code") + 1, "right after signing in");
+  assert.deepEqual(leave.check, { kind: "codingAi", open: "none" });
+  assert.ok(momentary(leave.check));
+  assert.equal(leave.copyText, "/exit");
+});
+
+test("installing Claude Code also makes Terminal find it (its folder isn't searched on a new Mac)", () => {
+  const install = m.steps.find((s) => codingAiStepRole(s) === "install")!;
+  assert.ok(install.copyText!.startsWith("curl -fsSL https://claude.ai/install.sh | bash && "));
+  assert.match(install.copyText!, /grep -qs '\\\.local\/bin' ~\/\.zshrc \|\| echo 'export PATH="\$HOME\/\.local\/bin:\$PATH"' >> ~\/\.zshrc/);
+  assert.ok(!install.copyText!.includes("\n"), "one line: one paste, one Return");
+  const codex = setupMilestone("codex").steps.find((s) => codingAiStepRole(s) === "install")!;
+  assert.equal(codex.copyText, "curl -fsSL https://chatgpt.com/codex/install.sh | sh");
 });
 
 test("every step is valid, has a check, a known target with an app hint, and a bubble that fits", () => {
@@ -67,7 +107,8 @@ test("milestone 0 saves to the database and reads back with its copy text", () =
     milestones: [setupMilestone()],
   });
   const steps = db.getPlan(id)!.milestones[0].steps;
-  assert.equal(steps.length, 8);
+  assert.equal(steps.length, 10);
+  assert.match(steps[0].expect!, /Install/, "what you should see is saved too");
   assert.equal(steps[0].copyText, "xcode-select --install");
 });
 

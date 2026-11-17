@@ -15,6 +15,8 @@ export type CodingAi = {
   account: string;
   /** One line to paste in Terminal that installs it (no Node or Homebrew needed). */
   install: string;
+  /** Its installer puts the command in ~/.local/bin, which a new Mac's Terminal doesn't search (the install step adds it). */
+  localBin?: boolean;
   /** `<command> --version` output that means it's installed (regex). */
   versionOutput: string;
   /** A command that only looks (never signs in) and succeeds when signed in, plus the output it must show. */
@@ -34,6 +36,7 @@ export const CODING_AIS: Record<CodingAiId, CodingAi> = {
     maker: "Anthropic",
     account: "a Claude plan (Pro or Max)",
     install: "curl -fsSL https://claude.ai/install.sh | bash",
+    localBin: true,
     versionOutput: "Claude Code",
     signedIn: { argv: ["claude", "auth", "status"], output: '"loggedIn":\\s*true' },
     exit: "/exit",
