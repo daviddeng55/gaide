@@ -60,6 +60,12 @@ export interface Locator {
 
 export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 
+/**
+ * How a step is shown, when not simply as written (core/coach.ts decides): other words for the bubble (`say`), a
+ * reason to add to the words (`why`), and what the bubble's button does ("copy" is the usual Copy button).
+ */
+export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string };
+
 export type RunnerOptions = {
   db: GuideDb;
   projectId: string;
@@ -77,6 +83,13 @@ export type RunnerOptions = {
   before?: (step: Step) => Promise<First | null>;
   /** How long a prefetched location stays good (windows move). */
   prefetchMaxAgeMs?: number;
+  /**
+   * How much help the step gets (less as the learner gets better), or that Gaide offers to do it. `revealed`: the
+   * learner asked to be shown. Null: the step as written, with its Copy button.
+   */
+  help?: (step: Step, revealed: boolean) => StepHelp | null;
+  /** The learner did the current step (its check passed after they worked on it, or they said Done): for their record. */
+  onPassed?: (step: Step, o: { revealed: boolean }) => void;
 };
 
 /** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
@@ -178,6 +191,8 @@ export class StepRunner {
   private failedOnStep = false;
   /** The current step waits for the learner's "Done": plain code can't tell (see poll). */
   private ask = false;
+  /** The learner asked to be shown how to do the current step ("Show me"): full help for this step. */
+  private revealed = false;
 
   constructor(o: RunnerOptions) {
     this.o = o;
@@ -284,9 +299,27 @@ export class StepRunner {
     if (!step || this.paused || !this.running || !(this.ask || step.check.kind === "confirm")) return false;
     const passedAt = performance.now();
     this.o.db.setStepStatus(step.id, "done", { confirmed: true });
+    this.o.onPassed?.(step, { revealed: this.revealed });
     this.o.pointer.celebrate?.();
     await this.advance(passedAt);
     return true;
+  }
+
+  /** "Show me": the current step gets its full help back (its own words, the Copy button). */
+  async reveal() {
+    if (!this.step || this.revealed) return;
+    this.revealed = true;
+    this.emit();
+    await this.reshow();
+  }
+
+  /** Whether the learner asked to be shown the current step. */
+  get shownInFull(): boolean {
+    return this.revealed;
+  }
+
+  private help(step: Step): StepHelp | null {
+    return this.o.help?.(step, this.revealed) ?? null;
   }
 
   /** The saved list of steps seen failing, without steps that are gone from the plan. */
@@ -384,6 +417,7 @@ export class StepRunner {
       this.failedOnStep = false;
       this.noQuickLook = null;
       this.ask = false;
+      this.revealed = false;
     }
     this.step = cur?.step ?? null;
     this.detail = "";
@@ -488,7 +522,9 @@ export class StepRunner {
   private text(step: Step) {
     const vars = this.o.vars();
     const command = stepCommand(step);
-    const words = markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    const help = this.help(step);
+    let words = help?.say ? fillText(help.say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    if (help?.why) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
     return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
   }
@@ -504,6 +540,10 @@ export class StepRunner {
    */
   private copy(step: Step): Copyable | undefined {
     const vars = this.o.vars();
+    const help = this.help(step);
+    if (help?.button === "none") return undefined;
+    if (help?.button === "show") return { text: "", action: "show" };
+    if (help?.button === "do") return { text: help.command ?? "", action: "do" };
     if (step.copyText) return { text: fillText(step.copyText, vars) };
     const prompt = this.o.promptFor?.(step.id);
     if (prompt) return { text: prompt, prompt: true };
@@ -714,6 +754,9 @@ export class StepRunner {
       const passedAt = performance.now();
       this.logStarted(step, epoch, {}); // it passed before its arrow was up
       this.o.db.setStepStatus(step.id, "done", { checkMs: r.ms, attempts: attempt + 1 });
+      // Only when the check was seen failing while this step was the current one: a step that was already done when
+      // it came up (the coding AI did two steps in one go) says nothing about what the learner can do.
+      if (this.failedOnStep) this.o.onPassed?.(step, { revealed: this.revealed });
       this.o.pointer.celebrate?.();
       await this.advance(passedAt);
       return;

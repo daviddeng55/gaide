@@ -6,7 +6,15 @@ import { NAMES_CODING_AI } from "./codingAi.ts";
 export type BubblePart = { kind: "text" | "code" | "key"; text: string };
 
 /** What the bubble's Copy button copies: a command or link, or (`prompt`) the words to give Claude Code. */
-export type Copyable = { text: string; prompt?: boolean };
+export type Copyable = {
+  text: string;
+  prompt?: boolean;
+  /**
+   * The button does something else than copy: "show" brings the full help back for this step (the learner was doing
+   * it from memory); "do" lets Gaide do the step itself (`text` is the command it will run, shown beside the button).
+   */
+  action?: "show" | "do";
+};
 
 /** Where a pasted command goes: a terminal, or VS Code's terminal panel. */
 const TERMINAL_TARGETS = new Set(["terminal.input", "vscode.panel.terminal", "vscode.newTerminal", "vscode.menu.terminal"]);

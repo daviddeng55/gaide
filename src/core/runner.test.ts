@@ -784,3 +784,47 @@ test("which checks were seen failing is remembered: work done while Gaide was cl
   assert.deepEqual(b.statuses(), ["done", "done"]);
   b.runner.stop();
 });
+
+test("help that fades: other words and no Copy; 'Show me' brings the step back; only a step the learner did counts for their record", async () => {
+  const t = setup(["a", "b", "c"], {}, undefined, { a: "npm run dev", b: "npm run dev", c: "git init" });
+  const done = new Set<string>(["c"]); // c is already done when its turn comes
+  const shown: { text: string; copy?: { text: string; action?: string } }[] = [];
+  const passed: { title: string; revealed: boolean }[] = [];
+  const runner = new StepRunner({
+    db: t.db,
+    projectId: t.projectId,
+    pointer: { point: async (_tip, text, opts) => void shown.push({ text, copy: opts?.copy }), hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async (check) => ({ ok: check.kind === "file" && done.has(check.path), detail: "no", ms: 0 }),
+    vars: () => ({ project: "/Users/a/p", home: "/Users/a" }),
+    help: (step, revealed) =>
+      revealed
+        ? null
+        : step.title === "a"
+          ? { say: "Start it. You know this one: do it from memory", button: "show" }
+          : step.title === "b"
+            ? { why: "The server shows your page.", button: "copy" }
+            : { say: "Gaide can do this for you", button: "do", command: "git init" },
+    onPassed: (step, o) => void passed.push({ title: step.title, revealed: o.revealed }),
+  });
+  await runner.start();
+  assert.deepEqual(shown.at(-1), { text: "Start it. You know this one: do it from memory", copy: { text: "", action: "show" } });
+  await runner.reveal();
+  assert.deepEqual(shown.at(-1), { text: "Do a in ~/p", copy: { text: "npm run dev" } });
+  assert.equal(runner.shownInFull, true);
+  done.add("a");
+  runner.recheck();
+  await wait(60);
+  // The next step starts without "Show me", with the reason added to its own words.
+  assert.equal(runner.shownInFull, false);
+  assert.deepEqual(shown.at(-1), { text: "Do b in ~/p. Why: The server shows your page.", copy: { text: "npm run dev" } });
+  done.add("b");
+  runner.recheck();
+  await wait(60);
+  assert.equal(runner.view().finished, true); // c was done before its turn: ticked off, and not counted
+  assert.deepEqual(passed, [
+    { title: "a", revealed: true },
+    { title: "b", revealed: false },
+  ]);
+  runner.stop();
+});
