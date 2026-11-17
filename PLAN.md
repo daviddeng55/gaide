@@ -740,6 +740,21 @@ David's report: a pasted command gave an error in the terminal, and the guide ke
 - **Checked:** 13 new tests (269 pass). A real Terminal window that ran a failing command, read through
   Accessibility look by look: one error, after the output stopped, with the right line.
 - **Not checked:** the changed bubble on screen with a real step; a real answer from Gemini.
-- **Limits:** VS Code's own terminal gives no text through Accessibility (the same for Cursor), so an error there
-  is not seen: only Terminal, iTerm and the like. Errors inside Claude Code's screen are left to Claude Code.
-  A program that never stops printing is never "stopped", so its error waits.
+- **VS Code's terminal (2026-11-17):** it gives no text through Accessibility (the same for Cursor), so the screen
+  reading above only sees Terminal, iTerm and the like. For VS Code there is a small helper extension
+  (`resources/gaide-vscode`, packed into the app). It uses VS Code's shell integration (1.93 and later): when a
+  command in the terminal ends, it writes the command, the exit code and (for a failed command only) the end of the
+  output to a file in Gaide's folder. It records only while Gaide is guiding (Gaide keeps a flag file fresh).
+  `main/editorTerminal.ts` reads the new lines every 1.5 s. The exit code says whether the command failed: no
+  guessing from words. Exit 0 after an error brings the step's words back; above 128 (Control-C) is the learner's
+  own doing. Then the same path as above: scrub, AI, bubble ("Paste this in VS Code's terminal").
+- **Install of the helper:** `EditorTerminal.install()` packs a `.vsix` and runs the editor's own tool
+  (`code --install-extension`). It is switched off in `main/index.ts` (`install: false`) until David says yes: Gaide
+  would put an extension into the learner's editor without a click.
+- **Checked (VS Code part):** 5 more tests (274 pass): the file reader, the `.vsix` contents, raw output to plain
+  text, exit codes, and the bubble's words. **Not checked:** the helper inside a real VS Code (the install on this
+  Mac was not allowed without David's yes), so the shell integration events and the output stream are from the
+  documentation, not from a run.
+- **Limits:** an open quote (`dquote>`) is not seen in VS Code (no command ends). A dev server that prints an error
+  and keeps running is not seen there (no exit code yet). Errors inside Claude Code's screen are left to Claude
+  Code. In Terminal, a program that never stops printing is never "stopped", so its error waits.

@@ -175,3 +175,68 @@ const RISKY = /\bsudo\b|\brm\b|--force\b|--hard\b|--no-verify\b|\bpush\b.*\s-f\b
 export function riskyCommand(command: string): boolean {
   return RISKY.test(command);
 }
+
+// ---------- VS Code's terminal: it gives no text to other apps, so Gaide's helper extension reports each command ----------
+
+/** A command that ended in an editor's terminal, as the helper extension (resources/gaide-vscode) reports it. */
+export type EndedCommand = { command: string; exitCode: number; output: string; app?: string };
+
+/** One line of the helper's file. Null: not a line of ours (cut off, or something else wrote there). */
+export function parseEnded(line: string): EndedCommand | null {
+  try {
+    const v = JSON.parse(line) as Record<string, unknown>;
+    if (typeof v.command !== "string" || typeof v.exitCode !== "number" || !Number.isInteger(v.exitCode)) return null;
+    return { command: v.command.slice(0, 500), exitCode: v.exitCode, output: typeof v.output === "string" ? v.output.slice(-8000) : "", app: typeof v.app === "string" ? v.app.slice(0, 60) : undefined };
+  } catch {
+    return null;
+  }
+}
+
+/** What a terminal's raw output shows as text: no colour codes or cursor moves, and a line drawn over (a progress bar) only as it ended. */
+export function plainOutput(raw: string): string {
+  const text = raw
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "") // titles and shell marks
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "") // colours, cursor moves
+    .replace(/\x1b[@-Z\\-_=>]/g, "")
+    .replace(/\r+\n/g, "\n")
+    .split("\n")
+    .map((l) => l.slice(l.lastIndexOf("\r") + 1))
+    .join("\n")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  return tidy(text);
+}
+
+/**
+ * Follows the commands the helper reports. The exit code says whether a command failed (no guessing from its
+ * words): 0 is fine; above 128 it was stopped with Control-C or closed, which is the learner's own doing.
+ */
+export class CommandWatch {
+  private active = false;
+  private counts = new Map<string, number>();
+
+  step() {
+    this.active = false;
+    this.counts.clear();
+  }
+
+  drop() {
+    this.active = false;
+  }
+
+  ended(c: EndedCommand): Seen | null {
+    if (c.exitCode > 128) return null;
+    if (c.exitCode === 0) {
+      if (!this.active) return null;
+      this.active = false;
+      return { kind: "moved-on" };
+    }
+    const out = plainOutput(c.output);
+    const lines = out.split("\n").filter((l) => l.trim());
+    const line = (errorLine(lines) ?? lines.at(-1) ?? `exit code ${c.exitCode}`).trim().slice(0, 400);
+    const times = (this.counts.get(line) ?? 0) + 1;
+    this.counts.set(line, times);
+    this.active = true;
+    return { kind: "error", line, excerpt: excerpt(`$ ${c.command.trim()}\n${out}`), times };
+  }
+}

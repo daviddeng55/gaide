@@ -8,7 +8,7 @@ import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
-import { scrub, TerminalWatch, TERMINAL_APPS, type Seen } from "../core/observe/trouble.ts";
+import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import {
   checkExplainBack,
@@ -29,6 +29,7 @@ import {
 } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
+import { terminalLabel } from "./editorTerminal.ts";
 import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
 
@@ -55,6 +56,9 @@ export class TeachService {
   private thinking: (on: boolean) => void;
   private ax: () => AxHelper | null;
   private watch = new TerminalWatch();
+  /** Commands that ended in VS Code's terminal, from Gaide's helper there (main/editorTerminal.ts). */
+  private editor: { poll(): EndedCommand[] } | null;
+  private commands = new CommandWatch();
   private lookTimer: NodeJS.Timeout | undefined;
   private looking = false;
   /** Each error (and each new step) takes a new number: an answer for an older one is dropped. */
@@ -70,13 +74,16 @@ export class TeachService {
     thinking?: (on: boolean) => void;
     /** Reads the terminal in front, to notice an error there. Without it the guide only follows the steps' checks. */
     ax?: () => AxHelper | null;
+    /** VS Code's terminal can't be read from outside: Gaide's helper in the editor reports each command that ended. */
+    editor?: { poll(): EndedCommand[] };
     /** How often the terminal is read (0 = never; a test calls look() itself). */
     lookMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
     this.ax = o.ax ?? (() => null);
+    this.editor = o.editor ?? null;
     const lookMs = o.lookMs ?? LOOK_MS;
-    if (o.ax && lookMs > 0) this.lookTimer = setInterval(() => void this.look(), lookMs);
+    if ((o.ax || o.editor) && lookMs > 0) this.lookTimer = setInterval(() => void this.look(), lookMs);
     this.db = o.db;
     this.ai = o.ai;
     this.aiReady = o.aiReady;
@@ -143,6 +150,7 @@ export class TeachService {
     this.stepId = stepId;
     this.stuck.step(stepId);
     this.watch.step();
+    this.commands.step();
     this.troubleSeq++;
     this.guide.setTrouble(null, null);
     this.state.hint = null;
@@ -350,19 +358,27 @@ export class TeachService {
   // ---------- an error in the terminal: the step stays, the bubble says what to do about the error first ----------
 
   /**
-   * One look at the terminal in front (only a terminal app is read, and only while a step is on screen). Plain code
-   * says whether a command just failed (core/observe/trouble.ts). The AI is asked only then.
+   * One look, only while a step is on screen. VS Code's terminal: the commands that ended there since the last look
+   * (the helper gives each one's exit code, so a failed command is known for sure). Terminal and the like: the text
+   * of the one in front, where plain code finds a new error line (core/observe/trouble.ts). The AI is asked only
+   * after plain code found an error.
    */
   async look() {
-    const ax = this.ax();
-    if (this.looking || !ax || !this.guide.guiding()) return;
+    if (this.looking || !this.guide.guiding()) return;
     this.looking = true;
     try {
-      const s = await ax.focused({ textFrom: TERMINAL_APPS, maxChars: 6000 }).catch(() => null);
+      for (const c of this.editor?.poll() ?? []) {
+        const seen = this.commands.ended(c);
+        const label = terminalLabel(c.app);
+        if (seen?.kind === "moved-on") this.endTrouble();
+        else if (seen) await this.trouble(seen, label, `in ${label}`);
+      }
+      const ax = this.ax();
+      const s = ax ? await ax.focused({ textFrom: TERMINAL_APPS, maxChars: 6000 }).catch(() => null) : null;
       if (!s?.text || !TERMINAL_APPS.includes(s.bundleId)) return;
       const seen = this.watch.look(s.bundleId, s.text);
       if (seen?.kind === "moved-on") this.endTrouble();
-      else if (seen) await this.trouble(seen, s.app);
+      else if (seen) await this.trouble(seen, s.app, this.planAndStep()?.step && this.guide.pointsAtTerminal(this.planAndStep()!.step!) ? "here" : `in ${s.app}`);
     } finally {
       this.looking = false;
     }
@@ -372,10 +388,12 @@ export class TeachService {
   private endTrouble() {
     this.troubleSeq++;
     this.watch.drop();
+    this.commands.drop();
     this.guide.setTrouble(null, null);
   }
 
-  private async trouble(seen: Extract<Seen, { kind: "error" }>, app: string) {
+  /** `app`: where the error is ("Terminal", "VS Code's terminal"). `place`: where a fix is pasted ("here", "in VS Code's terminal"). */
+  private async trouble(seen: Extract<Seen, { kind: "error" }>, app: string, place: string) {
     const ps = this.planAndStep();
     if (!ps?.step) return;
     const { plan, step } = ps;
@@ -406,8 +424,7 @@ export class TeachService {
       if (seq !== this.troubleSeq || this.stepId !== step.id) return; // a newer error, or the step is done
       if (!help) return this.endTrouble(); // not an error after all (a warning)
     }
-    const where = this.guide.pointsAtTerminal(step) ? "here" : `in ${app}`;
-    const say = help.command ? `${help.say.replace(/[.\s]+$/, "")}. Paste this ${where} and press Return.` : help.say;
+    const say = help.command ? `${help.say.replace(/[.\s]+$/, "")}. Paste this ${place} and press Return.` : help.say;
     this.guide.setTrouble(step.id, { say, copy: help.command });
     this.state.stuck = `Gaide saw an error in ${app}: ${error.line.slice(0, 160)}`;
     this.state.hint = { level: "show", text: help.command ? `${help.say}\n\n${help.command}` : help.say, done: true, auto: true };

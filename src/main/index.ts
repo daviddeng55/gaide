@@ -17,6 +17,7 @@ import { GuideService } from "./guide.ts";
 import { Overlay } from "./overlay.ts";
 import { ProjectService } from "./projects.ts";
 import { TeachService } from "./teach.ts";
+import { EditorTerminal } from "./editorTerminal.ts";
 
 const preload = join(import.meta.dirname, "../preload/index.cjs");
 
@@ -40,6 +41,7 @@ let guide: GuideService;
 let ai: AiService;
 let projects: ProjectService;
 let teach: TeachService;
+let editorTerminal: EditorTerminal | null = null;
 let asker: AskService;
 /** "<project>:<steps done>" as last sent, so Home and the plan refresh only when progress really changes. */
 let lastProgress = "";
@@ -344,7 +346,7 @@ else {
   app.on("window-all-closed", () => {}); // keeps running for the overlay; ⌘Q quits
   app.on("will-quit", () => {
     // Each on its own: one part failing to stop must not leave the rest (the helper process, the database) open.
-    const steps = [() => globalShortcut.unregisterAll(), () => guide?.stop(), () => teach?.stop(), () => ax?.close(), () => db?.close()];
+    const steps = [() => globalShortcut.unregisterAll(), () => guide?.stop(), () => teach?.stop(), () => editorTerminal?.stop(), () => ax?.close(), () => db?.close()];
     for (const step of steps) {
       try {
         step();
@@ -395,7 +397,10 @@ else {
       removed: () => guide.reset(),
       setLiveUrl: (url) => guide.setLiveUrl(url),
     });
-    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on), ax: axHelper });
+    // Not in development checks: they must leave the editor on this Mac as it is.
+    // `install: false` for now: Gaide does not put its helper into the editor by itself until David has said yes to that.
+    if (!isDevRun) editorTerminal = new EditorTerminal({ install: false, ...(app.isPackaged ? { helperDir: join(process.resourcesPath, "gaide-vscode") } : {}) });
+    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on), ax: axHelper, editor: editorTerminal ?? undefined });
     asker = new AskService({
       preload,
       load,

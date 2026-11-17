@@ -38,7 +38,7 @@ const [appDir] = await packager({
   appCategoryType: "public.app-category.developer-tools",
   icon: "resources/icon.icns",
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
-  extraResource: ["bin/ax-helper"],
+  extraResource: ["bin/ax-helper", "resources/gaide-vscode"],
   // Developer ID: hardened runtime and Electron's own entitlements (osx-sign's defaults), the helper included.
   ...(identity ? { osxSign: { identity, continueOnError: false } } : {}),
   ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),

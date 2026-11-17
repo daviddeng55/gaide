@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { AiClient } from "../core/ai/client.ts";
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 import type { AxHelper, Focused } from "../core/ax.ts";
+import type { EndedCommand } from "../core/observe/trouble.ts";
 import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
 import type { First } from "../core/runner.ts";
@@ -23,6 +24,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   let listener: GuideListener = {};
   let screen: Focused = { app: "Terminal", bundleId: "com.apple.Terminal", text: START };
   const reads: { textFrom: string[] }[] = [];
+  const ended: EndedCommand[] = [];
   const guide = {
     setListener: (l: GuideListener) => void (listener = l),
     activePlan: () => plan,
@@ -46,6 +48,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     guide,
     send: () => {},
     ax: () => ax,
+    editor: { poll: () => ended.splice(0) },
     lookMs: 0,
   });
   listener.stepShown?.(plan.id, step.id);
@@ -56,7 +59,12 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     await teach.look();
     await teach.look();
   };
-  return { db, plan, step, provider, said, teach, shows, reads, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  /** A command ended in VS Code's terminal (the helper there reported it), and the guide looks. */
+  const runsInEditor = async (c: EndedCommand) => {
+    ended.push(c);
+    await teach.look();
+  };
+  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -143,6 +151,25 @@ test("an open quote needs no AI; the arrow elsewhere says where to paste; a new 
     assert.doesNotMatch(t.provider.calls[0].messages[1].content, /AIzaSy/);
     t.nextStep(t.plan.milestones[2].steps[0].id);
     assert.equal(t.said.at(-1), null);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("a failed command in VS Code's terminal: same help, pasted in VS Code's terminal; a command that works brings the step back", async () => {
+  const t = setup(() => JSON.stringify({ isError: true, say: "The command was typed as nmp, but the tool is called npm.", command: "npm run dev" }));
+  try {
+    await t.runsInEditor({ command: "ls", exitCode: 0, output: "", app: "Visual Studio Code" });
+    assert.deepEqual(t.said, []);
+    await t.runsInEditor({ command: "nmp run dev", exitCode: 127, output: "\x1b[31mzsh: command not found: nmp\x1b[0m\r\n", app: "Visual Studio Code" });
+    assert.match(t.provider.calls[0].messages[1].content, /THEIR TERMINAL \(VS Code's terminal\)[^]*\$ nmp run dev\nzsh: command not found: nmp/);
+    assert.deepEqual(t.said.at(-1), { say: "The command was typed as nmp, but the tool is called npm. Paste this in VS Code's terminal and press Return.", copy: "npm run dev" });
+    assert.equal(t.teach.view().stuck, "Gaide saw an error in VS Code's terminal: zsh: command not found: nmp");
+    await t.runsInEditor({ command: "npm run dev", exitCode: 130, output: "", app: "Visual Studio Code" }); // stopped with Control-C: the help stays
+    assert.notEqual(t.said.at(-1), null);
+    await t.runsInEditor({ command: "npm run build", exitCode: 0, output: "", app: "Visual Studio Code" });
+    assert.equal(t.said.at(-1), null);
+    assert.equal(t.provider.calls.length, 1);
   } finally {
     t.teach.stop();
   }
