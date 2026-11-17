@@ -749,12 +749,15 @@ David's report: a pasted command gave an error in the terminal, and the guide ke
   guessing from words. Exit 0 after an error brings the step's words back; above 128 (Control-C) is the learner's
   own doing. Then the same path as above: scrub, AI, bubble ("Paste this in VS Code's terminal").
 - **Install of the helper:** `EditorTerminal.install()` packs a `.vsix` and runs the editor's own tool
-  (`code --install-extension`). It is switched off in `main/index.ts` (`install: false`) until David says yes: Gaide
-  would put an extension into the learner's editor without a click.
+  (`code --install-extension`). It is switched off in `main/index.ts` (`install: false`): David said yes for his own
+  Mac only (2026-11-17), so testers do not get the extension yet. To remove it: `code --uninstall-extension
+  gaide.gaide-terminal`.
 - **Checked (VS Code part):** 5 more tests (274 pass): the file reader, the `.vsix` contents, raw output to plain
-  text, exit codes, and the bubble's words. **Not checked:** the helper inside a real VS Code (the install on this
-  Mac was not allowed without David's yes), so the shell integration events and the output stream are from the
-  documentation, not from a run.
+  text, exit codes, and the bubble's words. In David's real VS Code (1.146), with his yes: the helper installed with
+  `code --install-extension`, started without a restart, and reported two failing commands run in a new terminal
+  (`nmp run dev`: exit 127, "zsh: command not found: nmp"; a Python import: exit 1, the `ModuleNotFoundError` line)
+  and the working command after them (exit 0). **Not checked:** the changed bubble on screen with a real step; a
+  real answer from Gemini; Cursor.
 - **Limits:** an open quote (`dquote>`) is not seen in VS Code (no command ends). A dev server that prints an error
   and keeps running is not seen there (no exit code yet). Errors inside Claude Code's screen are left to Claude
   Code. In Terminal, a program that never stops printing is never "stopped", so its error waits.
