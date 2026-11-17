@@ -4,6 +4,7 @@ import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import type { Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
 import { diffPriority, type FileChange } from "./observe/snapshot.ts";
+import { riskyCommand, WAITING_SAY, type Seen } from "./observe/trouble.ts";
 import {
   askPrompt,
   askSystem,
@@ -19,6 +20,8 @@ import {
   predictPrompt,
   PROMPT_HELP_SYSTEM,
   promptHelpPrompt,
+  TROUBLE_SYSTEM,
+  troublePrompt,
   where,
   type Dial,
   type HintLevel,
@@ -101,6 +104,49 @@ export async function explainBackQuestion(ai: AiClient, plan: Plan, m: Milestone
 
 export function checkExplainBack(ai: AiClient, plan: Plan, question: string, answer: string): Promise<ExplainBackVerdict> {
   return ai.json({ label: "explain-back-check", system: EXPLAIN_BACK_CHECK_SYSTEM, prompt: explainBackCheck(plan, question, answer), schema: ExplainBackVerdictSchema, temperature: 0.1 });
+}
+
+// ---------- an error in the terminal (the guide adapts: the step stays, the bubble says what to do first) ----------
+
+export const TroubleSchema = z.object({ isError: z.boolean(), say: z.string().max(400), command: z.string().max(300) });
+
+/** What the bubble says about an error: the words, and a command to copy when one command fixes it. Null: not an error after all. */
+export type TroubleHelp = { say: string; command?: string };
+
+type SeenError = Extract<Seen, { kind: "error" }>;
+
+/** Shown when the AI can't be asked (not set up, or it failed): the error is named, and the hotkey is offered. */
+export function plainTrouble(e: Pick<SeenError, "line">): TroubleHelp {
+  const line = e.line.length > 90 ? `${e.line.slice(0, 87)}…` : e.line;
+  return { say: `That gave an error: "${line}". Check what you typed for a typo and try again. Still stuck? Press Option-G and ask Gaide about it.` };
+}
+
+/** Plain code before the AI: errors with one known answer need no AI call. Null = ask the AI. */
+export function knownTrouble(e: SeenError): TroubleHelp | null {
+  return e.waiting ? { say: WAITING_SAY } : null;
+}
+
+/**
+ * Asks the AI what to say about an error in the terminal. The answer is checked by plain code: a fix that could
+ * destroy work is never offered (the plain words are shown instead), and a command is only kept when it's one line.
+ */
+export async function troubleHelp(
+  ai: AiClient,
+  o: { plan: Plan; step: Step; app: string; stepCommand?: string; error: SeenError; memory?: string },
+): Promise<TroubleHelp | null> {
+  const r = await ai.json({
+    label: "trouble",
+    system: TROUBLE_SYSTEM,
+    prompt: troublePrompt({ context: where(o.plan, o.step, o.memory), app: o.app, stepCommand: o.stepCommand, line: o.error.line, excerpt: o.error.excerpt, times: o.error.times }),
+    schema: TroubleSchema,
+    temperature: 0.2,
+    maxTokens: 300,
+  });
+  if (!r.isError) return null;
+  const say = r.say.replace(/\s+/g, " ").trim();
+  const command = r.command.trim();
+  if (!say || riskyCommand(command) || riskyCommand(say)) return plainTrouble(o.error);
+  return command ? { say, command } : { say };
 }
 
 // ---------- stuck detection (PRD §5.5: no progress for 5 minutes, or the same error twice) ----------

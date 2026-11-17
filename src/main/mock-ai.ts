@@ -113,6 +113,12 @@ export function mockAi(): MockProvider {
         prompt: "Create a new Next.js app in this folder (the current directory, not a new one) using the App Router and TypeScript. Keep the starter page simple. Then tell me in two sentences what you created.",
         tip: "Saying 'this folder' stops Claude from making a second folder inside your project.",
       });
+    if (/found a line that looks like an error/.test(system)) {
+      const user = req.messages.at(-1)?.content ?? "";
+      return /command not found: nmp/.test(user)
+        ? JSON.stringify({ isError: true, say: "The command was typed as nmp, but the tool is called npm.", command: "npm run dev" })
+        : JSON.stringify({ isError: true, say: "That command didn't work. Read the last lines in the terminal, then try the step again.", command: "" });
+    }
     if (/Level NUDGE/.test(system)) return "What does the terminal say after you ran the command? Look for a line with localhost in it.";
     if (/Level HINT/.test(system)) return "Your page only exists while the dev server runs. Start it in the terminal, then open the address it prints.";
     if (/Level SHOW/.test(system)) return "Run npm run dev in the terminal, then open http://localhost:3000. The dev server rebuilds your page every time you save.";

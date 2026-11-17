@@ -395,7 +395,7 @@ else {
       removed: () => guide.reset(),
       setLiveUrl: (url) => guide.setLiveUrl(url),
     });
-    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on) });
+    teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on), ax: axHelper });
     asker = new AskService({
       preload,
       load,

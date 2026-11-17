@@ -208,8 +208,34 @@ export class GuideService {
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
-      before: (step) => this.aiFirst(step),
+      before: async (step) => (this.trouble?.stepId === step.id ? this.trouble.first : this.aiFirst(step)),
     });
+  }
+
+  /** Help with an error in the terminal: said instead of the step's words until the learner is past it (main/teach.ts). */
+  private trouble: { stepId: string; first: First } | null = null;
+
+  /**
+   * The guide adapts: the step stays the current one (its check goes on), but the bubble says `first` (what went
+   * wrong and what to do now, with a command to copy if there is one). Null: back to the step's own words.
+   */
+  setTrouble(stepId: string | null, first: First | null) {
+    const next = stepId && first ? { stepId, first } : null;
+    if (JSON.stringify(next) === JSON.stringify(this.trouble)) return;
+    this.trouble = next;
+    void this.runner?.reshow();
+  }
+
+  /** True while a step is on screen (started, not paused, not finished): the only time the terminal is read. */
+  guiding(): boolean {
+    const run = this.runner?.view();
+    return this.started && !!run && !run.paused && !!run.current;
+  }
+
+  /** Whether the current step's arrow is where commands are typed in Terminal (so "paste this here" is true there). */
+  pointsAtTerminal(step: Step): boolean {
+    const t = targetFor(step);
+    return !!t && "name" in t && t.name === "terminal.input";
   }
 
   /** Where the coding AI is open (a few small programs run for each look, so answers are kept a moment). */
@@ -460,6 +486,7 @@ export class GuideService {
 
   /** Forgets the active project (its data stays in the database). */
   reset() {
+    this.trouble = null;
     this.runner?.stop();
     this.observer.stop();
     this.lastChange = null;
