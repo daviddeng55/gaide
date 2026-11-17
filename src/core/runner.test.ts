@@ -6,7 +6,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { cheap, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
+import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
@@ -685,4 +685,102 @@ test("quick looks never leave two loops running, and stop with the step", async 
   await wait(800);
   assert.equal(looks, after);
   t.runner.stop();
+});
+
+// ---------- proof before the next step ----------
+
+/** A plan of one milestone whose checks are "file" names flipped in `done`; any other kind of check passes when `others` says so. */
+function proofSetup(kind: "setup" | "build", steps: { name: string; check?: Check }[], db = new GuideDb(":memory:"), projectId?: string) {
+  projectId ??= db.createPlan({
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
+    milestones: [{ title: "M", goal: "", kind, steps: steps.map((s) => step(s.name, { check: s.check ?? { kind: "file", path: s.name }, bubble: `Do ${s.name}.` })) }],
+  });
+  const done = new Set<string>();
+  const others = { ok: true };
+  const said: string[] = [];
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: { point: async (_tip, text) => void said.push(text), hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async (c) => (c.kind === "file" ? { ok: done.has(c.path), detail: "", ms: 1 } : c.kind === "confirm" ? { ok: false, detail: "asks", ask: true, ms: 1 } : { ok: others.ok, detail: "", ms: 1 }),
+    vars: () => ({}),
+  });
+  const statuses = () => runner.view().steps.map((s) => s.status);
+  return { db, projectId, runner, done, others, said, statuses };
+}
+
+test("a step the AI wrote whose check was already true is shown, not jumped over: the learner says when it's done", async () => {
+  const t = proofSetup("build", [{ name: "look" }, { name: "next" }]);
+  t.done.add("look"); // true before the learner did anything (the page already answered)
+  await t.runner.start();
+  await wait(30);
+  assert.deepEqual(t.statuses(), ["todo", "todo"]);
+  assert.equal(t.runner.view().current?.title, "look");
+  assert.equal(t.runner.view().current?.ask, true);
+  assert.equal(t.said.at(-1), `Do look. ${ASK_DONE}`);
+  assert.equal(await t.runner.confirm(), true);
+  assert.deepEqual(t.statuses(), ["done", "todo"]);
+  assert.equal(t.db.events({ projectId: t.projectId, kinds: ["step_done"] })[0].data.confirmed, true);
+  // The next step's check fails first and passes later: that is proof, no question asked.
+  await wait(30);
+  assert.equal(t.runner.view().current?.ask, false);
+  assert.equal(await t.runner.confirm(), false, "Done does nothing for a step the check can decide");
+  assert.equal(t.said.at(-1), "Do next.");
+  t.done.add("next");
+  t.runner.recheck();
+  await wait(30);
+  assert.deepEqual(t.statuses(), ["done", "done"]);
+  t.runner.stop();
+});
+
+test("a pre-written step that is already done passes at once (the tool was installed before)", async () => {
+  const t = proofSetup("setup", [{ name: "a" }, { name: "b" }]);
+  t.done.add("a");
+  t.done.add("b");
+  await t.runner.start();
+  assert.deepEqual(t.statuses(), ["done", "done"]);
+  t.runner.stop();
+});
+
+test("a check that is only true at this moment never ticks a step off ahead of time", async () => {
+  assert.ok(momentary({ kind: "window", app: "editor" }));
+  assert.ok(momentary({ kind: "all", checks: [{ kind: "http", url: "http://localhost:3000" }, { kind: "window", app: "browser", url: "localhost" }] }));
+  assert.ok(momentary({ kind: "codingAi", open: "none" }));
+  assert.ok(!momentary({ kind: "any", checks: [{ kind: "app", names: ["X"] }, { kind: "download", name: "x" }] }));
+  // The coding AI is closed now (true), but the step that opens it comes first.
+  const t = proofSetup("setup", [{ name: "open" }, { name: "leave", check: { kind: "codingAi", open: "none" } }]);
+  await t.runner.start();
+  await t.runner.sweep();
+  assert.deepEqual(t.statuses(), ["todo", "todo"]);
+  t.done.add("open");
+  t.runner.recheck();
+  await wait(30);
+  assert.deepEqual(t.statuses(), ["done", "done"], "as the current step, it counts");
+  t.runner.stop();
+});
+
+test("a step only the learner can check waits for Done, and says so in the bubble", async () => {
+  const t = proofSetup("setup", [{ name: "see", check: { kind: "confirm" } }, { name: "b" }]);
+  await t.runner.start();
+  await wait(30);
+  assert.equal(t.runner.view().current?.ask, true);
+  assert.equal(t.said.at(-1), `Do see. ${ASK_DONE}`);
+  assert.equal(await t.runner.confirm(), true);
+  assert.equal(t.runner.view().current?.title, "b");
+  t.runner.stop();
+});
+
+test("which checks were seen failing is remembered: work done while Gaide was closed still counts as proof", async () => {
+  const a = proofSetup("build", [{ name: "one" }, { name: "two" }]);
+  await a.runner.start(); // both fail now
+  a.runner.stop();
+  // Gaide is opened again; meanwhile the learner did both steps.
+  const b = proofSetup("build", [], a.db, a.projectId);
+  b.done.add("one");
+  b.done.add("two");
+  await b.runner.start();
+  assert.deepEqual(b.statuses(), ["done", "done"]);
+  b.runner.stop();
 });

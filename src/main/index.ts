@@ -286,6 +286,7 @@ function registerIpc() {
   ipcMain.handle("guide:start", () => guide.resume());
   ipcMain.handle("guide:pause", () => guide.pause());
   ipcMain.handle("guide:skip", () => guide.skip());
+  ipcMain.handle("guide:confirm", () => guide.confirm());
   ipcMain.handle("guide:recheck", () => guide.recheck());
   ipcMain.handle("guide:github-user", (_e, name: unknown) => guide.setGithubUser(str(name, 100)));
   ipcMain.handle("guide:copy", (_e, text: unknown) => clipboard.writeText(str(text, 4000)));

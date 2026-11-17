@@ -1,5 +1,6 @@
 // The step runner: show the current step (arrow + bubble), poll its check, and the moment it passes mark it
-// done and show the next one. No AI anywhere in this loop (PRD §4). Speed comes from three things:
+// done and show the next one. No AI anywhere in this loop (PRD §4). A step is only left behind on proof: a check
+// that went from "not done" to "done", or (where plain code can't tell) the learner's own "Done". Speed comes from:
 //  1. checks are plain code, polled every ~250 ms (network checks back off);
 //  2. the next step's target is located while the user works on this one (prefetch);
 //  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately;
@@ -130,6 +131,21 @@ export function noEvidence(c: Check): boolean {
   return c.kind === "git" && c.is === "clean";
 }
 
+/**
+ * Checks that are only true at this moment (a window is open, the coding AI is running), or that only the learner
+ * can answer. They say nothing about a step that isn't the current one, so they never tick a step off ahead of time.
+ */
+export function momentary(c: Check): boolean {
+  if (c.kind === "all" || c.kind === "any") return c.checks.some(momentary);
+  return c.kind === "window" || c.kind === "codingAi" || c.kind === "confirm";
+}
+
+/** Said in the bubble while the learner has to say that a step is done. */
+export const ASK_DONE = "When that's done, click Done in Gaide.";
+
+/** Saved per project: the steps whose check has been seen failing (see StepRunner.seenFailing). */
+const failingKey = (projectId: string) => `seenFailing:${projectId}`;
+
 export class StepRunner {
   private o: RunnerOptions;
   private plan!: Plan;
@@ -160,6 +176,8 @@ export class StepRunner {
   private seenFailing = new Set<string>();
   /** The current step's check failed at least once while it was current (for noEvidence checks). */
   private failedOnStep = false;
+  /** The current step waits for the learner's "Done": plain code can't tell (see poll). */
+  private ask = false;
 
   constructor(o: RunnerOptions) {
     this.o = o;
@@ -170,14 +188,19 @@ export class StepRunner {
     this.running = true;
     this.paused = false;
     this.reload();
-    // Only cheap checks: `npm run build` for every later step would be minutes of work at every launch.
-    const todo = this.plan.milestones.flatMap((m) => m.steps.map((s) => ({ s, setup: m.kind === "setup" }))).filter(({ s }) => s.status === "todo" && cheap(s.check));
+    this.loadSeenFailing();
+    // Only cheap checks: `npm run build` for every later step would be minutes of work at every launch. And none that
+    // are only true at this moment (an open window): those count for the current step alone.
+    const todo = this.plan.milestones
+      .flatMap((m) => m.steps.map((s) => ({ s, setup: m.kind === "setup" })))
+      .filter(({ s }) => s.status === "todo" && cheap(s.check) && !momentary(s.check));
     const results = await Promise.all(todo.map(({ s }) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     todo.forEach(({ s, setup }, i) => {
       if (!results[i]?.ok) this.seenFailing.add(s.id);
       // Setup is about this Mac: "Node is already installed" counts. Build steps need to have changed first.
       else if (setup || (this.seenFailing.has(s.id) && !noEvidence(s.check))) this.o.db.setStepStatus(s.id, "done", { already: true, checkMs: results[i]!.ms });
     });
+    this.saveSeenFailing();
     await this.advance();
   }
 
@@ -206,7 +229,12 @@ export class StepRunner {
 
   /** The plan changed (edited, re-planned, a project picked): re-read it and move to the right step. */
   async refresh() {
-    if (this.running && !this.paused) return this.advance();
+    if (this.running && !this.paused) {
+      await this.advance();
+      // New steps: see now which checks fail, so one that passes later counts as proof (see poll).
+      void this.sweep();
+      return;
+    }
     this.reload();
     const cur = currentStep(this.plan);
     this.step = cur?.step ?? null;
@@ -221,7 +249,9 @@ export class StepRunner {
   async sweep(): Promise<number> {
     if (!this.running || this.paused) return 0;
     this.reload();
-    const open = this.plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check));
+    const open = this.plan.milestones
+      .flatMap((m) => m.steps)
+      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {
@@ -231,6 +261,7 @@ export class StepRunner {
         ticked++;
       }
     });
+    this.saveSeenFailing();
     if (ticked) {
       this.reload();
       this.emit();
@@ -242,6 +273,41 @@ export class StepRunner {
   /** Points at the current step again (after something else borrowed the arrow). */
   async reshow() {
     if (this.step && !this.paused && this.running) await this.show(this.step, this.epoch);
+  }
+
+  /**
+   * "Done" from the learner, for a step plain code can't check (view().current.ask). Any other step moves on by its
+   * check alone (or by Skip), so this does nothing for those.
+   */
+  async confirm(): Promise<boolean> {
+    const step = this.step;
+    if (!step || this.paused || !this.running || !(this.ask || step.check.kind === "confirm")) return false;
+    const passedAt = performance.now();
+    this.o.db.setStepStatus(step.id, "done", { confirmed: true });
+    this.o.pointer.celebrate?.();
+    await this.advance(passedAt);
+    return true;
+  }
+
+  /** The saved list of steps seen failing, without steps that are gone from the plan. */
+  private loadSeenFailing() {
+    try {
+      const saved = JSON.parse(this.o.db.getState(failingKey(this.o.projectId)) ?? "[]") as unknown;
+      const ids = new Set(this.plan.milestones.flatMap((m) => m.steps.map((s) => s.id)));
+      if (Array.isArray(saved)) for (const id of saved) if (typeof id === "string" && ids.has(id)) this.seenFailing.add(id);
+    } catch {
+      /* a list that can't be read is an empty one */
+    }
+    this.savedFailing = this.seenFailing.size;
+  }
+
+  /** How many steps were in the list when it was last saved (it only grows, so the count says whether to save). */
+  private savedFailing = 0;
+
+  private saveSeenFailing() {
+    if (this.seenFailing.size === this.savedFailing) return;
+    this.savedFailing = this.seenFailing.size;
+    this.o.db.setState(failingKey(this.o.projectId), JSON.stringify([...this.seenFailing]));
   }
 
   /** Skip the current step (the user did it another way, or doesn't need it). */
@@ -278,6 +344,8 @@ export class StepRunner {
             title: fill(this.step.title),
             instructions: fill(this.step.instructions),
             doneWhen: fill(this.step.doneWhen),
+            expect: this.step.expect ? fill(this.step.expect) : undefined,
+            ask: this.ask || this.step.check.kind === "confirm",
             bubble: fill(this.step.bubble),
             copyText: (() => {
               const command = stepCommand(this.step);
@@ -315,6 +383,7 @@ export class StepRunner {
     if (cur?.step.id !== this.step?.id) {
       this.failedOnStep = false;
       this.noQuickLook = null;
+      this.ask = false;
     }
     this.step = cur?.step ?? null;
     this.detail = "";
@@ -412,11 +481,21 @@ export class StepRunner {
     }
   }
 
-  /** The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. */
+  /**
+   * The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. While the
+   * step waits for the learner's "Done", the words end by saying so.
+   */
   private text(step: Step) {
     const vars = this.o.vars();
     const command = stepCommand(step);
-    return markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    const words = markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
+    return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
+  }
+
+  /** The milestone a step is in was written by the AI (not a pre-written checklist). */
+  private aiWritten(step: Step): boolean {
+    return this.plan.milestones.find((m) => m.steps.some((s) => s.id === step.id))?.kind === "build";
   }
 
   /**
@@ -620,8 +699,16 @@ export class StepRunner {
     if (!step || epoch !== this.epoch || seq !== this.pollSeq) return;
     let r = await this.o.checker(step.check, this.o.vars()).catch((e) => ({ ok: false, detail: String(e), ms: 0 }) as CheckResult);
     if (epoch !== this.epoch) return;
-    if (!r.ok) this.failedOnStep = true;
-    else if (!this.failedOnStep && noEvidence(step.check)) r = { ok: false, detail: "Nothing new to commit yet", ms: r.ms };
+    if (!r.ok) {
+      this.failedOnStep = true;
+      if (!r.ask && !this.seenFailing.has(step.id)) {
+        this.seenFailing.add(step.id);
+        this.saveSeenFailing();
+      }
+    } else if (!this.failedOnStep && noEvidence(step.check)) r = { ok: false, detail: "Nothing new to commit yet", ms: r.ms };
+    // A check the AI wrote that was true before the learner did anything proves nothing (the page already answered,
+    // the file was already there). Moving on would jump over the step: show it, and let the learner say when it's done.
+    else if (this.aiWritten(step) && !this.seenFailing.has(step.id)) r = { ok: false, detail: "This was already true before the step, so Gaide can't tell when it's done", ask: true, ms: r.ms };
     // A pass counts even if a newer check started meanwhile (a burst of file changes mustn't starve it).
     if (r.ok) {
       const passedAt = performance.now();
@@ -632,10 +719,14 @@ export class StepRunner {
       return;
     }
     if (seq !== this.pollSeq) return;
-    if (r.detail !== this.detail || r.needs !== this.needs) {
+    const ask = !!r.ask;
+    if (r.detail !== this.detail || r.needs !== this.needs || ask !== this.ask) {
+      const asked = ask !== this.ask;
       this.detail = r.detail;
       this.needs = r.needs;
+      this.ask = ask;
       this.emit();
+      if (asked) void this.reshow(); // the bubble says to click Done (or stops saying it)
     }
     this.timer = setTimeout(() => void this.poll(epoch, attempt + 1, seq), pollInterval(step.check, attempt, r.ms, performance.now() - this.activeAt));
   }

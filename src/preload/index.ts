@@ -36,6 +36,7 @@ const api: Api = {
     start: () => ipcRenderer.invoke("guide:start"),
     pause: () => ipcRenderer.invoke("guide:pause"),
     skip: () => ipcRenderer.invoke("guide:skip"),
+    confirm: () => ipcRenderer.invoke("guide:confirm"),
     recheck: () => ipcRenderer.invoke("guide:recheck"),
     setGithubUser: (name) => ipcRenderer.invoke("guide:github-user", name),
     copy: (text) => ipcRenderer.invoke("guide:copy", text),

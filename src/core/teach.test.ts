@@ -126,7 +126,7 @@ test("upgrading an older database makes a backup first, then adds the new tables
   a.close();
   // Turn it back into a version-2 database.
   const raw = new DatabaseSync(path);
-  raw.exec("DROP TABLE ai_cache; ALTER TABLE projects DROP COLUMN coding_ai; PRAGMA user_version = 2;");
+  raw.exec("DROP TABLE ai_cache; ALTER TABLE projects DROP COLUMN coding_ai; ALTER TABLE steps DROP COLUMN expect; PRAGMA user_version = 2;");
   raw.close();
   const b = new GuideDb(path);
   assert.equal(b.version, SCHEMA_VERSION);

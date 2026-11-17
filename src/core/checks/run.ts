@@ -2,10 +2,10 @@
 // Output of commands is only tested against a pattern; it's never returned, stored or logged (it can hold
 // personal details, e.g. `claude auth status` prints the account's email).
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
-import { join } from "node:path";
-import { CHECK_PROGRAMS, type Check } from "../../shared/plan.ts";
+import { basename, join } from "node:path";
+import { CHECK_PROGRAMS, type Check, type WindowApp } from "../../shared/plan.ts";
 import { compareVersions } from "./shellPath.ts";
 
 export type CheckVars = {
@@ -15,6 +15,12 @@ export type CheckVars = {
   liveUrl?: string;
 };
 
+/** A window that is open now: its title and, for a browser whose address bar can be read, the address in it. */
+export type SeenWindow = { title: string; url?: string };
+
+/** Where the project's coding AI is open: in the project folder, only in another folder, or nowhere. */
+export type CodingAiOpen = "project" | "elsewhere" | "none";
+
 export type CheckContext = {
   vars: CheckVars;
   /** PATH for command checks (see shellPath.ts). */
@@ -23,6 +29,12 @@ export type CheckContext = {
   timeoutMs?: number;
   /** Folders searched by `app` checks (default /Applications and ~/Applications). */
   appDirs?: string[];
+  /** Folder searched by `download` checks (default ~/Downloads). */
+  downloadsDir?: string;
+  /** The open windows of one kind of app, for `window` checks (screen.ts). Missing, or null = the screen can't be read (Accessibility is off). */
+  windows?: (app: WindowApp) => Promise<SeenWindow[] | null>;
+  /** Where the project's coding AI is open, for `codingAi` checks. */
+  codingAi?: () => Promise<CodingAiOpen>;
 };
 
 export type CheckResult = {
@@ -31,6 +43,8 @@ export type CheckResult = {
   detail: string;
   /** A value the user has to give before this can pass (e.g. their GitHub username). */
   needs?: keyof CheckVars;
+  /** Plain code can't tell here (a `confirm` check, or the screen can't be read): the learner says when it's done. */
+  ask?: boolean;
   ms: number;
 };
 
@@ -180,6 +194,42 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
       const found = c.names.find((n) => dirs.some((d) => existsSync(join(d, `${n}.app`))));
       return found ? { ok: true, detail: `${found} is installed` } : { ok: false, detail: `${c.names[0]} isn't installed` };
     }
+    case "download": {
+      let names: string[] = [];
+      try {
+        names = readdirSync(ctx.downloadsDir ?? join(home, "Downloads"));
+      } catch {
+        /* no Downloads folder: nothing downloaded */
+      }
+      const wanted = new RegExp(c.name, "i");
+      const found = names.find((n) => wanted.test(n));
+      return found ? { ok: true, detail: `${found} is in Downloads` } : { ok: false, detail: "not in Downloads yet" };
+    }
+    case "window": {
+      const name = WINDOW_APP_NAME[c.app];
+      const seen = ctx.windows ? await ctx.windows(c.app) : null;
+      if (!seen) return { ok: false, detail: "Gaide can't see your windows (Accessibility is off)", ask: true };
+      if (!seen.length) return { ok: false, detail: `${name} has no window open yet` };
+      // {projectName} is the project folder's own name ("my-climbing-log"), matched as plain text.
+      const project = ctx.vars.project ? basename(ctx.vars.project) : undefined;
+      if (!project && /\{projectName\}/.test(`${c.title ?? ""}${c.url ?? ""}`)) return { ok: false, detail: "needs project", needs: "project" };
+      const pattern = (p: string | undefined) => (p ? new RegExp(p.replaceAll("{projectName}", (project ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "i") : null);
+      const title = pattern(c.title);
+      const url = pattern(c.url);
+      if (seen.some((w) => (!title || title.test(w.title)) && (!url || (w.url !== undefined && url.test(w.url))))) return { ok: true, detail: `${name} shows it` };
+      // A browser that keeps its address bar to itself (Arc): only the learner can tell where it is.
+      if (url && seen.every((w) => w.url === undefined)) return { ok: false, detail: `Gaide can't read the address in ${name}`, ask: true };
+      return { ok: false, detail: `${name} doesn't show it yet` };
+    }
+    case "codingAi": {
+      if (!ctx.codingAi) return { ok: false, detail: "Gaide can't look for the coding AI here", ask: true };
+      const where = await ctx.codingAi();
+      if (c.open === "none") return where === "none" ? { ok: true, detail: "the coding AI is closed" } : { ok: false, detail: "the coding AI is still open" };
+      if (where === "project") return { ok: true, detail: "the coding AI is open in the project" };
+      return { ok: false, detail: where === "elsewhere" ? "the coding AI is open in another folder" : "the coding AI isn't open yet" };
+    }
+    case "confirm":
+      return { ok: false, detail: "waiting for you to say it's done", ask: true };
     case "all": {
       // In order, stopping at the first failure. Order matters: `xcode-select -p` before `git`, because running
       // Apple's git without the Command Line Tools pops up an install dialog.
@@ -200,6 +250,18 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
     }
   }
 }
+
+/** How a `window` check's kind of app is named in what the learner reads. */
+const WINDOW_APP_NAME: Record<WindowApp, string> = {
+  browser: "The browser",
+  editor: "VS Code",
+  terminal: "Terminal",
+  python: "Python",
+  simulator: "The Simulator",
+  docker: "Docker Desktop",
+  xcode: "Xcode",
+  finder: "Finder",
+};
 
 export async function runCheck(c: Check, ctx: CheckContext): Promise<CheckResult> {
   const t0 = performance.now();

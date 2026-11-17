@@ -47,6 +47,10 @@ export type RunnerView = {
     instructions: string;
     /** In plain words, what "done" looks like (shown while waiting). */
     doneWhen: string;
+    /** What shows on screen right after the action, when it worked. */
+    expect?: string;
+    /** Plain code can't tell whether this step is done: the learner says so (the Done button). */
+    ask: boolean;
     bubble: string;
     copyText?: string;
     /** Why the check hasn't passed yet. */
@@ -142,6 +146,7 @@ export type StepPatch = Partial<{
   instructions: string;
   whyItMatters: string;
   doneWhen: string;
+  expect: string;
   estimatedMinutes: number;
   bubble: string;
   check: Check;
@@ -256,6 +261,8 @@ export type Api = {
     start: () => Promise<void>;
     pause: () => Promise<void>;
     skip: () => Promise<void>;
+    /** "Done": for a step Gaide can't check by itself (RunnerView.current.ask). Resolves to false if it wasn't one. */
+    confirm: () => Promise<boolean>;
     recheck: () => Promise<void>;
     setGithubUser: (name: string) => Promise<boolean>;
     copy: (text: string) => Promise<void>;

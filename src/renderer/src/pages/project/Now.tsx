@@ -151,6 +151,11 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
       </p>
       <h2 className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{cur.title}</h2>
       <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>
+      {cur.expect && (
+        <p className="selectable mt-2 max-w-[640px] text-[13px] leading-relaxed text-label-2">
+          <span className="font-semibold text-label">You should see:</span> {inline(cur.expect)}
+        </p>
+      )}
 
       {cur.copyText && (
         <div className="mt-4 max-w-[640px]">
@@ -166,7 +171,19 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
       {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} stack={stack} />}
 
       <div className="mt-5 flex items-center gap-2 border-t border-sep pt-3">
-        {guiding ? (
+        {guiding && cur.ask ? (
+          <>
+            <p className="selectable min-w-0 flex-1 text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
+              Gaide can’t check this step by itself. Click Done when {inline(midSentence(cur.doneWhen))}
+            </p>
+            <Button variant="primary" size="small" onClick={() => void window.api.guide.confirm()}>
+              Done
+            </Button>
+            <Button variant="plain" size="small" onClick={() => void window.api.guide.pause()}>
+              Pause
+            </Button>
+          </>
+        ) : guiding ? (
           <>
             <Dot state="live" />
             <p className="selectable min-w-0 flex-1 text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>

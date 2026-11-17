@@ -154,12 +154,49 @@ export const AppCheckSchema = z.object({
   names: z.array(z.string().min(1).max(80)).min(1).max(4),
 });
 
+/** A file the learner downloaded: some file (or app) in ~/Downloads whose name matches. */
+export const DownloadCheckSchema = z.object({
+  kind: z.literal("download"),
+  /** Regex on the name, e.g. "^VSCode-darwin.*\\.zip$". Anchor the end, so a download still under way doesn't count. */
+  name: z.string().min(1).max(200),
+});
+
+/** The kinds of app a `window` check can look at. Each stands for every app that does that job (any browser, any terminal). */
+export const WINDOW_APPS = ["browser", "editor", "terminal", "python", "simulator", "docker", "xcode", "finder"] as const;
+export type WindowApp = (typeof WINDOW_APPS)[number];
+
+/**
+ * What is on the screen, read through Accessibility in plain code (no screenshot, no AI): one of these apps has a
+ * window open. With `title`, the window's title matches; with `url` (browsers), the address bar does.
+ * `{projectName}` (the project folder's name) is filled in. True only at this moment, so it's checked only while its
+ * step is the current one.
+ */
+export const WindowCheckSchema = z.object({
+  kind: z.literal("window"),
+  app: z.enum(WINDOW_APPS),
+  title: z.string().max(200).optional(),
+  url: z.string().max(200).optional(),
+});
+
+/** The project's coding AI (Claude Code, Codex) is open in the project folder ("project"), or not open anywhere ("none"). */
+export const CodingAiCheckSchema = z.object({
+  kind: z.literal("codingAi"),
+  open: z.enum(["project", "none"]),
+});
+
+/** Nothing a program can read proves this step: the learner looks and says it's done (the "Done" button). */
+export const ConfirmCheckSchema = z.object({ kind: z.literal("confirm") });
+
 export type Check =
   | z.infer<typeof CommandCheckSchema>
   | z.infer<typeof FileCheckSchema>
   | z.infer<typeof HttpCheckSchema>
   | z.infer<typeof GitCheckSchema>
   | z.infer<typeof AppCheckSchema>
+  | z.infer<typeof DownloadCheckSchema>
+  | z.infer<typeof WindowCheckSchema>
+  | z.infer<typeof CodingAiCheckSchema>
+  | z.infer<typeof ConfirmCheckSchema>
   | { kind: "all"; checks: Check[] }
   | { kind: "any"; checks: Check[] };
 
@@ -170,6 +207,10 @@ export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
     HttpCheckSchema,
     GitCheckSchema,
     AppCheckSchema,
+    DownloadCheckSchema,
+    WindowCheckSchema,
+    CodingAiCheckSchema,
+    ConfirmCheckSchema,
     z.object({ kind: z.literal("all"), checks: z.array(CheckSchema).min(1).max(6) }),
     z.object({ kind: z.literal("any"), checks: z.array(CheckSchema).min(1).max(6) }),
   ]),
@@ -208,6 +249,8 @@ export const StepSchema = z.object({
   instructions: z.string().min(1).max(2000),
   whyItMatters: z.string().max(1000),
   doneWhen: z.string().min(1).max(500),
+  /** What shows on the screen right after the action, when it worked (words in the terminal, a page, a window). Steps saved before this have none. */
+  expect: z.string().max(400).optional(),
   estimatedMinutes: z.number().positive().max(600),
   searchTerms: z.array(z.string().min(1).max(80)).max(3),
   /** Plain-code test that the step happened. Required on every step (PLAN.md decision 5). */
@@ -294,17 +337,25 @@ export type FillVars = {
   /** Git's identity for the learner: their Mac's full name, GitHub's private email for their account. */
   gitName?: string;
   gitEmail?: string;
+  /** The code editor on this Mac, by its app name ("Visual Studio Code", or "Cursor" when only that one is installed). */
+  editor?: string;
 };
+
+/** The editor's app name when it isn't known which one is installed. */
+export const DEFAULT_EDITOR = "Visual Studio Code";
 
 /**
  * Fills {project} (shown with ~ for the home folder) and {githubUser} in text shown to the user.
  * Unknown values stay as they are, so a missing one is visible rather than silently blank.
  * {gitName} and {gitEmail} are for commands, between double quotes: filled in shell-safe, or with the examples
- * (GIT_EXAMPLE), which the learner then changes.
+ * (GIT_EXAMPLE), which the learner then changes. {editor} is the code editor's app name; {projectName} is the
+ * project folder's own name.
  */
 export function fillText(text: string, vars: FillVars): string {
-  return text.replace(/\{(project|githubUser|gitName|gitEmail)\}/g, (m, key: string) => {
+  return text.replace(/\{(project|projectName|githubUser|gitName|gitEmail|editor)\}/g, (m, key: string) => {
     if (key === "githubUser") return vars.githubUser ?? m;
+    if (key === "editor") return vars.editor ?? DEFAULT_EDITOR;
+    if (key === "projectName") return vars.project ? (vars.project.replace(/\/+$/, "").split("/").pop() ?? m) : m;
     if (key === "gitName") return shellQuoted(vars.gitName ?? GIT_EXAMPLE.name);
     if (key === "gitEmail") return shellQuoted(vars.gitEmail ?? GIT_EXAMPLE.email);
     if (!vars.project) return m;

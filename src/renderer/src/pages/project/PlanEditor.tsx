@@ -366,6 +366,18 @@ export function describeCheck(c: Check): string {
       return { repo: "it's a Git repository", hasCommits: "there's a commit", hasRemote: "GitHub is connected", clean: "everything is committed", pushed: "it's pushed to GitHub" }[c.is];
     case "app":
       return `${c.names.join(" or ")} is installed`;
+    case "download":
+      return "the download is in your Downloads folder";
+    case "window": {
+      const app = { browser: "the browser", editor: "VS Code", terminal: "Terminal", python: "Python", simulator: "the Simulator", docker: "Docker Desktop", xcode: "Xcode", finder: "Finder" }[c.app];
+      const plain = (p: string) => p.replace("{projectName}", "your project").replace(/\\(.)/g, "$1");
+      if (c.url) return `${app} is at ${plain(c.url)}`;
+      return c.title ? `${app} shows “${plain(c.title)}”` : `${app} has a window open`;
+    }
+    case "codingAi":
+      return c.open === "project" ? "your coding AI is open in the project" : "your coding AI is closed";
+    case "confirm":
+      return "you click Done";
     case "all":
       return c.checks.map(describeCheck).join(" and ");
     case "any":

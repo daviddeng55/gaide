@@ -29,7 +29,7 @@ type Row = Record<string, any>;
 /** A step's words for another coding AI ("Ask Claude Code to …" → "Ask Codex to …"); its check and status stay. */
 function renamedStep(s: Step, id: CodingAiId): Step {
   const n = (t: string) => nameCodingAi(t, id);
-  return { ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText) };
+  return { ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText), expect: s.expect && n(s.expect) };
 }
 
 /** A text as an SQL string literal (' doubled). */
@@ -119,6 +119,8 @@ const MIGRATIONS = [
      AND bubble = 'Tell Git your name and email: copy the commands from Gaide';`,
   // 5: the AI tool each project builds with (Claude Code or Codex). Saved projects used Claude Code.
   `ALTER TABLE projects ADD COLUMN coding_ai TEXT NOT NULL DEFAULT 'claude';`,
+  // 6: what the learner should see right after a step's action ("You should see …"). Older steps have none.
+  `ALTER TABLE steps ADD COLUMN expect TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -214,8 +216,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, copy_text, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, expect, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -232,6 +234,7 @@ export class GuideDb {
         v.target ? JSON.stringify(v.target) : null,
         v.bubble,
         v.copyText ?? null,
+        v.expect ?? null,
         v.status,
         v.completedAt ?? null,
       );
@@ -308,10 +311,10 @@ export class GuideDb {
           this.db
             .prepare(
               `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, search_terms = ?, check_spec = ?, bubble = ?,
-                 copy_text = ?, status = ?, completed_at = ? WHERE id = ?`,
+                 copy_text = ?, expect = ?, status = ?, completed_at = ? WHERE id = ?`,
             )
             .run(next.title, next.instructions, next.whyItMatters, next.doneWhen, JSON.stringify(next.searchTerms), JSON.stringify(next.check), next.bubble,
-              next.copyText ?? null, next.status, next.completedAt ?? null, s.id);
+              next.copyText ?? null, next.expect ?? null, next.status, next.completedAt ?? null, s.id);
           this.clearCached(s.id);
         }
       }
@@ -384,7 +387,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ?, copy_text = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -397,6 +400,7 @@ export class GuideDb {
         merged.target ? JSON.stringify(merged.target) : null,
         merged.bubble,
         merged.copyText ?? null,
+        merged.expect ?? null,
         stepId,
       );
     this.clearCached(stepId); // its prompt and question were written for the old text
@@ -576,6 +580,7 @@ function rowToStep(s: Row): Step {
     target: s.target ? TargetRefSchema.parse(JSON.parse(s.target)) : undefined,
     bubble: s.bubble,
     copyText: s.copy_text ?? undefined,
+    expect: s.expect ?? undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });

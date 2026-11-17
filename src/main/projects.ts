@@ -453,6 +453,6 @@ function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
   const n = (t: string) => nameCodingAi(t, id);
   return ms.map((m) => ({
     ...m,
-    steps: m.steps.map((s) => ({ ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText) })),
+    steps: m.steps.map((s) => ({ ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText), expect: s.expect && n(s.expect) })),
   }));
 }

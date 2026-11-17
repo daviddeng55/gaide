@@ -5,7 +5,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
-import { runCheck } from "../core/checks/run.ts";
+import { runCheck, type CodingAiOpen } from "../core/checks/run.ts";
+import { ScreenReader } from "../core/checks/screen.ts";
 import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
@@ -16,7 +17,7 @@ import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
 import type { GuideView } from "../shared/ipc.ts";
-import { fillText, type Step, type TargetRef } from "../shared/plan.ts";
+import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { wantsPrompt } from "../core/teach.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
@@ -114,7 +115,32 @@ export class GuideService {
       home: homedir(),
       gitName: this.macName ?? gh?.name,
       gitEmail: gh?.email,
+      editor: this.editor(),
     };
+  }
+
+  private editorSeen: { at: number; name: string } | null = null;
+
+  /** The code editor on this Mac, by app name: VS Code, or Cursor when only that one is installed. Looked up at most every 10 s. */
+  private editor(): string {
+    if (this.editorSeen && Date.now() - this.editorSeen.at < 10_000) return this.editorSeen.name;
+    const has = (name: string) => ["/Applications", join(homedir(), "Applications")].some((d) => existsSync(join(d, `${name}.app`)));
+    const name = !has(DEFAULT_EDITOR) && has("Cursor") ? "Cursor" : DEFAULT_EDITOR;
+    this.editorSeen = { at: Date.now(), name };
+    return name;
+  }
+
+  /** Reads window titles and the browser's address for `window` checks (plain code, through Accessibility). */
+  private screenReader = new ScreenReader(() => this.ax());
+
+  /** Where the project's coding AI is open, for `codingAi` checks. Before the project folder exists: anywhere at all. */
+  private async codingAiOpen(): Promise<CodingAiOpen> {
+    const id = this.activePlan()?.codingAi ?? DEFAULT_CODING_AI;
+    const dir = this.vars().project;
+    const here = dir && existsSync(dir);
+    // From "/", no session counts as "here": the answer is "elsewhere" (one is open) or "none".
+    const { where } = await this.aiSeen.now(here ? dir : "/", id);
+    return where === "here" ? "project" : where;
   }
 
   /** What GitHub said about `login` (saved, so it's asked once). */
@@ -166,7 +192,8 @@ export class GuideService {
       projectId,
       pointer: this.pointer,
       locator: this.locator(),
-      checker: (check, vars) => runCheck(check, { vars, path: this.path, home: homedir() }),
+      checker: (check, vars) =>
+        runCheck(check, { vars, path: this.path, home: homedir(), windows: (app) => this.screenReader.windows(app), codingAi: () => this.codingAiOpen() }),
       vars: () => this.vars(),
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
@@ -400,6 +427,11 @@ export class GuideService {
 
   async skip() {
     await this.runner?.skip();
+  }
+
+  /** The learner says the current step is done (only for a step Gaide can't check by itself). */
+  async confirm(): Promise<boolean> {
+    return (await this.runner?.confirm()) ?? false;
   }
 
   recheck() {
