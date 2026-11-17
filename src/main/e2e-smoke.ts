@@ -30,6 +30,8 @@ export async function smokeE2E(o: {
   views: { latest: GuideView | null };
   navigate: (route: string) => BrowserWindow;
   eventsFile: string;
+  /** A picture of the guide on screen (the bubble and its button). */
+  overlayShot?: (name: string) => Promise<void>;
 }) {
   const { guide, projects, views } = o;
   mkdirSync(o.dir, { recursive: true });
@@ -93,8 +95,17 @@ export async function smokeE2E(o: {
 
   /** What the user does for a step (by title). Returns false when this run can't do it. */
   const act = async (step: string): Promise<boolean | "ask" | "skip"> => {
-    if (step === "Make your project folder") return mkdirSync(project, { recursive: true }), true;
-    if (step === "Make it a Git repository") return git(project, "init", "-q"), true;
+    // One-time setup: the user says yes, and Gaide does the step itself (the real thing: it runs mkdir and git init).
+    if (step === "Make your project folder" || step === "Make it a Git repository") {
+      const offer = views.latest?.coach.setup;
+      if (offer?.state !== "offer") throw new Error(`Gaide doesn't offer to do "${step}" (${JSON.stringify(offer)})`);
+      if (step === "Make your project folder") {
+        await shot("e2e-setup-offer", `project/${id}`);
+        await o.overlayShot?.("e2e-bubble-do");
+      }
+      log(`Gaide does "${step}" (${offer.command}):`, await guide.doSetup());
+      return true;
+    }
     // The pre-written start. What create-next-app would leave: the app's files, with its packages installed.
     if (step === "Create the Next.js app") {
       if (existsSync(join(project, ".claude"))) throw new Error("Gaide wrote .claude into the empty project folder: create-next-app would refuse it");
@@ -133,6 +144,8 @@ export async function smokeE2E(o: {
   };
 
   const timings: { step: string; how: string; ms: number | null }[] = [];
+  const coached: string[] = [];
+  let revealedOnce = false;
   const seen = new Set<string>();
   try {
     for (let i = 0; i < 60 && !run()?.finished; i++) {
@@ -142,6 +155,18 @@ export async function smokeE2E(o: {
         break;
       }
       seen.add(step);
+      await wait(120); // the view of the new step (the coach's part of it) is on its way
+      const c = views.latest?.coach;
+      coached.push(`${step}: ${c?.setup ? `Gaide can do it (${c.setup.state})` : c?.help ? `${c.help.level}${c.help.revealed ? ", shown" : ""} [${c.help.skill}]` : "as written"}`);
+      // The first step that comes without its answer: a picture, then "Show me" once (it must count as help).
+      if (c?.help && c.help.level !== "show" && !revealedOnce) {
+        revealedOnce = true;
+        await shot("e2e-coach", `project/${id}`);
+        await o.overlayShot?.("e2e-bubble-show");
+        await guide.reveal();
+        await wait(150);
+        log(`"Show me" at "${step}":`, JSON.stringify(views.latest?.coach.help));
+      }
       const t0 = performance.now();
       const how = await act(step);
       if (how === "skip") {
@@ -185,6 +210,8 @@ export async function smokeE2E(o: {
     box.server?.kill();
   }
   for (const x of timings) log(`${x.ms === null ? "   —  " : String(x.ms).padStart(5) + " ms"}  ${x.how.padEnd(16)} ${x.step}`);
+  for (const x of coached) log("coach:", x);
+  log("skills:", JSON.stringify(views.latest?.coach.skills));
   log("finished:", run()?.finished, "| statuses:", JSON.stringify(run()?.steps.map((s) => s.status)));
   log("last change seen:", JSON.stringify(views.latest?.lastChange?.files.map((f) => `${f.status} ${f.path}`)));
   await shot("e2e-done", `project/${id}`);

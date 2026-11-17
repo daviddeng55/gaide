@@ -1,11 +1,11 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
 import { useState, type ReactNode } from "react";
-import type { GuideView, RunnerView } from "../../../../shared/ipc.ts";
+import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AI_IDS, CODING_AIS, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
-import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, StepMark } from "../../ui.tsx";
+import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
 import { ExplainBack, Explanation, Help, Predict, PromptBox } from "./Teach.tsx";
 
 type Tab = "now" | "plan" | "finish";
@@ -59,6 +59,14 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       ) : (
         <>
           {!guiding && <GuideOff started={guide.started} />}
+          {guiding && guide.coach.lastWin && (
+            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+              <StepMark status="done" />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold text-label">{guide.coach.lastWin.title}.</span> {guide.coach.lastWin.text}
+              </span>
+            </p>
+          )}
           {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} stack={plan.idea.stack} ai={ai.name} />}
         </>
       )}
@@ -75,6 +83,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach?.predict && <Predict v={teach.predict} />}
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
+        <Skills skills={guide.coach.skills} />
         <CodingAi value={plan.codingAi} />
         {guide.started && (
           <p className="-mt-3 flex items-center gap-2 px-1 text-[11.5px] text-label-2">
@@ -143,6 +152,11 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
   const teach = useTeach();
   const index = run.steps.findIndex((s) => s.id === cur.id);
   const milestone = run.steps[index]?.milestone;
+  const coach = guide.coach;
+  const help = guiding ? coach.help : null;
+  // The learner does this one without the answer in front of them: the command and the prompt stay away until "Show Me".
+  const hidden = !!help && help.level !== "show" && !help.revealed;
+  const fromMemory = hidden && help!.level === "recall";
   return (
     <section key={cur.id} aria-label="Current step">
       <p className="text-[12px] text-label-2">
@@ -150,19 +164,40 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
         {milestone && <> · {milestone}</>}
       </p>
       <h2 className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{cur.title}</h2>
-      <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>
+      {cur.why && (
+        <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">
+          <span className="font-semibold">Why:</span> {inline(cur.why)}
+        </p>
+      )}
+      {help && (
+        <div className="mt-3 max-w-[640px]">
+          <Notice
+            action={
+              hidden ? (
+                <Button size="small" onClick={() => void window.api.guide.reveal()} title="Shows every part of this step, with the command to copy. Next time Gaide gives a little more help here.">
+                  Show Me
+                </Button>
+              ) : undefined
+            }
+          >
+            {help.note}
+          </Notice>
+        </div>
+      )}
+      {!fromMemory && <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>}
       {cur.expect && (
         <p className="selectable mt-2 max-w-[640px] text-[13px] leading-relaxed text-label-2">
           <span className="font-semibold text-label">You should see:</span> {inline(cur.expect)}
         </p>
       )}
 
-      {cur.copyText && (
+      {guiding && coach.setup && <SetupOffer setup={coach.setup} auto={coach.autoSetup} />}
+      {cur.copyText && !hidden && (
         <div className="mt-4 max-w-[640px]">
           <CopyBox text={cur.copyText} label="the command" />
         </div>
       )}
-      {teach?.prompt && teach.prompt.stepId === cur.id && (
+      {teach?.prompt && teach.prompt.stepId === cur.id && !hidden && (
         <div className="mt-5">
           <PromptBox v={teach.prompt} ai={ai} />
         </div>
@@ -201,6 +236,73 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
         </Button>
       </div>
     </section>
+  );
+}
+
+/**
+ * One-time setup that Gaide can do itself. It says exactly what it will run, and runs it only after a yes: for this
+ * step, or for every setup step like it. The step's own check still decides whether it worked.
+ */
+function SetupOffer({ setup, auto }: { setup: NonNullable<CoachView["setup"]>; auto: boolean }) {
+  const command = <pre className="selectable min-w-0 flex-1 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all">{setup.command}</pre>;
+  const footer = auto ? (
+    <>
+      Gaide does setup steps like this by itself, because you said yes to all of them.{" "}
+      <button type="button" className="underline" onClick={() => void window.api.guide.stopAutoSetup()}>
+        Ask me each time
+      </button>
+    </>
+  ) : (
+    "One-time setup has nothing to practise, so Gaide can do it. You can also do it yourself with the command below."
+  );
+  return (
+    <div className="mt-4 max-w-[640px]">
+      <Group title={setup.state === "failed" ? "Gaide couldn’t do this step" : "Gaide can do this step for you"} footer={footer}>
+        <Row className="items-start py-2.5">{command}</Row>
+        {setup.state === "offer" && (
+          <Row className="gap-2">
+            <p className="min-w-0 flex-1 text-[12.5px] text-label-2">It runs exactly this, and nothing else.</p>
+            <Button size="small" variant="primary" onClick={() => void window.api.guide.doSetup(false)}>
+              Do It for Me
+            </Button>
+            <Button size="small" onClick={() => void window.api.guide.doSetup(true)} title="Gaide then does every one-time setup step by itself, and shows what it runs">
+              Always for Setup
+            </Button>
+          </Row>
+        )}
+        {setup.state === "running" && (
+          <Row className="text-[12.5px] text-label-2">
+            <Spinner size={12} /> Gaide is running this for you…
+          </Row>
+        )}
+        {setup.state === "ran" && <Row className="text-[12.5px] text-label-2">Gaide ran it. The step ticks off when its check passes.</Row>}
+        {setup.state === "failed" && (
+          <Row className="flex-col items-stretch gap-1.5 py-2.5">
+            <p className="text-[12.5px] text-red">It didn’t work. Do the step yourself with the command below, or press ⌥G to ask about it.</p>
+            {setup.output.trim() && <pre className="selectable max-h-[140px] overflow-auto font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-label-2">{setup.output.trim()}</pre>}
+          </Row>
+        )}
+      </Group>
+    </div>
+  );
+}
+
+const LEVEL_WORDS = { show: "With every step", type: "You type it", recall: "From memory" } as const;
+
+/** The learner's record: each skill they practised in this project's steps, and how much help it gets now. */
+function Skills({ skills }: { skills: CoachView["skills"] }) {
+  if (!skills.length) return null;
+  return (
+    <Group title="What You Can Do" footer="Gaide gives less help with a skill each time you do it yourself.">
+      {skills.map((k) => (
+        <Row key={k.label} className="min-h-[32px] gap-2.5 py-1.5 text-[12.5px]">
+          <span className="min-w-0 flex-1 truncate" title={`${k.label}: ${k.solo} by yourself, ${k.helped} with help`}>
+            {k.label}
+          </span>
+          <span className={k.level === "recall" ? "shrink-0 font-semibold" : "shrink-0 text-label-2"}>{LEVEL_WORDS[k.level]}</span>
+        </Row>
+      ))}
+    </Group>
   );
 }
 

@@ -714,3 +714,29 @@ instructions were wrong. What was found in the code, and what changed:
   already true (those steps now ask for Done and are not jumped over), and it made up the deployed address
   (now mapped to `{liveUrl}` in plain code). No GitHub step. Gemini Flash should do better: not tried.
 - 43 new tests (256 pass).
+
+## The guide is a coach (2026-11-17, `feat/teaching-agent`, off `fix/guide-quality`)
+
+David's report: the guide only says what to copy and paste. It does not teach.
+
+- **Who does a step** (`core/coach.ts`, plain code): one-time setup with nothing to practise is Gaide's own work,
+  after the learner's yes: Apple's tools, Git's name and email, the coding AI's installer, the project folder,
+  `git init`, the Python tools, `create-next-app`, opening the project in the editor. Only fixed commands from a
+  list; names and paths go in as arguments, never into a shell line; never `sudo`; never a step the AI wrote.
+  `core/setupAgent.ts` runs them. The step's own check decides if it worked. A failure gives the step back.
+- **The yes:** "Do it for me" in the bubble or the window (this step), or "Always for Setup" (each such step as it
+  comes up; what runs still shows). "Ask me each time" turns that off.
+- **Everything else is the learner's, and the help fades** with their saved record, per skill, for all projects
+  (`coach.skills`): the first time, every part with Copy and the reason in the bubble; then the command is shown
+  and they type it (a request to the coding AI: they write their own); after two times alone, only the goal.
+  "Show me" brings the full step back and gives more help the next time. A step counts only when its check was
+  seen failing while it was the current step. "Just ship it" keeps the help as written.
+- **In the window:** the reason for every step, why the help looks as it does, the last result ("You did that
+  yourself"), and "What You Can Do" (each skill and its level).
+- **Checked:** 8 new tests (264 pass). `GAIDE_SMOKE_E2E` once, stand-in model, throwaway folder: Gaide made the
+  folder and the Git repository itself; the help went show → type → recall for requests to the coding AI; "Show
+  me" counted as help; 26 of 26 steps. **Not checked:** the pictures of the bubble and the window were saved but
+  not looked at; the installers (`xcode-select`, Claude Code, `create-next-app`) were not run by Gaide for real.
+- **Limits:** steps with buttons to click (download VS Code, Node's installer) are still the learner's. Gaide does
+  not read what the learner typed, so "checking their work" is the step's check, not their wording. The error
+  watch (`feat/error-watch`) is not on this branch.

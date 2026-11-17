@@ -281,7 +281,7 @@ export class GuideService {
 
   /** The learner did a step (its check passed while they were on it): their record moves, and so does the help next time. */
   private learnerDid(step: Step, revealed: boolean) {
-    if (this.agent.for(step.id)) return; // Gaide did this one
+    if (this.agent.for(step.id) || this.setupFor(step)) return; // Gaide did this one, or it is one-time setup: nothing to practise
     const skill = skillOf(step);
     if (!skill || this.ships()) return;
     const book = this.book();

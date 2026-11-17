@@ -104,7 +104,11 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_E2E && needs("E2E", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_E2E;
-    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile("") })), 1500);
+    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), overlayShot: async (name) => {
+        await wait(900); // the guide has walked over and the bubble is up
+        const png = await c.overlay.picture();
+        if (png) writeFileSync(join(dir, `${name}.png`), png);
+      } })), 1500);
   }
   if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));

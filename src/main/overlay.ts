@@ -210,6 +210,11 @@ export class Overlay {
     this.live?.setIgnoreMouseEvents(!on);
   }
 
+  /** For development checks: a picture of the overlay alone (the guide and its bubble, nothing of the screen under it). */
+  async picture(): Promise<Buffer | null> {
+    return this.live ? (await this.live.webContents.capturePage()).toPNG() : null;
+  }
+
   /** The Copy button was clicked: the step's command goes on the clipboard. Only the overlay window may ask. */
   async copy(from: WebContents): Promise<boolean> {
     if (from !== this.live?.webContents || !this.copyText) return false;
