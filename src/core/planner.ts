@@ -19,6 +19,7 @@ import type { NewMilestone, NewStep } from "./db.ts";
 import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planPrompt, planSystem, replanPrompt } from "./prompts/plan.ts";
 import { parseTarget } from "./prompts/shared.ts";
+import { completeWording, whereTyped, wordingProblem } from "./stepRules.ts";
 import { STACK_IDS, type StackId } from "../shared/stacks.ts";
 
 // ---------- what the AI must return ----------
@@ -51,6 +52,8 @@ type LooseCheck = z.infer<typeof LooseCheckSchema>;
 const AiStepSchema = z.object({
   title: z.string().min(1).max(120),
   instructions: z.string().min(1).max(2000),
+  /** What shows on the screen right after the action, when it worked. */
+  expect: z.string().max(400),
   whyItMatters: z.string().max(1000),
   doneWhen: z.string().min(1).max(500),
   estimatedMinutes: z.number().positive().max(600),
@@ -96,10 +99,11 @@ export function autoFix(c: LooseCheck): LooseCheck {
   if (c.kind === "command") return { ...c, argv: c.argv.map(user) };
   if (c.kind === "file") return { ...c, path: user(c.path.replace(HOME_SLIP, "{home}")) };
   if (c.kind !== "http") return c;
-  c = { ...c, url: user(c.url) };
+  // The deployed site's address already starts with https://: "https://{liveUrl}" is the same thing written twice.
+  c = { ...c, url: user(c.url).replace(/^https?:\/\/(?=\{)/i, "") };
   // {vercel_url}, {deployUrl}, {live_site}… all mean the deployed site.
   const named = c.url.replace(/^\{[^}]*(url|vercel|deploy|live|site)[^}]*\}/i, "{liveUrl}");
-  if (named !== c.url) return { ...c, url: named };
+  if (named !== c.url || c.url.startsWith("{liveUrl}")) return { ...c, url: named };
   if (unknownPlaceholders(c)) return c; // some other placeholder: the repair request deals with it
   if (!/^https?:\/\//.test(c.url)) {
     const bare = c.url.replace(/^\/+/, "");
@@ -128,31 +132,53 @@ function commandProblem(c: Check): string | null {
   return null;
 }
 
-const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), check: LooseCheckSchema })).max(40) });
+/** One repair per step: a new check, new words, or both (only what was wrong is taken). */
+const RepairSchema = z.object({
+  fixes: z
+    .array(z.object({ id: z.number().int(), check: LooseCheckSchema.optional(), instructions: z.string().min(1).max(2000).optional(), expect: z.string().max(400).optional() }))
+    .max(60),
+});
 
 export type PlanResult = { milestones: NewMilestone[]; dropped: string[] };
 
+/** A step's words as the wording rules read them (its target made safe first). */
+const worded = (s: AiStep) => ({ title: s.title, instructions: s.instructions, expect: s.expect, bubble: s.bubble, doneWhen: s.doneWhen, target: parseTarget(s.target) });
+
 /**
- * Validates every step's check. Bad ones go back to the AI once, in one small request; a step whose check still
- * isn't allowed is left out (and named), rather than losing the whole plan.
+ * Checks every step in plain code before anything is saved: its check (allowed programs, known placeholders) and
+ * its words (the app and the place, what to click or type, what shows after: src/core/stepRules.ts). What fails goes
+ * back to the AI once, in one small request. After that: a step whose check still isn't allowed is left out (and
+ * named), rather than losing the whole plan; words still missing are filled in from the step's own data.
  */
 export async function settleChecks(ai: AiClient, ms: AiMilestone[], stack: StackId): Promise<PlanResult> {
   const steps = ms.flatMap((m) => m.steps);
   steps.forEach((s) => (s.check = autoFix(s.check)));
-  const bad = steps.map((s, id) => ({ id, s, problem: checkProblem(s.check) })).filter((b) => b.problem);
+  const bad = steps.map((s, id) => ({ id, s, check: checkProblem(s.check), words: wordingProblem(worded(s)) })).filter((b) => b.check || b.words);
   if (bad.length) {
+    const about = (b: (typeof bad)[number]) =>
+      [
+        `id ${b.id}: "${b.s.title}" (done when: ${b.s.doneWhen})`,
+        b.check ? `  check: ${JSON.stringify(b.s.check)}\n  problem with the check: ${b.check}. Give "check": a valid one that proves the step is done.` : "",
+        b.words ? `  instructions: ${b.s.instructions}\n  expect: ${b.s.expect}\n  problem with the words: ${b.words}. Give "instructions" and "expect" again, by the rules.` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
     try {
       const out = await ai.json({
         label: "plan-repair",
         system: planSystem(stack),
-        prompt: `These steps have checks that aren't allowed. Give each one a valid check that proves the step is done.\n\n${bad
-          .map((b) => `id ${b.id}: "${b.s.title}" (done when: ${b.s.doneWhen})\n  check: ${JSON.stringify(b.s.check)}\n  problem: ${b.problem}`)
-          .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "check": …}]}.`,
+        prompt: `These steps of the plan have problems. Fix each one, and change nothing else about the step.\n\n${bad.map(about).join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "check": …, "instructions": …, "expect": …}]}: for each id, only the parts that had a problem.`,
         schema: RepairSchema,
       });
-      for (const f of out.fixes) if (bad.some((b) => b.id === f.id)) steps[f.id].check = autoFix(f.check);
+      for (const f of out.fixes) {
+        const b = bad.find((x) => x.id === f.id);
+        if (!b) continue;
+        if (b.check && f.check) b.s.check = autoFix(f.check);
+        if (b.words && f.instructions) b.s.instructions = f.instructions;
+        if (b.words && f.expect) b.s.expect = f.expect;
+      }
     } catch {
-      /* fall through: still-bad steps are left out */
+      /* fall through: still-bad checks are left out, missing words are filled in below */
     }
   }
   const dropped: string[] = [];
@@ -171,19 +197,23 @@ export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
     title: m.title,
     goal: m.goal,
     kind: "build" as const,
-    steps: m.steps.map(
-      (s): NewStep => ({
+    steps: m.steps.map((s): NewStep => {
+      // Plain code has the last word: a typed command goes where the learner can type it, and no step is without
+      // a place and a "you should see".
+      const w = completeWording({ ...worded(s), target: whereTyped(worded(s)) });
+      return {
         title: s.title,
-        instructions: s.instructions,
+        instructions: w.instructions,
+        expect: w.expect,
         whyItMatters: s.whyItMatters,
         doneWhen: s.doneWhen,
         estimatedMinutes: s.estimatedMinutes,
         searchTerms: s.searchTerms,
         check: CheckSchema.parse(s.check),
-        target: parseTarget(s.target),
+        target: w.target,
         bubble: s.bubble,
-      }),
-    ),
+      };
+    }),
   }));
 }
 
@@ -191,6 +221,8 @@ export function toMilestones(ms: AiMilestone[]): NewMilestone[] {
 
 /** A whole plan is long: Gemini writes it in well under a minute, a small local model can take many minutes. */
 const PLAN_TIMEOUT_MS = 10 * 60_000;
+/** Room for the longest plan: up to 7 milestones of 12 steps, each with its instructions and what shows after. */
+const PLAN_MAX_TOKENS = 24_000;
 
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
@@ -199,13 +231,13 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 
 /** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
-  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
+  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS });
   return settleChecks(ai, out.milestones, idea.stack);
 }
 
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
 export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<PlanResult> {
   const stack = plan.idea.stack;
-  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: 16_000, timeoutMs: PLAN_TIMEOUT_MS });
+  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS });
   return settleChecks(ai, out.milestones, stack);
 }

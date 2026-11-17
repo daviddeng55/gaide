@@ -164,7 +164,7 @@ const FIRST_PIECE_MS = 20_000;
 /** Once started, a reply that goes quiet this long has stalled (Gemini normally sends pieces every ~0.1 s). */
 const STALL_MS = 15_000;
 /** Longest reply we'll accept (a model stuck repeating itself shouldn't run until the timeout). */
-const MAX_REPLY_CHARS = 60_000;
+const MAX_REPLY_CHARS = 120_000;
 
 /** JPEG or PNG, from the first bytes of the base64 text. */
 function imageType(base64: string): string {

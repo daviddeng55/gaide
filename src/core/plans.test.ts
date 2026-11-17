@@ -1,5 +1,6 @@
 // One hand-written plan per kind of project (written the way the plan prompt asks), sent through the real
 // pipeline: the output schema, the check rules (no repair call needed), the target parser, and the database.
+import { wordingProblem } from "./stepRules.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STACK_IDS, type StackId } from "../shared/stacks.ts";
@@ -30,6 +31,8 @@ const ms = (title: string, goal: string, rows: Row[]) => ({
   steps: rows.map(([t, instructions, whyItMatters, doneWhen, estimatedMinutes, check, target, bubble]) => ({
     title: t,
     instructions,
+    // Plans as a model wrote them before steps had "expect", and with short words: the planner has to deal with both.
+    expect: "",
     whyItMatters,
     doneWhen,
     estimatedMinutes,
@@ -173,12 +176,14 @@ const KINDS = STACK_IDS.filter((k): k is Exclude<StackId, "web"> => k !== "web")
 for (const kind of KINDS) {
   test(`a ${kind} plan goes through as written: valid checks, known targets, the right ending, saved and read back`, async () => {
     const plan = PLANS[kind];
-    const p = new MockProvider(() => JSON.stringify({ milestones: plan }));
+    // The second request is the repair of the steps' words: this stand-in repairs nothing, so plain code has to.
+    const p = new MockProvider((r) => (/have problems/.test(r.messages[1].content) ? JSON.stringify({ fixes: [] }) : JSON.stringify({ milestones: plan })));
     const ai = new AiClient({ provider: () => p, model: () => "m" });
     const idea = { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 8, finishedLooksLike: "", stack: kind };
     const r = await generatePlan(ai, idea, profile);
     assert.deepEqual(r.dropped, []);
-    assert.equal(p.calls.length, 1, "no repair call: every check is allowed as written");
+    assert.equal(p.calls.length, 2, "the plan, and one request to repair the words (every check is allowed as written)");
+    assert.doesNotMatch(p.calls[1].messages[1].content, /problem with the check/);
 
     // Shape the prompt asks for.
     assert.ok(r.milestones.length >= 3 && r.milestones.length <= 7);
@@ -190,6 +195,8 @@ for (const kind of KINDS) {
     for (const s of steps) {
       assert.ok(s.bubble.length < 90, s.bubble);
       assert.ok(s.target, `${kind}: "${s.title}" lost its arrow`);
+      // Whatever the model wrote, no step is saved without a place and a "you should see".
+      assert.doesNotMatch(wordingProblem(s) ?? "", /name the app|expect/, `${kind}: ${s.title}: ${s.instructions}`);
       if (s.target && "name" in s.target) assert.ok(sys.includes(`"${s.target.name}"`), `${kind}: ${s.target.name} isn't offered for this kind`);
     }
     // The ending: a live link where there's a host, else the pushed repository.

@@ -84,6 +84,11 @@ test("http checks: status, contents, unreachable", async () => {
     assert.ok(!(await runCheck({ kind: "http", url }, ctx({ githubUser: "nobody" }))).ok);
     assert.ok((await runCheck({ kind: "http", url, status: 404 }, ctx({ githubUser: "nobody" }))).ok);
     assert.equal((await runCheck({ kind: "http", url }, ctx())).needs, "githubUser");
+    // The deployed site: the address the learner gave, also in a plan saved with "https://{liveUrl}" (an old slip).
+    const live = { liveUrl: `http://127.0.0.1:${port}/users/octo/` };
+    assert.ok((await runCheck({ kind: "http", url: "{liveUrl}" }, ctx(live))).ok);
+    const doubled = await runCheck({ kind: "http", url: "https://{liveUrl}" }, ctx(live));
+    assert.ok(doubled.ok, doubled.detail);
   } finally {
     server.close();
   }

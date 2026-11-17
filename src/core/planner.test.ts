@@ -27,7 +27,8 @@ const idea = (title: string): ProjectIdea => ({
 
 const step = (title: string, extra: object = {}) => ({
   title,
-  instructions: `Do ${title}`,
+  instructions: `In Terminal, where Claude Code is open, paste the prompt for ${title} and press Return.`,
+  expect: "Claude Code says in two sentences what it changed.",
   whyItMatters: "Because.",
   doneWhen: "You can see it.",
   estimatedMinutes: 20,
@@ -103,6 +104,11 @@ test("plan: obvious slips are fixed in code; {liveUrl} (the deployed site) is al
   assert.deepEqual(autoFix({ kind: "http", url: "{vercel_url}", contains: "x" }), { kind: "http", url: "{liveUrl}", contains: "x" });
   assert.deepEqual(autoFix({ kind: "http", url: "{deployUrl}/about" }), { kind: "http", url: "{liveUrl}/about" });
   assert.deepEqual(autoFix({ kind: "http", url: "{mystery}" }), { kind: "http", url: "{mystery}" }); // left for repair
+  // The deployed site's address as it should be written stays as it is (it was given a second https:// before).
+  assert.deepEqual(autoFix({ kind: "http", url: "{liveUrl}" }), { kind: "http", url: "{liveUrl}" });
+  assert.deepEqual(autoFix({ kind: "http", url: "{liveUrl}/about" }), { kind: "http", url: "{liveUrl}/about" });
+  assert.deepEqual(autoFix({ kind: "http", url: "https://{liveUrl}" }), { kind: "http", url: "{liveUrl}" });
+  assert.deepEqual(autoFix({ kind: "http", url: "https://{vercel_url}" }), { kind: "http", url: "{liveUrl}" });
   const two = { ...milestone("Two"), steps: milestone("Two").steps.slice(0, 2) };
   const { ai } = client([JSON.stringify({ milestones: [two, milestone("B"), milestone("C")] })]);
   assert.equal((await generatePlan(ai, idea("X"), profile)).milestones[0].steps.length, 2);
@@ -204,4 +210,50 @@ test("\"Ask Claude Code to …\" steps point at the terminal, even when a plan a
   assert.equal(targetFor({ bubble: "Ask Claude", instructions: "x" }), undefined);
   // The plan writer is told so.
   assert.match(planSystem("web"), /"terminal\.input": [^\n]*Ask Claude Code/);
+});
+
+test("plan: words that don't tell a beginner enough go back for repair, with the check problems, in one request", async () => {
+  const vague = step("Add the form", { instructions: "Add a form for new climbs.", expect: "" });
+  const badCheck = step("Deploy", { check: { kind: "command", argv: ["vercel", "deploy"] } });
+  const { p, ai } = client([
+    JSON.stringify({ milestones: [{ ...milestone("A"), steps: [vague, badCheck, step("ok")] }, milestone("B"), milestone("C")] }),
+    JSON.stringify({
+      fixes: [
+        { id: 0, instructions: "In Terminal, where Claude Code is open, paste the prompt and press Return.", expect: "Claude Code says it changed page.tsx.", check: { kind: "app", names: ["Nope"] } },
+        { id: 1, check: { kind: "http", url: "{liveUrl}" }, instructions: "Changed although its words were fine." },
+      ],
+    }),
+  ]);
+  const { milestones: ms, dropped } = await generatePlan(ai, idea("Climbing log"), profile);
+  assert.deepEqual(dropped, []);
+  assert.equal(p.calls.length, 2);
+  const asked = p.calls[1].messages[1].content;
+  assert.match(asked, /id 0: "Add the form"[\s\S]*problem with the words: the instructions don't name the app/);
+  assert.match(asked, /id 1: "Deploy"[\s\S]*problem with the check: vercel may only look/);
+  assert.doesNotMatch(asked, /id 2/);
+  const [form, deploy] = ms[0].steps;
+  assert.equal(form.instructions, "In Terminal, where Claude Code is open, paste the prompt and press Return.");
+  assert.equal(form.expect, "Claude Code says it changed page.tsx.");
+  assert.deepEqual(form.check, vague.check, "only what had a problem is taken from a fix");
+  assert.deepEqual(deploy.check, { kind: "http", url: "{liveUrl}" });
+  assert.equal(deploy.instructions, badCheck.instructions);
+});
+
+test("plan: words the AI doesn't repair are filled in by plain code, and a typed command is aimed at VS Code's terminal", async () => {
+  const vague = step("Add the form", { instructions: "Paste the prompt and press Return.", expect: "", doneWhen: "The page shows a form with three boxes." });
+  const run = step("Run it", { instructions: "In Terminal, type `npm run dev` and press Return.", bubble: "Start your site" });
+  const { ai } = client([JSON.stringify({ milestones: [{ ...milestone("A"), steps: [vague, run] }, milestone("B"), milestone("C")] }), "not json", "still not json"]);
+  const { milestones: ms } = await generatePlan(ai, idea("Climbing log"), profile);
+  const [form, dev] = ms[0].steps;
+  assert.equal(form.instructions, "In Terminal: paste the prompt and press Return.");
+  assert.equal(form.expect, "The page shows a form with three boxes.");
+  assert.deepEqual(dev.target, { name: "vscode.panel.terminal" });
+  assert.deepEqual(ms[1].steps[0].target, { name: "terminal.input" }, "a request to Claude Code stays in Terminal");
+});
+
+test("prompts: the plan writer is told how to word a step, where things happen and what makes a gap", () => {
+  const sys = planSystem("web");
+  for (const rule of [/"expect": what shows on the screen right after/, /names the app and the exact place/, /Never in the Terminal app/, /Never a step that only looks/, /already true before the step proves nothing/, /Publish Branch/]) assert.match(sys, rule);
+  assert.ok(toGeminiSchema(PlanOutputSchema), "the schema with expect converts for Gemini");
+  assert.match(JSON.stringify(toGeminiSchema(PlanOutputSchema)), /"expect"/);
 });

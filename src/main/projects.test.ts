@@ -21,7 +21,8 @@ const idea = (title: string) => ({
 });
 const step = (title: string) => ({
   title,
-  instructions: title,
+  instructions: `In Terminal, where Claude Code is open, paste the prompt for ${title} and press Return.`,
+  expect: "Claude Code says in two sentences what it changed.",
   whyItMatters: "x",
   doneWhen: "x",
   estimatedMinutes: 10,

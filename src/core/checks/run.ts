@@ -159,6 +159,8 @@ async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
     case "http": {
       const u = expand(c.url, ctx);
       if ("needs" in u) return { ok: false, detail: `needs ${u.needs}`, needs: u.needs };
+      // Plans saved before the fix in planner.ts hold "https://{liveUrl}": the address would start with https:// twice.
+      u.text = u.text.replace(/^https?:\/\/(?=https?:\/\/)/i, "");
       try {
         const res = await fetch(u.text, { signal: AbortSignal.timeout(ctx.timeoutMs ?? 4000), headers: { "user-agent": "gaide-guide" } });
         const want = c.status ?? 200;

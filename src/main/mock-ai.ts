@@ -4,7 +4,8 @@ import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 
 const step = (title: string, check: object, target: string, bubble: string, minutes = 20) => ({
   title,
-  instructions: `${title}.`,
+  instructions: `In Terminal, where Claude Code is open, paste the prompt and press Return: ${title.toLowerCase()}.`,
+  expect: "Claude Code says in two sentences what it changed.",
   whyItMatters: "You'll see how the pieces fit together.",
   doneWhen: "You can see it working.",
   estimatedMinutes: minutes,

@@ -25,14 +25,14 @@ export type StackInfo = {
 const PY_VENV = "Python packages go in a virtual environment in the project folder (`python3 -m venv .venv`), listed in `requirements.txt`.";
 const PY_CHECKS = `- Files are the best proof: {"kind": "file", "path": "{project}/requirements.txt", "contains": "pandas"}, {"kind": "file", "path": "{project}/main.py", "contains": "def "}.
 - The project's Python: {"kind": "command", "argv": [".venv/bin/python", "-m", "pip", "show", "pandas"]} (a package is installed) or [".venv/bin/python", "-m", "pytest"] (tests pass). python3 and .venv/bin/python may only run --version or -m pip (show, list), pytest, unittest or py_compile.`;
-const GITHUB_LAST = "The last milestone writes a short README with a screenshot or example, pushes to a public GitHub repository and ends with its link (that's how people see this kind of project).";
+const GITHUB_LAST = "The last milestone writes a short README with a screenshot or example, publishes the project to a public GitHub repository (from VS Code's Source Control) and ends with its link (that's how people see this kind of project).";
 
 export const STACKS: Record<StackId, StackInfo> = {
   web: {
     pick: "a website or web app people open in the browser (trackers, tools, quizzes, dashboards with stored data)",
     tools: "A Next.js web app (App Router, TypeScript), edited in VS Code, tracked with Git, pushed to GitHub and deployed on Vercel.",
     scope: "It runs in the browser and deploys to Vercel's free plan. Store data in the browser (localStorage) or a JSON file in the project.",
-    last: "The last milestone pushes to GitHub and deploys on Vercel, ending with a live link.",
+    last: "The last milestone publishes the project to GitHub (from VS Code's Source Control), then deploys it on Vercel in the browser (vercel.com: sign up with GitHub, Add New → Project, import the repository, Deploy), ending with a live link.",
     checks: `- {"kind": "http", "url": "http://localhost:3000", "contains": "Climbing log"} when the dev server should be running; {"kind": "http", "url": "{liveUrl}"} for the deployed site.
 - {"kind": "command", "argv": ["npm", "run", "build"]} (slow: use rarely).`,
     targets: ["chrome.address", "chrome.reload", "chrome.page"],
@@ -64,7 +64,7 @@ export const STACKS: Record<StackId, StackInfo> = {
     pick: "a data web app with charts and controls (a stats explorer, a calculator with sliders, a dashboard) written in Python",
     tools: `A Python 3 Streamlit app (\`streamlit run app.py\`, shown in the browser at localhost:8501), edited in VS Code, tracked with Git, pushed to GitHub and deployed free on Streamlit Community Cloud. ${PY_VENV}`,
     scope: "It deploys to Streamlit Community Cloud's free plan from a public GitHub repository. Data comes from a CSV file in the project.",
-    last: "The last milestone pushes to a public GitHub repository and deploys on Streamlit Community Cloud (share.streamlit.io), ending with a live link.",
+    last: "The last milestone publishes the project to a public GitHub repository (from VS Code's Source Control) and deploys it on Streamlit Community Cloud in the browser (share.streamlit.io: sign in with GitHub, Create app, pick the repository and app.py, Deploy), ending with a live link.",
     checks: `${PY_CHECKS}
 - {"kind": "http", "url": "http://localhost:8501"} when the app should be running; {"kind": "http", "url": "{liveUrl}"} for the deployed app.`,
     targets: ["chrome.address", "chrome.reload", "chrome.page"],
