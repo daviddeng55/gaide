@@ -714,3 +714,32 @@ instructions were wrong. What was found in the code, and what changed:
   already true (those steps now ask for Done and are not jumped over), and it made up the deployed address
   (now mapped to `{liveUrl}` in plain code). No GitHub step. Gemini Flash should do better: not tried.
 - 43 new tests (256 pass).
+
+## The guide adapts to an error (2026-11-16, `feat/error-watch`)
+
+David's report: a pasted command gave an error in the terminal, and the guide kept its fixed step.
+
+- **Cause:** the guide only followed each step's check ("not done yet"). It never read the terminal. The hint ladder
+  and ⌥G did exist, but the learner had to ask.
+- **Now:** while a step is on screen, plain code reads the terminal in front every 1.5 s
+  (`core/observe/trouble.ts`). It lines the text up with the look before, takes only what is new, waits until the
+  output has stopped, and looks for a line that says a command failed (`command not found`, `npm error`, `fatal:`,
+  a Python traceback, `Permission denied`, a rejected push, …). An open quote (`dquote>`) counts too: plain code
+  answers that one (Control-C), with no AI call.
+- **Then the AI, once per failed command** (`trouble`, JSON): it gets the step, the command the step gives, the
+  failed command and what it printed. It answers with what went wrong and what to do now, and one command when one
+  command fixes it. It can also say "not an error" (a warning).
+- **The plan stays.** The step is still the current one and its check goes on. Only the bubble changes: the help,
+  with the fix on the Copy button ("Paste this here and press Return", or "in Terminal" when the arrow is somewhere
+  else). A command that then runs with no error brings the step's words back. So does closing the help in the
+  window, and the step's check passing. The same error twice also gets the explanation in the window (PRD §5.5).
+- **Safety, in plain code:** only terminal apps are read without the learner asking (never an editor or a
+  browser). Keys, tokens, passwords, long random strings and the home folder's name are taken out before the text
+  is logged or sent. A fix with `sudo`, `rm`, `--force`, `--hard` or a pipe into a shell is never offered: the
+  bubble then names the error in plain words. The same plain words show when no AI is set up or it is down.
+- **Checked:** 13 new tests (269 pass). A real Terminal window that ran a failing command, read through
+  Accessibility look by look: one error, after the output stopped, with the right line.
+- **Not checked:** the changed bubble on screen with a real step; a real answer from Gemini.
+- **Limits:** VS Code's own terminal gives no text through Accessibility (the same for Cursor), so an error there
+  is not seen: only Terminal, iTerm and the like. Errors inside Claude Code's screen are left to Claude Code.
+  A program that never stops printing is never "stopped", so its error waits.
