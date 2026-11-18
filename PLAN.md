@@ -740,3 +740,37 @@ David's report: the guide only says what to copy and paste. It does not teach.
 - **Limits:** steps with buttons to click (download VS Code, Node's installer) are still the learner's. Gaide does
   not read what the learner typed, so "checking their work" is the step's check, not their wording. The error
   watch (`feat/error-watch`) is not on this branch.
+
+## One real project: train a model in a Docker sandbox (2026-11-17, `fix/guide-quality`)
+
+David's goal: a patient tutor. Fast setup that Gaide does after one yes; most of the time on small steps the learner
+types, with the reason and a check of their work. Built around one project: a small ML model trained in Docker.
+
+- **New kind `ml` ("ML model in Docker")**: scikit-learn's digits (no download), trained only inside a container
+  with `--network none`; only `models/` is shared with the Mac. No Python on the Mac. The idea writer picks it for
+  "machine learning", "AI" or "training models"; "Machine learning" is a skill preset.
+- **Setup (tools):** "Install Docker Desktop" is one line Gaide can run (download for this Mac's chip, mount, copy
+  to a hidden name, rename, clean up; no sudo, no clicks). It replaces "Download" + "Drag to Applications" for both
+  Docker kinds. "Add Python to VS Code" is Gaide's too (`code --install-extension`). "Start Docker" stays the
+  learner's (Docker's terms and the Mac password).
+- **Start (pre-written, 8 steps):** open VS Code → `docker run --rm hello-world` → start the coding AI → it writes
+  train.py → **the learner writes the Dockerfile** → `docker build -t digits .` → train in the sandbox → commit.
+- **Practice (pre-written, 4 steps, a build milestone):** ask for a random forest → build again → train and compare
+  → `git commit -am` by themselves. The help fades: the request is their own words, the second training run is from
+  memory. Then the AI's plan (data, predict.py, README, GitHub).
+- **Type first:** the Dockerfile, `docker build`, `docker run` and `git commit` are typed by the learner from the
+  first time: the window shows "Type this yourself" (not selectable), the bubble says the command. "Show Me" gives
+  Copy back.
+- **Checks the work:** a `file` or `command` check can carry a `hint`. While it fails, the window says "Gaide
+  checked: …". The Dockerfile has one hint per line ("The line WORKDIR /app isn't there yet"). "Build the new image"
+  passes only if the image is under 2 minutes old: an unchanged train.py leaves the old image, and the hint says so.
+- **Found by trying it (e2e, stand-in AI, `GAIDE_MOCK_STACK=ml`):** a step Gaide offers to do pointed at the closed
+  app's Dock icon ("Open Terminal"), so the offer was never seen. Now the bubble stays by the cursor with "Do it for
+  me". After Gaide ran it, the bubble said what Terminal would show: now it says the check decides. Also: `git
+  commit` was not "type first"; skill names lost their capitals ("dockerfile").
+- **Checked:** 31 of 31 steps; Dockerfile hints line by line; levels type → recall. The install line ran against a
+  fake disk image in a fake Applications folder; both download addresses answer (about 570 MB). 3 new tests (268).
+- **Not checked:** Docker is not on this Mac, so `docker build`/`run`, the 2-minute image check (`docker images
+  --format json`, field `CreatedSince`) and the real install were not run. train.py from a real coding AI not tried.
+- **Limits:** hints show from the start of a step, before the learner has done anything. The image name `digits` is
+  the same for every ML project. Switching the coding AI doesn't rename "Ask Claude Code for a stronger model".
