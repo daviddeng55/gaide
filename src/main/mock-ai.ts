@@ -117,7 +117,8 @@ export function mockAi(): MockProvider {
   return new MockProvider((req: ChatRequest) => {
     const system = req.messages[0]?.content ?? "";
     const ml = process.env.GAIDE_MOCK_STACK === "ml";
-    if (/suggest projects/.test(system)) return JSON.stringify(ml ? ML_IDEAS : IDEAS);
+    // Ideas are ML projects only now (PRD v2), whatever the stand-in plan is.
+    if (/suggest beginner machine learning projects/.test(system)) return JSON.stringify(ML_IDEAS);
     if (/write build plans/.test(system)) return JSON.stringify(ml ? ML_PLAN : PLAN);
     if (/preview of a finished beginner project/.test(system)) {
       const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";

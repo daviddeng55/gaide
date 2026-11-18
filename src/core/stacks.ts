@@ -128,8 +128,8 @@ export const STACKS: Record<StackId, StackInfo> = {
 };
 
 /** The kinds, for the idea writer to choose from. */
-export function stackMenu(): string {
-  return STACK_IDS.map((id) => `- "${id}": ${STACKS[id].pick}.`).join("\n");
+export function stackMenu(ids: readonly StackId[] = STACK_IDS): string {
+  return ids.map((id) => `- "${id}": ${STACKS[id].pick}.`).join("\n");
 }
 
 /** Everything a prompt needs to know about this project's kind, in a few lines. */

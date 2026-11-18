@@ -21,7 +21,7 @@ const idea = (title: string): ProjectIdea => ({
   skillsTaught: ["React state", "localStorage"],
   estimatedHours: 10,
   finishedLooksLike: "A page with your climbs and a chart.",
-  stack: "web",
+  stack: "data",
   mock: { blocks: [{ kind: "header", label: "Climbing log" }, { kind: "chart", label: "Sends per week" }] },
 });
 

@@ -715,7 +715,7 @@ export function optionalMilestone(stack: StackId, codingAi: CodingAiId): NewMile
 
 /** For the plan writer: what is there, and where things happen, when its first step begins. */
 export function startedState(stack: StackId): string {
-  const practice = stack === "ml" ? "\nThen the learner trained for 3 epochs, added a hidden layer (Linear(128, 64), ReLU, Linear(64, 10)), trained again, compared the scores and committed it themselves. Never repeat any of it. Docker comes after your plan, as an optional milestone: never use Docker." : "";
+  const practice = stack === "ml" ? "\nThen the learner trained for 3 epochs, added a hidden layer (Linear(128, 64), ReLU, Linear(64, 10)), trained again, compared the scores and committed it themselves. Never repeat any of it. Never use Docker." : "";
   return `${STARTS[stack].state}${practice}
 The project folder is open in VS Code. Claude Code is open in the Terminal app, in the project folder, and stays open. The first commit is made.`;
 }

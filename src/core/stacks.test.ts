@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CheckSchema, fillText, ProjectIdeaSchema, StepSchema } from "../shared/plan.ts";
-import { STACK_IDS } from "../shared/stacks.ts";
+import { ML_STACKS, STACK_IDS } from "../shared/stacks.ts";
 import { cheap } from "./runner.ts";
 import { diffPriority } from "./observe/snapshot.ts";
 import { ideasPrompt, IDEAS_SYSTEM } from "./prompts/ideas.ts";
@@ -44,8 +44,8 @@ test("every target's app has a hint for when it isn't open", () => {
   for (const [name, t] of Object.entries(TARGETS)) assert.ok(OPEN_APP_HINT[t.appName], `${name}: ${t.appName}`);
 });
 
-test("the idea writer offers every kind; old ideas without one read as a website", () => {
-  for (const id of STACK_IDS) assert.ok(IDEAS_SYSTEM.includes(`"${id}"`), id);
+test("the idea writer offers only the ML kinds (PRD v2); old ideas without one read as a website", () => {
+  for (const id of STACK_IDS) assert.equal(IDEAS_SYSTEM.includes(`"${id}"`), (ML_STACKS as readonly string[]).includes(id), id);
   assert.match(ideasPrompt({ interests: ["x"], dailyApps: [], skills: ["Python"], hoursPerWeek: 3 }), /Python/);
   const old = ProjectIdeaSchema.parse({ title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "" });
   assert.equal(old.stack, "web");

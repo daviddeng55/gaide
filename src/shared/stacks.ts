@@ -4,6 +4,9 @@
 export const STACK_IDS = ["web", "python", "data", "streamlit", "game", "docker", "ml", "ios", "extension"] as const;
 export type StackId = (typeof STACK_IDS)[number];
 
+/** PRD v2: new projects are beginner ML projects only. The idea writer picks one of these; the other kinds stay readable for old projects. */
+export const ML_STACKS = ["ml", "data"] as const satisfies readonly StackId[];
+
 export const isStackId = (s: unknown): s is StackId => typeof s === "string" && (STACK_IDS as readonly string[]).includes(s);
 
 /** Shown on the project card. */

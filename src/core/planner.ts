@@ -20,12 +20,12 @@ import { IDEAS_SYSTEM, ideasPrompt } from "./prompts/ideas.ts";
 import { planPrompt, planSystem, replanPrompt } from "./prompts/plan.ts";
 import { parseTarget } from "./prompts/shared.ts";
 import { completeWording, whereTyped, wordingProblem } from "./stepRules.ts";
-import { STACK_IDS, type StackId } from "../shared/stacks.ts";
+import { ML_STACKS, type StackId } from "../shared/stacks.ts";
 
 // ---------- what the AI must return ----------
 
 export const IdeasOutputSchema = z.object({
-  ideas: z.array(ProjectIdeaSchema.extend({ mock: IdeaMockSchema, stack: z.enum(STACK_IDS) })).length(3),
+  ideas: z.array(ProjectIdeaSchema.extend({ mock: IdeaMockSchema, stack: z.enum(ML_STACKS) })).length(3),
 });
 
 /**

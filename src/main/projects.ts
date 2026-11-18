@@ -12,7 +12,7 @@ import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { drawsPreviews, generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
-import { optionalMilestone, practiceMilestone, startMilestone } from "../core/setup/start.ts";
+import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
 import { isStarter, STARTER_IDEA, STARTER_PROFILE, starterMilestones } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
@@ -333,8 +333,8 @@ export class ProjectService {
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.
       const practice = practiceMilestone(idea.stack);
-      const optional = optionalMilestone(idea.stack, ai);
-      const after = [toolsMilestone(idea.stack), startMilestone(idea.stack, idea.title, ai), ...(practice ? [practice] : []), ...named(plan.milestones, ai), ...(optional ? [optional] : [])];
+      // No optional Docker milestone any more (PRD v2: no Docker).
+      const after = [toolsMilestone(idea.stack), startMilestone(idea.stack, idea.title, ai), ...(practice ? [practice] : []), ...named(plan.milestones, ai)];
       if (waiting) {
         // Setup was done first: the idea and its plan go into that same project (and its folder, if already made).
         const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;

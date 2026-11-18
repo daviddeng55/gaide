@@ -23,21 +23,18 @@ import {
   Toolbar,
 } from "../ui.tsx";
 
-/** Skills to pick from (like Buildpath's SKILL_OPTIONS), across the kinds of project Gaide guides (shared/stacks.ts). */
+/** ML skills to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
 const SKILL_PRESETS = [
-  "Building websites",
-  "React",
-  "Python",
+  "pandas",
   "Data and charts",
-  "Making games",
-  "iPhone apps",
-  "Docker",
-  "Machine learning",
-  "Browser extensions",
-  "Saving data",
+  "scikit-learn",
+  "Neural networks (PyTorch)",
+  "Training and testing a model",
+  "Pictures (image classification)",
+  "Text (classify sentences)",
+  "Overfitting",
+  "Jupyter notebooks",
   "Git and GitHub",
-  "Putting it online",
-  "Coding with AI",
 ];
 
 export default function NewProject({
@@ -133,7 +130,7 @@ export default function NewProject({
           <div className="flex flex-col gap-6">
             <Group
               title="About you"
-              footer="Press Return after each one. Your project should feel like yours."
+              footer="Press Return after each one. Gaide finds data about what you like, so your ML project feels like yours."
             >
               <FormRow label="Interests">
                 {(id) => (
@@ -158,7 +155,7 @@ export default function NewProject({
             </Group>
             <Group
               title="What you want to learn"
-              footer="Pick a few, or add your own. Every suggestion practises at least one of them."
+              footer="Pick a few, or add your own. Every suggestion is a beginner ML project that practises at least one of them."
             >
               <FormRow label="Skills" align="start">
                 {(id) => (
@@ -167,14 +164,14 @@ export default function NewProject({
                     presets={SKILL_PRESETS}
                     value={skills}
                     onChange={setSkills}
-                    placeholder="Add your own, like “animations”"
+                    placeholder="Add your own, like “predicting prices”"
                   />
                 )}
               </FormRow>
             </Group>
             <Group
               title="Your time"
-              footer="Gaide suggests three projects you could finish in two or three weeks at this pace."
+              footer="Gaide suggests three ML projects for after the starter, each one you could finish in two or three weeks at this pace."
             >
               <FormRow label="Time each week">
                 {(id) => (
@@ -421,7 +418,7 @@ function Wireframe({ mock }: { mock: IdeaMock }) {
   return (
     <div
       className="bg-fill px-3 pt-3"
-      aria-label="Sketch of the finished app"
+      aria-label="Sketch of the finished project"
       role="img"
     >
       <div className="overflow-hidden rounded-t-[6px] bg-bg shadow-control">

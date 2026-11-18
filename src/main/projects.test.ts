@@ -16,7 +16,7 @@ const idea = (title: string) => ({
   skillsTaught: ["React state"],
   estimatedHours: 8,
   finishedLooksLike: "A page.",
-  stack: "web",
+  stack: "data",
   mock: { blocks: [{ kind: "header", label: title }, { kind: "list", label: "Items" }] },
 });
 const step = (title: string) => ({
@@ -40,7 +40,7 @@ function setup(preview: (title: string) => string = () => "no page") {
   const reply = (r: ChatRequest) =>
     /preview of a finished/.test(r.messages[0].content)
       ? preview(/Title: (.*)/.exec(r.messages.at(-1)!.content)![1])
-      : /suggest projects/.test(r.messages[0].content)
+      : /suggest beginner machine learning projects/.test(r.messages[0].content)
       ? JSON.stringify({ ideas: [idea("Send Log"), idea("Roll Counter"), idea("Crag Weather")] })
       : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });
   const ai = new AiClient({ provider: () => new MockProvider(reply), model: () => "m" });
@@ -79,9 +79,9 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   assert.ok(id);
   const plan = t.db.getPlan(id!)!;
   assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "setup", "setup", "build", "build", "build"]);
-  assert.equal(plan.milestones[1].title, "Get the tools for this project"); // the web kind: Node
-  assert.equal(plan.milestones[2].title, "Start your project"); // pre-written: the Next.js app, running, with a first commit
-  assert.equal(plan.milestones[2].steps[0].title, "Create the Next.js app");
+  assert.equal(plan.milestones[1].title, "Get the tools for this project"); // the data kind: Python
+  assert.equal(plan.milestones[2].title, "Start your project"); // pre-written: .venv, pandas, a first chart, a first commit
+  assert.equal(plan.milestones[2].steps[0].title, "Make your project's own Python");
   assert.equal(plan.projectDir, join(t.projectsDir, "send-log"));
   assert.deepEqual(t.changed, [id]);
   assert.equal(t.plan().ideas.length, 0, "the picker is cleared");

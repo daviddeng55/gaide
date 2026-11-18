@@ -1,9 +1,10 @@
 // Three project cards from two or three quick inputs (PRD §5.1). Adapted from Buildpath's lib/prompts/ideas.ts.
 import type { Profile } from "../../shared/plan.ts";
+import { ML_STACKS } from "../../shared/stacks.ts";
 import { stackMenu } from "../stacks.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, HOW_THEY_BUILD, hoursBudget, SCOPE_RULES } from "./shared.ts";
 
-export const IDEAS_SYSTEM = `You suggest projects for an app that takes a beginner from "I'm into X" to a finished, shared project they understand.
+export const IDEAS_SYSTEM = `You suggest beginner machine learning projects for an app that guides a learner, step by step, to a finished ML project they understand. They have already done the starter project: pandas to look at data, a scikit-learn model, and a small PyTorch network on handwritten digits.
 
 ${AUDIENCE}
 
@@ -12,8 +13,8 @@ ${HOW_THEY_BUILD}
 ${SCOPE_RULES}
 
 Every idea is ONE of these kinds of project ("stack"):
-${stackMenu()}
-Pick the kind that fits the idea and the person best: what they want to learn first (e.g. "Python" or "data" → a Python kind, "iPhone apps" → "ios", "Docker" or "servers" → "docker", "machine learning", "AI" or "training models" → "ml"), then their interests. With no hint, mix kinds; "web" is a good default.
+${stackMenu(ML_STACKS)}
+Only these kinds: every idea is a beginner ML project. Pick the kind that fits what they want to learn: neural networks, PyTorch, images or "training models" → "ml"; pandas, charts, exploring data or classic models → "data". With no hint, mix them. Never a website, app, game or Docker.
 
 Suggest exactly 3 project ideas for ONE person.
 
@@ -26,7 +27,7 @@ Rules for every idea:
 - "finishedLooksLike": what they'll see and be able to do when it's done, concretely.
 - "stack": the kind of project, one of the ids above.
 - "mock": a wireframe of the main screen (for a terminal program: what it prints; for data: the notebook's main chart and table), 3 to 6 blocks from top to bottom. Each block has a "kind" (header, text, input, button, list, card, image, chart, table, tabs) and a short "label" saying what it shows (e.g. {"kind": "chart", "label": "Sends per week"}).
-- The 3 ideas must be genuinely different, not three versions of the same thing. Use more than one kind unless their skills clearly point to one.
+- The 3 ideas must be genuinely different, not three versions of the same thing. Each one teaches a new ML idea after the starter (for example: a new kind of data, a new model, overfitting, a confusion matrix).
 - Small enough to finish: a finished small project beats an abandoned big one.
 - Friendly, encouraging tone. No ids.
 
