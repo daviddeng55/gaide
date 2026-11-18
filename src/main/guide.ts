@@ -13,7 +13,7 @@ import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/a
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { AxLocator } from "../core/locator.ts";
 import { StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
-import { after, coachFor, doable, levelOf, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
+import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -262,10 +262,10 @@ export class GuideService {
   private stepHelp(step: Step, revealed: boolean): StepHelp | null {
     const title = step.title.replace(/[.\s]+$/, "");
     const job = this.agent.for(step.id);
-    if (job?.state === "running") return { say: `Gaide is doing this step for you (${title}). One moment`, button: "none" };
-    if (job?.state === "ran") return { say: `Gaide ran the command for you.${step.expect ? ` You should see: ${step.expect}` : ""}`, button: "none" };
+    if (job?.state === "running") return { say: `Gaide is doing this step for you (${title}). One moment`, button: "none", gaide: true };
+    if (job?.state === "ran") return { say: `Gaide ran the command for you. It ticks off when Gaide's check sees it worked`, button: "none", gaide: true };
     const setup = job?.state === "failed" ? null : this.setupFor(step); // it failed: the step as written, for the learner
-    if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command };
+    if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
     if (!c) return null;
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
@@ -296,7 +296,7 @@ export class GuideService {
       title: step.title,
       text: helped
         ? level === "show"
-          ? `First time: ${skill.label.toLowerCase()}. ${then}`
+          ? `First time: ${lowerFirst(skill.label)}. ${then}`
           : `Done, with the steps shown. ${then}`
         : `You did that yourself, without the answer. ${then}`,
     };

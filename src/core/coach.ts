@@ -110,7 +110,7 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
     if (/^[a-z]+:\/\//.test(c) || !/^[\w./-]+(?:\s|$)/.test(c)) return null; // a website, a folder to pick, a name to search for
     if (RUNS_APP.test(c)) return { id: "run-app", label: "Start your app", kind: "command" };
     const git = /^git (\w[\w-]*)/.exec(c)?.[1];
-    if (git === "add" || git === "commit") return { id: "git-commit", label: "Save a version with Git", kind: "command" };
+    if (git === "add" || git === "commit") return { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true };
     if (git) return { id: `git-${git}`, label: GIT_LABEL[git] ?? `git ${git}`, kind: "command" };
     const [prog, sub] = c.split(/\s+/);
     const two = ["npm", "npx", "docker", "pip", "pip3", "gh", "vercel"].includes(prog) && sub && /^[a-z][\w-]*$/.test(sub);
@@ -181,6 +181,8 @@ export type Coaching = {
   note: string;
 };
 
+/** "Write a Dockerfile" → "write a Dockerfile": names (Docker, Git, AI) keep their capitals. */
+export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const stop = (s: string) => s.replace(/[.\s]+$/, "");
 const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
@@ -193,13 +195,13 @@ export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillReco
   const level = levelOf(rec, { ship: o.ship, typeFirst: skill.typeFirst });
   const base = { skill, level, times };
   if (level === "show" || o.revealed)
-    return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${skill.label.toLowerCase()}. Gaide shows every part this time.` };
+    return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${lowerFirst(skill.label)}. Gaide shows every part this time.` };
   const title = stop(step.title);
   if (level === "recall")
     return { ...base, say: `${title}. You know this one: do it from memory`, button: "show", note: `You did this ${nth(rec!.solo)} by yourself. This time, do it from memory.` };
   if (skill.kind === "prompt")
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
-  const before = times === 0 ? `New to you: ${skill.label.toLowerCase()}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
+  const before = times === 0 ? `New to you: ${lowerFirst(skill.label)}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
   if (skill.kind === "file")
     return { ...base, say: `${title}: type the lines from Gaide's window into the file yourself, then press ⌘S`, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
   if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)

@@ -82,11 +82,43 @@ const PLAN = {
   ],
 };
 
+/** GAIDE_MOCK_STACK=ml: the ML project instead (an idea that trains a model in Docker, and the plan after its practice). */
+const ML_IDEAS = {
+  ideas: [0, 1, 2].map((i) => ({
+    title: ["Digit Reader", "Flower Sorter", "Wine Guesser"][i],
+    pitch: "Train a small model that reads handwritten digits, inside a Docker sandbox.",
+    whyItFits: "You want to learn Docker and how a model is trained, step by step.",
+    skillsTaught: ["Docker", "scikit-learn", "Git"],
+    estimatedHours: 6,
+    finishedLooksLike: "A model that scores about 97% on digits it never saw, built and trained with one command each.",
+    stack: "ml",
+    mock: { blocks: [{ kind: "header", label: "Digit Reader" }, { kind: "card", label: "Accuracy: 0.97" }] },
+  })),
+};
+
+const ML_PLAN = {
+  milestones: [
+    { title: "Look at the data", goal: "By the end of this milestone you'll have a script that tells you what is in the data.", steps: [
+      step("Ask Claude Code for explore.py that counts the digits", { kind: "file", path: "{project}/explore.py", contains: "load_digits" }, "terminal.input", "Ask Claude Code here for explore.py", 30),
+      step("Ask Claude Code to commit explore.py", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit explore.py", 5),
+    ] },
+    { title: "Use your model", goal: "By the end of this milestone you'll have a script that asks your model about new digits.", steps: [
+      step("Ask Claude Code for predict.py that loads the model", { kind: "file", path: "{project}/predict.py", contains: "joblib" }, "terminal.input", "Ask Claude Code here for predict.py", 40),
+      step("Ask Claude Code to commit predict.py", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit predict.py", 5),
+    ] },
+    { title: "Share it", goal: "By the end of this milestone you'll have a README that says how to train it.", steps: [
+      step("Ask Claude Code for a README with the score", { kind: "file", path: "{project}/README.md", contains: "docker build" }, "terminal.input", "Ask Claude Code here for the README", 30),
+      step("Ask Claude Code to commit the README", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit the README", 5),
+    ] },
+  ],
+};
+
 export function mockAi(): MockProvider {
   return new MockProvider((req: ChatRequest) => {
     const system = req.messages[0]?.content ?? "";
-    if (/suggest projects/.test(system)) return JSON.stringify(IDEAS);
-    if (/write build plans/.test(system)) return JSON.stringify(PLAN);
+    const ml = process.env.GAIDE_MOCK_STACK === "ml";
+    if (/suggest projects/.test(system)) return JSON.stringify(ml ? ML_IDEAS : IDEAS);
+    if (/write build plans/.test(system)) return JSON.stringify(ml ? ML_PLAN : PLAN);
     if (/preview of a finished beginner project/.test(system)) {
       const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";
       return mockPreview(title);

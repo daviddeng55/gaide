@@ -112,7 +112,7 @@ export const DOCKER_INSTALL_LINE =
 
 const DOCKER: NewStep = {
   title: "Install Docker Desktop",
-  instructions: `In Terminal, ${PASTE}. It downloads Docker Desktop for this Mac (about 2 GB, so it takes a few minutes) and copies it into Applications. Wait until Terminal shows a new empty line.`,
+  instructions: `In Terminal, ${PASTE}. It downloads Docker Desktop for this Mac (about 600 MB, so it takes a few minutes) and copies it into Applications. Wait until Terminal shows a new empty line.`,
   whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
   doneWhen: "Docker is in Applications.",
   expect: "A bar of # signs that fills up while it downloads. Then, after a minute of copying, a new empty line and no error.",

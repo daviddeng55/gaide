@@ -130,13 +130,13 @@ test("the ML project: Gaide installs Docker Desktop and the editor's extensions 
   assert.equal(skill("Build the new image")?.id, "docker-build");
   assert.equal(skill("Train your model in the sandbox")?.id, "docker-run");
   assert.equal(skill("Run your first container")?.id, "docker-run");
-  assert.equal(skill("Save this version yourself")?.id, "git-commit");
+  assert.deepEqual(skill("Save this version yourself"), { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true });
   // From the first time: shown, typed, not copied. Then from memory after two times alone.
   const build = start.find((x) => x.title === "Build your image")!;
   const first = coachFor(build, skill("Build your image")!, undefined, { command: "docker build -t digits ." });
   assert.deepEqual([first.level, first.button], ["type", "none"]);
   assert.match(first.say!, /type `docker build -t digits \.` yourself/);
-  assert.match(first.note, /^New to you: build a docker image/);
+  assert.match(first.note, /^New to you: build a Docker image/);
   assert.equal(coachFor(build, skill("Build your image")!, { solo: 2, helped: 0 }).level, "recall");
   const file = coachFor(start.find((x) => x.title === "Write your Dockerfile")!, skill("Write your Dockerfile")!, undefined);
   assert.deepEqual([file.level, file.button], ["type", "show"]);

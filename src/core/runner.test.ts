@@ -6,7 +6,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView } from "./runner.ts";
+import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
@@ -22,6 +22,7 @@ function setup(
   copy: Record<string, string> = {},
   more: Record<string, Partial<NewStep>> = {},
   frameOf?: Locator["frameOf"],
+  help?: (s: { id: string }) => StepHelp | null,
 ) {
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
@@ -82,6 +83,7 @@ function setup(
     onChange: (v) => views.push(v),
     openAppHint: { Terminal: "Open Terminal" },
     promptFor: (id) => prompts.get(id),
+    help: help && ((s) => help(s)),
     before: async () => {
       if (slow.firstMs) await wait(slow.firstMs);
       return firsts.now;
@@ -827,4 +829,12 @@ test("help that fades: other words and no Copy; 'Show me' brings the step back; 
     { title: "b", revealed: false },
   ]);
   runner.stop();
+});
+
+test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaide's offer, no arrow to the closed app's Dock icon", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
+  const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Open ${app}: click its icon in the Dock` }), {}, {}, undefined, () => ({ say: "a. Gaide can do it for you", button: "do", command: "mkdir x", gaide: true }));
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: null, text: "a. Gaide can do it for you" });
+  t.runner.stop();
 });

@@ -140,6 +140,49 @@ export async function smokeE2E(o: {
     }
     if (step === "Push your code") return git(project, "push", "-q", "-u", "origin", "HEAD"), true;
     if (/Deploy on Vercel/.test(step)) return "ask"; // vercel.com answers before the learner did anything
+
+    // ---------- the ML project (GAIDE_MOCK_STACK=ml) ----------
+    const coach = () => views.latest?.coach;
+    const file = (path: string, body: string) => (mkdirSync(join(project, path, ".."), { recursive: true }), writeFileSync(join(project, path), body));
+    if (step === "Install Docker Desktop") {
+      // Gaide offers to install it. Not run here: it would put the real Docker Desktop on this Mac.
+      log(`Gaide's offer at "${step}":`, JSON.stringify(coach()?.setup?.state), coach()?.setup?.command.slice(0, 120));
+      return "skip";
+    }
+    // These need the Docker engine: what the learner is shown is logged, then the step is skipped.
+    if (step === "Start Docker" || step === "Run your first container" || step === "Build your image" || step === "Build the new image") {
+      log(`"${step}": help ${JSON.stringify(coach()?.help)} | check: ${current()?.detail}`);
+      return "skip";
+    }
+    if (step === "Ask Claude Code for the training script")
+      return await claudeTurn(() => {
+        file("train.py", "from sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\n# fit(...), joblib.dump(...)\n");
+        file("requirements.txt", "scikit-learn\njoblib\n");
+        file(".gitignore", "*.joblib\n__pycache__/\n");
+      }), true;
+    if (step === "Write your Dockerfile") {
+      // The learner types it line by line: Gaide's check says what is missing as they go.
+      const lines = ["FROM python:3.13-slim", "WORKDIR /app", "COPY requirements.txt .", "RUN pip install --no-cache-dir -r requirements.txt", "COPY train.py .", 'CMD ["python", "train.py"]'];
+      log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
+      for (let n = 1; n < lines.length; n++) {
+        file("Dockerfile", lines.slice(0, n).join("\n") + "\n");
+        await wait(700);
+        log(`  after ${n} line(s): ${current()?.hinted ? "hint" : "detail"}: ${current()?.detail}`);
+        if (n === 2) await shot("e2e-ml-hint", `project/${id}`);
+      }
+      file("Dockerfile", lines.join("\n") + "\n");
+      return true;
+    }
+    if (step === "Train your model in the sandbox") return file("models/model.joblib", "x"), file("models/metrics.json", '{"model": "LogisticRegression", "accuracy": 0.969}'), true;
+    if (step === "Ask Claude Code for a stronger model") return await claudeTurn(() => file("train.py", readFileSync(join(project, "train.py"), "utf8").replace("LogisticRegression", "RandomForestClassifier"))), true;
+    if (step === "Train again and compare") return file("models/metrics.json", '{"model": "RandomForestClassifier", "accuracy": 0.978}'), true;
+    if (step === "Save this version yourself") {
+      log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
+      return git(project, "commit", "-qam", "Try a random forest"), true;
+    }
+    // The stand-in plan's own steps: a file the check names, with what it looks for.
+    const own = plan.milestones.flatMap((m) => m.steps).find((x) => x.title === step);
+    if (own?.check.kind === "file" && own.check.contains) return await claudeTurn(() => file(own.check.kind === "file" ? own.check.path.replace("{project}/", "") : "x", own.check.kind === "file" ? (own.check.contains ?? "").replace(/\\/g, "") : "")), true;
     return false;
   };
 

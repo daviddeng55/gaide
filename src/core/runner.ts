@@ -64,7 +64,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
  * How a step is shown, when not simply as written (core/coach.ts decides): other words for the bubble (`say`), a
  * reason to add to the words (`why`), and what the bubble's button does ("copy" is the usual Copy button).
  */
-export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string };
+/** `gaide`: Gaide does (or offers to do) this step itself: the learner needn't open its app, so no arrow to the Dock. */
+export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -663,6 +664,8 @@ export class StepRunner {
       return;
     }
     this.targetFound = !located; // no target at all is fine: bubble only
+    // Gaide does this one itself (after a yes): the bubble by the cursor, with its button. No app to open first.
+    if (this.help(step)?.gaide) located = null;
     // The app isn't open: walk over to its Dock icon (or Spotlight) and point there, instead of a bubble by the cursor.
     // Or it's open but another window is on top: point at the same place, to switch to it.
     if ((located?.missing === "app" || located?.missing === "covered") && this.o.locator.opener) {
