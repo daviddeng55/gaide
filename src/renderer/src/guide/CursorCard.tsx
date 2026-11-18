@@ -6,12 +6,12 @@ import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { StepCard } from "../../../shared/ipc.ts";
 
-/** The card's width: 360 px, wider (up to 560) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
-const CHAR_PX = 7.85; // one character of the 13 px code font
+/** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
+const CHAR_PX = 6.7; // one character of the 11 px code font
 export function cardWidth(card: StepCard | null): number {
-  if (!card?.type || card.gaideRuns) return 360;
+  if (!card?.type || card.gaideRuns) return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(560, Math.max(360, longest * CHAR_PX + 76)));
+  return Math.round(Math.min(480, Math.max(320, longest * CHAR_PX + 66)));
 }
 
 /** Words with commands and keys set apart, as in the speech bubble. */

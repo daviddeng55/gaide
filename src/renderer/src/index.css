@@ -72,7 +72,6 @@
   --bubble: rgb(255 255 255 / 0.97);
   --bubble-ink: rgb(0 0 0 / 0.86);
   --bubble-edge: rgb(0 0 0 / 0.14); /* the hairline around the guide's bubble */
-  --card-ink: rgb(0 0 0 / 0.92); /* the cursor guide's card: text to read and type from */
   --shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 0.16), 0 10px 32px -6px rgb(0 0 0 / 0.24);
   --shadow-control: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 1px 1.5px rgb(0 0 0 / 0.07);
   --knob: #ffffff; /* slider knobs */
@@ -107,7 +106,6 @@
     --bubble: rgb(44 44 46 / 0.97);
     --bubble-ink: rgb(255 255 255 / 0.88);
     --bubble-edge: rgb(255 255 255 / 0.18);
-    --card-ink: rgb(255 255 255 / 0.96);
     --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 14px 40px -8px rgb(0 0 0 / 0.7);
     --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 1px 1px rgb(0 0 0 / 0.3);
     --knob: #c9c9cc;
@@ -450,14 +448,13 @@ select:focus {
 }
 .cc {
   position: relative;
-  padding: 0 14px 12px;
-  border-radius: 8px;
-  /* Solid, and a little brighter ink than the speech bubble: this is text to read and type from. */
+  padding: 0 12px 9px;
+  border-radius: 7px;
   background: var(--bubble);
-  color: var(--card-ink);
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0;
+  color: var(--bubble-ink);
+  font-size: 12.5px;
+  line-height: 17.5px;
+  letter-spacing: -0.005em;
   box-shadow:
     0 0 0 0.5px var(--bubble-edge),
     0 1px 3px rgb(0 0 0 / 0.12),
@@ -481,14 +478,14 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  margin: 0 -14px 9px;
-  padding: 0 10px 0 14px;
+  height: 26px;
+  margin: 0 -12px 7px;
+  padding: 0 8px 0 12px;
   border-bottom: 0.5px solid var(--bubble-edge);
-  font: 500 11px/1 var(--font-mono);
-  letter-spacing: 0.04em;
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--card-ink) 74%, transparent);
+  color: color-mix(in srgb, var(--bubble-ink) 52%, transparent);
 }
 .cc-fig {
   color: var(--accent);
@@ -502,8 +499,8 @@ select:focus {
 .cc-check {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--green);
   color: #fff;
@@ -518,59 +515,54 @@ select:focus {
   transform: none;
 }
 .cc-title {
-  margin-bottom: 9px;
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 21px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
 }
 .cc-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 .cc-list > li {
   display: flex;
-  gap: 9px;
+  gap: 8px;
 }
 /* A callout number: a small ring, as on a drawing. */
 .cc-n {
   flex: none;
   display: grid;
   place-items: center;
-  width: 19px;
-  height: 19px;
-  margin-top: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.25px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
-  font: 650 11px/1 var(--font-sans);
+  font: 600 9.5px/1 var(--font-mono);
 }
 .cc-body {
   min-width: 0;
   flex: 1;
 }
-/* The callout's name: plain words, not small capitals, so it reads at a glance. */
 .cc-label {
   display: block;
-  margin-bottom: 2px;
-  font: 600 12px/19px var(--font-sans);
-  color: color-mix(in srgb, var(--card-ink) 74%, transparent);
-}
-.cc .guide-code {
-  font-size: 13px;
-}
-.cc .guide-key {
-  font-size: 13px;
+  margin-bottom: 1px;
+  font: 500 9.5px/14px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--bubble-ink) 50%, transparent);
 }
 /* What to type: the lines as they go in the file, with their indents. */
 .cc-code {
-  max-height: 300px;
+  max-height: 232px;
   overflow: hidden;
-  padding: 7px 9px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--bubble-ink) 8%, transparent);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--bubble-ink) 18%, transparent);
-  font: 400 13px/19px var(--font-mono);
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--bubble-ink) 14%, transparent);
+  font: 400 11px/15.5px var(--font-mono);
   letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -583,33 +575,25 @@ select:focus {
   white-space: normal;
 }
 .cc-note {
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: 7px;
+  padding-top: 6px;
   border-top: 0.5px dashed var(--bubble-edge);
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 12px;
   color: var(--orange);
 }
 .cc .guide-copy {
-  margin-top: 11px;
-  padding: 6px 10px;
-  font-size: 14px;
-  line-height: 20px;
-}
-.cc .guide-copy-icon {
-  width: 15px;
-  height: 15px;
+  margin-top: 8px;
 }
 .cc-foot {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: color-mix(in srgb, var(--card-ink) 68%, transparent);
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--bubble-ink) 48%, transparent);
 }
 .cc-foot .guide-key {
-  font-size: 12px;
+  font-size: 10.5px;
 }
 /* The leader line and the ring on the exact spot. Drawn once the arrow has glided there. */
 .cc-lead {
