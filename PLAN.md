@@ -804,3 +804,31 @@ short question; after the step, Gaide says how the guess went. Pre-written, plai
   answers follow what really happened. Found and fixed: the result stayed up for 8 steps (it shared a counter with
   "You did that yourself"); a right answer repeated itself.
 - **Limits:** the questions are in the window, not in the bubble. Only the ML project has them.
+
+## PRD v2, the starter project and the cursor guide (2026-11-17, `feat/predict-check`)
+
+PRD v2: Gaide guides beginner ML projects only. No Docker, no general projects. The cursor is the default guide; the 3D
+character is optional.
+
+- **The starter project** (`core/setup/starter.ts`): fully scripted, no AI, no coding AI, no GitHub account. Read
+  handwritten digits (scikit-learn's `load_digits`: 1,797 pictures of 8×8, nothing to download). 19 steps: setup →
+  `look.py` (pandas) → `model.py` (LogisticRegression) → `net.py` in 4 typed parts (tensors, network, training loop,
+  score) → run → `git commit`. Every step says what to type and what shows after; every code step checks each line
+  (regex, one hint per line); every run is done when the file it writes last is there (`digits.csv`, `metrics.json`).
+  4 guesses (dataset size, first accuracy, what `backward()` does, network against first model).
+- **One-approval setup:** one fixed line, which Gaide runs after one "Do it for me": uv from its GitHub release archive
+  (no install script, no sudo) into `~/.local/bin`, `uv venv --seed --python 3.12 .venv`, then Jupyter, pandas,
+  scikit-learn, PyTorch, matplotlib, `requirements.txt` and `.gitignore`. Safe to run again.
+- **Cursor guide** (`renderer/src/guide/CursorCard.tsx`): arrow + a ring on the spot + a dashed leader line to a card
+  (FIG. nn, step n of m, title, callouts 1 Do / 2 Type / 3 Why this matters, the button, ⌥G). Green check on a pass;
+  the next card slides in after 650 ms. Settings → Guide picks Cursor or Character; the runner sends the same step
+  (`StepCard`) to both.
+- **Checked for real:** the exact step code in Python 3.9 + torch 2.8 / sklearn 1.6.1 / pandas 2.3.3: (1797, 65),
+  96.4% (LogisticRegression), 96.1% (network, seed 0, every run). The dev check `GAIDE_SMOKE_CARD` drew each card and
+  ran the real starter through the real runner: 4 steps ticked off by themselves on this Mac, Gaide made the folder
+  and ran `git init`, and it stopped at the one-approval step.
+- **Not checked:** the uv line itself (downloads were blocked in this session) and Python 3.12's numpy (3.9's numpy
+  2.0 prints harmless RuntimeWarnings for `model.py`; the step says so). The Character look after the change (its path
+  is unchanged).
+- **Limits:** the guesses are still answered in Gaide's window, not on the card. The longest line of `model.py` (the
+  split, ~105 characters) still wraps at the card's widest (480 px). New Project's AI ideas can still pick non-ML kinds.
