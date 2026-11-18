@@ -36,7 +36,18 @@ export default function Home({ go }: { go: Go }) {
     <Toolbar
       title="Home"
       actions={
-        hasProjects && <Button onClick={() => go("new")}>New Project</Button>
+        hasProjects && (
+          <>
+            <Button
+              onClick={async () =>
+                go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })
+              }
+            >
+              Starter Project
+            </Button>
+            <Button onClick={() => go("new")}>New Project</Button>
+          </>
+        )
       }
     />
   );
