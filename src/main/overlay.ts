@@ -3,7 +3,7 @@
 // in one place only: the bubble's Copy button, while the cursor is on it. Clicks everywhere else go to the apps below.
 import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
 import type { Copyable } from "../shared/bubble.ts";
-import type { OverlayEvent, OverlayZones } from "../shared/ipc.ts";
+import { DEFAULT_GUIDE_LOOK, type GuideLook, type OverlayEvent, type OverlayZones, type StepCard } from "../shared/ipc.ts";
 import { within, type Point, type Rect } from "../shared/pointing.ts";
 
 /** How long a cheer plays when nothing comes next (matches CHEER_MS in Overlay.tsx). */
@@ -111,7 +111,10 @@ export class Overlay {
    * `area`: the whole target element (global points), so the guide stands clear of it.
    * `copy`: the step's command (or link): the bubble gets a Copy button that puts it on the clipboard.
    */
-  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect; copy?: Copyable } = {}) {
+  /** Settings → Guide: the cursor and its card (default), or the 3D character. Sent with every step. */
+  look: GuideLook = DEFAULT_GUIDE_LOOK;
+
+  async point(tip: Point, text: string, opts: { arrow?: boolean; typing?: boolean; area?: Rect; copy?: Copyable; card?: StepCard } = {}) {
     const display = this.coverDisplayAt(tip);
     await this.ready;
     const cursor = screen.getCursorScreenPoint();
@@ -127,6 +130,8 @@ export class Overlay {
       typing: !!opts.typing,
       area: opts.area ? { x: opts.area.x - display.x, y: opts.area.y - display.y, w: opts.area.w, h: opts.area.h } : null,
       copy: this.copyText ? { text: this.copyText.trim(), prompt: opts.copy?.prompt, action: opts.copy?.action } : null,
+      look: this.look,
+      card: opts.card ?? null,
     });
     if (!this.visible && this.live) {
       this.live.showInactive();

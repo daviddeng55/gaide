@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, intersect, keepClear, overlap, place, sameRect, spots, stage, travel, visiblePart, within, type Rect } from "./pointing.ts";
+import { anchorPoint, estimateBubble, intersect, keepClear, leader, overlap, place, sameRect, spots, stage, travel, visiblePart, within, type Rect } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -227,4 +227,13 @@ test("frames a pixel apart are the same place; more is a move", () => {
   assert.ok(sameRect(f, { ...f, x: 10.6 }));
   assert.ok(!sameRect(f, { ...f, x: 13 }));
   assert.ok(!sameRect(f, { ...f, h: 260 }));
+});
+
+test("the cursor card's leader line starts at the card edge nearest the spot, and is left out when the spot is close", () => {
+  const card = { x: 100, y: 100, w: 320, h: 200 };
+  assert.deepEqual(leader({ x: 60, y: 40 }, card), { from: { x: 100, y: 100 }, to: { x: 60, y: 40 } });
+  assert.deepEqual(leader({ x: 250, y: 400 }, card), { from: { x: 250, y: 300 }, to: { x: 250, y: 400 } });
+  assert.deepEqual(leader({ x: 500, y: 150 }, card), { from: { x: 420, y: 150 }, to: { x: 500, y: 150 } });
+  assert.equal(leader({ x: 200, y: 200 }, card), null, "on the card");
+  assert.equal(leader({ x: 95, y: 150 }, card), null, "5 px off its edge");
 });

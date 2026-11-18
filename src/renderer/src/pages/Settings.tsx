@@ -173,6 +173,29 @@ export default function Settings() {
             )}
           </Group>
 
+          <Group
+            title="Guide"
+            footer={
+              (guide?.look ?? "cursor") === "cursor"
+                ? "A pointer moves to the exact spot to click or type. A small card beside it shows the step, what to type and why it matters. A green check when the step is done."
+                : "A 3D person walks to the spot, points, and says the step in a speech bubble. Same steps, same checks."
+            }
+          >
+            <FormRow label="Guide on screen">
+              {() => (
+                <Segmented
+                  label="Guide on screen"
+                  value={guide?.look ?? "cursor"}
+                  onChange={(look) => void window.api.guide.setLook(look)}
+                  options={[
+                    { value: "cursor", label: "Cursor" },
+                    { value: "character", label: "Character" },
+                  ]}
+                />
+              )}
+            </FormRow>
+          </Group>
+
           <Group title="Explanations" footer={dial.about}>
             <FormRow label="How much to explain">
               {() => <Segmented label="How much to explain" value={teach.dial} onChange={(d) => void window.api.teach.setDial(d)} options={DIALS.map((d) => ({ value: d.value, label: d.label }))} />}

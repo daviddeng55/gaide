@@ -295,6 +295,7 @@ function registerIpc() {
   ipcMain.handle("guide:guess", (_e, choice: unknown) => typeof choice === "number" && guide.guess(choice));
   ipcMain.handle("guide:do-setup", (_e, always: unknown) => guide.doSetup(always === true));
   ipcMain.handle("guide:stop-auto-setup", () => guide.stopAutoSetup());
+  ipcMain.handle("guide:set-look", (_e, look: unknown) => guide.setLook(look));
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
   ipcMain.handle("guide:accessibility-settings", () =>
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),

@@ -45,6 +45,7 @@ const api: Api = {
     guess: (choice: number) => ipcRenderer.invoke("guide:guess", choice),
     doSetup: (always) => ipcRenderer.invoke("guide:do-setup", always === true),
     stopAutoSetup: () => ipcRenderer.invoke("guide:stop-auto-setup"),
+    setLook: (look) => ipcRenderer.invoke("guide:set-look", look),
     openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),
     checkAccessibility: () => ipcRenderer.invoke("guide:check-accessibility"),
     onView: (callback) => on<GuideView>("guide:view", callback),

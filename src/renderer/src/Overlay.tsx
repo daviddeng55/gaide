@@ -2,12 +2,16 @@
 // standing beside it, pointing, with the step as a speech bubble. The arrow is the source of truth (it marks the
 // exact spot and is never held up); the character walks or hops after it. The window is see-through and click-through.
 // If the character can't be shown (its files aren't downloaded yet), the arrow and bubble work on their own.
+// Settings → Guide picks the look: the cursor guide (the default) draws only the arrow, a ring on the exact spot, and a
+// small card beside it (guide/CursorCard.tsx), joined by a thin leader line. Both looks get the same events.
 // A step with a command has a Copy button in its bubble: the one place the window takes a click (src/main/overlay.ts).
 import { Check, Copy, Eye, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { OverlayEvent } from "../../shared/ipc.ts";
+import { flushSync } from "react-dom";
+import type { OverlayEvent, StepCard } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
-import { place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { leader, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { cardWidth, CursorCard } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useSystemAccent } from "./hooks.ts";
 
@@ -31,6 +35,8 @@ const POINT_HOLD_MS = 15000;
 const BUBBLE_OUT_MS = 130;
 /** After a copy, the button says "Copied" and how to paste for this long. */
 const COPIED_MS = 6000;
+/** The cursor guide: the green check shows at least this long before the next card slides in. */
+const CHECK_MS = 650;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 
@@ -50,8 +56,19 @@ type BubbleState = {
   tailY: number;
   /** The character stands beside the bubble, so the tail has a mouth to aim at. */
   tailOn: boolean;
+  /** The cursor guide: a card in place of the speech bubble (`card` null: words that aren't a step). */
+  cursor: boolean;
+  card: StepCard | null;
+  /** The step's check passed: the card shows a green check. */
+  done: boolean;
 };
 type Words = Omit<BubbleState, "shown">;
+
+/** A speech bubble, not the cursor guide's card. */
+const SPEECH = { cursor: false, card: null, done: false } as const;
+
+/** Which step a card is for: a new step slides in, new words for the same step only change in place. */
+const stepKey = (card: StepCard | null, text: string) => (card ? `${card.n}:${card.title}` : `t:${text}`);
 
 const PART_TAG = { code: "code", key: "kbd" } as const;
 const PART_CLASS = { code: "guide-code", key: "guide-key" } as const;
@@ -200,6 +217,9 @@ export default function Overlay() {
     tail: "left",
     tailY: 18,
     tailOn: false,
+    cursor: false,
+    card: null,
+    done: false,
   });
   const [guy, setGuy] = useState<GuyState>({
     at: { x: -200, y: -200 },
@@ -240,6 +260,10 @@ export default function Overlay() {
     };
   }, []);
   const measure = useRef<HTMLDivElement>(null);
+  // The cursor guide's card, drawn hidden first to know its height (and where its Copy button is).
+  const [measuring, setMeasuring] = useState<{ card: StepCard | null; text: string; copy: BubbleCopy | null } | null>(null);
+  const cardMeasure = useRef<HTMLDivElement>(null);
+  const cardShown = useRef(false); // the cursor guide's card is the one on screen
   const seq = useRef(0);
   // Mirrors of state the event handler needs synchronously.
   const arrowShown = useRef(false);
@@ -293,6 +317,7 @@ export default function Overlay() {
 
     const hideAll = (instant: boolean) => {
       arrowShown.current = false;
+      cardShown.current = false;
       guyAt.current = null;
       pointing.current = false;
       busy.current = false;
@@ -319,6 +344,12 @@ export default function Overlay() {
         return;
       }
       if (ev.type === "celebrate") {
+        if (cardShown.current) {
+          // The cursor guide: a green check on the card. The next card waits a moment for it (pointCursor).
+          cheerStart.current = now;
+          setBubble((b) => ({ ...b, done: true }));
+          return;
+        }
         if (!guyAt.current) return;
         cheerStart.current = now;
         busy.current = true;
@@ -333,6 +364,8 @@ export default function Overlay() {
       }
 
       // ---- point ----
+      if (ev.look === "cursor") return pointCursor(ev, n);
+      cardShown.current = false;
       const copy = ev.copy ? { ...ev.copy, there: ev.arrow } : null;
       const size = measureBubble(measure.current!, ev.text, copy);
       if (!ready.current) return pointAlone(ev, size, n);
@@ -345,7 +378,7 @@ export default function Overlay() {
 
       const was = guyAt.current;
       const sameSpot = !!was && Math.hypot(was.x - s.character.x, was.y - s.character.y) < 6;
-      const words: Words = { text: ev.text, copy, at: s.bubble, ...size, tail: s.tail, tailY: s.tailY, tailOn: true };
+      const words: Words = { text: ev.text, copy, at: s.bubble, ...size, tail: s.tail, tailY: s.tailY, tailOn: true, ...SPEECH };
       const relaxLater = (ms: number) =>
         later(ms, () => {
           if (n === seq.current && !thinking.current) setGuy((g) => (g.pose === "point" ? { ...g, pose: "idle" } : g));
@@ -421,12 +454,51 @@ export default function Overlay() {
       }
     }
 
+    /**
+     * The cursor guide: the arrow glides to the exact spot, and the card stands beside it, clear of the target. A new
+     * step waits for the last one's green check, then slides in; the same step only moves or changes its words.
+     */
+    function pointCursor(ev: Extract<OverlayEvent, { type: "point" }>, n: number) {
+      if (guyAt.current) {
+        guyAt.current = null; // the character steps aside
+        setGuy((g) => ({ ...g, visible: false, slide: false, pose: "idle" }));
+      }
+      busy.current = false;
+      const card = ev.card ?? null;
+      const copy = ev.copy ? { ...ev.copy, there: ev.arrow } : null;
+      flushSync(() => setMeasuring({ card, text: ev.text, copy }));
+      const m = cardMeasure.current!;
+      const btn = m.querySelector<HTMLElement>(".guide-copy");
+      const size = { w: cardWidth(card), h: m.offsetHeight };
+      const copyBox = btn ? { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight } : null;
+      const p = place(ev.tip, ev.display, size, ev.area);
+      const words: Words = { text: ev.text, copy, copyBox, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
+      pointing.current = ev.arrow;
+      const key = stepKey(card, ev.text);
+      if (cardShown.current && said.current === key) {
+        showArrow(ev, p.tip, p.facing, n);
+        setBubble({ ...words, shown: true });
+        return;
+      }
+      later(Math.max(0, cheerStart.current + CHECK_MS - performance.now()), () => {
+        if (n !== seq.current) return;
+        showArrow(ev, p.tip, p.facing, n);
+        hush();
+        later(Math.max(0, bubbleClear.current - performance.now()), () => {
+          if (n !== seq.current) return;
+          said.current = key;
+          cardShown.current = true;
+          setBubble({ ...words, shown: true });
+        });
+      });
+    }
+
     /** No character (its files aren't there): the arrow and a bubble beside it, as before there was one. */
     function pointAlone(ev: Extract<OverlayEvent, { type: "point" }>, size: ReturnType<typeof measureBubble>, n: number) {
       const p = place(ev.tip, ev.display, size, ev.area);
       pointing.current = ev.arrow;
       showArrow(ev, p.tip, p.facing, n);
-      const words: Words = { text: ev.text, copy: ev.copy ? { ...ev.copy, there: ev.arrow } : null, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false };
+      const words: Words = { text: ev.text, copy: ev.copy ? { ...ev.copy, there: ev.arrow } : null, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, ...SPEECH };
       if (said.current === ev.text) setBubble({ ...words, shown: true });
       else say(n, words);
     }
@@ -458,7 +530,9 @@ export default function Overlay() {
     void window.api.overlayCopy().then((ok) => ok && setCopied({ text, at: performance.now() }));
   };
 
-  const shown = arrow.visible || guy.visible;
+  const shown = arrow.visible || guy.visible || (bubble.cursor && bubble.shown);
+  // The cursor guide's leader line, from the card's edge to the spot (drawn once the arrow is there).
+  const lead = bubble.cursor && bubble.shown && arrow.visible ? leader(arrow.at, { x: bubbleAt.x, y: bubbleAt.y, w: bubble.w, h: bubble.h }) : null;
   const View = C.View;
 
   return (
@@ -494,8 +568,29 @@ export default function Overlay() {
           <View pose={guy.pose} target={guy.target} turn={guy.turn} move={guy.move} hop={guy.hop} visible={guy.visible} />
         </div>
       </div>
+      {lead && (
+        <svg key={`${lead.to.x},${lead.to.y}`} className="cc-lead absolute inset-0" width="100%" height="100%" aria-hidden>
+          <line x1={lead.from.x} y1={lead.from.y} x2={lead.to.x} y2={lead.to.y} />
+          <circle cx={lead.to.x} cy={lead.to.y} r="7" />
+        </svg>
+      )}
       {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
+        {bubble.cursor ? (
+          <div className="cc-pop" data-shown={bubble.shown ? "" : undefined}>
+            <CursorCard key={stepKey(bubble.card, bubble.text)} card={bubble.card} text={bubble.text} done={bubble.done}>
+              {bubble.copy && (
+                <CopyRow
+                  copy={bubble.copy}
+                  note={bubble.card?.type ? null : copyNote(bubble.text, bubble.copy.text)}
+                  copied={copied?.text === bubble.text}
+                  hot={peek.copy}
+                  onCopy={copyNow}
+                />
+              )}
+            </CursorCard>
+          </div>
+        ) : (
         <div
           className="guide-bubble guide-speech"
           data-tail={bubble.tail}
@@ -514,9 +609,17 @@ export default function Overlay() {
             />
           )}
         </div>
+        )}
       </div>
       {/* Invisible copy used to measure the bubble before placing it. */}
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />
+      <div ref={cardMeasure} className="absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden>
+        {measuring && (
+          <CursorCard card={measuring.card} text={measuring.text} done={false}>
+            {measuring.copy && <CopyRow copy={measuring.copy} note={measuring.card?.type ? null : copyNote(measuring.text, measuring.copy.text)} copied={false} hot={false} onCopy={() => {}} />}
+          </CursorCard>
+        )}
+      </div>
     </div>
   );
 }

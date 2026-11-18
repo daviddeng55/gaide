@@ -20,7 +20,7 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
-import type { CoachView, GuideView } from "../shared/ipc.ts";
+import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { wantsPrompt } from "../core/teach.ts";
 import type { Overlay } from "./overlay.ts";
@@ -43,6 +43,8 @@ const SKILLS = "coach.skills";
 const AUTO_SETUP = "coach.autoSetup";
 /** The understanding dial (main/teach.ts). "ship" = Just ship it: the help never fades. */
 const DIAL = "teach.dial";
+/** Settings → Guide: "cursor" (the default) or "character". */
+const LOOK = "guide.look";
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
@@ -78,6 +80,7 @@ export class GuideService {
     this.overlay = overlay;
     this.ax = ax;
     this.send = send;
+    this.overlay.look = this.look();
     void macFullName().then((n) => (this.macName = n));
     void this.warmAx();
     this.observer = new ProjectObserver({
@@ -96,10 +99,10 @@ export class GuideService {
 
   private pointer: Pointer = {
     point: async (tip, text, opts) => {
-      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area, copy: opts?.copy });
+      if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area, copy: opts?.copy, card: opts?.card });
       // Nothing to point at: the bubble alone, just below-right of the cursor.
       const c = screen.getCursorScreenPoint();
-      return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false, copy: opts?.copy });
+      return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false, copy: opts?.copy, card: opts?.card });
     },
     hide: () => this.overlay.hide(),
     celebrate: () => this.overlay.celebrate(),
@@ -326,11 +329,13 @@ export class GuideService {
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
     if (!c) return null;
+    // From memory, or a request in their own words: the cursor guide's card doesn't show the answer either.
+    const hideType = !revealed && (c.level === "recall" || (c.skill.kind === "prompt" && c.level !== "show"));
     // A question waits in Gaide's window: the bubble says so, in place of the reason.
-    if (this.prediction(step) && !this.savedGuess(step.id)) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button };
+    if (this.prediction(step) && !this.savedGuess(step.id)) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button, hideType };
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
     const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
-    return { say: c.say, why, button: c.button };
+    return { say: c.say, why, button: c.button, hideType };
   }
 
   /** The step on screen, as saved (the view only has its words). */
@@ -395,6 +400,20 @@ export class GuideService {
     await this.refreshPath(); // a tool it installed is found by the next check
     this.runner?.recheck();
     return job?.state === "ran";
+  }
+
+  /** Settings → Guide. Both looks show the same step, from the same runner: only the drawing changes. */
+  look(): GuideLook {
+    const v = this.db.getState(LOOK);
+    return (GUIDE_LOOKS as readonly string[]).includes(v ?? "") ? (v as GuideLook) : DEFAULT_GUIDE_LOOK;
+  }
+
+  async setLook(raw: unknown) {
+    if (typeof raw !== "string" || !(GUIDE_LOOKS as readonly string[]).includes(raw)) return;
+    this.db.setState(LOOK, raw);
+    this.overlay.look = raw as GuideLook;
+    this.push();
+    await this.runner?.reshow(); // the step on screen, in the new look
   }
 
   stopAutoSetup() {
@@ -523,6 +542,7 @@ export class GuideService {
       aiConnected: this.observer.connected,
       lastChange: this.lastChange,
       coach: this.coachView(),
+      look: this.look(),
     };
   }
 

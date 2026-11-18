@@ -11,12 +11,36 @@ export type AppStatus = {
 };
 
 /** Main → overlay window. Coordinates are relative to the overlay (= the display it covers). */
+/** Settings → Guide: how the guide looks on screen. Both show the same steps, checks and words (PRD §5.9). */
+export const GUIDE_LOOKS = ["cursor", "character"] as const;
+export type GuideLook = (typeof GUIDE_LOOKS)[number];
+export const DEFAULT_GUIDE_LOOK: GuideLook = "cursor";
+
+/**
+ * The cursor guide's card: the step on screen, in three numbered callouts. (1) `text` (the point event's words: what
+ * to do, here), (2) `type`: what to type (or what Gaide runs), (3) `why`: one line on why it matters.
+ */
+export type StepCard = {
+  title: string;
+  /** Its place in the plan, from 1. */
+  n: number;
+  of: number;
+  type?: string;
+  /** `type` is what Gaide runs for the learner, not what they type. */
+  gaideRuns?: boolean;
+  why?: string;
+  /** (1): what to do now, in the step's place. */
+  say: string;
+  /** A line to read first (make a guess in Gaide's window). */
+  note?: string;
+};
+
 export type OverlayEvent =
   /**
    * `typing`: the tip is where you type (a text cursor): the guide keeps that line clear. `copy`: the step's command
    * (or link): the bubble gets a Copy button for it.
    */
-  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null; copy?: Copyable | null }
+  | { type: "point"; tip: Point; from: Point; display: Rect; text: string; arrow: boolean; typing?: boolean; area?: Rect | null; copy?: Copyable | null; look: GuideLook; card?: StepCard | null }
   | { type: "hide" }
   | { type: "reset" }
   /** A step just passed: the guide character cheers (the next "point" may follow right away). */
@@ -87,6 +111,8 @@ export type GuideView = {
   lastChange: { at: string; files: { path: string; status: string; added: number; removed: number }[] } | null;
   /** The coach (core/coach.ts), for the step on screen. */
   coach: CoachView;
+  /** Settings → Guide: the cursor and its card, or the 3D character. */
+  look: GuideLook;
 };
 
 /** Who does the current step, and how much help the learner gets. */
@@ -303,6 +329,8 @@ export type Api = {
     doSetup: (always?: boolean) => Promise<boolean>;
     /** Gaide stops doing setup steps by itself (each one asks again). */
     stopAutoSetup: () => Promise<void>;
+    /** Settings → Guide: the cursor (default) or the 3D character. The steps stay the same. */
+    setLook: (look: GuideLook) => Promise<void>;
     openAccessibilitySettings: () => Promise<void>;
     /** Asks macOS whether Accessibility is allowed (no prompt). */
     checkAccessibility: () => Promise<boolean>;

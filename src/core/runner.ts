@@ -15,8 +15,13 @@ import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
-import type { RunnerView } from "../shared/ipc.ts";
+import type { RunnerView, StepCard } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
+
+/** The first sentence of `text` (10 to 160 characters), or all of it when it has no short first sentence. */
+export function firstSentence(text: string): string {
+  return /^\s*(.{10,160}?[.!?])(?:\s|$)/.exec(text)?.[1] ?? text.trim();
+}
 
 export type { RunnerView };
 
@@ -26,7 +31,7 @@ export interface Pointer {
    * clear). `area`: the whole target element (global points); the guide stands clear of it. `copy`: the step's command
    * (or link), for a Copy button in the bubble, so it can be pasted right where the arrow points.
    */
-  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect; copy?: Copyable }): Promise<void>;
+  point(tip: Point | null, text: string, opts?: { typing?: boolean; area?: Rect; copy?: Copyable; card?: StepCard }): Promise<void>;
   hide(): void;
   /** A step just passed (optional: the guide character cheers). Never delays the next point. */
   celebrate?(): void;
@@ -65,7 +70,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
  * reason to add to the words (`why`), and what the bubble's button does ("copy" is the usual Copy button).
  */
 /** `gaide`: Gaide does (or offers to do) this step itself: the learner needn't open its app, so no arrow to the Dock. */
-export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean };
+/** `hideType`: they do it from memory (or write their own request), so the cursor guide's card doesn't show what to type. */
+export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -524,14 +530,38 @@ export class StepRunner {
    * The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. While the
    * step waits for the learner's "Done", the words end by saying so.
    */
-  private text(step: Step) {
+  private text(step: Step, withWhy = true) {
     const vars = this.o.vars();
     const command = stepCommand(step);
     const help = this.help(step);
     let words = help?.say ? fillText(help.say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
-    if (help?.why) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
+    if (help?.why && withWhy) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
     return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
+  }
+
+  /**
+   * The cursor guide's card (PRD §5.9): the step, (1) what to do here, (2) what to type, (3) why it matters. `say`
+   * replaces the step's own words (a way into its app first). The character guide gets the same step, as words.
+   */
+  private card(step: Step, say?: string): StepCard {
+    const vars = this.o.vars();
+    const all = this.plan.milestones.flatMap((m) => m.steps);
+    const help = this.help(step);
+    const why = firstSentence(fillText(step.whyItMatters, vars));
+    const extra = help?.why ? fillText(help.why, vars) : undefined;
+    const runs = help?.button === "do" ? help.command : undefined;
+    const type = runs ?? (help?.hideType || help?.gaide ? undefined : step.copyText ? fillText(step.copyText, vars) : this.o.promptFor?.(step.id));
+    return {
+      title: step.title,
+      n: all.findIndex((s) => s.id === step.id) + 1,
+      of: all.length,
+      say: say ?? this.text(step, false),
+      ...(type ? { type } : {}),
+      ...(runs ? { gaideRuns: true } : {}),
+      ...(why ? { why } : {}),
+      ...(extra && extra !== why ? { note: extra } : {}),
+    };
   }
 
   /** The milestone a step is in was written by the AI (not a pre-written checklist). */
@@ -658,7 +688,7 @@ export class StepRunner {
       const say = first?.say ?? located.say;
       this.shown = { kind: "tip", at: located.tip, say };
       const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
-      await this.o.pointer.point(located.tip, say ?? this.text(step), opts);
+      await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say) });
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       this.follow(step, epoch, located);
       return;
@@ -673,7 +703,7 @@ export class StepRunner {
       if (epoch !== this.epoch) return;
       if (way) {
         this.shown = { kind: "opener", missing: located.missing, at: way.tip };
-        await this.o.pointer.point(way.tip, way.text, { area: way.area });
+        await this.o.pointer.point(way.tip, way.text, { area: way.area, card: this.card(step, way.text) });
         this.track(step, epoch, this.seekMs());
         return;
       }
@@ -683,7 +713,8 @@ export class StepRunner {
     this.shown = { kind: "bubble", missing: located?.missing, say: first?.say };
     // The step's own words come with its Copy button; a hint about opening an app doesn't.
     const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
-    await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? undefined : { copy });
+    const card = this.card(step, hint ?? (where || first ? `${where}${first?.say ?? this.text(step, false)}` : undefined));
+    await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? { card } : { copy, card });
     // Keep looking: the user may open or switch to the app.
     if (located) this.track(step, epoch, this.seekMs());
   }

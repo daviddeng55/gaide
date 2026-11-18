@@ -317,3 +317,14 @@ export function travel(d: number, figH: number): Travel {
   if (d <= figH * 0.9) return { kind: "walk", ms: Math.round(Math.max(260, (d / figH) * 1000)) };
   return { kind: "jump", ms: Math.round(Math.min(900, Math.max(620, 520 + d * 0.22))) };
 }
+
+// ---------- the cursor guide's leader line ----------
+
+/**
+ * The leader line from the cursor guide's card to the spot (PRD §5.9): it starts at the point of the card's edge
+ * nearest the spot. null when the spot is on the card or too close to it for a line to mean anything.
+ */
+export function leader(tip: Point, card: Rect, minLength = 14): { from: Point; to: Point } | null {
+  const from = { x: clamp(tip.x, card.x, card.x + card.w), y: clamp(tip.y, card.y, card.y + card.h) };
+  return Math.hypot(tip.x - from.x, tip.y - from.y) < minLength ? null : { from, to: tip };
+}

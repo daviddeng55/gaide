@@ -41,6 +41,7 @@ a temporary database) and never touches the Keychain.
 | Variable | Run |
 |---|---|
 | `GAIDE_SMOKE=<dir>` | Screenshots of Home, New project, Settings, the overlay and the guide character walking, hopping, pointing (plus its CPU) |
+| `GAIDE_SMOKE_CARD=<dir>` + `GAIDE_PROJECTS_DIR` | Pictures of the cursor guide's card (lines to type, the green check, the next card), then the starter project through the real runner up to its one-approval setup step |
 | `GAIDE_GUIDE_DIR=<dir>` | Use the guide character's model files from another folder instead of `resources/guide` |
 | `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |

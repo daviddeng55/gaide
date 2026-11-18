@@ -11,6 +11,7 @@ import type { GuideDb } from "../core/db.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { AiService } from "./ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
+import { smokeCard } from "./card-smoke.ts";
 import type { AskService } from "./ask.ts";
 import { AxLocator } from "../core/locator.ts";
 import type { GuideService } from "./guide.ts";
@@ -37,7 +38,8 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_RESUME ||
   env.GAIDE_SMOKE_ASK ||
   env.GAIDE_SMOKE_COPY ||
-  env.GAIDE_SMOKE_SPACE
+  env.GAIDE_SMOKE_SPACE ||
+  env.GAIDE_SMOKE_CARD
 );
 
 /** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
@@ -96,6 +98,10 @@ export function runDevChecks(c: DevContext) {
     }
     return ok;
   };
+  if (env.GAIDE_SMOKE_CARD && needs("CARD", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
+    mkdirSync(env.GAIDE_SMOKE_CARD, { recursive: true });
+    done("CARD", smokeCard(c, env.GAIDE_SMOKE_CARD));
+  }
   if (env.GAIDE_SMOKE_SETUP && needs("SETUP", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, projects: c.projects, views: c.guideViews, ax: c.ax, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
