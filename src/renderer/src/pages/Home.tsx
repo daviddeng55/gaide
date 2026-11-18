@@ -278,8 +278,8 @@ function Brand() {
     <header className="holo-brand">
       <h1>Gaide</h1>
       <p>
-        Build a real project, one step at a time. Gaide shows you{" "}
-        <b>the next step on your screen</b>, from the first idea to a live link.
+        Learn machine learning by building, one step at a time. Gaide shows you{" "}
+        <b>the next step on your screen</b>, and checks your code as you go.
       </p>
     </header>
   );
@@ -291,19 +291,19 @@ function Welcome({ go }: { go: Go }) {
     Array.from({ length: n }, () => ({ title: null, seg: "todo" as Seg }));
   const stages = [
     {
-      title: "Pick",
+      title: "Set up",
       steps: todo(3),
-      what: "Tell Gaide what you like. It suggests three projects you can finish in a few weeks.",
+      what: "One approval installs Python, Jupyter, pandas, scikit-learn and PyTorch. No password.",
     },
     {
-      title: "Build",
+      title: "Starter",
       steps: todo(5),
-      what: "You build with an AI coding tool (Claude Code or Codex). The guide points at each next step on your screen.",
+      what: "Read handwritten digits. You type every line; Gaide says what to type, what you should see, and checks it.",
     },
     {
-      title: "Finish",
+      title: "Next",
       steps: todo(2),
-      what: "It goes online. You get a live link, a README and a line for your resume.",
+      what: "Pick your next ML project. Gaide plans it with you and guides each step.",
     },
   ];
   return (
@@ -314,36 +314,37 @@ function Welcome({ go }: { go: Go }) {
         <header className="holo-panel-bar">
           <span className="caps">Start here</span>
         </header>
-        <h2 className="sheet-title sheet-title-m">Your first project</h2>
+        <h2 className="sheet-title sheet-title-m">Your first ML project</h2>
         <p className="holo-pitch">
-          Pick a project you like. Gaide shows you each step until it is online.
+          Teach your Mac to read handwritten digits. About an hour, every step
+          written out.
         </p>
-        <button className="sheet-go holo-go" onClick={() => go("new")}>
-          New Project
-          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-        </button>
         <button
-          className="sheet-go sheet-go-2 holo-go"
+          className="sheet-go holo-go"
           onClick={async () =>
             go({
               page: "project",
-              id: await window.api.projects.startSetup(),
+              id: await window.api.projects.startStarter(),
               tab: "now",
             })
           }
         >
-          Set Up My Mac First
+          Start the Starter Project
+          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+        </button>
+        <button className="sheet-go sheet-go-2 holo-go" onClick={() => go("new")}>
+          New Project
         </button>
         <p className="holo-meta">
-          Setup checks for Git, Node, VS Code, GitHub and your coding AI, and
-          helps you add what is missing. It does not need the AI.
+          The starter needs no AI and no account. Setup checks for Git and VS
+          Code, and installs Python and the ML tools after one approval.
         </p>
       </section>
 
       <div className="holo-stage">
         <Figure
           parts={stages}
-          label="A project in three parts: pick, build, finish"
+          label="Three parts: set up, the starter project, your next project"
         />
       </div>
 
