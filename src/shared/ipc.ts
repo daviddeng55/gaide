@@ -102,6 +102,10 @@ export type CoachView = {
   help: { skill: string; level: "show" | "type" | "recall"; note: string; revealed: boolean; /** What to type, shown without a Copy button. */ typed?: string } | null;
   /** What happened at the last step they did themselves (shown once, with the next step). */
   lastWin: { title: string; text: string } | null;
+  /** A question before this step ("predict, then check"): `guess` is their choice, null until they answer. */
+  predict: { question: string; options: string[]; guess: number | null } | null;
+  /** How their guess at the last step went (shown once, with the next step). `right` null: it couldn't be told. */
+  lastGuess: { title: string; text: string; right: boolean | null } | null;
   /** Their record: each skill they have practised, and how much help it gets now. */
   skills: { label: string; level: "show" | "type" | "recall"; solo: number; helped: number }[];
 };
@@ -291,6 +295,8 @@ export type Api = {
     copy: (text: string) => Promise<void>;
     /** "Show me": the full help for the current step (it then counts as done with help). */
     reveal: () => Promise<void>;
+    /** Their answer to the question before the step on screen. */
+    guess: (choice: number) => Promise<boolean>;
     /** The learner's yes: Gaide does the current setup step itself. `always`: and every setup step like it from now on. */
     doSetup: (always?: boolean) => Promise<boolean>;
     /** Gaide stops doing setup steps by itself (each one asks again). */

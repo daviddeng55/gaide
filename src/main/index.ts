@@ -291,6 +291,7 @@ function registerIpc() {
   ipcMain.handle("guide:github-user", (_e, name: unknown) => guide.setGithubUser(str(name, 100)));
   ipcMain.handle("guide:copy", (_e, text: unknown) => clipboard.writeText(str(text, 4000)));
   ipcMain.handle("guide:reveal", () => guide.reveal());
+  ipcMain.handle("guide:guess", (_e, choice: unknown) => typeof choice === "number" && guide.guess(choice));
   ipcMain.handle("guide:do-setup", (_e, always: unknown) => guide.doSetup(always === true));
   ipcMain.handle("guide:stop-auto-setup", () => guide.stopAutoSetup());
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());

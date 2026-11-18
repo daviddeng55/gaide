@@ -41,6 +41,7 @@ const api: Api = {
     setGithubUser: (name) => ipcRenderer.invoke("guide:github-user", name),
     copy: (text) => ipcRenderer.invoke("guide:copy", text),
     reveal: () => ipcRenderer.invoke("guide:reveal"),
+    guess: (choice: number) => ipcRenderer.invoke("guide:guess", choice),
     doSetup: (always) => ipcRenderer.invoke("guide:do-setup", always === true),
     stopAutoSetup: () => ipcRenderer.invoke("guide:stop-auto-setup"),
     openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),

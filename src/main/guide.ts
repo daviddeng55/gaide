@@ -1,7 +1,7 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
 import { screen } from "electron";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
@@ -14,6 +14,7 @@ import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { AxLocator } from "../core/locator.ts";
 import { StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
+import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -219,7 +220,10 @@ export class GuideService {
       promptFor: (stepId) => this.prompts.get(stepId),
       before: (step) => this.aiFirst(step),
       help: (step, revealed) => this.stepHelp(step, revealed),
-      onPassed: (step, o) => this.learnerDid(step, o.revealed),
+      onPassed: (step, o) => {
+        this.judgeGuess(step);
+        this.learnerDid(step, o.revealed);
+      },
     });
   }
 
@@ -230,6 +234,60 @@ export class GuideService {
   private lastWin: CoachView["lastWin"] = null;
   /** How many steps have come up since `lastWin` was set. */
   private winAge = 0;
+
+  // ---------- predict, then check: one question before a key step; after it, what really happened ----------
+
+  private lastGuess: CoachView["lastGuess"] = null;
+  /** How many steps have come up since `lastGuess` was set (its own count: a step done later mustn't keep it up). */
+  private guessAge = 0;
+
+  private prediction(step: Step): Prediction | null {
+    return predictionFor(this.activePlan()?.idea.stack, step.title);
+  }
+
+  /** The test accuracy in the project's metrics.json now (the ML project writes it on every run). */
+  private accuracyNow(): number | undefined {
+    const dir = this.vars().project;
+    if (!dir) return undefined;
+    try {
+      return accuracyIn(readFileSync(join(dir, "metrics.json"), "utf8"));
+    } catch {
+      return undefined;
+    }
+  }
+
+  private savedGuess(stepId: string): { choice: number; before?: number } | null {
+    try {
+      const g = JSON.parse(this.db.getState(`guess:${stepId}`) ?? "null") as { choice?: unknown; before?: unknown } | null;
+      return g && Number.isInteger(g.choice) ? { choice: g.choice as number, before: typeof g.before === "number" ? g.before : undefined } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The learner's guess for the step on screen. The score now is kept, to compare with the one after the step. */
+  guess(choice: number): boolean {
+    const step = this.currentStep();
+    const p = step && this.prediction(step);
+    if (!step || !p || !Number.isInteger(choice) || choice < 0 || choice >= p.options.length || this.savedGuess(step.id)) return false;
+    const before = this.accuracyNow();
+    this.db.setState(`guess:${step.id}`, JSON.stringify({ choice, ...(before === undefined ? {} : { before }) }));
+    this.db.logEvent({ projectId: this.db.getState(ACTIVE), stepId: step.id, kind: "understanding", text: p.question.slice(0, 120), data: { kind: "guess", choice } });
+    this.push();
+    void this.runner?.reshow(); // the bubble stops asking for a guess
+    return true;
+  }
+
+  /** The step is done: say how the guess went (shown with the next step). No guess: nothing to say. */
+  private judgeGuess(step: Step) {
+    const p = this.prediction(step);
+    const g = p && this.savedGuess(step.id);
+    if (!p || !g) return;
+    const r = judge(p, g.choice, { before: g.before, after: this.accuracyNow() });
+    this.lastGuess = { title: step.title, text: r.text, right: r.right };
+    this.guessAge = 0;
+    this.db.logEvent({ projectId: this.db.getState(ACTIVE), stepId: step.id, kind: "understanding", text: r.text.slice(0, 200), data: { kind: "guess_result", right: r.right } });
+  }
 
   private book(): SkillBook {
     return (this.skills ??= readSkills(this.db.getState(SKILLS)));
@@ -268,6 +326,8 @@ export class GuideService {
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
     if (!c) return null;
+    // A question waits in Gaide's window: the bubble says so, in place of the reason.
+    if (this.prediction(step) && !this.savedGuess(step.id)) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button };
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
     const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
     return { say: c.say, why, button: c.button };
@@ -357,6 +417,11 @@ export class GuideService {
       autoSetup: this.db.getState(AUTO_SETUP) === "1",
       help: c ? { skill: c.skill.label, level: c.level, note: c.note, revealed, ...(typed ? { typed } : {}) } : null,
       lastWin: this.lastWin,
+      lastGuess: this.lastGuess,
+      predict: (() => {
+        const p = step && this.prediction(step);
+        return p && step ? { question: p.question, options: p.options, guess: this.savedGuess(step.id)?.choice ?? null } : null;
+      })(),
       skills: Object.entries(book)
         .filter(([id]) => known.has(id))
         .map(([id, r]) => ({ label: known.get(id)!.label, level: levelOf(r, { ship: this.ships(), typeFirst: known.get(id)!.typeFirst }), solo: r.solo, helped: r.helped })),
@@ -523,6 +588,7 @@ export class GuideService {
       this.listener.stepShown?.(run.projectId, stepId);
       this.agent.clear(); // the step Gaide did is behind us
       if (this.winAge++ >= 1) this.lastWin = null; // said once, with the step that came next
+      if (this.guessAge++ >= 1) this.lastGuess = null;
       // They said yes to all setup steps of this kind: Gaide does this one too (what it runs shows in the bubble and the window).
       if (this.db.getState(AUTO_SETUP) === "1" && !run.paused) queueMicrotask(() => void this.doSetup());
     }

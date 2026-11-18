@@ -6,7 +6,7 @@ import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
-import { ExplainBack, Explanation, Help, Predict, PromptBox } from "./Teach.tsx";
+import { ExplainBack, Explanation, Guess, Help, Predict, PromptBox } from "./Teach.tsx";
 
 type Tab = "now" | "plan" | "finish";
 
@@ -64,6 +64,14 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               <StepMark status="done" />
               <span className="min-w-0 flex-1">
                 <span className="font-semibold text-label">{guide.coach.lastWin.title}.</span> {guide.coach.lastWin.text}
+              </span>
+            </p>
+          )}
+          {guiding && guide.coach.lastGuess && (
+            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+              <StepMark status="done" />
+              <span className="selectable min-w-0 flex-1">
+                <span className="font-semibold text-label">Your guess.</span> {guide.coach.lastGuess.text}
               </span>
             </p>
           )}
@@ -182,6 +190,11 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
           >
             {help.note}
           </Notice>
+        </div>
+      )}
+      {guiding && coach.predict && (
+        <div className="mt-3 max-w-[640px]">
+          <Guess v={coach.predict} />
         </div>
       )}
       {!fromMemory && <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>}

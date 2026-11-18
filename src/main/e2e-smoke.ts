@@ -186,6 +186,14 @@ export async function smokeE2E(o: {
     const coach = () => views.latest?.coach;
     const file = (path: string, body: string) => (mkdirSync(join(project, path, ".."), { recursive: true }), writeFileSync(join(project, path), body));
     const trainPy = () => readFileSync(join(project, "train.py"), "utf8");
+    // Predict, then check: the learner guesses before the step (some right, some wrong), and Gaide judges after it.
+    const GUESSES: Record<string, number> = { "Write your model": 0, "Write the training step": 1, "Train your model": 1, "Train again and compare": 0, "Train the deeper network": 0 };
+    if (step in GUESSES) {
+      const q = coach()?.predict;
+      if (!q) throw new Error(`no question before "${step}"`);
+      if (step === "Train your model") await shot("e2e-ml-guess", `project/${id}`);
+      log(`guess at "${step}": "${q.options[GUESSES[step]]}" ->`, await guide.guess(GUESSES[step]));
+    }
     if (step === "Make your project's own Python" || step === "Install PyTorch") {
       const offer = coach()?.setup;
       if (offer?.state !== "offer") throw new Error(`Gaide doesn't offer to do "${step}" (${JSON.stringify(offer)})`);
@@ -244,6 +252,7 @@ export async function smokeE2E(o: {
       seen.add(step);
       await wait(120); // the view of the new step (the coach's part of it) is on its way
       const c = views.latest?.coach;
+      if (c?.lastGuess) log(`  after "${c.lastGuess.title}": [${c.lastGuess.right}] ${c.lastGuess.text}`);
       coached.push(`${step}: ${c?.setup ? `Gaide can do it (${c.setup.state})` : c?.help ? `${c.help.level}${c.help.revealed ? ", shown" : ""} [${c.help.skill}]` : "as written"}`);
       // The first step that comes without its answer: a picture, then "Show me" once (it must count as help).
       if (c?.help && c.help.level !== "show" && !revealedOnce) {

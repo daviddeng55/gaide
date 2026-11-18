@@ -2,7 +2,7 @@
 // the help ladder, and explain-it-back. Each is a grouped list, like the rest of the app.
 import { X } from "lucide-react";
 import { useState } from "react";
-import type { HintLevel, TeachView } from "../../../../shared/ipc.ts";
+import type { CoachView, HintLevel, TeachView } from "../../../../shared/ipc.ts";
 import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Typing } from "../../ui.tsx";
 
 const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
@@ -65,10 +65,15 @@ export function PromptBox({ v, ai }: { v: NonNullable<TeachView["prompt"]>; ai: 
 }
 
 /** A choice mark: an empty circle, then a tick or a cross once answered. */
-function ChoiceMark({ state }: { state: "open" | "right" | "wrong" | "other" }) {
+function ChoiceMark({ state }: { state: "open" | "right" | "wrong" | "other" | "picked" }) {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden className="mt-px shrink-0">
-      {state === "right" ? (
+      {state === "picked" ? (
+        <>
+          <circle cx="8" cy="8" r="7" fill="none" stroke="var(--accent)" strokeWidth="1.2" />
+          <circle cx="8" cy="8" r="4" fill="var(--accent)" />
+        </>
+      ) : state === "right" ? (
         <>
           <circle cx="8" cy="8" r="7.5" fill="var(--green)" />
           <path d="M4.8 8.3 L7 10.5 L11.2 5.9" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -115,6 +120,30 @@ export function Predict({ v }: { v: NonNullable<TeachView["predict"]> }) {
           </button>
         );
       })}
+    </Group>
+  );
+}
+
+/**
+ * "Predict, then check" (pre-written, core/predict.ts): a guess before the step. The answer comes after the step,
+ * from what really happened (the score in metrics.json), so nothing is marked right or wrong here.
+ */
+export function Guess({ v }: { v: NonNullable<CoachView["predict"]> }) {
+  const answered = v.guess !== null;
+  return (
+    <Group title="Before You Start: Make a Guess" footer={answered ? "Gaide tells you after this step how your guess went." : "There is no wrong guess. It's how you learn what to expect."}>
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      {v.options.map((o, i) => (
+        <button
+          key={i}
+          disabled={answered}
+          onClick={() => void window.api.guide.guess(i)}
+          className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", answered && i !== v.guess && "text-label-2")}
+        >
+          <ChoiceMark state={!answered ? "open" : i === v.guess ? "picked" : "other"} />
+          <span className="min-w-0">{o}</span>
+        </button>
+      ))}
     </Group>
   );
 }

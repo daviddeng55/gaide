@@ -780,3 +780,27 @@ PyTorch, and Docker is an optional last milestone.
   (not on this Mac); a first PyTorch download without a cache; anything in Docker (not installed here).
 - **Limits:** hints show from the start of a step, before the learner typed anything. Indentation is not checked
   (Python says so when it runs). Switching the coding AI doesn't rename steps in the practice or Docker milestones.
+
+## Predict, then check (2026-11-17, `feat/predict-check`, off `fix/guide-quality`)
+
+Typing the lines is not the same as understanding them. Before 5 key steps of the ML project, the window asks one
+short question; after the step, Gaide says how the guess went. Pre-written, plain code, no AI (`core/predict.ts`).
+
+| Step | Question | Judged by |
+|---|---|---|
+| Write your model | How many numbers does the last layer give back? | fixed: 10 |
+| Write the training step | What happens without `optimizer.step()`? | fixed: it never learns |
+| Train your model | What test accuracy after one epoch? (10% / 50% / 90%+) | the real score in metrics.json |
+| Train again and compare | 3 epochs: higher, about the same, lower? | the score before the guess against the score after |
+| Train the deeper network | One more layer: higher, about the same, lower? | the same |
+
+- **Never blocks:** the guess is optional; the bubble says "Before you start: make a guess in Gaide's window" until
+  it is made. The guess is saved per step (`guess:<stepId>`), with the score at that moment.
+- **After the step:** one line with the next step only ("Not this time. You guessed "About 50%". It got 92.9%. …").
+  When the change is under half a point, it counts as about the same, and the line says why (runs differ that much).
+  Gaide doesn't judge what it can't tell (no score before or after).
+- **Checked:** 3 new tests, with the scores from the real runs (271 pass). E2E with real training: 5 guesses, 2
+  right, 3 not; in one run the deeper network gained 0.4 points ("about the same"), in another it lost 0.8: the
+  answers follow what really happened. Found and fixed: the result stayed up for 8 steps (it shared a counter with
+  "You did that yourself"); a right answer repeated itself.
+- **Limits:** the questions are in the window, not in the bubble. Only the ML project has them.
