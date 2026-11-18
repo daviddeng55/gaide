@@ -82,32 +82,32 @@ const PLAN = {
   ],
 };
 
-/** GAIDE_MOCK_STACK=ml: the ML project instead (an idea that trains a model in Docker, and the plan after its practice). */
+/** GAIDE_MOCK_STACK=ml: the ML project instead (an idea that trains a network with PyTorch, and the plan after its practice). */
 const ML_IDEAS = {
   ideas: [0, 1, 2].map((i) => ({
-    title: ["Digit Reader", "Flower Sorter", "Wine Guesser"][i],
-    pitch: "Train a small model that reads handwritten digits, inside a Docker sandbox.",
-    whyItFits: "You want to learn Docker and how a model is trained, step by step.",
-    skillsTaught: ["Docker", "scikit-learn", "Git"],
+    title: ["Digit Reader", "Clothes Sorter", "Doodle Guesser"][i],
+    pitch: "Write and train a small neural network that reads handwritten digits, with PyTorch.",
+    whyItFits: "You want to learn how a model is built and trained, step by step.",
+    skillsTaught: ["PyTorch", "training loops", "Git"],
     estimatedHours: 6,
-    finishedLooksLike: "A model that scores about 97% on digits it never saw, built and trained with one command each.",
+    finishedLooksLike: "A network you wrote yourself that scores about 96% on digits it never saw.",
     stack: "ml",
-    mock: { blocks: [{ kind: "header", label: "Digit Reader" }, { kind: "card", label: "Accuracy: 0.97" }] },
+    mock: { blocks: [{ kind: "header", label: "Digit Reader" }, { kind: "card", label: "Test accuracy: 0.962" }] },
   })),
 };
 
 const ML_PLAN = {
   milestones: [
     { title: "Look at the data", goal: "By the end of this milestone you'll have a script that tells you what is in the data.", steps: [
-      step("Ask Claude Code for explore.py that counts the digits", { kind: "file", path: "{project}/explore.py", contains: "load_digits" }, "terminal.input", "Ask Claude Code here for explore.py", 30),
+      step("Ask Claude Code for explore.py that counts the digits", { kind: "file", path: "{project}/explore.py", contains: "MNIST" }, "terminal.input", "Ask Claude Code here for explore.py", 30),
       step("Ask Claude Code to commit explore.py", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit explore.py", 5),
     ] },
     { title: "Use your model", goal: "By the end of this milestone you'll have a script that asks your model about new digits.", steps: [
-      step("Ask Claude Code for predict.py that loads the model", { kind: "file", path: "{project}/predict.py", contains: "joblib" }, "terminal.input", "Ask Claude Code here for predict.py", 40),
+      step("Ask Claude Code for predict.py that loads the model", { kind: "file", path: "{project}/predict.py", contains: "model.pt" }, "terminal.input", "Ask Claude Code here for predict.py", 40),
       step("Ask Claude Code to commit predict.py", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit predict.py", 5),
     ] },
     { title: "Share it", goal: "By the end of this milestone you'll have a README that says how to train it.", steps: [
-      step("Ask Claude Code for a README with the score", { kind: "file", path: "{project}/README.md", contains: "docker build" }, "terminal.input", "Ask Claude Code here for the README", 30),
+      step("Ask Claude Code for a README with the score", { kind: "file", path: "{project}/README.md", contains: "train.py" }, "terminal.input", "Ask Claude Code here for the README", 30),
       step("Ask Claude Code to commit the README", { kind: "git", is: "clean" }, "terminal.input", "Ask Claude Code here to commit the README", 5),
     ] },
   ],

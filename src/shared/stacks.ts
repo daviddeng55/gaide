@@ -14,7 +14,7 @@ export const STACK_LABEL: Record<StackId, string> = {
   streamlit: "Data web app",
   game: "Game",
   docker: "Server in Docker",
-  ml: "ML model in Docker",
+  ml: "Machine learning",
   ios: "iPhone app",
   extension: "Chrome extension",
 };

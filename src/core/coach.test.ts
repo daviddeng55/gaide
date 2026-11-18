@@ -111,35 +111,36 @@ test("a saved record that can't be read is an empty one", () => {
   assert.deepEqual(readSkills(null), {});
 });
 
-test("the ML project: Gaide installs Docker Desktop and the editor's extensions itself; the learner types the Docker parts", async () => {
-  const { practiceMilestone } = await import("./setup/start.ts");
+test("the ML project: Gaide sets up Python and PyTorch; the learner types the model, the training step and the commit", async () => {
+  const { optionalMilestone, practiceMilestone } = await import("./setup/start.ts");
   const { DOCKER_INSTALL_LINE } = await import("./setup/tools.ts");
-  const tools = toolsMilestone("ml").steps;
-  assert.deepEqual(tools.map((x) => [x.title, !!doable(x, VARS, true)]), [["Install Docker Desktop", true], ["Start Docker", false], ["Add Python to VS Code", true]]);
-  assert.deepEqual(doable(tools[0], VARS, true)?.runs, [{ argv: ["/bin/zsh", "-lc", DOCKER_INSTALL_LINE], cwd: "home" }]);
-  assert.ok(!/\bsudo\b/.test(DOCKER_INSTALL_LINE));
-  const ext = doable(tools[2], VARS, true)!;
-  assert.equal(ext.command, "code --install-extension ms-python.python");
-  assert.deepEqual(ext.runs, [{ argv: ["/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", "--install-extension", "ms-python.python"], cwd: "home" }]);
-  assert.equal(doable(tools[2], VARS, false), null, "never a step the AI wrote");
-
   const start = startMilestone("ml", "Digits", "claude").steps;
-  const skill = (title: string) => skillOf([...start, ...practiceMilestone("ml", "claude")!.steps].find((x) => x.title === title)!);
-  assert.deepEqual(skill("Write your Dockerfile"), { id: "dockerfile", label: "Write a Dockerfile", kind: "file", typeFirst: true });
-  assert.equal(skill("Build your image")?.id, "docker-build");
-  assert.equal(skill("Build the new image")?.id, "docker-build");
-  assert.equal(skill("Train your model in the sandbox")?.id, "docker-run");
-  assert.equal(skill("Run your first container")?.id, "docker-run");
+  const all = [...start, ...practiceMilestone("ml")!.steps, ...optionalMilestone("ml", "claude")!.steps];
+  const by = (title: string) => all.find((x) => x.title === title)!;
+  // Setup is Gaide's: the .venv, PyTorch, VS Code. The rest is the learner's.
+  assert.deepEqual(start.map((x) => [x.title, !!doable(x, VARS, true)]).filter(([, d]) => d).map(([t]) => t), ["Make your project's own Python", "Install PyTorch", "Open your project in VS Code"]);
+  assert.match(doable(by("Install PyTorch"), VARS, true)!.command, /\.venv\/bin\/pip install torch torchvision/);
+  assert.deepEqual(doable(by("Install Docker Desktop"), VARS, true)?.runs, [{ argv: ["/bin/zsh", "-lc", DOCKER_INSTALL_LINE], cwd: "home" }]);
+  assert.ok(!/\bsudo\b/.test(DOCKER_INSTALL_LINE));
+  const ext = doable(toolsMilestone("ml").steps.find((x) => x.title === "Add Python to VS Code")!, VARS, true)!;
+  assert.deepEqual(ext.runs, [{ argv: ["/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", "--install-extension", "ms-python.python"], cwd: "home" }]);
+
+  const skill = (title: string) => skillOf(by(title));
+  assert.deepEqual(skill("Write your model"), { id: "pytorch-model", label: "Build a model in PyTorch", kind: "file", typeFirst: true });
+  assert.equal(skill("Make your network deeper")?.id, "pytorch-model");
+  assert.deepEqual(skill("Write the training step"), { id: "training-step", label: "Write the training step", kind: "file", typeFirst: true });
+  assert.deepEqual(skill("Train your model"), { id: "train", label: "Train your model", kind: "command", typeFirst: true });
+  assert.equal(skill("Train the deeper network")?.id, "train");
+  assert.equal(skill("Train for three rounds"), null, "changing one number: nothing to practise");
   assert.deepEqual(skill("Save this version yourself"), { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true });
-  // From the first time: shown, typed, not copied. Then from memory after two times alone.
-  const build = start.find((x) => x.title === "Build your image")!;
-  const first = coachFor(build, skill("Build your image")!, undefined, { command: "docker build -t digits ." });
-  assert.deepEqual([first.level, first.button], ["type", "none"]);
-  assert.match(first.say!, /type `docker build -t digits \.` yourself/);
-  assert.match(first.note, /^New to you: build a Docker image/);
-  assert.equal(coachFor(build, skill("Build your image")!, { solo: 2, helped: 0 }).level, "recall");
-  const file = coachFor(start.find((x) => x.title === "Write your Dockerfile")!, skill("Write your Dockerfile")!, undefined);
-  assert.deepEqual([file.level, file.button], ["type", "show"]);
+  assert.equal(skill("Build your image")?.id, "docker-build");
+  // Typed from the first time, without a Copy button; then from memory after two times alone.
+  const model = coachFor(by("Write your model"), skill("Write your model")!, undefined);
+  assert.deepEqual([model.level, model.button], ["type", "show"]);
+  assert.match(model.note, /^New to you: build a model in PyTorch/);
+  assert.equal(coachFor(by("Make your network deeper"), skill("Write your model")!, { solo: 2, helped: 0 }).level, "recall");
+  const commit = coachFor(by("Save this version yourself"), skill("Save this version yourself")!, undefined, { command: 'git commit -am "x"' });
+  assert.deepEqual([commit.level, commit.button], ["type", "none"]);
   // "Just ship it" still shows everything, and other skills still start with every part shown.
   assert.equal(levelOf(undefined, { ship: true, typeFirst: true }), "show");
   assert.equal(levelOf(undefined, { typeFirst: false }), "show");

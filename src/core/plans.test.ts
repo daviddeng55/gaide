@@ -142,16 +142,16 @@ export const PLANS: Record<Exclude<StackId, "web">, ReturnType<typeof ms>[]> = {
     shareOnGitHub(["Write the README", "Ask Claude Code for a README with what the API does, an example request, and how to start it with docker compose.", "Anyone with Docker can run it with one command.", "README.md says docker compose up.", 40, file("README.md", "docker compose up"), "vscode.explorer", "Ask Claude Code to write the README"]),
   ],
   ml: [
-    ms("Read the data", "a script that shows what the digits look like.", [
-      ["Count the data", "Ask Claude Code for `explore.py`: it prints how many digits there are and how many of each.", "Knowing your data comes before trusting a score.", "explore.py loads the digits.", 60, file("explore.py", "load_digits"), "terminal.input", "Ask Claude Code for explore.py"],
-      ["Draw one digit", "Ask Claude Code to make explore.py save the first digit as `digit.png`.", "A picture shows what the model sees: 8 by 8 grey squares.", "explore.py saves a picture.", 60, file("explore.py", "savefig"), "terminal.input", "Ask Claude Code to save one digit as a picture"],
+    ms("Look at the data", "a script that shows what the digits look like.", [
+      ["Count the data", "Ask Claude Code for `explore.py`: it prints how many pictures there are of each digit.", "Knowing your data comes before trusting a score.", "explore.py loads MNIST.", 60, file("explore.py", "MNIST"), "terminal.input", "Ask Claude Code for explore.py"],
+      ["Draw some digits", "Ask Claude Code to make explore.py save the first 16 pictures as `digits.png`.", "A picture shows what the model sees: 28 by 28 grey dots.", "explore.py saves a picture.", 60, file("explore.py", "savefig"), "terminal.input", "Ask Claude Code to save some digits as a picture"],
     ]),
     ms("Use your model", "a script that loads your model and guesses digits it never saw.", [
-      ["Write the guesser", "Ask Claude Code for `predict.py`: it loads models/model.joblib and prints its guess for five test digits next to the right answer.", "A trained model is only useful when something loads it and asks it questions.", "predict.py loads the model.", 90, file("predict.py", "joblib"), "terminal.input", "Ask Claude Code for predict.py"],
-      ["Show the mistakes", "Ask Claude Code to make predict.py print a confusion matrix.", "The matrix shows which digits the model mixes up.", "predict.py prints a confusion matrix.", 90, file("predict.py", "confusion_matrix"), "terminal.input", "Ask Claude Code for a confusion matrix"],
+      ["Write the guesser", "Ask Claude Code for `predict.py`: it loads model.pt and prints its guess for five test digits next to the right answer.", "A trained model is only useful when something loads it and asks it questions.", "predict.py loads model.pt.", 90, file("predict.py", "model\\.pt"), "terminal.input", "Ask Claude Code for predict.py"],
+      ["Show the mistakes", "Ask Claude Code to make predict.py count which digits the model mixes up most.", "The mistakes show what the model hasn't learned yet.", "predict.py counts mistakes.", 90, file("predict.py", "argmax"), "terminal.input", "Ask Claude Code to count the mistakes"],
       ["Commit", "Commit with the message `predict`.", "Commit each working piece.", "There's a commit about predict.", 15, committed("predict"), "vscode.sourceControl", "Commit predict.py"],
     ]),
-    shareOnGitHub(["Write the README", "Ask Claude Code for a README with the model's score and how to build and run it with Docker.", "Anyone with Docker can train it the same way.", "README.md says docker build.", 60, file("README.md", "docker build"), "vscode.explorer", "Ask Claude Code to write the README"]),
+    shareOnGitHub(["Write the README", "Ask Claude Code for a README with the model's test accuracy and how to train it.", "Anyone can train it the same way.", "README.md says train.py.", 60, file("README.md", "train\\.py"), "vscode.explorer", "Ask Claude Code to write the README"]),
   ],
   ios: [
     ms("Your app in the Simulator", "the starter app running in the Simulator.", [

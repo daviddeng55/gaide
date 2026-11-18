@@ -110,7 +110,7 @@ const JUPYTER_EXTENSION = extension("Jupyter", "ms-toolsai.jupyter", "Jupyter no
 export const DOCKER_INSTALL_LINE =
   'A=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo amd64) && curl -fL --progress-bar -o ~/Downloads/Docker.dmg "https://desktop.docker.com/mac/main/$A/Docker.dmg" && hdiutil attach -nobrowse -quiet -mountpoint /tmp/gaide-docker ~/Downloads/Docker.dmg && rm -rf /Applications/.Docker.app && cp -R /tmp/gaide-docker/Docker.app /Applications/.Docker.app && hdiutil detach -quiet /tmp/gaide-docker && mv /Applications/.Docker.app /Applications/Docker.app && rm ~/Downloads/Docker.dmg';
 
-const DOCKER: NewStep = {
+export const DOCKER: NewStep = {
   title: "Install Docker Desktop",
   instructions: `In Terminal, ${PASTE}. It downloads Docker Desktop for this Mac (about 600 MB, so it takes a few minutes) and copies it into Applications. Wait until Terminal shows a new empty line.`,
   whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
@@ -124,7 +124,7 @@ const DOCKER: NewStep = {
   copyText: DOCKER_INSTALL_LINE,
 };
 
-const DOCKER_RUNNING: NewStep = {
+export const DOCKER_RUNNING: NewStep = {
   title: "Start Docker",
   instructions: "Press ⌘ Space, type `Docker` and press Return to open Docker Desktop. If the Mac asks whether to open it, click **Open**. Click **Accept** for its terms, choose **Use recommended settings**, type your Mac password, and skip the sign-in and the questions. Then wait until the bottom left corner of its window says **Engine running**.",
   whyItMatters: "The Docker engine runs in the background. Your `docker` commands talk to it.",
@@ -213,8 +213,8 @@ const STEPS: Record<StackId, NewStep[]> = {
   streamlit: PYTHON_TOOLS,
   game: PYTHON_TOOLS,
   docker: [DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
-  // Python runs only inside the container: nothing to install for it on the Mac.
-  ml: [DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
+  // PyTorch runs on the Mac itself (its GPU). Docker is an optional milestone at the end (setup/start.ts).
+  ml: PYTHON_TOOLS,
   ios: [XCODE, XCODE_SELECTED, XCODE_IOS],
   extension: [CHROME_DOWNLOAD, CHROME],
 };

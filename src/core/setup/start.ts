@@ -13,6 +13,7 @@ import type { Check } from "../../shared/plan.ts";
 import type { StackId } from "../../shared/stacks.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
 import { codingAiSteps, PASTE, withTools } from "./milestone0.ts";
+import { DOCKER, DOCKER_RUNNING } from "./tools.ts";
 
 /** A command typed in VS Code's own terminal: the panel at the bottom (the guide says how to open it when it's shut). */
 const IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, paste the command (press ⌘V) and press Return.";
@@ -115,79 +116,107 @@ const browse = (title: string, url: string, expect: string, why: string): NewSte
   copyText: `http://${url}`,
 });
 
-// ---------- the ML project: train a model inside a Docker sandbox ----------
-// The learner types the Docker parts themselves (core/coach.ts: they are "type first"); the coding AI writes train.py.
+// ---------- the ML project: train a small neural network with PyTorch ----------
+// Gaide does the setup (Python's .venv, PyTorch). The coding AI writes the plumbing (the data, the test, saving).
+// The learner types the ML itself: the model, and the four lines of the training step (core/coach.ts: "type first").
 
 /** A command the learner types (not pastes) in VS Code's terminal. */
 const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, type the command and press Return.";
 const TYPE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
 
-/** `docker build`: the parts every build step shares. */
-type Shared = Pick<NewStep, "instructions" | "estimatedMinutes" | "searchTerms" | "target" | "bubble" | "copyText">;
-const BUILD: Shared = {
-  instructions: `${TYPE_IN_VSCODE} Docker reads your Dockerfile and makes the image. Wait for the new empty line.`,
-  estimatedMinutes: 2,
-  searchTerms: ["docker build -t"],
+/** The two places in train.py where the learner writes the ML. The coding AI leaves them, marked. */
+const MODEL_MARK = "# YOUR MODEL HERE";
+const STEP_MARK = "# YOUR TRAINING STEP HERE";
+
+const ML_MODEL = "model = nn.Sequential(\n    nn.Flatten(),\n    nn.Linear(28 * 28, 128),\n    nn.ReLU(),\n    nn.Linear(128, 10),\n).to(device)";
+const ML_DEEPER = "model = nn.Sequential(\n    nn.Flatten(),\n    nn.Linear(28 * 28, 128),\n    nn.ReLU(),\n    nn.Linear(128, 64),\n    nn.ReLU(),\n    nn.Linear(64, 10),\n).to(device)";
+const ML_STEP = "optimizer.zero_grad()\nloss = loss_fn(model(images), labels)\nloss.backward()\noptimizer.step()";
+
+/** Running train.py: the parts every run shares. Done when metrics.json says what this run should have changed. */
+const trainRun = (o: { title: string; why: string; doneWhen: string; expect: string; contains: string; hint: string; minutes?: number }): NewStep => ({
+  title: o.title,
+  instructions: `${TYPE_IN_VSCODE} train.py goes over the training pictures, then scores the model on test pictures it never saw. Wait for the "Test accuracy" line.`,
+  whyItMatters: o.why,
+  doneWhen: o.doneWhen,
+  expect: o.expect,
+  estimatedMinutes: o.minutes ?? 2,
+  searchTerms: ["pytorch training loop mnist"],
+  check: { kind: "file", path: "{project}/metrics.json", contains: o.contains, hint: o.hint },
   target: { name: "vscode.panel.terminal" },
   bubble: TYPE_BUBBLE,
-  copyText: "docker build -t digits .",
-};
+  copyText: ".venv/bin/python train.py",
+});
 
-/** `docker run` for training: no network inside, and only the models folder is shared with the Mac. */
-const TRAIN: Shared = {
-  instructions: `${TYPE_IN_VSCODE} Your model trains inside the container, which has no internet. Wait for the Accuracy line.`,
-  estimatedMinutes: 2,
-  searchTerms: ["docker run volume network none"],
-  target: { name: "vscode.panel.terminal" },
-  bubble: TYPE_BUBBLE,
-  copyText: 'docker run --rm --network none -v "$PWD/models:/app/models" digits',
-};
+const RUN_ERROR = "Read the last lines it printed: the line number points into train.py. Press ⌥G to ask about it.";
 
-const ML_STARTED =
-  'train.py (written by the coding AI) trains a LogisticRegression on scikit-learn\'s load_digits, prints "Accuracy: …", saves models/model.joblib and writes models/metrics.json ({"model", "accuracy"}). requirements.txt has scikit-learn and joblib. The learner wrote the Dockerfile themselves (python:3.13-slim, WORKDIR /app, installs requirements.txt, copies train.py, CMD python train.py). They build with `docker build -t digits .` and train with `docker run --rm --network none -v "$PWD/models:/app/models" digits` in VS Code\'s terminal: the container has no internet, and only models/ is shared. There is a .gitignore (*.joblib, __pycache__).';
+const ML_STARTED = `train.py (the plumbing written by the coding AI): EPOCHS = 1 at the top; it picks the device (mps on Apple silicon, else cpu); loads MNIST with torchvision into data/; batches of 64; the model and the training step are written by the learner themselves (an nn.Sequential with Flatten, Linear(784, 128), ReLU, Linear(128, 10); then optimizer.zero_grad(), loss = loss_fn(model(images), labels), loss.backward(), optimizer.step()); loss_fn = nn.CrossEntropyLoss(), optimizer = torch.optim.SGD(model.parameters(), lr=0.1); after training it prints "Test accuracy: …", saves model.pt and writes metrics.json ({"epochs", "accuracy", "model"}). The learner runs it with \`.venv/bin/python train.py\` in VS Code's terminal. PyTorch and torchvision are in .venv (requirements.txt). There is a .gitignore (.venv, data/, *.pt).`;
+
+/** The coding AI writes everything but the ML: the learner writes that part. */
+const SCAFFOLD = `Create train.py for PyTorch, for a beginner who writes the model and the training step themselves. At the top: EPOCHS = 1. Pick the device: "mps" if torch.backends.mps.is_available(), else "cpu". Load MNIST with torchvision (root "data", download=True, ToTensor) into a train and a test DataLoader with batches of 64. Then leave exactly this comment on its own line, with nothing under it: ${MODEL_MARK}. Under that place, define loss_fn = nn.CrossEntropyLoss() and optimizer = torch.optim.SGD(model.parameters(), lr=0.1). Then a loop over EPOCHS and over the train batches, which moves images and labels to the device and then has exactly this comment on its own line, and no training code: ${STEP_MARK}. After the loop, print the loss of the last batch for each epoch. After training, score the model on the test set without gradients and print "Test accuracy:" with 3 digits, save the weights to model.pt, and write metrics.json with "epochs", "accuracy" and "model" (str(model)). Also: requirements.txt from pip freeze, and a .gitignore that leaves out .venv, data/, *.pt and __pycache__. Don't run it. ${KEEP_SIMPLE}`;
 
 /**
- * Right after the ML project's start: the same loop again with less help (change the model, build, train, compare,
- * commit). The coach fades the help: the learner writes the request, types the build, runs the training from memory.
+ * Right after the start: the same loop with less help. Train longer, make the model deeper, train again, commit by
+ * themselves. The coach fades the help: the second run is typed, the third from memory.
  */
-function mlPractice(ai: string): NewMilestone {
+function mlPractice(): NewMilestone {
   return {
     title: "Make your model better",
-    goal: "By the end of this milestone you'll have tried a second kind of model, compared the two scores, and saved the better one in Git by yourself.",
+    goal: "By the end of this milestone you'll have trained longer, made your network deeper, compared the scores, and saved the better one in Git by yourself.",
     kind: "build",
     steps: [
-      ask({
-        title: "Ask {ai} for a stronger model",
-        prompt: "In train.py, change the model to a RandomForestClassifier with 200 trees and random_state=0. Change nothing else, and tell me in one sentence why a forest of trees can do better here.",
-        why: "Trying another model and comparing scores is most of the work in machine learning. You change one thing at a time, so you know what made the difference.",
-        doneWhen: "train.py uses a RandomForestClassifier.",
-        expect: "{ai} changes one or two lines in train.py and says why a forest can do better.",
-        check: { kind: "file", path: "{project}/train.py", contains: "RandomForestClassifier", hint: "train.py doesn't use a RandomForestClassifier yet. Wait until the coding AI stops." },
-        minutes: 2,
-        search: "scikit-learn random forest classifier",
-      })(ai),
       {
-        ...BUILD,
-        title: "Build the new image",
-        whyItMatters: "The image is a frozen copy: it still has the old train.py until you build again. Docker only redoes the lines after the change, so this build is fast.",
-        doneWhen: "The image digits is built again, with the new train.py.",
-        expect: "Most lines say CACHED: Docker reuses them. Only COPY train.py and the lines after it run again.",
+        title: "Train for three rounds",
+        instructions: "In VS Code, click **train.py** in the file list. At the top, change the line EPOCHS = 1 to EPOCHS = 3, then press ⌘S.",
+        whyItMatters: "One epoch is one pass over all 60,000 training pictures. More passes give the model more chances to learn, until it starts to learn the pictures by heart.",
+        doneWhen: "train.py says EPOCHS = 3.",
+        expect: "The line now says EPOCHS = 3, and the tab of train.py shows no white dot: it is saved.",
         estimatedMinutes: 1,
-        // Built in the last two minutes: a new image. If train.py didn't change, Docker reuses the old image, and this stays false.
-        check: { kind: "command", argv: ["docker", "images", "digits", "--format", "json"], cwd: "project", output: '"CreatedSince":"(\\d+ seconds|About a minute) ago"', hint: "The image is still the old one. Is train.py saved (no white dot on its tab)? Then build again." },
+        searchTerms: ["what is an epoch"],
+        check: { kind: "file", path: "{project}/train.py", contains: "^EPOCHS\\s*=\\s*3\\b", hint: "train.py doesn't say EPOCHS = 3 yet. Is it saved (no white dot on its tab)?" },
+        target: { name: "vscode.explorer" },
+        bubble: "Click train.py here. At the top, change EPOCHS = 1 to EPOCHS = 3, then press ⌘S",
       },
-      {
-        ...TRAIN,
+      trainRun({
         title: "Train again and compare",
-        whyItMatters: "The same data, the same test, a different model: now the two scores can be compared fairly.",
-        doneWhen: "metrics.json has the random forest's score.",
-        expect: "A new Accuracy line. Is it higher than the first one? metrics.json in the models folder now says RandomForestClassifier.",
-        check: { kind: "file", path: "{project}/models/metrics.json", contains: "RandomForest", hint: "metrics.json still has the old model. Did you build the new image first?" },
+        why: "The same data, the same test, more training: now the two scores can be compared fairly. The loss is how wrong the model is: lower is better.",
+        doneWhen: "metrics.json has the score after 3 epochs.",
+        expect: "Three loss lines, then a Test accuracy line. Is it higher than the first one? (Each loss is from one batch of 64 pictures, so it jumps a little.)",
+        contains: '"epochs":\\s*3\\b',
+        hint: `metrics.json still has the old run. ${RUN_ERROR}`,
+        minutes: 3,
+      }),
+      {
+        title: "Make your network deeper",
+        instructions: `In VS Code, in train.py, change your model so it has one more layer: Linear(128, 64), then ReLU, then Linear(64, 10). Type the change yourself, then press ⌘S. The last layer still has 10 outputs: one for each digit.`,
+        whyItMatters: "Each Linear layer learns patterns from the one before it. A second hidden layer lets the network combine simple strokes into whole shapes.",
+        doneWhen: "Your model has the layer Linear(64, 10).",
+        expect: "The model in train.py has three Linear layers, with a ReLU between them. Its tab shows no white dot.",
+        estimatedMinutes: 3,
+        searchTerms: ["pytorch nn.Sequential hidden layer"],
+        check: {
+          kind: "all",
+          checks: [
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*128\\s*,\\s*64\\s*\\)", hint: "The layer nn.Linear(128, 64) isn't there yet." },
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*64\\s*,\\s*10\\s*\\)", hint: "The last layer should be nn.Linear(64, 10): 64 in, 10 out." },
+          ],
+        },
+        target: { name: "vscode.explorer" },
+        bubble: "In train.py: add Linear(128, 64) and a ReLU, and end with Linear(64, 10). Press ⌘S",
+        copyText: ML_DEEPER,
       },
+      trainRun({
+        title: "Train the deeper network",
+        why: "Only the model changed, so the change in the score comes from the new layer.",
+        doneWhen: "metrics.json has the deeper model's score.",
+        expect: "Three loss lines and a new Test accuracy. Compare it with the last one: deeper is not always better.",
+        contains: "in_features=64",
+        hint: `metrics.json still has the old model. Is train.py saved? ${RUN_ERROR}`,
+        minutes: 3,
+      }),
       {
         title: "Save this version yourself",
         instructions: `${TYPE_IN_VSCODE} \`-a\` takes every file Git already knows that changed; \`-m\` is the message, a short note for later.`,
-        whyItMatters: "A commit with a clear message lets you go back to the first model if the forest turns out worse.",
+        whyItMatters: "A commit with a clear message lets you go back to the smaller model if the deeper one turns out worse.",
         doneWhen: "Your project has a second commit.",
         expect: "One line with your message and a short code, then \"1 file changed\".",
         estimatedMinutes: 1,
@@ -195,7 +224,57 @@ function mlPractice(ai: string): NewMilestone {
         check: withTools({ kind: "command", argv: ["git", "rev-list", "--count", "HEAD"], cwd: "project", output: "^\\s*([2-9]|\\d{2,})", hint: "No new commit yet. If Git says nothing to commit, save train.py first." }),
         target: { name: "vscode.panel.terminal" },
         bubble: TYPE_BUBBLE,
-        copyText: 'git commit -am "Try a random forest"',
+        copyText: 'git commit -am "Train longer with a deeper network"',
+      },
+    ],
+  };
+}
+
+/** Optional, after the AI's plan: the same training, packed in a Docker container that runs the same anywhere. */
+function mlDocker(ai: string): NewMilestone {
+  return {
+    title: "Optional: pack it in Docker",
+    goal: "By the end of this milestone you'll have your training running in a Docker container, the same on any computer. Skip it if you don't need Docker yet.",
+    kind: "setup",
+    steps: [
+      { ...DOCKER },
+      { ...DOCKER_RUNNING },
+      ask({
+        title: "Ask {ai} for a Dockerfile",
+        prompt: "Create a Dockerfile that runs train.py on the CPU: start from python:3.12-slim, install torch and torchvision from PyTorch's CPU-only index (https://download.pytorch.org/whl/cpu), copy train.py in, and run it. Add a .dockerignore that leaves out .venv, data and *.pt. Don't build or run it. Keep it simple, and tell me in two sentences what each part does.",
+        why: "A Dockerfile is the recipe for an image: Python, PyTorch and your code, frozen together, so the training runs the same on any computer.",
+        doneWhen: "There is a Dockerfile in your project.",
+        expect: "{ai} makes Dockerfile and .dockerignore, then says what each part does.",
+        check: { kind: "file", path: "{project}/Dockerfile", contains: "^FROM python", hint: "No Dockerfile yet. Wait until the coding AI stops." },
+        minutes: 2,
+        search: "pytorch dockerfile cpu",
+      })(ai),
+      {
+        title: "Build your image",
+        instructions: `${TYPE_IN_VSCODE} Docker follows the Dockerfile line by line. The first time it downloads Python and PyTorch: a few minutes.`,
+        whyItMatters: "`docker build` makes an image from your Dockerfile. `-t digits` names it; the dot means \"the Dockerfile in this folder\".",
+        doneWhen: "The image digits is built.",
+        expect: "Lines such as [2/5] RUN pip install …, and at the end \"naming to docker.io/library/digits\".",
+        estimatedMinutes: 5,
+        searchTerms: ["docker build -t"],
+        check: { kind: "command", argv: ["docker", "image", "inspect", "digits"], cwd: "project", hint: "No image named digits yet. Did the build end with an error? Read the last red lines." },
+        target: { name: "vscode.panel.terminal" },
+        bubble: TYPE_BUBBLE,
+        copyText: "docker build -t digits .",
+      },
+      {
+        title: "Train in the container",
+        instructions: `${TYPE_IN_VSCODE} The training runs inside the container. \`-v\` shares your project folder with it, so the results come back to your Mac.`,
+        whyItMatters: "`docker run` starts a container from your image; `--rm` throws it away when it ends. This is how a model is trained on a server.",
+        doneWhen: "the container printed a Test accuracy line",
+        expect: "The same loss lines and Test accuracy as before, from inside the container (a little slower: no Mac GPU there).",
+        estimatedMinutes: 4,
+        searchTerms: ["docker run volume"],
+        // The results were there before the run: the learner says when they saw the score.
+        check: { kind: "confirm" },
+        target: { name: "vscode.panel.terminal" },
+        bubble: TYPE_BUBBLE,
+        copyText: 'docker run --rm -v "$PWD:/app" digits',
       },
     ],
   };
@@ -429,88 +508,84 @@ const STARTS: Record<StackId, Start> = {
     ],
   },
   ml: {
-    goal: "By the end of this milestone you'll have trained your first machine learning model inside a Docker sandbox, with its score on screen, and it's saved in Git.",
+    goal: "By the end of this milestone you'll have written and trained your first neural network in PyTorch, seen its score, and saved it in Git.",
     state: ML_STARTED,
     steps: (ai) => [
+      VENV,
+      packages(["torch", "torchvision"], "PyTorch", "PyTorch is the tool most people use to build and train neural networks. torchvision brings picture datasets, such as handwritten digits."),
       OPEN_IN_EDITOR,
-      {
-        title: "Run your first container",
-        instructions: `${TYPE_IN_VSCODE} Docker downloads a tiny test image and runs it once. Docker Desktop must be open.`,
-        whyItMatters: "`docker run` starts a container: a small, sealed computer made from an image. `--rm` throws it away when it ends, so nothing is left over.",
-        doneWhen: "The hello-world image is on your Mac.",
-        expect: "\"Unable to find image 'hello-world:latest' locally\", a few download lines, then \"Hello from Docker!\" and a short text. Then a new empty line.",
-        estimatedMinutes: 1,
-        searchTerms: ["docker run hello-world"],
-        check: { kind: "command", argv: ["docker", "image", "inspect", "hello-world"], cwd: "home", hint: "No hello-world image yet. Is Docker Desktop open, with Engine running at its bottom left? Then press Return on the command again." },
-        target: { name: "vscode.panel.terminal" },
-        bubble: "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return",
-        copyText: "docker run --rm hello-world",
-      },
       ai.start,
       ai.ask(
         ask({
           title: "Ask {ai} for the training script",
-          prompt: `Create train.py: it loads scikit-learn's built-in handwritten digits (load_digits, no download), splits them 80/20 with random_state=0, trains a LogisticRegression(max_iter=2000), and prints "Accuracy:" and the test accuracy with 3 digits. Then it saves the model with joblib to models/model.joblib and writes {"model": the model's class name, "accuracy": the accuracy} to models/metrics.json (make the models folder if it isn't there). Add requirements.txt with scikit-learn and joblib, and a .gitignore that leaves out *.joblib and __pycache__. Do not write a Dockerfile and do not run anything: I do those myself. ${KEEP_SIMPLE}`,
-          why: "train.py is the recipe for the model: get the data, keep a fifth of it aside for the test, learn from the rest, then score it on the part it never saw. {ai} writes it; you read it.",
-          doneWhen: "train.py and requirements.txt are in your project.",
-          expect: "{ai} makes train.py, requirements.txt and .gitignore, then says what it made. All three show in VS Code's file list.",
+          prompt: SCAFFOLD,
+          why: "{ai} writes the plumbing: getting the pictures, testing, saving. It leaves two marked places empty: the model and the training step are the ML, and you write them.",
+          doneWhen: "train.py is in your project, with the two places left for you.",
+          expect: `{ai} makes train.py, requirements.txt and .gitignore, then says what it made. train.py has the lines ${MODEL_MARK} and ${STEP_MARK}.`,
           check: {
             kind: "all",
             checks: [
-              { kind: "file", path: "{project}/train.py", contains: "load_digits", hint: "train.py isn't there yet, or doesn't load the digits. Wait until the coding AI stops." },
-              { kind: "file", path: "{project}/requirements.txt", contains: "scikit-learn", hint: "requirements.txt doesn't list scikit-learn yet." },
+              { kind: "file", path: "{project}/train.py", contains: "torchvision", hint: "train.py isn't there yet. Wait until the coding AI stops." },
+              { kind: "file", path: "{project}/train.py", contains: "YOUR MODEL HERE", hint: `train.py has no ${MODEL_MARK} line. Ask the coding AI to put it back.` },
+              { kind: "file", path: "{project}/train.py", contains: "YOUR TRAINING STEP HERE", hint: `train.py has no ${STEP_MARK} line. Ask the coding AI to put it back.` },
             ],
           },
           minutes: 3,
-          search: "scikit-learn load_digits logistic regression",
+          search: "pytorch mnist dataloader",
         }),
       ),
       {
-        title: "Write your Dockerfile",
-        instructions:
-          "In VS Code, click the **New File** icon at the top of the file list (a page with a plus), type `Dockerfile` (capital D, nothing after it) and press Return. Click in the empty file, type the six lines and press ⌘S. What each line does: `FROM` starts from a small Linux that has Python 3.13; `WORKDIR` makes the folder /app and works in it; the first `COPY` and the `RUN` install the packages in requirements.txt; the second `COPY` puts train.py in; `CMD` is what runs when the container starts.",
-        whyItMatters: "A Dockerfile is the recipe for an image: the same steps on every computer, so your model trains the same way everywhere.",
-        doneWhen: "Your Dockerfile has all six lines.",
-        expect: "A file named Dockerfile in the file list, with a small whale icon next to it. Its tab shows no white dot: it is saved.",
+        title: "Write your model",
+        instructions: `In VS Code, click **train.py** in the file list. Find the line ${MODEL_MARK}, click at its end, press Return and type the model under it. Then press ⌘S. What each part does: \`Flatten\` turns the 28 by 28 picture into one row of 784 numbers; \`Linear(28 * 28, 128)\` mixes them into 128 new numbers, with weights it learns; \`ReLU\` keeps the positive ones; \`Linear(128, 10)\` gives one score for each digit, 0 to 9; \`.to(device)\` puts the model on your Mac's GPU.`,
+        whyItMatters: "This is your neural network: layers of numbers that start random and get better with training.",
+        doneWhen: "Your model is in train.py.",
+        expect: "Your six lines under the comment, in the same colours as the code around them. The tab of train.py shows no white dot: it is saved.",
         estimatedMinutes: 4,
-        searchTerms: ["dockerfile python example"],
+        searchTerms: ["pytorch nn.Sequential"],
         check: {
           kind: "all",
           checks: [
-            { kind: "file", path: "{project}/Dockerfile", contains: "^FROM python:3", hint: "Line 1 should be FROM python:3.13-slim, in a file named Dockerfile (capital D, no .txt). Press ⌘S after each change." },
-            { kind: "file", path: "{project}/Dockerfile", contains: "^WORKDIR /app", hint: "The line WORKDIR /app isn't there yet." },
-            { kind: "file", path: "{project}/Dockerfile", contains: "^COPY requirements\\.txt", hint: "The line COPY requirements.txt . isn't there yet (with the dot at the end)." },
-            { kind: "file", path: "{project}/Dockerfile", contains: "^RUN pip install .*-r requirements\\.txt", hint: "The RUN pip install line isn't right yet: it ends with -r requirements.txt." },
-            { kind: "file", path: "{project}/Dockerfile", contains: "^COPY train\\.py", hint: "The line COPY train.py . isn't there yet." },
-            { kind: "file", path: "{project}/Dockerfile", contains: '^CMD \\[\\s*"python",\\s*"train\\.py"\\s*\\]', hint: 'The last line should be CMD ["python", "train.py"], with square brackets and double quotes.' },
+            { kind: "file", path: "{project}/train.py", contains: "^model\\s*=\\s*nn\\.Sequential\\(", hint: "The line model = nn.Sequential( isn't there yet. Press ⌘S after each change." },
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.Flatten\\(\\)", hint: "nn.Flatten() isn't there yet: it comes first." },
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*(28\\s*\\*\\s*28|784)\\s*,\\s*128\\s*\\)", hint: "The first layer should be nn.Linear(28 * 28, 128): 784 numbers in, 128 out." },
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.ReLU\\(\\)", hint: "nn.ReLU() isn't there yet: it goes between the two Linear layers." },
+            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*128\\s*,\\s*10\\s*\\)", hint: "The last layer should be nn.Linear(128, 10): one score for each digit." },
+            { kind: "file", path: "{project}/train.py", contains: "\\)\\.to\\(device\\)", hint: "The model should end with ).to(device), so it runs on your Mac's GPU." },
           ],
         },
         target: { name: "vscode.explorer" },
-        bubble: "Click New File here and name it Dockerfile. Type the six lines into it, then press ⌘S",
-        copyText: 'FROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY train.py .\nCMD ["python", "train.py"]',
+        bubble: "Click train.py here. Under YOUR MODEL HERE, type your model from Gaide's window, then press ⌘S",
+        copyText: ML_MODEL,
       },
       {
-        ...BUILD,
-        title: "Build your image",
-        whyItMatters: "`docker build` follows your Dockerfile line by line and makes an image: Python, your packages and train.py, frozen together. `-t digits` names it; the dot means \"the Dockerfile in this folder\".",
-        doneWhen: "The image digits is built.",
-        expect: "Lines such as [2/5] WORKDIR /app. The first time it downloads Python and scikit-learn, so it takes a minute or two. At the end: \"naming to docker.io/library/digits\".",
-        check: { kind: "command", argv: ["docker", "image", "inspect", "digits"], cwd: "project", hint: "No image named digits yet. Did the build end with an error? Read the last red lines: they often name the line of your Dockerfile." },
-      },
-      {
-        ...TRAIN,
-        title: "Train your model in the sandbox",
-        whyItMatters: "`docker run` starts a container from your image. `--network none` cuts it off from the internet: a sandbox. `-v` shares one folder, models, so the trained model comes out to your Mac. `--rm` throws the container away after.",
-        doneWhen: "The trained model and its score are in the models folder.",
-        expect: "One line such as Accuracy: 0.969, then a new empty line. A models folder with model.joblib and metrics.json shows in VS Code's file list.",
+        title: "Write the training step",
+        instructions: `In VS Code, in train.py, find the line ${STEP_MARK}, click at its end, press Return and type the four lines under it, as far in as the comment (VS Code keeps the indent for you). Then press ⌘S. What each line does: \`zero_grad\` clears the last batch's corrections; \`loss = …\` lets the model guess, and measures how wrong it was; \`backward\` works out which way to nudge each weight; \`step\` nudges them.`,
+        whyItMatters: "These four lines are how every neural network learns: guess, measure the mistake, work out the fix, apply it. Then again, for every batch.",
+        doneWhen: "The four lines of the training step are in train.py.",
+        expect: "Four lines under the comment, as far in as the comment itself. The tab shows no white dot.",
+        estimatedMinutes: 4,
+        searchTerms: ["pytorch zero_grad backward step"],
         check: {
           kind: "all",
           checks: [
-            { kind: "file", path: "{project}/models/model.joblib", hint: "No model in the models folder yet. Did the run print an error? Check the part -v \"$PWD/models:/app/models\"." },
-            { kind: "file", path: "{project}/models/metrics.json", contains: "accuracy", hint: "models/metrics.json has no score yet." },
+            { kind: "file", path: "{project}/train.py", contains: "^\\s+optimizer\\.zero_grad\\(\\)", hint: "optimizer.zero_grad() isn't there yet, inside the loop." },
+            { kind: "file", path: "{project}/train.py", contains: "^\\s+loss\\s*=\\s*loss_fn\\(\\s*model\\(\\s*images\\s*\\)\\s*,\\s*labels\\s*\\)", hint: "The line loss = loss_fn(model(images), labels) isn't right yet." },
+            { kind: "file", path: "{project}/train.py", contains: "^\\s+loss\\.backward\\(\\)", hint: "loss.backward() isn't there yet." },
+            { kind: "file", path: "{project}/train.py", contains: "^\\s+optimizer\\.step\\(\\)", hint: "optimizer.step() isn't there yet: it comes last." },
           ],
         },
+        target: { name: "vscode.explorer" },
+        bubble: "In train.py, under YOUR TRAINING STEP HERE: type the four lines from Gaide's window, then press ⌘S",
+        copyText: ML_STEP,
       },
+      trainRun({
+        title: "Train your model",
+        why: "Training runs your four lines once for every batch of 64 pictures: about 940 times in one epoch. Then the test shows how well it learned.",
+        doneWhen: "metrics.json has your model's score.",
+        expect: "The first time, lines about downloading MNIST (about 12 MB). Then a loss line and \"Test accuracy: 0.9…\". model.pt and metrics.json show in the file list.",
+        contains: "accuracy",
+        hint: `No score yet. ${RUN_ERROR}`,
+      }),
       ai.ask(FIRST_COMMIT),
     ],
   },
@@ -629,13 +704,18 @@ export function startMilestone(stack: StackId, title: string, codingAi: CodingAi
 }
 
 /** Pre-written practice right after the start, for kinds that have one (the ML project). */
-export function practiceMilestone(stack: StackId, codingAi: CodingAiId): NewMilestone | null {
-  return stack === "ml" ? mlPractice(CODING_AIS[codingAi].name) : null;
+export function practiceMilestone(stack: StackId): NewMilestone | null {
+  return stack === "ml" ? mlPractice() : null;
+}
+
+/** Pre-written, optional, after the AI's plan (the ML project: pack it in Docker). */
+export function optionalMilestone(stack: StackId, codingAi: CodingAiId): NewMilestone | null {
+  return stack === "ml" ? mlDocker(CODING_AIS[codingAi].name) : null;
 }
 
 /** For the plan writer: what is there, and where things happen, when its first step begins. */
 export function startedState(stack: StackId): string {
-  const practice = stack === "ml" ? "\nThen the learner changed the model to a RandomForestClassifier, built and trained again, compared the scores and committed it themselves. Never repeat any of it." : "";
+  const practice = stack === "ml" ? "\nThen the learner trained for 3 epochs, added a hidden layer (Linear(128, 64), ReLU, Linear(64, 10)), trained again, compared the scores and committed it themselves. Never repeat any of it. Docker comes after your plan, as an optional milestone: never use Docker." : "";
   return `${STARTS[stack].state}${practice}
 The project folder is open in VS Code. Claude Code is open in the Terminal app, in the project folder, and stays open. The first commit is made.`;
 }

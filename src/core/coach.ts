@@ -79,8 +79,14 @@ export function doable(step: Pick<Step, "copyText"> & Partial<Pick<Step, "check"
 /** `typeFirst`: an important part they type themselves from the very first time (the command is shown, not copied). */
 export type Skill = { id: string; label: string; kind: "command" | "prompt" | "click" | "file"; typeFirst?: boolean };
 
-/** The core of the ML project, and a commit: typed by the learner from the start, because typing it is how it sticks. */
-const TYPE_FIRST = new Set(["docker-build", "docker-run", "dockerfile", "git-commit"]);
+/** Docker's two commands and a commit: typed by the learner from the start, because typing it is how it sticks. */
+const TYPE_FIRST = new Set(["docker-build", "docker-run", "git-commit"]);
+/** Code the learner types into a file, by how the lines start. Always typed from the start: this is the lesson. */
+const CODE_SKILLS: [RegExp, { id: string; label: string }][] = [
+  [/^model = nn\./, { id: "pytorch-model", label: "Build a model in PyTorch" }],
+  [/^optimizer\.zero_grad\(\)\n/, { id: "training-step", label: "Write the training step" }],
+  [/^FROM \S+\n/, { id: "dockerfile", label: "Write a Dockerfile" }],
+];
 
 const RUNS_APP = /^(?:npm (?:run dev|start)|(?:\.venv\/bin\/)?(?:streamlit run|uvicorn|flask run)\b|docker compose up|(?:\.venv\/bin\/python|python3?) \S+\.py)/;
 const DOCKER_LABEL: Record<string, string> = { "docker-build": "Build a Docker image", "docker-run": "Run a container" };
@@ -101,13 +107,16 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
   if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
   if (role) return null;
   if (asksCodingAi(step)) return { id: "prompt", label: "Ask the coding AI for a change", kind: "prompt" };
-  // A file's lines to type in the editor (a Dockerfile starts with FROM).
-  if (/^FROM \S+\n/.test(step.copyText ?? "")) return { id: "dockerfile", label: "Write a Dockerfile", kind: "file", typeFirst: true };
+  // Lines of code to type in the editor: the ML project's model and training step, a Dockerfile.
+  const lines = CODE_SKILLS.find(([re]) => re.test(step.copyText ?? ""));
+  if (lines) return { ...lines[1], kind: "file", typeFirst: true };
   const whole = step.copyText ?? commandToCopy(step);
   if (whole) {
     const c = whole.startsWith(IN_PROJECT) ? whole.slice(IN_PROJECT.length) : whole;
     if (/^https?:\/\/(?:localhost|127\.0\.0\.1)/.test(c)) return { id: "open-local", label: "Open your app in the browser", kind: "command" };
     if (/^[a-z]+:\/\//.test(c) || !/^[\w./-]+(?:\s|$)/.test(c)) return null; // a website, a folder to pick, a name to search for
+    // Training a model is the ML project's main command: typed from the start.
+    if (/^(?:\.venv\/bin\/python|python3?) train\w*\.py$/.test(c)) return { id: "train", label: "Train your model", kind: "command", typeFirst: true };
     if (RUNS_APP.test(c)) return { id: "run-app", label: "Start your app", kind: "command" };
     const git = /^git (\w[\w-]*)/.exec(c)?.[1];
     if (git === "add" || git === "commit") return { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true };

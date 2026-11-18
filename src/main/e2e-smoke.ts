@@ -13,6 +13,47 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { GuideService } from "./guide.ts";
 import type { ProjectService } from "./projects.ts";
 
+/** train.py as the coding AI should write it for the ML project: everything but the two marked places. */
+const ML_SCAFFOLD = `import json
+import torch
+from torch import nn
+from torch.utils.data import DataLoader
+from torchvision import datasets
+from torchvision.transforms import ToTensor
+
+EPOCHS = 1
+
+device = "mps" if torch.backends.mps.is_available() else "cpu"
+
+train_data = datasets.MNIST(root="data", train=True, download=True, transform=ToTensor())
+test_data = datasets.MNIST(root="data", train=False, download=True, transform=ToTensor())
+train_loader = DataLoader(train_data, batch_size=64, shuffle=True)
+test_loader = DataLoader(test_data, batch_size=64)
+
+# YOUR MODEL HERE
+
+loss_fn = nn.CrossEntropyLoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+
+for epoch in range(EPOCHS):
+    for images, labels in train_loader:
+        images, labels = images.to(device), labels.to(device)
+        # YOUR TRAINING STEP HERE
+    print(f"Epoch {epoch + 1}: loss {loss.item():.3f}")
+
+correct = 0
+with torch.no_grad():
+    for images, labels in test_loader:
+        images, labels = images.to(device), labels.to(device)
+        correct += (model(images).argmax(1) == labels).sum().item()
+accuracy = correct / len(test_data)
+print(f"Test accuracy: {accuracy:.3f}")
+
+torch.save(model.state_dict(), "model.pt")
+with open("metrics.json", "w") as f:
+    json.dump({"epochs": EPOCHS, "accuracy": accuracy, "model": str(model)}, f)
+`;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=Gaide Test", "-c", "user.email=test@example.com", ...args], { cwd, stdio: "pipe" }).toString();
@@ -141,44 +182,47 @@ export async function smokeE2E(o: {
     if (step === "Push your code") return git(project, "push", "-q", "-u", "origin", "HEAD"), true;
     if (/Deploy on Vercel/.test(step)) return "ask"; // vercel.com answers before the learner did anything
 
-    // ---------- the ML project (GAIDE_MOCK_STACK=ml) ----------
+    // ---------- the ML project (GAIDE_MOCK_STACK=ml): the real Python, PyTorch and training ----------
     const coach = () => views.latest?.coach;
     const file = (path: string, body: string) => (mkdirSync(join(project, path, ".."), { recursive: true }), writeFileSync(join(project, path), body));
-    if (step === "Install Docker Desktop") {
-      // Gaide offers to install it. Not run here: it would put the real Docker Desktop on this Mac.
-      log(`Gaide's offer at "${step}":`, JSON.stringify(coach()?.setup?.state), coach()?.setup?.command.slice(0, 120));
-      return "skip";
-    }
-    // These need the Docker engine: what the learner is shown is logged, then the step is skipped.
-    if (step === "Start Docker" || step === "Run your first container" || step === "Build your image" || step === "Build the new image") {
-      log(`"${step}": help ${JSON.stringify(coach()?.help)} | check: ${current()?.detail}`);
-      return "skip";
-    }
-    if (step === "Ask Claude Code for the training script")
-      return await claudeTurn(() => {
-        file("train.py", "from sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\n# fit(...), joblib.dump(...)\n");
-        file("requirements.txt", "scikit-learn\njoblib\n");
-        file(".gitignore", "*.joblib\n__pycache__/\n");
-      }), true;
-    if (step === "Write your Dockerfile") {
-      // The learner types it line by line: Gaide's check says what is missing as they go.
-      const lines = ["FROM python:3.13-slim", "WORKDIR /app", "COPY requirements.txt .", "RUN pip install --no-cache-dir -r requirements.txt", "COPY train.py .", 'CMD ["python", "train.py"]'];
-      log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
-      for (let n = 1; n < lines.length; n++) {
-        file("Dockerfile", lines.slice(0, n).join("\n") + "\n");
-        await wait(700);
-        log(`  after ${n} line(s): ${current()?.hinted ? "hint" : "detail"}: ${current()?.detail}`);
-        if (n === 2) await shot("e2e-ml-hint", `project/${id}`);
-      }
-      file("Dockerfile", lines.join("\n") + "\n");
+    const trainPy = () => readFileSync(join(project, "train.py"), "utf8");
+    if (step === "Make your project's own Python" || step === "Install PyTorch") {
+      const offer = coach()?.setup;
+      if (offer?.state !== "offer") throw new Error(`Gaide doesn't offer to do "${step}" (${JSON.stringify(offer)})`);
+      const t1 = performance.now();
+      log(`Gaide does "${step}" (${offer.command}):`, await guide.doSetup(), `${Math.round(performance.now() - t1)} ms`);
       return true;
     }
-    if (step === "Train your model in the sandbox") return file("models/model.joblib", "x"), file("models/metrics.json", '{"model": "LogisticRegression", "accuracy": 0.969}'), true;
-    if (step === "Ask Claude Code for a stronger model") return await claudeTurn(() => file("train.py", readFileSync(join(project, "train.py"), "utf8").replace("LogisticRegression", "RandomForestClassifier"))), true;
-    if (step === "Train again and compare") return file("models/metrics.json", '{"model": "RandomForestClassifier", "accuracy": 0.978}'), true;
+    // Not run here: it would put the real Docker Desktop (or an extension) on this Mac.
+    if (step === "Install Docker Desktop" || step === "Add Python to VS Code") return log(`Gaide's offer at "${step}": ${coach()?.setup?.state} | ${coach()?.setup?.command.slice(0, 90)}`), "skip";
+    if (step === "Start Docker" || step === "Build your image" || step === "Train in the container") return "skip"; // needs the Docker engine
+    if (step === "Ask Claude Code for the training script") return await claudeTurn(() => (file("train.py", ML_SCAFFOLD), file("requirements.txt", "torch\ntorchvision\n"), file(".gitignore", ".venv/\ndata/\n*.pt\n__pycache__/\n"))), true;
+    if (step === "Ask Claude Code for a Dockerfile") return await claudeTurn(() => file("Dockerfile", "FROM python:3.12-slim\n")), true;
+    // The learner types code under a marked line, one line at a time: Gaide's check says what is missing as they go.
+    const typeUnder = async (mark: string, lines: string[], indent: string) => {
+      log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
+      const base = trainPy();
+      for (let n = 1; n <= lines.length; n++) {
+        file("train.py", base.replace(`${mark}\n`, `${mark}\n${lines.slice(0, n).map((l) => indent + l).join("\n")}\n`));
+        await wait(700);
+        if (n < lines.length) log(`  after ${n} line(s): ${current()?.hinted ? "hint" : "detail"}: ${current()?.detail}`);
+        if (n === 2 && step === "Write your model") await shot("e2e-ml-hint", `project/${id}`);
+      }
+    };
+    if (step === "Write your model") return await typeUnder("# YOUR MODEL HERE", ["model = nn.Sequential(", "    nn.Flatten(),", "    nn.Linear(28 * 28, 128),", "    nn.ReLU(),", "    nn.Linear(128, 10),", ").to(device)"], ""), true;
+    if (step === "Write the training step") return await typeUnder("# YOUR TRAINING STEP HERE", ["optimizer.zero_grad()", "loss = loss_fn(model(images), labels)", "loss.backward()", "optimizer.step()"], "        "), true;
+    if (step === "Train for three rounds") return file("train.py", trainPy().replace("EPOCHS = 1", "EPOCHS = 3")), true;
+    if (step === "Make your network deeper") return file("train.py", trainPy().replace("    nn.Linear(128, 10),\n", "    nn.Linear(128, 64),\n    nn.ReLU(),\n    nn.Linear(64, 10),\n")), true;
+    if (/^Train (your model|again and compare|the deeper network)$/.test(step)) {
+      log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
+      const t1 = performance.now();
+      const out = execFileSync(join(project, ".venv/bin/python"), ["train.py"], { cwd: project, stdio: "pipe" }).toString();
+      log(`  trained in ${Math.round(performance.now() - t1)} ms:`, out.split("\n").filter((l) => /Epoch|Test/.test(l)).join(" | "));
+      return true;
+    }
     if (step === "Save this version yourself") {
       log(`"${step}": help ${JSON.stringify(coach()?.help)}`);
-      return git(project, "commit", "-qam", "Try a random forest"), true;
+      return git(project, "commit", "-qam", "Train longer with a deeper network"), true;
     }
     // The stand-in plan's own steps: a file the check names, with what it looks for.
     const own = plan.milestones.flatMap((m) => m.steps).find((x) => x.title === step);
@@ -240,7 +284,7 @@ export async function smokeE2E(o: {
         }
         continue;
       }
-      const ms = await moved(step, 20_000);
+      const ms = await moved(step, 60_000);
       const total = ms === null ? null : Math.round(performance.now() - t0);
       timings.push({ step, how: "acted", ms: total });
       if (ms === null) {

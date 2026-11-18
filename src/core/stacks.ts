@@ -94,16 +94,15 @@ export const STACKS: Record<StackId, StackInfo> = {
     run: "docker compose up --build, then open http://localhost:8000/docs",
   },
   ml: {
-    pick: "training a small machine learning model (recognise handwritten digits, sort flowers, guess wine quality from numbers) in Python with scikit-learn, inside a Docker container that has no internet: a sandbox",
-    tools: `Python 3 with scikit-learn, run only inside a Docker container (no Python packages on the Mac itself). The learner writes the Dockerfile, builds the image with \`docker build -t digits .\` and trains with \`docker run --rm --network none -v "$PWD/models:/app/models" digits\` in VS Code's terminal: no internet inside, and only the models folder is shared with the Mac. train.py is written by the coding AI. Edited in VS Code, tracked with Git, shared on GitHub.`,
-    scope: "The data is a dataset that comes with scikit-learn (load_digits, load_iris, load_wine: no download, so it works with no network) or a small CSV file in the project. A small model that trains in under a minute on a laptop: no GPU, no deep learning, no paid services. Nothing deployed: the repository is the link.",
-    last: `${GITHUB_LAST} The README says how to build and run it with Docker, and shows the model's score.`,
-    checks: `- Files: {"kind": "file", "path": "{project}/train.py", "contains": "fit\\\\("}, {"kind": "file", "path": "{project}/Dockerfile", "contains": "FROM python"}.
-- The model was trained: {"kind": "file", "path": "{project}/models/model.joblib"}; its score: {"kind": "file", "path": "{project}/models/metrics.json", "contains": "accuracy"}.
-- {"kind": "command", "argv": ["docker", "image", "inspect", "digits"]} (the image is built). docker may only look: info, version, ps, images, image inspect.`,
-    targets: ["docker.window"],
-    builtWith: "Python, scikit-learn and Docker",
-    run: 'docker build -t digits ., then docker run --rm --network none -v "$PWD/models:/app/models" digits',
+    pick: "training a small neural network with PyTorch (read handwritten digits, sort clothes in pictures, guess a number from data): the learner writes the model and the training step themselves",
+    tools: `Python 3 with PyTorch and torchvision, trained on the Mac (its GPU through "mps", else the CPU), run with \`.venv/bin/python train.py\` in VS Code's terminal. The learner writes the ML parts themselves (the model, the training step); the coding AI writes the plumbing around them (loading data, testing, saving). Edited in VS Code, tracked with Git, shared on GitHub. ${PY_VENV}`,
+    scope: "Small models that train in a few minutes on a laptop: datasets from torchvision (MNIST, FashionMNIST, CIFAR-10) or a small CSV file. No paid GPUs, no cloud, no huge models. Nothing deployed: the repository is the link, with the score in the README.",
+    last: `${GITHUB_LAST} The README shows the model's test accuracy and how to train it.`,
+    checks: `${PY_CHECKS}
+- The model was trained: {"kind": "file", "path": "{project}/model.pt"}; its score: {"kind": "file", "path": "{project}/metrics.json", "contains": "accuracy"}. train.py writes metrics.json with "epochs", "accuracy" and "model" on every run: check it for what a step changed.`,
+    targets: ["vscode.explorer"],
+    builtWith: "Python and PyTorch",
+    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then .venv/bin/python train.py",
   },
   ios: {
     pick: "an iPhone app (a habit tracker, a flashcard app, a tip calculator) made with SwiftUI and tried in the Simulator",
