@@ -100,8 +100,14 @@ export class GuideService {
   private pointer: Pointer = {
     point: async (tip, text, opts) => {
       if (tip) return this.overlay.point(tip, text, { typing: opts?.typing, area: opts?.area, copy: opts?.copy, card: opts?.card });
-      // Nothing to point at: the bubble alone, just below-right of the cursor.
+      // Nothing to point at. The cursor guide's card docks in the screen's bottom right corner, like a notification:
+      // by the cursor it covered what the learner was looking at (often Gaide's own window, which says the same).
       const c = screen.getCursorScreenPoint();
+      if (this.overlay.look === "cursor") {
+        const wa = screen.getDisplayNearestPoint(c).workArea;
+        return this.overlay.point({ x: wa.x + wa.width - 12, y: wa.y + wa.height - 12 }, text, { arrow: false, copy: opts?.copy, card: opts?.card });
+      }
+      // The character: the bubble alone, just below-right of the cursor.
       return this.overlay.point({ x: c.x + 14, y: c.y + 18 }, text, { arrow: false, copy: opts?.copy, card: opts?.card });
     },
     hide: () => this.overlay.hide(),
