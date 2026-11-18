@@ -741,36 +741,42 @@ David's report: the guide only says what to copy and paste. It does not teach.
   not read what the learner typed, so "checking their work" is the step's check, not their wording. The error
   watch (`feat/error-watch`) is not on this branch.
 
-## One real project: train a model in a Docker sandbox (2026-11-17, `fix/guide-quality`)
+## One real project: train a neural network with PyTorch (2026-11-17, `fix/guide-quality`)
 
-David's goal: a patient tutor. Fast setup that Gaide does after one yes; most of the time on small steps the learner
-types, with the reason and a check of their work. Built around one project: a small ML model trained in Docker.
+David's goal: a patient tutor. Setup is fast and Gaide does it after one yes. Most of the time goes to small steps
+the learner types, with the reason and a check of their work. Built around one ML project. A first version trained a
+scikit-learn model inside Docker. David's point: Docker is not a big part of learning ML. So the project now teaches
+PyTorch, and Docker is an optional last milestone.
 
-- **New kind `ml` ("ML model in Docker")**: scikit-learn's digits (no download), trained only inside a container
-  with `--network none`; only `models/` is shared with the Mac. No Python on the Mac. The idea writer picks it for
-  "machine learning", "AI" or "training models"; "Machine learning" is a skill preset.
-- **Setup (tools):** "Install Docker Desktop" is one line Gaide can run (download for this Mac's chip, mount, copy
-  to a hidden name, rename, clean up; no sudo, no clicks). It replaces "Download" + "Drag to Applications" for both
-  Docker kinds. "Add Python to VS Code" is Gaide's too (`code --install-extension`). "Start Docker" stays the
-  learner's (Docker's terms and the Mac password).
-- **Start (pre-written, 8 steps):** open VS Code → `docker run --rm hello-world` → start the coding AI → it writes
-  train.py → **the learner writes the Dockerfile** → `docker build -t digits .` → train in the sandbox → commit.
-- **Practice (pre-written, 4 steps, a build milestone):** ask for a random forest → build again → train and compare
-  → `git commit -am` by themselves. The help fades: the request is their own words, the second training run is from
-  memory. Then the AI's plan (data, predict.py, README, GitHub).
-- **Type first:** the Dockerfile, `docker build`, `docker run` and `git commit` are typed by the learner from the
-  first time: the window shows "Type this yourself" (not selectable), the bubble says the command. "Show Me" gives
-  Copy back.
+- **New kind `ml` ("Machine learning"):** a small network that reads handwritten digits (MNIST, from torchvision),
+  trained on the Mac's GPU ("mps"). The idea writer picks it for "machine learning", "AI" or "training models";
+  "Machine learning" is a skill preset. PyTorch over TensorFlow: most new courses, research and open models use it.
+- **Setup (Gaide does it):** the project's .venv, `pip install torch torchvision`, opening VS Code, and the VS Code
+  Python extension (`code --install-extension`, new). Installing Python itself is still the learner's (the .pkg needs
+  their password).
+- **Start (9 steps):** .venv → PyTorch → VS Code → the coding AI → it writes the plumbing of train.py and leaves two
+  marked lines (`# YOUR MODEL HERE`, `# YOUR TRAINING STEP HERE`) → **the learner types the model** (nn.Sequential:
+  Flatten, Linear, ReLU, Linear, `.to(device)`) → **the learner types the training step** (zero_grad, loss, backward,
+  step) → they train it → commit. train.py writes metrics.json (epochs, accuracy, model) on every run.
+- **Practice (5 steps, a build milestone):** EPOCHS = 3 → train and compare → add a hidden layer → train again →
+  `git commit -am` by themselves. Each check looks in metrics.json for what that step changed.
+- **Optional last milestone, after the AI's plan:** pack it in Docker. Gaide installs Docker Desktop with one line
+  (download for this Mac's chip, mount, copy to a hidden name, rename; no sudo). The coding AI writes the Dockerfile;
+  the learner types `docker build` and `docker run`.
+- **Type first:** the model, the training step, `train.py` runs, `git commit`, `docker build`, `docker run`. The window
+  shows "Type this yourself" (not selectable); "Show Me" gives Copy back. After two times alone: from memory.
 - **Checks the work:** a `file` or `command` check can carry a `hint`. While it fails, the window says "Gaide
-  checked: …". The Dockerfile has one hint per line ("The line WORKDIR /app isn't there yet"). "Build the new image"
-  passes only if the image is under 2 minutes old: an unchanged train.py leaves the old image, and the hint says so.
-- **Found by trying it (e2e, stand-in AI, `GAIDE_MOCK_STACK=ml`):** a step Gaide offers to do pointed at the closed
-  app's Dock icon ("Open Terminal"), so the offer was never seen. Now the bubble stays by the cursor with "Do it for
-  me". After Gaide ran it, the bubble said what Terminal would show: now it says the check decides. Also: `git
-  commit` was not "type first"; skill names lost their capitals ("dockerfile").
-- **Checked:** 31 of 31 steps; Dockerfile hints line by line; levels type → recall. The install line ran against a
-  fake disk image in a fake Applications folder; both download addresses answer (about 570 MB). 3 new tests (268).
-- **Not checked:** Docker is not on this Mac, so `docker build`/`run`, the 2-minute image check (`docker images
-  --format json`, field `CreatedSince`) and the real install were not run. train.py from a real coding AI not tried.
-- **Limits:** hints show from the start of a step, before the learner has done anything. The image name `digits` is
-  the same for every ML project. Switching the coding AI doesn't rename "Ask Claude Code for a stronger model".
+  checked: …", one hint per line of code ("The last layer should be nn.Linear(128, 10): one score for each digit").
+- **Found by trying it:** a step Gaide offers to do pointed at the closed app's Dock icon ("Open Terminal"), so the
+  offer was never seen: now the bubble stays by the cursor with "Do it for me". After Gaide ran a step, the bubble
+  said what Terminal would show. `git commit` was not typed first; skill names lost their capitals; training was
+  labelled "Start your app"; the text said each loss line is smaller (they jump: each is one batch).
+- **Checked for real:** PyTorch 2.8 in a throwaway .venv (Apple's Python 3.9 on this Mac), MPS available. The
+  learner's lines, typed as shown, trained: 92.4% after 1 epoch, 95.5% after 3, 94.7% with the deeper network (the
+  step says deeper is not always better). Every step's check passed or failed at the right time on the real folder.
+  E2E (`GAIDE_MOCK_STACK=ml`, stand-in AI): 38 of 38; Gaide made the .venv and installed PyTorch itself (30 s, pip
+  cache warm). The Docker install line ran against a fake disk image; both download addresses answer (about 570 MB).
+- **Not checked:** train.py from a real coding AI (the e2e wrote it the way the request asks); Python 3.10 or newer
+  (not on this Mac); a first PyTorch download without a cache; anything in Docker (not installed here).
+- **Limits:** hints show from the start of a step, before the learner typed anything. Indentation is not checked
+  (Python says so when it runs). Switching the coding AI doesn't rename steps in the practice or Docker milestones.
