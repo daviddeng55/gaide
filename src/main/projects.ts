@@ -13,6 +13,7 @@ import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { drawsPreviews, generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { optionalMilestone, practiceMilestone, startMilestone } from "../core/setup/start.ts";
+import { isStarter, STARTER_IDEA, STARTER_PROFILE, starterMilestones } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -219,6 +220,32 @@ export class ProjectService {
     });
     this.db.setState(ACTIVE, id);
     this.changed(id);
+    this.push();
+    return id;
+  }
+
+  /**
+   * The starter project (PRD §5.1): fully scripted, no AI. A starter that isn't finished yet is opened again rather
+   * than made twice.
+   */
+  startStarter(): string {
+    const open = this.db.listProjects().find((p) => {
+      const plan = this.db.getPlan(p.id);
+      return plan && isStarter(plan) && currentStep(plan);
+    });
+    const id =
+      open?.id ??
+      this.db.createPlan({
+        idea: STARTER_IDEA,
+        profile: STARTER_PROFILE,
+        projectDir: this.freeFolder("digits-starter"),
+        codingAi: this.lastCodingAi(),
+        milestones: starterMilestones(),
+      });
+    if (this.activeId() !== id) {
+      this.db.setState(ACTIVE, id);
+      this.changed(id);
+    }
     this.push();
     return id;
   }

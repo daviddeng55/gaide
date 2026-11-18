@@ -99,7 +99,7 @@ const extension = (name: string, id: string, why: string): NewStep => ({
   copyText: name,
 });
 
-const PYTHON_EXTENSION = extension("Python", "ms-python.python", "The extension lets VS Code run your Python, show mistakes as you type, and pick your project's Python.");
+export const PYTHON_EXTENSION = extension("Python", "ms-python.python", "The extension lets VS Code run your Python, show mistakes as you type, and pick your project's Python.");
 const JUPYTER_EXTENSION = extension("Jupyter", "ms-toolsai.jupyter", "Jupyter notebooks mix code, charts and notes in one file: you run a bit, look at the result, and go on.");
 
 /**

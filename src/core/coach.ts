@@ -9,6 +9,7 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import { fillText, type FillVars, type Step } from "../shared/plan.ts";
 import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN } from "./setup/milestone0.ts";
+import { ML_TOOLS_LINE } from "./setup/starter.ts";
 import { DOCKER_INSTALL_LINE } from "./setup/tools.ts";
 
 // ---------- what Gaide can do itself ----------
@@ -69,7 +70,7 @@ export function doable(step: Pick<Step, "copyText"> & Partial<Pick<Step, "check"
   if (c === 'open -a "{editor}" {project}' && vars.editor) return done([{ argv: ["open", "-a", vars.editor, project], cwd: "home" }]);
   if (c.startsWith(IN_PROJECT)) {
     const rest = c.slice(IN_PROJECT.length);
-    if (PROJECT_LINES.some((p) => p.test(rest))) return done([sh(rest, "project")]);
+    if (rest === ML_TOOLS_LINE || PROJECT_LINES.some((p) => p.test(rest))) return done([sh(rest, "project")]);
   }
   return null;
 }
@@ -86,6 +87,12 @@ const CODE_SKILLS: [RegExp, { id: string; label: string }][] = [
   [/^model = nn\./, { id: "pytorch-model", label: "Build a model in PyTorch" }],
   [/^optimizer\.zero_grad\(\)\n/, { id: "training-step", label: "Write the training step" }],
   [/^FROM \S+\n/, { id: "dockerfile", label: "Write a Dockerfile" }],
+  // The starter project (setup/starter.ts).
+  [/^import pandas as pd\n/, { id: "pandas-look", label: "Look at data with pandas" }],
+  [/^import json\nfrom sklearn\./, { id: "sklearn-model", label: "Train a scikit-learn model" }],
+  [/^import json\nimport torch\n/, { id: "torch-data", label: "Get data ready for PyTorch" }],
+  [/^for epoch in range\(/, { id: "training-loop", label: "Write a training loop" }],
+  [/^accuracy = \(model\(/, { id: "score-model", label: "Score a model on test data" }],
 ];
 
 const RUNS_APP = /^(?:npm (?:run dev|start)|(?:\.venv\/bin\/)?(?:streamlit run|uvicorn|flask run)\b|docker compose up|(?:\.venv\/bin\/python|python3?) \S+\.py)/;
@@ -117,6 +124,8 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
     if (/^[a-z]+:\/\//.test(c) || !/^[\w./-]+(?:\s|$)/.test(c)) return null; // a website, a folder to pick, a name to search for
     // Training a model is the ML project's main command: typed from the start.
     if (/^(?:\.venv\/bin\/python|python3?) train\w*\.py$/.test(c)) return { id: "train", label: "Train your model", kind: "command", typeFirst: true };
+    // Running one of the learner's own Python files with the project's Python (the starter project).
+    if (/^\.venv\/bin\/python \w+\.py$/.test(c)) return { id: "run-python", label: "Run a Python file", kind: "command", typeFirst: true };
     if (RUNS_APP.test(c)) return { id: "run-app", label: "Start your app", kind: "command" };
     const git = /^git (\w[\w-]*)/.exec(c)?.[1];
     if (git === "add" || git === "commit") return { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true };
@@ -212,7 +221,7 @@ export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillReco
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
   const before = times === 0 ? `New to you: ${lowerFirst(skill.label)}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
   if (skill.kind === "file")
-    return { ...base, say: `${title}: type the lines from Gaide's window into the file yourself, then press ⌘S`, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
+    return { ...base, say: `${title}: type the lines Gaide shows into the file yourself, then press ⌘S`, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
   if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
     return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, button: "none", note: `${before}: typing it is how it sticks.` };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };

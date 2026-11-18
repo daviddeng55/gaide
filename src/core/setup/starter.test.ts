@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fillText, StepSchema, type Check } from "../../shared/plan.ts";
+import { runCheck, type CheckContext } from "../checks/run.ts";
+import { doable, skillOf } from "../coach.ts";
+import { checkProblem } from "../planner.ts";
+import { judge, predictionFor } from "../predict.ts";
+import { wordingProblem } from "../stepRules.ts";
+import { isTargetName } from "../targets.ts";
+import { LOOK_PY, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, starterMilestones } from "./starter.ts";
+
+const vars = { project: "/Users/a/Projects/digits-starter", home: "/Users/a" };
+const all = () => starterMilestones().flatMap((m) => m.steps.map((s) => ({ ...s, milestone: m.title })));
+const step = (title: string) => all().find((s) => s.title === title)!;
+
+test("the starter: setup, then 4 milestones the learner types; every step valid, worded, checked and pointed", () => {
+  const ms = starterMilestones();
+  assert.deepEqual(
+    ms.map((m) => m.title),
+    ["Get your Mac ready", "Look at the data", "Train your first model", "Train a neural network", "Save your work"],
+  );
+  assert.equal(ms[0].kind, "setup");
+  assert.ok(ms.slice(1).every((m) => m.kind === "build"));
+  // No coding AI and no GitHub account in the starter.
+  assert.ok(!all().some((s) => /Claude Code|Codex|GitHub account/.test(s.title)));
+  for (const s of all()) {
+    StepSchema.parse({ ...s, id: "x", status: "todo" });
+    assert.ok(s.target && "name" in s.target && isTargetName(s.target.name), s.title);
+    assert.ok(fillText(s.bubble, vars).length <= 140, `${s.title} (${fillText(s.bubble, vars).length})`);
+    assert.equal(checkProblem(s.check), null, s.title);
+    assert.equal(wordingProblem(s), null, s.title);
+    assert.ok(s.expect && s.whyItMatters, s.title);
+  }
+  // Every step the learner does says what to type.
+  for (const s of all().filter((x) => x.milestone !== "Get your Mac ready")) assert.ok(s.copyText, s.title);
+});
+
+test("setup is one approval: Gaide runs one fixed line that installs Python, Jupyter, pandas, scikit-learn and PyTorch", () => {
+  const d = doable(ML_TOOLS, vars, true)!;
+  assert.ok(d, "Gaide can do it");
+  assert.deepEqual(d.runs, [{ argv: ["/bin/zsh", "-lc", ML_TOOLS_LINE], cwd: "project" }]);
+  for (const pkg of ["jupyter", "pandas", "scikit-learn", "torch"]) assert.match(ML_TOOLS_LINE, new RegExp(`\\b${pkg}\\b`));
+  assert.match(ML_TOOLS_LINE, /--python 3\.12/);
+  assert.doesNotMatch(ML_TOOLS_LINE, /\bsudo\b|\|\s*(ba|z)?sh\b/, "no password, and no script piped into a shell");
+  // Not for a step the AI wrote, and not with a changed line.
+  assert.equal(doable(ML_TOOLS, vars, false), null);
+  assert.equal(doable({ ...ML_TOOLS, copyText: `${ML_TOOLS.copyText} && rm -rf ~` }, vars, true), null);
+  // The check reads each package from .venv, and Python must be new enough.
+  const c = ML_TOOLS.check as Extract<Check, { kind: "all" }>;
+  assert.deepEqual(
+    c.checks.map((x) => (x.kind === "command" ? x.argv.slice(1).join(" ") : "")),
+    ["--version", "-m pip show torch", "-m pip show scikit-learn", "-m pip show pandas", "-m pip show jupyter"],
+  );
+});
+
+const dir = mkdtempSync(join(tmpdir(), "gaide-starter-"));
+const ctx = (): CheckContext => ({ vars: { project: dir }, path: process.env.PATH ?? "", home: dir });
+const put = (file: string, text: string) => writeFileSync(join(dir, file), text);
+
+test("each code check passes on the exact lines, and before them says the first line that's missing", async (t) => {
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cases: [title: string, file: string, before: string, after: string, firstHint: RegExp][] = [
+    ["Write look.py", "look.py", "", LOOK_PY, /import pandas as pd/],
+    ["Write model.py", "model.py", "", MODEL_PY, /LogisticRegression/],
+    ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import torch/],
+    ["Write your network", "net.py", NET_DATA, `${NET_DATA}\n\n${NET_MODEL}`, /nn\.Sequential/],
+    ["Write the training loop", "net.py", `${NET_DATA}\n\n${NET_MODEL}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, /for epoch in range\(100\)/],
+    ["Score your network", "net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE}`, /accuracy = /],
+  ];
+  for (const [title, file, before, after, firstHint] of cases) {
+    const s = step(title);
+    assert.ok(s, title);
+    put(file, before);
+    const no = await runCheck(s.check, ctx());
+    assert.ok(!no.ok && no.hinted, title);
+    assert.match(no.detail, firstHint, title);
+    put(file, after);
+    assert.ok((await runCheck(s.check, ctx())).ok, title);
+  }
+  // A typo is named: the last layer with 9 outputs.
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)")}`);
+  assert.match((await runCheck(step("Write your network").check, ctx())).detail, /nn\.Linear\(32, 10\)/);
+  // The training step not indented under `for`.
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP.replace("    optimizer.zero_grad()", "optimizer.zero_grad()")}`);
+  assert.match((await runCheck(step("Write the training loop").check, ctx())).detail, /zero_grad\(\) isn't there yet, indented/);
+
+  // The runs: each is done when the file the code writes last is there (from the real runs).
+  assert.ok(!(await runCheck(step("Look at the data").check, ctx())).ok);
+  put("digits.csv", "0,1,2,63,label\n0.0,0.0,5.0,0.0,0\n");
+  assert.ok((await runCheck(step("Look at the data").check, ctx())).ok);
+  put("metrics.json", '{"model": "logistic regression", "accuracy": 0.9638888888888889}');
+  assert.ok((await runCheck(step("Train your first model").check, ctx())).ok);
+  assert.ok(!(await runCheck(step("Train your neural network").check, ctx())).ok, "the first model's score isn't the network's");
+  put("metrics.json", '{"model": "neural network", "accuracy": 0.9611111283302307}');
+  assert.ok((await runCheck(step("Train your neural network").check, ctx())).ok);
+});
+
+test("each kind of starter step is a skill the learner types, so the help fades with practice", () => {
+  const skill = (title: string) => skillOf(step(title));
+  assert.equal(skill("Write look.py")?.id, "pandas-look");
+  assert.equal(skill("Write model.py")?.id, "sklearn-model");
+  assert.equal(skill("Get the data ready for PyTorch")?.id, "torch-data");
+  assert.equal(skill("Write your network")?.id, "pytorch-model", "the same skill as the MNIST project's model");
+  assert.equal(skill("Write the training loop")?.id, "training-loop");
+  assert.equal(skill("Score your network")?.id, "score-model");
+  for (const t of ["Look at the data", "Train your first model", "Train your neural network"]) assert.deepEqual(skill(t), { id: "run-python", label: "Run a Python file", kind: "command", typeFirst: true }, t);
+  assert.equal(skill("Save your project in Git")?.id, "git-commit");
+  for (const t of ["Write look.py", "Write the training loop"]) assert.ok(skill(t)?.typeFirst, t);
+});
+
+test("the starter's guesses are judged by the real scores (0.964 for the first model, 0.961 for the network)", () => {
+  const p = (t: string) => predictionFor("ml", t)!;
+  assert.match(judge(p("Look at the data"), 1, {}).text, /^You were right\. .*1,797 pictures/);
+  assert.match(judge(p("Train your first model"), 1, { after: 0.9639 }).text, /^Not this time\. You guessed "About 50%"\. It got 96\.4%\./);
+  const net = judge(p("Train your neural network"), 0, { before: 0.9639, after: 0.9611 });
+  assert.equal(net.right, false);
+  assert.match(net.text, /from 96\.4% to 96\.1%\. Less than half a point .* one or two pictures\./);
+  assert.equal(judge(p("Write the training loop"), 1, {}).right, true);
+  assert.equal(predictionFor("web", "Look at the data"), null);
+});

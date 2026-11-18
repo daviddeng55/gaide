@@ -48,7 +48,7 @@ export const GIT_IDENTITY: NewStep = {
 const VSCODE_DOWNLOAD = "^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$";
 const EDITORS = ["Visual Studio Code", "Cursor"];
 
-const BEFORE_AI: NewStep[] = [
+export const BEFORE_AI: NewStep[] = [
   {
     title: "Install Apple's command line tools",
     instructions:
@@ -108,7 +108,7 @@ const BEFORE_AI: NewStep[] = [
   GIT_IDENTITY,
 ];
 
-const AFTER_AI: NewStep[] = [
+export const AFTER_AI: NewStep[] = [
   {
     title: "Make your project folder",
     instructions: `In Terminal, ${PASTE}. It makes the folder {project}, where your project will live.`,

@@ -28,6 +28,7 @@ const api: Api = {
     open: (id) => ipcRenderer.invoke("projects:open", id),
     remove: (id) => ipcRenderer.invoke("projects:remove", id),
     startSetup: () => ipcRenderer.invoke("projects:start-setup"),
+    startStarter: () => ipcRenderer.invoke("projects:start-starter"),
     saveTestReport: () => ipcRenderer.invoke("projects:test-report"),
     onChange: (callback) => on<HomeView>("projects:home", callback),
   },

@@ -11,7 +11,15 @@ export type Answer =
   /** The accuracy after the step against the one before it: options are higher, about the same, lower. */
   | { kind: "change" };
 
-export type Prediction = { question: string; options: string[]; answer: Answer; /** Said after, right or not. */ explain: string };
+export type Prediction = {
+  question: string;
+  options: string[];
+  answer: Answer;
+  /** Said after, right or not. */
+  explain: string;
+  /** Said when a change counts as about the same: why so small a change means nothing (else: two runs differ that much). */
+  same?: string;
+};
 
 /** Closer than this (in accuracy, 0 to 1) is "about the same". */
 export const SAME = 0.005;
@@ -52,9 +60,38 @@ const ML: Record<string, Prediction> = {
   },
 };
 
+/** The starter project's questions (setup/starter.ts): the same data and split for both models, so the scores compare. */
+const STARTER: Record<string, Prediction> = {
+  "Look at the data": {
+    question: "Before you run it: how many pictures of digits are in this dataset?",
+    options: ["About 200", "About 1,800", "About 60,000"],
+    answer: { kind: "fixed", index: 1 },
+    explain: "1,797 pictures, about 180 of each digit. Small enough to train on in seconds, big enough to learn from.",
+  },
+  "Train your first model": {
+    question: "Before you run it: what test accuracy do you expect? (Guessing at random gets 10%.)",
+    options: ["About 10%", "About 50%", "About 90% or more"],
+    answer: { kind: "accuracy", upTo: [0.3, 0.75] },
+    explain: "The pictures are tiny, but each digit has its own shape, so even a simple model gets most of them right.",
+  },
+  "Write the training loop": {
+    question: "What does loss.backward() do?",
+    options: ["It undoes the last step", "It works out which way to nudge each weight", "It prints the loss"],
+    answer: { kind: "fixed", index: 1 },
+    explain: "backward() works out the corrections (the gradients). optimizer.step() then applies them.",
+  },
+  "Train your neural network": {
+    question: "Your neural network against your first model (the score in metrics.json now). Higher, about the same, or lower?",
+    options: CHANGE,
+    answer: { kind: "change" },
+    explain: "On small, simple data a simple model is already near the top. Neural networks pull ahead on bigger data, like photos.",
+    same: "Less than half a point counts as about the same: on 360 test pictures, that is one or two pictures.",
+  },
+};
+
 /** The question before this step, or null. */
 export function predictionFor(stack: StackId | undefined, title: string): Prediction | null {
-  return stack === "ml" ? (ML[title] ?? null) : null;
+  return stack === "ml" ? (ML[title] ?? STARTER[title] ?? null) : null;
 }
 
 const pct = (a: number) => `${(Math.round(a * 1000) / 10).toFixed(1)}%`;
@@ -80,7 +117,7 @@ export function judge(p: Prediction, guess: number, scores: { before?: number; a
     p.answer.kind === "accuracy" && after !== undefined
       ? `It got ${pct(after)}.`
       : p.answer.kind === "change" && after !== undefined && before !== undefined
-        ? `It went from ${pct(before)} to ${pct(after)}.${right === 1 ? " Less than half a point counts as about the same: two runs of the same code differ that much, because the pictures come in a new order each time." : ""}`
+        ? `It went from ${pct(before)} to ${pct(after)}.${right === 1 ? ` ${p.same ?? "Less than half a point counts as about the same: two runs of the same code differ that much, because the pictures come in a new order each time."}` : ""}`
         : p.answer.kind === "fixed" && right !== guess
           ? `The answer: ${p.options[p.answer.index]}.`
           : "";

@@ -267,6 +267,7 @@ function registerIpc() {
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));
   ipcMain.handle("projects:remove", (_e, id: unknown) => projects.remove(str(id, 100)));
   ipcMain.handle("projects:start-setup", () => projects.startSetupOnly());
+  ipcMain.handle("projects:start-starter", () => projects.startStarter());
   ipcMain.handle("projects:test-report", async (e) => {
     const r = projects.testReport(app.getVersion());
     if (!r) return "Open a project first: the report is about the project you have open.";

@@ -19,7 +19,7 @@ import { DOCKER, DOCKER_RUNNING } from "./tools.ts";
 const IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, paste the command (press ⌘V) and press Return.";
 const VSCODE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, paste this and press Return";
 
-const OPEN_IN_EDITOR: NewStep = {
+export const OPEN_IN_EDITOR: NewStep = {
   title: "Open your project in VS Code",
   instructions: `In Terminal, ${PASTE}. VS Code opens with your project folder. If the Mac asks whether to open an app from the internet, click **Open**. If VS Code asks whether you trust the authors of the files, click **Yes, I trust the authors**.`,
   whyItMatters: "VS Code is where you see every file of your project, and read what your coding AI changes.",
