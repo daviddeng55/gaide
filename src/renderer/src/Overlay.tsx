@@ -575,7 +575,7 @@ export default function Overlay() {
         </svg>
       )}
       {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
-      <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
+      <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble && !bubble.cursor ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
           <div className="cc-pop" data-shown={bubble.shown ? "" : undefined}>
             <CursorCard key={stepKey(bubble.card, bubble.text)} card={bubble.card} text={bubble.text} done={bubble.done}>
