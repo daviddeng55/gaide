@@ -115,6 +115,92 @@ const browse = (title: string, url: string, expect: string, why: string): NewSte
   copyText: `http://${url}`,
 });
 
+// ---------- the ML project: train a model inside a Docker sandbox ----------
+// The learner types the Docker parts themselves (core/coach.ts: they are "type first"); the coding AI writes train.py.
+
+/** A command the learner types (not pastes) in VS Code's terminal. */
+const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, type the command and press Return.";
+const TYPE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
+
+/** `docker build`: the parts every build step shares. */
+type Shared = Pick<NewStep, "instructions" | "estimatedMinutes" | "searchTerms" | "target" | "bubble" | "copyText">;
+const BUILD: Shared = {
+  instructions: `${TYPE_IN_VSCODE} Docker reads your Dockerfile and makes the image. Wait for the new empty line.`,
+  estimatedMinutes: 2,
+  searchTerms: ["docker build -t"],
+  target: { name: "vscode.panel.terminal" },
+  bubble: TYPE_BUBBLE,
+  copyText: "docker build -t digits .",
+};
+
+/** `docker run` for training: no network inside, and only the models folder is shared with the Mac. */
+const TRAIN: Shared = {
+  instructions: `${TYPE_IN_VSCODE} Your model trains inside the container, which has no internet. Wait for the Accuracy line.`,
+  estimatedMinutes: 2,
+  searchTerms: ["docker run volume network none"],
+  target: { name: "vscode.panel.terminal" },
+  bubble: TYPE_BUBBLE,
+  copyText: 'docker run --rm --network none -v "$PWD/models:/app/models" digits',
+};
+
+const ML_STARTED =
+  'train.py (written by the coding AI) trains a LogisticRegression on scikit-learn\'s load_digits, prints "Accuracy: …", saves models/model.joblib and writes models/metrics.json ({"model", "accuracy"}). requirements.txt has scikit-learn and joblib. The learner wrote the Dockerfile themselves (python:3.13-slim, WORKDIR /app, installs requirements.txt, copies train.py, CMD python train.py). They build with `docker build -t digits .` and train with `docker run --rm --network none -v "$PWD/models:/app/models" digits` in VS Code\'s terminal: the container has no internet, and only models/ is shared. There is a .gitignore (*.joblib, __pycache__).';
+
+/**
+ * Right after the ML project's start: the same loop again with less help (change the model, build, train, compare,
+ * commit). The coach fades the help: the learner writes the request, types the build, runs the training from memory.
+ */
+function mlPractice(ai: string): NewMilestone {
+  return {
+    title: "Make your model better",
+    goal: "By the end of this milestone you'll have tried a second kind of model, compared the two scores, and saved the better one in Git by yourself.",
+    kind: "build",
+    steps: [
+      ask({
+        title: "Ask {ai} for a stronger model",
+        prompt: "In train.py, change the model to a RandomForestClassifier with 200 trees and random_state=0. Change nothing else, and tell me in one sentence why a forest of trees can do better here.",
+        why: "Trying another model and comparing scores is most of the work in machine learning. You change one thing at a time, so you know what made the difference.",
+        doneWhen: "train.py uses a RandomForestClassifier.",
+        expect: "{ai} changes one or two lines in train.py and says why a forest can do better.",
+        check: { kind: "file", path: "{project}/train.py", contains: "RandomForestClassifier", hint: "train.py doesn't use a RandomForestClassifier yet. Wait until the coding AI stops." },
+        minutes: 2,
+        search: "scikit-learn random forest classifier",
+      })(ai),
+      {
+        ...BUILD,
+        title: "Build the new image",
+        whyItMatters: "The image is a frozen copy: it still has the old train.py until you build again. Docker only redoes the lines after the change, so this build is fast.",
+        doneWhen: "The image digits is built again, with the new train.py.",
+        expect: "Most lines say CACHED: Docker reuses them. Only COPY train.py and the lines after it run again.",
+        estimatedMinutes: 1,
+        // Built in the last two minutes: a new image. If train.py didn't change, Docker reuses the old image, and this stays false.
+        check: { kind: "command", argv: ["docker", "images", "digits", "--format", "json"], cwd: "project", output: '"CreatedSince":"(\\d+ seconds|About a minute) ago"', hint: "The image is still the old one. Is train.py saved (no white dot on its tab)? Then build again." },
+      },
+      {
+        ...TRAIN,
+        title: "Train again and compare",
+        whyItMatters: "The same data, the same test, a different model: now the two scores can be compared fairly.",
+        doneWhen: "metrics.json has the random forest's score.",
+        expect: "A new Accuracy line. Is it higher than the first one? metrics.json in the models folder now says RandomForestClassifier.",
+        check: { kind: "file", path: "{project}/models/metrics.json", contains: "RandomForest", hint: "metrics.json still has the old model. Did you build the new image first?" },
+      },
+      {
+        title: "Save this version yourself",
+        instructions: `${TYPE_IN_VSCODE} \`-a\` takes every file Git already knows that changed; \`-m\` is the message, a short note for later.`,
+        whyItMatters: "A commit with a clear message lets you go back to the first model if the forest turns out worse.",
+        doneWhen: "Your project has a second commit.",
+        expect: "One line with your message and a short code, then \"1 file changed\".",
+        estimatedMinutes: 1,
+        searchTerms: ["git commit -am"],
+        check: withTools({ kind: "command", argv: ["git", "rev-list", "--count", "HEAD"], cwd: "project", output: "^\\s*([2-9]|\\d{2,})", hint: "No new commit yet. If Git says nothing to commit, save train.py first." }),
+        target: { name: "vscode.panel.terminal" },
+        bubble: TYPE_BUBBLE,
+        copyText: 'git commit -am "Try a random forest"',
+      },
+    ],
+  };
+}
+
 type Start = {
   goal: string;
   /** What the plan writer is told is there when its own steps begin. */
@@ -342,6 +428,92 @@ const STARTS: Record<StackId, Start> = {
       ai.ask(FIRST_COMMIT),
     ],
   },
+  ml: {
+    goal: "By the end of this milestone you'll have trained your first machine learning model inside a Docker sandbox, with its score on screen, and it's saved in Git.",
+    state: ML_STARTED,
+    steps: (ai) => [
+      OPEN_IN_EDITOR,
+      {
+        title: "Run your first container",
+        instructions: `${TYPE_IN_VSCODE} Docker downloads a tiny test image and runs it once. Docker Desktop must be open.`,
+        whyItMatters: "`docker run` starts a container: a small, sealed computer made from an image. `--rm` throws it away when it ends, so nothing is left over.",
+        doneWhen: "The hello-world image is on your Mac.",
+        expect: "\"Unable to find image 'hello-world:latest' locally\", a few download lines, then \"Hello from Docker!\" and a short text. Then a new empty line.",
+        estimatedMinutes: 1,
+        searchTerms: ["docker run hello-world"],
+        check: { kind: "command", argv: ["docker", "image", "inspect", "hello-world"], cwd: "home", hint: "No hello-world image yet. Is Docker Desktop open, with Engine running at its bottom left? Then press Return on the command again." },
+        target: { name: "vscode.panel.terminal" },
+        bubble: "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return",
+        copyText: "docker run --rm hello-world",
+      },
+      ai.start,
+      ai.ask(
+        ask({
+          title: "Ask {ai} for the training script",
+          prompt: `Create train.py: it loads scikit-learn's built-in handwritten digits (load_digits, no download), splits them 80/20 with random_state=0, trains a LogisticRegression(max_iter=2000), and prints "Accuracy:" and the test accuracy with 3 digits. Then it saves the model with joblib to models/model.joblib and writes {"model": the model's class name, "accuracy": the accuracy} to models/metrics.json (make the models folder if it isn't there). Add requirements.txt with scikit-learn and joblib, and a .gitignore that leaves out *.joblib and __pycache__. Do not write a Dockerfile and do not run anything: I do those myself. ${KEEP_SIMPLE}`,
+          why: "train.py is the recipe for the model: get the data, keep a fifth of it aside for the test, learn from the rest, then score it on the part it never saw. {ai} writes it; you read it.",
+          doneWhen: "train.py and requirements.txt are in your project.",
+          expect: "{ai} makes train.py, requirements.txt and .gitignore, then says what it made. All three show in VS Code's file list.",
+          check: {
+            kind: "all",
+            checks: [
+              { kind: "file", path: "{project}/train.py", contains: "load_digits", hint: "train.py isn't there yet, or doesn't load the digits. Wait until the coding AI stops." },
+              { kind: "file", path: "{project}/requirements.txt", contains: "scikit-learn", hint: "requirements.txt doesn't list scikit-learn yet." },
+            ],
+          },
+          minutes: 3,
+          search: "scikit-learn load_digits logistic regression",
+        }),
+      ),
+      {
+        title: "Write your Dockerfile",
+        instructions:
+          "In VS Code, click the **New File** icon at the top of the file list (a page with a plus), type `Dockerfile` (capital D, nothing after it) and press Return. Click in the empty file, type the six lines and press ⌘S. What each line does: `FROM` starts from a small Linux that has Python 3.13; `WORKDIR` makes the folder /app and works in it; the first `COPY` and the `RUN` install the packages in requirements.txt; the second `COPY` puts train.py in; `CMD` is what runs when the container starts.",
+        whyItMatters: "A Dockerfile is the recipe for an image: the same steps on every computer, so your model trains the same way everywhere.",
+        doneWhen: "Your Dockerfile has all six lines.",
+        expect: "A file named Dockerfile in the file list, with a small whale icon next to it. Its tab shows no white dot: it is saved.",
+        estimatedMinutes: 4,
+        searchTerms: ["dockerfile python example"],
+        check: {
+          kind: "all",
+          checks: [
+            { kind: "file", path: "{project}/Dockerfile", contains: "^FROM python:3", hint: "Line 1 should be FROM python:3.13-slim, in a file named Dockerfile (capital D, no .txt). Press ⌘S after each change." },
+            { kind: "file", path: "{project}/Dockerfile", contains: "^WORKDIR /app", hint: "The line WORKDIR /app isn't there yet." },
+            { kind: "file", path: "{project}/Dockerfile", contains: "^COPY requirements\\.txt", hint: "The line COPY requirements.txt . isn't there yet (with the dot at the end)." },
+            { kind: "file", path: "{project}/Dockerfile", contains: "^RUN pip install .*-r requirements\\.txt", hint: "The RUN pip install line isn't right yet: it ends with -r requirements.txt." },
+            { kind: "file", path: "{project}/Dockerfile", contains: "^COPY train\\.py", hint: "The line COPY train.py . isn't there yet." },
+            { kind: "file", path: "{project}/Dockerfile", contains: '^CMD \\[\\s*"python",\\s*"train\\.py"\\s*\\]', hint: 'The last line should be CMD ["python", "train.py"], with square brackets and double quotes.' },
+          ],
+        },
+        target: { name: "vscode.explorer" },
+        bubble: "Click New File here and name it Dockerfile. Type the six lines into it, then press ⌘S",
+        copyText: 'FROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY train.py .\nCMD ["python", "train.py"]',
+      },
+      {
+        ...BUILD,
+        title: "Build your image",
+        whyItMatters: "`docker build` follows your Dockerfile line by line and makes an image: Python, your packages and train.py, frozen together. `-t digits` names it; the dot means \"the Dockerfile in this folder\".",
+        doneWhen: "The image digits is built.",
+        expect: "Lines such as [2/5] WORKDIR /app. The first time it downloads Python and scikit-learn, so it takes a minute or two. At the end: \"naming to docker.io/library/digits\".",
+        check: { kind: "command", argv: ["docker", "image", "inspect", "digits"], cwd: "project", hint: "No image named digits yet. Did the build end with an error? Read the last red lines: they often name the line of your Dockerfile." },
+      },
+      {
+        ...TRAIN,
+        title: "Train your model in the sandbox",
+        whyItMatters: "`docker run` starts a container from your image. `--network none` cuts it off from the internet: a sandbox. `-v` shares one folder, models, so the trained model comes out to your Mac. `--rm` throws the container away after.",
+        doneWhen: "The trained model and its score are in the models folder.",
+        expect: "One line such as Accuracy: 0.969, then a new empty line. A models folder with model.joblib and metrics.json shows in VS Code's file list.",
+        check: {
+          kind: "all",
+          checks: [
+            { kind: "file", path: "{project}/models/model.joblib", hint: "No model in the models folder yet. Did the run print an error? Check the part -v \"$PWD/models:/app/models\"." },
+            { kind: "file", path: "{project}/models/metrics.json", contains: "accuracy", hint: "models/metrics.json has no score yet." },
+          ],
+        },
+      },
+      ai.ask(FIRST_COMMIT),
+    ],
+  },
   ios: {
     goal: "By the end of this milestone you'll have an iPhone app that runs in the Simulator, and it's saved in Git.",
     state:
@@ -456,8 +628,14 @@ export function startMilestone(stack: StackId, title: string, codingAi: CodingAi
   };
 }
 
+/** Pre-written practice right after the start, for kinds that have one (the ML project). */
+export function practiceMilestone(stack: StackId, codingAi: CodingAiId): NewMilestone | null {
+  return stack === "ml" ? mlPractice(CODING_AIS[codingAi].name) : null;
+}
+
 /** For the plan writer: what is there, and where things happen, when its first step begins. */
 export function startedState(stack: StackId): string {
-  return `${STARTS[stack].state}
+  const practice = stack === "ml" ? "\nThen the learner changed the model to a RandomForestClassifier, built and trained again, compared the scores and committed it themselves. Never repeat any of it." : "";
+  return `${STARTS[stack].state}${practice}
 The project folder is open in VS Code. Claude Code is open in the Terminal app, in the project folder, and stays open. The first commit is made.`;
 }

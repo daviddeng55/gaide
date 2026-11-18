@@ -141,6 +141,18 @@ export const PLANS: Record<Exclude<StackId, "web">, ReturnType<typeof ms>[]> = {
     ]),
     shareOnGitHub(["Write the README", "Ask Claude Code for a README with what the API does, an example request, and how to start it with docker compose.", "Anyone with Docker can run it with one command.", "README.md says docker compose up.", 40, file("README.md", "docker compose up"), "vscode.explorer", "Ask Claude Code to write the README"]),
   ],
+  ml: [
+    ms("Read the data", "a script that shows what the digits look like.", [
+      ["Count the data", "Ask Claude Code for `explore.py`: it prints how many digits there are and how many of each.", "Knowing your data comes before trusting a score.", "explore.py loads the digits.", 60, file("explore.py", "load_digits"), "terminal.input", "Ask Claude Code for explore.py"],
+      ["Draw one digit", "Ask Claude Code to make explore.py save the first digit as `digit.png`.", "A picture shows what the model sees: 8 by 8 grey squares.", "explore.py saves a picture.", 60, file("explore.py", "savefig"), "terminal.input", "Ask Claude Code to save one digit as a picture"],
+    ]),
+    ms("Use your model", "a script that loads your model and guesses digits it never saw.", [
+      ["Write the guesser", "Ask Claude Code for `predict.py`: it loads models/model.joblib and prints its guess for five test digits next to the right answer.", "A trained model is only useful when something loads it and asks it questions.", "predict.py loads the model.", 90, file("predict.py", "joblib"), "terminal.input", "Ask Claude Code for predict.py"],
+      ["Show the mistakes", "Ask Claude Code to make predict.py print a confusion matrix.", "The matrix shows which digits the model mixes up.", "predict.py prints a confusion matrix.", 90, file("predict.py", "confusion_matrix"), "terminal.input", "Ask Claude Code for a confusion matrix"],
+      ["Commit", "Commit with the message `predict`.", "Commit each working piece.", "There's a commit about predict.", 15, committed("predict"), "vscode.sourceControl", "Commit predict.py"],
+    ]),
+    shareOnGitHub(["Write the README", "Ask Claude Code for a README with the model's score and how to build and run it with Docker.", "Anyone with Docker can train it the same way.", "README.md says docker build.", 60, file("README.md", "docker build"), "vscode.explorer", "Ask Claude Code to write the README"]),
+  ],
   ios: [
     ms("Your app in the Simulator", "the starter app running in the Simulator.", [
       ["Create the Xcode project", "In Xcode, choose File > New > Project, pick iOS App, name it SessionTimer, pick SwiftUI, and save it in your project folder (untick Create Git repository: you have one).", "Xcode makes the files every iPhone app needs.", "The Xcode project is in your folder.", 40, { kind: "command", argv: ["git", "ls-files", "--cached", "--others", "--exclude-standard"], output: "\\.xcodeproj/" }, "xcode.window", "In Xcode, make a new iOS App in your project folder"],

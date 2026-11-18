@@ -12,7 +12,7 @@ Write ONE HTML document that looks like the main screen of the finished project,
 - Make it look real and finished: realistic sample content (names, numbers, dates), a clear layout, its own colours that suit the project. Not a wireframe, no "Lorem ipsum".
 - What to show depends on the kind of project:
   - web, streamlit, extension, ios: the app's main screen.
-  - python, docker: a dark terminal window with the commands and what the program prints.
+  - python, docker, ml: a dark terminal window with the commands and what the program prints.
   - data: a notebook-style page with the main chart (drawn with CSS bars) and a small table.
   - game: one still frame of the game, with the score.
 - Keep it short: under 4000 characters.

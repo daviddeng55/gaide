@@ -57,6 +57,8 @@ export type RunnerView = {
     copyText?: string;
     /** Why the check hasn't passed yet. */
     detail: string;
+    /** `detail` is a hint about the learner's own work: shown in the window, not only on hover. */
+    hinted?: boolean;
     needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
   };
@@ -97,7 +99,7 @@ export type CoachView = {
   /** The learner said yes to every setup step of this kind: Gaide does them as they come up. */
   autoSetup: boolean;
   /** The learner's own step: how much help it gets from their record. Null: no skill to get better at (the step shows as written). */
-  help: { skill: string; level: "show" | "type" | "recall"; note: string; revealed: boolean } | null;
+  help: { skill: string; level: "show" | "type" | "recall"; note: string; revealed: boolean; /** What to type, shown without a Copy button. */ typed?: string } | null;
   /** What happened at the last step they did themselves (shown once, with the next step). */
   lastWin: { title: string; text: string } | null;
   /** Their record: each skill they have practised, and how much help it gets now. */

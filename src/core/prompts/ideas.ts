@@ -13,7 +13,7 @@ ${SCOPE_RULES}
 
 Every idea is ONE of these kinds of project ("stack"):
 ${stackMenu()}
-Pick the kind that fits the idea and the person best: what they want to learn first (e.g. "Python" or "data" → a Python kind, "iPhone apps" → "ios", "Docker" or "servers" → "docker"), then their interests. With no hint, mix kinds; "web" is a good default.
+Pick the kind that fits the idea and the person best: what they want to learn first (e.g. "Python" or "data" → a Python kind, "iPhone apps" → "ios", "Docker" or "servers" → "docker", "machine learning", "AI" or "training models" → "ml"), then their interests. With no hint, mix kinds; "web" is a good default.
 
 Suggest exactly 3 project ideas for ONE person.
 

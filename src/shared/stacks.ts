@@ -1,7 +1,7 @@
 // The kinds of project Gaide can guide (PRD §7). Each idea names one. The prompts, the tool steps, the step checks,
 // the arrow targets and the wrap-up all follow it. Shared: the renderer shows the label and the "live link" wording.
 
-export const STACK_IDS = ["web", "python", "data", "streamlit", "game", "docker", "ios", "extension"] as const;
+export const STACK_IDS = ["web", "python", "data", "streamlit", "game", "docker", "ml", "ios", "extension"] as const;
 export type StackId = (typeof STACK_IDS)[number];
 
 export const isStackId = (s: unknown): s is StackId => typeof s === "string" && (STACK_IDS as readonly string[]).includes(s);
@@ -14,6 +14,7 @@ export const STACK_LABEL: Record<StackId, string> = {
   streamlit: "Data web app",
   game: "Game",
   docker: "Server in Docker",
+  ml: "ML model in Docker",
   ios: "iPhone app",
   extension: "Chrome extension",
 };
@@ -29,6 +30,7 @@ export const SHARE: Record<StackId, { host?: string; example: string }> = {
   data: { example: "https://github.com/you/your-project" },
   game: { example: "https://github.com/you/your-project" },
   docker: { example: "https://github.com/you/your-project" },
+  ml: { example: "https://github.com/you/your-project" },
   ios: { example: "https://github.com/you/your-project" },
   extension: { example: "https://github.com/you/your-project" },
 };

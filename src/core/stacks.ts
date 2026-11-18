@@ -93,6 +93,18 @@ export const STACKS: Record<StackId, StackInfo> = {
     builtWith: "Python, FastAPI and Docker",
     run: "docker compose up --build, then open http://localhost:8000/docs",
   },
+  ml: {
+    pick: "training a small machine learning model (recognise handwritten digits, sort flowers, guess wine quality from numbers) in Python with scikit-learn, inside a Docker container that has no internet: a sandbox",
+    tools: `Python 3 with scikit-learn, run only inside a Docker container (no Python packages on the Mac itself). The learner writes the Dockerfile, builds the image with \`docker build -t digits .\` and trains with \`docker run --rm --network none -v "$PWD/models:/app/models" digits\` in VS Code's terminal: no internet inside, and only the models folder is shared with the Mac. train.py is written by the coding AI. Edited in VS Code, tracked with Git, shared on GitHub.`,
+    scope: "The data is a dataset that comes with scikit-learn (load_digits, load_iris, load_wine: no download, so it works with no network) or a small CSV file in the project. A small model that trains in under a minute on a laptop: no GPU, no deep learning, no paid services. Nothing deployed: the repository is the link.",
+    last: `${GITHUB_LAST} The README says how to build and run it with Docker, and shows the model's score.`,
+    checks: `- Files: {"kind": "file", "path": "{project}/train.py", "contains": "fit\\\\("}, {"kind": "file", "path": "{project}/Dockerfile", "contains": "FROM python"}.
+- The model was trained: {"kind": "file", "path": "{project}/models/model.joblib"}; its score: {"kind": "file", "path": "{project}/models/metrics.json", "contains": "accuracy"}.
+- {"kind": "command", "argv": ["docker", "image", "inspect", "digits"]} (the image is built). docker may only look: info, version, ps, images, image inspect.`,
+    targets: ["docker.window"],
+    builtWith: "Python, scikit-learn and Docker",
+    run: 'docker build -t digits ., then docker run --rm --network none -v "$PWD/models:/app/models" digits',
+  },
   ios: {
     pick: "an iPhone app (a habit tracker, a flashcard app, a tip calculator) made with SwiftUI and tried in the Simulator",
     tools: "An iPhone app in Swift and SwiftUI, made in Xcode (the project is created with Xcode's New Project window in the project folder), run in the Simulator, tracked with Git, shared on GitHub. Claude Code edits the Swift files; they press Run in Xcode to see it.",

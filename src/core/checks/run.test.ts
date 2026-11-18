@@ -174,3 +174,13 @@ test("command checks fill {project}, {home} and {githubUser} in their arguments 
   const missing = await runCheck({ kind: "command", argv: ["node", "-e", "", "{githubUser}"] }, ctx());
   assert.equal(missing.needs, "githubUser");
 });
+
+test("a failing check with a hint says the hint; a passing one, or one that needs a value, doesn't", async () => {
+  const p = join(dir, "hinted");
+  mkdirSync(p, { recursive: true });
+  writeFileSync(join(p, "Dockerfile"), "FROM python:3.13-slim\nWORKDIR /app\n");
+  const c = (contains: string) => ({ kind: "file" as const, path: "{project}/Dockerfile", contains, hint: "The WORKDIR line is missing." });
+  assert.deepEqual(await runCheck(c("^CMD"), ctx({ project: p })).then((r) => [r.ok, r.detail, r.hinted]), [false, "The WORKDIR line is missing.", true]);
+  assert.deepEqual(await runCheck(c("^WORKDIR /app"), ctx({ project: p })).then((r) => [r.ok, r.hinted]), [true, undefined]);
+  assert.deepEqual(await runCheck(c("^CMD"), ctx()).then((r) => [r.needs, r.hinted]), ["project", undefined]);
+});

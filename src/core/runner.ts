@@ -175,6 +175,7 @@ export class StepRunner {
   private lookMs = 0;
   private prefetched = new Map<string, { at: number; located: Located }>();
   private detail = "";
+  private hinted = false;
   private needs: keyof CheckVars | undefined;
   private targetFound = false;
   private paused = false;
@@ -386,6 +387,7 @@ export class StepRunner {
               return command && fill(command);
             })(),
             detail: this.detail,
+            ...(this.hinted ? { hinted: true } : {}),
             needs: this.needs,
             targetFound: this.targetFound,
           }
@@ -422,6 +424,7 @@ export class StepRunner {
     }
     this.step = cur?.step ?? null;
     this.detail = "";
+    this.hinted = false;
     this.needs = undefined;
     if (!this.step) {
       this.o.pointer.hide();
@@ -767,6 +770,7 @@ export class StepRunner {
     if (r.detail !== this.detail || r.needs !== this.needs || ask !== this.ask) {
       const asked = ask !== this.ask;
       this.detail = r.detail;
+      this.hinted = !!r.hinted;
       this.needs = r.needs;
       this.ask = ask;
       this.emit();

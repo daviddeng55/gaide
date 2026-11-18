@@ -9,6 +9,7 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import { fillText, type FillVars, type Step } from "../shared/plan.ts";
 import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN } from "./setup/milestone0.ts";
+import { DOCKER_INSTALL_LINE } from "./setup/tools.ts";
 
 // ---------- what Gaide can do itself ----------
 
@@ -25,18 +26,34 @@ const PROJECT_LINES = [
   /^\.venv\/bin\/pip install [\w .[\]=<>~,-]+ && \.venv\/bin\/pip freeze > requirements\.txt$/,
   /^npx --yes create-next-app@latest \. [\w -]+$/,
 ];
-const INSTALL_LINES = new Set(Object.values(CODING_AIS).flatMap((a) => [a.install, `${a.install} && ${LOCAL_BIN}`]));
+const INSTALL_LINES = new Set([...Object.values(CODING_AIS).flatMap((a) => [a.install, `${a.install} && ${LOCAL_BIN}`]), DOCKER_INSTALL_LINE]);
+/** The editors' own command-line programs, inside the apps (they may not be on the PATH yet). */
+const EDITOR_CLI: Record<string, string> = {
+  "Visual Studio Code": "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
+  Cursor: "/Applications/Cursor.app/Contents/Resources/app/bin/cursor",
+};
+
+/** The editor extension a pre-written "Add … to VS Code" step installs (read from its check), or null. */
+function extensionOf(check: Step["check"] | undefined): string | null {
+  if (check?.kind !== "any") return null;
+  const f = check.checks.find((c) => c.kind === "file" && c.path === "{home}/.vscode/extensions/extensions.json");
+  const id = f?.kind === "file" ? f.contains?.replace(/\\\./g, ".") : undefined;
+  return id && /^[a-z0-9-]+\.[a-z0-9-]+$/i.test(id) ? id : null;
+}
 
 /**
  * What Gaide would run to do this step itself, or null when the step is the learner's. Only pre-written setup steps
  * (`prewritten`), matched by their own command text: a step the AI wrote is never run by Gaide.
  */
-export function doable(step: Pick<Step, "copyText">, vars: FillVars, prewritten: boolean): Doable | null {
+export function doable(step: Pick<Step, "copyText"> & Partial<Pick<Step, "check">>, vars: FillVars, prewritten: boolean): Doable | null {
   const c = step.copyText;
   if (!prewritten || !c || /\bsudo\b/.test(c)) return null;
   const project = vars.project;
   const command = fillText(c, vars);
-  const done = (runs: Run[]): Doable => ({ command, runs });
+  const done = (runs: Run[], shown = command): Doable => ({ command: shown, runs });
+  const ext = extensionOf(step.check);
+  const cli = EDITOR_CLI[vars.editor ?? "Visual Studio Code"];
+  if (ext && cli) return done([{ argv: [cli, "--install-extension", ext], cwd: "home" }], `${vars.editor === "Cursor" ? "cursor" : "code"} --install-extension ${ext}`);
   if (c === "xcode-select --install") return done([{ argv: ["xcode-select", "--install"], cwd: "home" }]);
   if (INSTALL_LINES.has(c)) return done([sh(c, "home")]);
   if (c === GIT_IDENTITY.copyText) {
@@ -59,9 +76,14 @@ export function doable(step: Pick<Step, "copyText">, vars: FillVars, prewritten:
 
 // ---------- skills: what the learner has done before ----------
 
-export type Skill = { id: string; label: string; kind: "command" | "prompt" | "click" };
+/** `typeFirst`: an important part they type themselves from the very first time (the command is shown, not copied). */
+export type Skill = { id: string; label: string; kind: "command" | "prompt" | "click" | "file"; typeFirst?: boolean };
+
+/** The core of the ML project, and a commit: typed by the learner from the start, because typing it is how it sticks. */
+const TYPE_FIRST = new Set(["docker-build", "docker-run", "dockerfile", "git-commit"]);
 
 const RUNS_APP = /^(?:npm (?:run dev|start)|(?:\.venv\/bin\/)?(?:streamlit run|uvicorn|flask run)\b|docker compose up|(?:\.venv\/bin\/python|python3?) \S+\.py)/;
+const DOCKER_LABEL: Record<string, string> = { "docker-build": "Build a Docker image", "docker-run": "Run a container" };
 const GIT_LABEL: Record<string, string> = { status: "See what changed with Git", push: "Send your commits to GitHub", pull: "Get changes from GitHub", log: "Read your project's history" };
 
 /** A step that asks the coding AI for something (not installing it, signing in, starting or leaving it). */
@@ -79,6 +101,8 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
   if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
   if (role) return null;
   if (asksCodingAi(step)) return { id: "prompt", label: "Ask the coding AI for a change", kind: "prompt" };
+  // A file's lines to type in the editor (a Dockerfile starts with FROM).
+  if (/^FROM \S+\n/.test(step.copyText ?? "")) return { id: "dockerfile", label: "Write a Dockerfile", kind: "file", typeFirst: true };
   const whole = step.copyText ?? commandToCopy(step);
   if (whole) {
     const c = whole.startsWith(IN_PROJECT) ? whole.slice(IN_PROJECT.length) : whole;
@@ -90,7 +114,8 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
     if (git) return { id: `git-${git}`, label: GIT_LABEL[git] ?? `git ${git}`, kind: "command" };
     const [prog, sub] = c.split(/\s+/);
     const two = ["npm", "npx", "docker", "pip", "pip3", "gh", "vercel"].includes(prog) && sub && /^[a-z][\w-]*$/.test(sub);
-    return { id: two ? `${prog}-${sub}` : prog, label: two ? `${prog} ${sub}` : `${prog} in the terminal`, kind: "command" };
+    const id = two ? `${prog}-${sub}` : prog;
+    return { id, label: DOCKER_LABEL[id] ?? (two ? `${prog} ${sub}` : `${prog} in the terminal`), kind: "command", ...(TYPE_FIRST.has(id) ? { typeFirst: true } : {}) };
   }
   const t = step.target && "name" in step.target ? step.target.name : "";
   if (t === "vscode.sourceControl") return { id: "source-control", label: "Commit and push in VS Code", kind: "click" };
@@ -113,8 +138,9 @@ export type Level = "show" | "type" | "recall";
 /** Done alone this many times: the next time is from memory. */
 const KNOWN_AFTER = 2;
 
-export function levelOf(rec: SkillRecord | undefined, o: { ship?: boolean } = {}): Level {
-  if (o.ship || !rec || rec.solo + rec.helped === 0) return "show"; // "Just ship it": the help never fades
+export function levelOf(rec: SkillRecord | undefined, o: { ship?: boolean; typeFirst?: boolean } = {}): Level {
+  if (o.ship) return "show"; // "Just ship it": the help never fades
+  if (!rec || rec.solo + rec.helped === 0) return o.typeFirst ? "type" : "show";
   return rec.solo >= KNOWN_AFTER ? "recall" : "type";
 }
 
@@ -164,7 +190,7 @@ const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`)
  */
 export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillRecord | undefined, o: { command?: string; revealed?: boolean; ship?: boolean } = {}): Coaching {
   const times = (rec?.solo ?? 0) + (rec?.helped ?? 0);
-  const level = levelOf(rec, o);
+  const level = levelOf(rec, { ship: o.ship, typeFirst: skill.typeFirst });
   const base = { skill, level, times };
   if (level === "show" || o.revealed)
     return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${skill.label.toLowerCase()}. Gaide shows every part this time.` };
@@ -173,7 +199,10 @@ export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillReco
     return { ...base, say: `${title}. You know this one: do it from memory`, button: "show", note: `You did this ${nth(rec!.solo)} by yourself. This time, do it from memory.` };
   if (skill.kind === "prompt")
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
+  const before = times === 0 ? `New to you: ${skill.label.toLowerCase()}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
+  if (skill.kind === "file")
+    return { ...base, say: `${title}: type the lines from Gaide's window into the file yourself, then press ⌘S`, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
   if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
-    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, button: "none", note: `You did this ${nth(times)} before. This time, type the command yourself: typing it is how it sticks.` };
+    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, button: "none", note: `${before}: typing it is how it sticks.` };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
 }

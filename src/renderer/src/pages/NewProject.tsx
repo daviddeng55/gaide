@@ -32,6 +32,7 @@ const SKILL_PRESETS = [
   "Making games",
   "iPhone apps",
   "Docker",
+  "Machine learning",
   "Browser extensions",
   "Saving data",
   "Git and GitHub",

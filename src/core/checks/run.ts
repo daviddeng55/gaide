@@ -43,6 +43,8 @@ export type CheckResult = {
   detail: string;
   /** A value the user has to give before this can pass (e.g. their GitHub username). */
   needs?: keyof CheckVars;
+  /** `detail` is the check's own hint for the learner (what to look at in their work), not the plain reason. */
+  hinted?: boolean;
   /** Plain code can't tell here (a `confirm` check, or the screen can't be read): the learner says when it's done. */
   ask?: boolean;
   ms: number;
@@ -120,7 +122,13 @@ export function shortPath(path: string, project: string | undefined, home: strin
   return path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
 }
 
+/** A failing check with a hint for the learner says the hint instead of the plain reason. */
 async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
+  const r = await checkOne(c, ctx);
+  return !r.ok && !r.needs && "hint" in c && c.hint ? { ...r, detail: c.hint, hinted: true } : r;
+}
+
+async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
   const home = ctx.home ?? homedir();
   switch (c.kind) {
     case "command": {

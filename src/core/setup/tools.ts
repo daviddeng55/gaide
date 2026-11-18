@@ -102,31 +102,26 @@ const extension = (name: string, id: string, why: string): NewStep => ({
 const PYTHON_EXTENSION = extension("Python", "ms-python.python", "The extension lets VS Code run your Python, show mistakes as you type, and pick your project's Python.");
 const JUPYTER_EXTENSION = extension("Jupyter", "ms-toolsai.jupyter", "Jupyter notebooks mix code, charts and notes in one file: you run a bit, look at the result, and go on.");
 
-const DOCKER_DOWNLOAD: NewStep = {
-  title: "Download Docker Desktop",
-  instructions: `${ADDRESS} On the page that opens, click **Download Docker Desktop** and choose **Mac with {chip}** (that is this Mac).`,
-  whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
-  doneWhen: "Docker.dmg is in your Downloads folder.",
-  expect: "A file named Docker.dmg arrives in your Downloads folder. It is big, so it can take a few minutes.",
-  estimatedMinutes: 4,
-  searchTerms: ["docker desktop mac download"],
-  check: { kind: "any", checks: [{ kind: "app", names: ["Docker"] }, { kind: "download", name: "^Docker.*\\.dmg$" }] },
-  target: { name: "chrome.address" },
-  bubble: "Click here, paste this address and press Return. Click Download Docker Desktop, then Mac with {chip}",
-  copyText: "https://www.docker.com/products/docker-desktop/",
-};
+/**
+ * Docker Desktop in one line, with no clicks and no password: download the disk image for this Mac's chip, copy the
+ * app out of it, put it away. The copy goes to a hidden name first and is renamed at the end, so the step's check
+ * ("Docker is in Applications") can't pass while the copy is half done. Gaide runs exactly this line (core/coach.ts).
+ */
+export const DOCKER_INSTALL_LINE =
+  'A=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo amd64) && curl -fL --progress-bar -o ~/Downloads/Docker.dmg "https://desktop.docker.com/mac/main/$A/Docker.dmg" && hdiutil attach -nobrowse -quiet -mountpoint /tmp/gaide-docker ~/Downloads/Docker.dmg && rm -rf /Applications/.Docker.app && cp -R /tmp/gaide-docker/Docker.app /Applications/.Docker.app && hdiutil detach -quiet /tmp/gaide-docker && mv /Applications/.Docker.app /Applications/Docker.app && rm ~/Downloads/Docker.dmg';
 
 const DOCKER: NewStep = {
   title: "Install Docker Desktop",
-  instructions: "In Finder, click **Downloads** in the left sidebar and double-click **Docker.dmg**. A window with two icons opens: drag the **Docker** icon onto the **Applications** folder next to it.",
-  whyItMatters: "Dragging the app into Applications is how most Mac apps are installed.",
+  instructions: `In Terminal, ${PASTE}. It downloads Docker Desktop for this Mac (about 2 GB, so it takes a few minutes) and copies it into Applications. Wait until Terminal shows a new empty line.`,
+  whyItMatters: "Docker runs your program in a container: a small, sealed computer that works the same on any machine.",
   doneWhen: "Docker is in Applications.",
-  expect: "A bar shows the copy for a moment. After it, Docker is in your Applications folder.",
-  estimatedMinutes: 3,
+  expect: "A bar of # signs that fills up while it downloads. Then, after a minute of copying, a new empty line and no error.",
+  estimatedMinutes: 6,
   searchTerms: ["install docker desktop mac"],
   check: { kind: "app", names: ["Docker"] },
-  target: { name: "finder.window" },
-  bubble: "Click Downloads, double-click Docker.dmg, then drag the Docker icon onto the Applications folder",
+  target: { name: "terminal.input" },
+  bubble: "Paste this here and press Return. It downloads Docker Desktop and puts it in Applications",
+  copyText: DOCKER_INSTALL_LINE,
 };
 
 const DOCKER_RUNNING: NewStep = {
@@ -217,7 +212,9 @@ const STEPS: Record<StackId, NewStep[]> = {
   data: [...PYTHON_TOOLS, JUPYTER_EXTENSION],
   streamlit: PYTHON_TOOLS,
   game: PYTHON_TOOLS,
-  docker: [DOCKER_DOWNLOAD, DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
+  docker: [DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
+  // Python runs only inside the container: nothing to install for it on the Mac.
+  ml: [DOCKER, DOCKER_RUNNING, PYTHON_EXTENSION],
   ios: [XCODE, XCODE_SELECTED, XCODE_IOS],
   extension: [CHROME_DOWNLOAD, CHROME],
 };

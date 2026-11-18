@@ -75,6 +75,8 @@ export const CommandCheckSchema = z.object({
   cwd: z.enum(["project", "home"]).optional(),
   /** Exit code that means success (default 0). */
   exitCode: z.number().int().optional(),
+  /** Said to the learner while this fails (pre-written steps). */
+  hint: z.string().max(200).optional(),
   /** Regex the output (stdout + stderr) must match. */
   output: z.string().max(200).optional(),
   /** The first version number in the output must be at least this (e.g. "20.0.0" for Node). */
@@ -132,6 +134,8 @@ export const FileCheckSchema = z.object({
   exists: z.boolean().optional(),
   /** Regex the file's text must match. */
   contains: z.string().max(200).optional(),
+  /** Said to the learner while this fails: what to look at in their own work (pre-written steps). */
+  hint: z.string().max(200).optional(),
 });
 
 export const HttpCheckSchema = z.object({

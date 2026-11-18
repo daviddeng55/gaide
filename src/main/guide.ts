@@ -269,7 +269,7 @@ export class GuideService {
     const c = this.coaching(step, revealed);
     if (!c) return null;
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
-    const why = c.level === "show" && c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
+    const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
     return { say: c.say, why, button: c.button };
   }
 
@@ -285,11 +285,11 @@ export class GuideService {
     const skill = skillOf(step);
     if (!skill || this.ships()) return;
     const book = this.book();
-    const level = levelOf(book[skill.id]);
+    const level = levelOf(book[skill.id], { typeFirst: skill.typeFirst });
     const helped = level === "show" || revealed;
     book[skill.id] = after(book[skill.id], { helped, level });
     this.db.setState(SKILLS, JSON.stringify(book));
-    const next = levelOf(book[skill.id]);
+    const next = levelOf(book[skill.id], { typeFirst: skill.typeFirst });
     const then = next === "recall" ? "Next time: from memory." : next === "type" ? "Next time you type it yourself." : "";
     this.winAge = 0;
     this.lastWin = {
@@ -348,15 +348,18 @@ export class GuideService {
     const setup = step && (job ?? this.setupFor(step));
     const c = step && !setup ? this.coaching(step, this.runner?.shownInFull ?? false) : null;
     const book = this.book();
-    const labels = new Map((this.activePlan()?.milestones ?? []).flatMap((m) => m.steps).flatMap((x) => (skillOf(x) ? [[skillOf(x)!.id, skillOf(x)!.label] as const] : [])));
+    const known = new Map((this.activePlan()?.milestones ?? []).flatMap((m) => m.steps).flatMap((x) => (skillOf(x) ? [[skillOf(x)!.id, skillOf(x)!] as const] : [])));
+    const revealed = this.runner?.shownInFull ?? false;
+    // They type it themselves: the window shows what to type, with no Copy button (a request to the coding AI they write on their own).
+    const typed = step && c?.level === "type" && !revealed && c.skill.kind !== "prompt" && step.copyText ? fillText(step.copyText, this.vars()) : undefined;
     return {
       setup: setup ? { command: setup.command, state: job?.state ?? "offer", output: job?.state === "failed" ? job.output : "" } : null,
       autoSetup: this.db.getState(AUTO_SETUP) === "1",
-      help: c ? { skill: c.skill.label, level: c.level, note: c.note, revealed: this.runner?.shownInFull ?? false } : null,
+      help: c ? { skill: c.skill.label, level: c.level, note: c.note, revealed, ...(typed ? { typed } : {}) } : null,
       lastWin: this.lastWin,
       skills: Object.entries(book)
-        .filter(([id]) => labels.has(id))
-        .map(([id, r]) => ({ label: labels.get(id)!, level: levelOf(r, { ship: this.ships() }), solo: r.solo, helped: r.helped })),
+        .filter(([id]) => known.has(id))
+        .map(([id, r]) => ({ label: known.get(id)!.label, level: levelOf(r, { ship: this.ships(), typeFirst: known.get(id)!.typeFirst }), solo: r.solo, helped: r.helped })),
     };
   }
 

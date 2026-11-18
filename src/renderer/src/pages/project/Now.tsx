@@ -197,6 +197,13 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
           <CopyBox text={cur.copyText} label="the command" />
         </div>
       )}
+      {help?.typed && (
+        <div className="mt-4 max-w-[640px]">
+          <p className="text-[12px] font-semibold">Type this yourself</p>
+          {/* Not selectable: typing it is the practice. "Show Me" gives the Copy button back. */}
+          <pre className="mt-1 rounded-[7px] border border-sep px-3 py-2 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all select-none">{help.typed}</pre>
+        </div>
+      )}
       {teach?.prompt && teach.prompt.stepId === cur.id && !hidden && (
         <div className="mt-5">
           <PromptBox v={teach.prompt} ai={ai} />
@@ -221,9 +228,13 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
         ) : guiding ? (
           <>
             <Dot state="live" />
-            <p className="selectable min-w-0 flex-1 text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
-              Waiting until {inline(midSentence(cur.doneWhen))}
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="selectable text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
+                Waiting until {inline(midSentence(cur.doneWhen))}
+              </p>
+              {/* Gaide checked their work: what to look at, in their own files or commands. */}
+              {cur.hinted && <p className="selectable mt-0.5 text-[12.5px] leading-snug text-label">Gaide checked: {cur.detail}</p>}
+            </div>
             <Button variant="plain" size="small" onClick={() => void window.api.guide.pause()}>
               Pause
             </Button>
