@@ -195,6 +195,9 @@ export async function smokeStarter(o: {
   log("finished:", run()?.finished, "| statuses:", JSON.stringify(run()?.steps.map((s) => s.status)));
   await shot("starter-done", `project/${id}`);
   if (run()?.finished) {
+    const report = projects.testReport("starter");
+    if (report) writeFileSync(join(o.dir, "report.md"), report.text ?? JSON.stringify(report));
+    log("report:", report ? join(o.dir, "report.md") : "(none)");
     await shot("starter-plan", `project/${id}/plan`);
     await shot("starter-finish", `project/${id}/finish`);
     await shot("starter-home", "home");

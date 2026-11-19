@@ -3,7 +3,7 @@
 // questions typed into Gaide (passwords and card numbers blanked, the home folder shown as ~). No code, no screen
 // text, no API key.
 import { redact } from "./ai/redact.ts";
-import { CODING_AIS } from "../shared/codingAi.ts";
+import { CODING_AIS, plansCodingAi } from "../shared/codingAi.ts";
 import type { GuideEvent, Plan, Step } from "../shared/plan.ts";
 
 /** Gaps longer than this between two events count as a break, not as time spent. Working in the coding AI or
@@ -104,7 +104,9 @@ export function testReport(input: ReportInput): string {
   const level = (l: string) => hints.filter((e) => e.data.level === l).length;
   const questions = mine.filter((e) => e.kind === "question_asked");
   const understanding = mine.filter((e) => e.kind === "understanding");
-  const predicts = understanding.filter((e) => e.data.kind === "predict");
+  // The AI's predict questions, and the guesses before pre-written steps once judged (right is null: no score to tell by).
+  const predicts = understanding.filter((e) => e.data.kind === "predict" || (e.data.kind === "guess_result" && typeof e.data.right === "boolean"));
+  const predictedRight = predicts.filter((e) => e.data.correct === true || e.data.right === true).length;
   const backs = understanding.filter((e) => e.data.kind === "explain_back");
   const verdict = (v: string) => backs.filter((e) => e.data.verdict === v).length;
   const calls = ai.filter((e) => e.kind === "ai_call");
@@ -119,7 +121,7 @@ export function testReport(input: ReportInput): string {
 
   const out: string[] = [];
   out.push(`# Gaide test report: ${clean(plan.idea.title, home, 120)}`, "");
-  out.push(`Made ${time(input.now.toISOString())} · Gaide ${input.version} · builds with ${CODING_AIS[plan.codingAi].name} · ${plan.idea.stack} project`, "");
+  out.push(`Made ${time(input.now.toISOString())} · Gaide ${input.version} · ${plansCodingAi(plan) ? `builds with ${CODING_AIS[plan.codingAi].name}` : "no coding AI (the learner types every line)"} · ${plan.idea.stack} project`, "");
   out.push(
     "> **What's in this file:** step names, how long each took, hints, error messages and the questions you typed into Gaide. Passwords and card numbers are blanked out. **Not in it:** your code, your screen, your API key. Read it before you send it.",
     "",
@@ -132,7 +134,9 @@ export function testReport(input: ReportInput): string {
     `- **Help:** ${n(hints.length, "hint")} (nudge ${level("nudge")}, hint ${level("hint")}, show me ${level("show")}), ${n(questions.length, "⌥G question")}, stuck ${n(mine.filter((e) => e.kind === "stuck").length, "time")}, the same error twice ${n(mine.filter((e) => e.kind === "error_seen").length, "time")}`,
   );
   if (predicts.length || backs.length)
-    out.push(`- **Understanding:** predictions ${predicts.filter((e) => e.data.correct === true).length} of ${predicts.length} right; explain it back: ${verdict("solid")} solid, ${verdict("partly")} partly, ${verdict("not yet")} not yet`);
+    out.push(
+      `- **Understanding:** ${[predicts.length && `predictions ${predictedRight} of ${predicts.length} right`, backs.length && `explain it back: ${verdict("solid")} solid, ${verdict("partly")} partly, ${verdict("not yet")} not yet`].filter(Boolean).join("; ")}`,
+    );
   out.push(`- **AI:** ${n(calls.length, "answer")}, ${aiErrors.length} failed${median === null ? "" : `; first words in ${secs(median)} (typical)`}`, "");
 
   const slow = steps.filter((s) => s.tookMs !== null && s.tookMs >= 60_000 && !s.ahead).sort((a, b) => b.tookMs! - a.tookMs!).slice(0, 5);

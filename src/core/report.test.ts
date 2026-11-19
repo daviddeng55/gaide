@@ -62,6 +62,20 @@ test("the test report: counts, step times without breaks, problems, questions, A
   assert.doesNotMatch(r, /\| late \|/, "AI calls long after the project are someone else's");
 });
 
+test("the test report: judged guesses count as predictions; a plan with no coding AI says so", () => {
+  const { plan, events } = setup();
+  const [s1, s2] = plan.milestones[1].steps;
+  const more = [
+    { ...events[0], seq: 100, kind: "understanding" as const, stepId: s1.id, text: "How many?", data: { kind: "guess", choice: 1 } },
+    { ...events[0], seq: 101, kind: "understanding" as const, stepId: s1.id, text: "You were right.", data: { kind: "guess_result", right: true } },
+    { ...events[0], seq: 102, kind: "understanding" as const, stepId: s2.id, text: "Not this time.", data: { kind: "guess_result", right: false } },
+    { ...events[0], seq: 103, kind: "understanding" as const, stepId: s2.id, text: "…", data: { kind: "guess_result", right: null } },
+  ];
+  const r = testReport({ plan, events: [...events, ...more], version: "0.1.0", home: "/Users/sam", now: new Date(T0) });
+  assert.match(r, /\*\*Understanding:\*\* predictions 1 of 2 right\n/, "no explain-back part when there was none");
+  assert.match(r, /no coding AI \(the learner types every line\)/, "the sample plan has no coding AI steps");
+});
+
 test("report helpers", () => {
   assert.equal(duration(20_000), "under 1 min");
   assert.equal(duration(65 * 60_000), "1 h 05 min");
