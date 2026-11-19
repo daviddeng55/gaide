@@ -150,9 +150,15 @@ with open("metrics.json", "w") as f:
 /** One line that must be in the file: a pattern (spaces may differ), and what to say while it isn't. */
 type Line = [pattern: string, hint: string];
 
-/** A check that the file has every line, one hint per line (the first missing one is said). */
+/**
+ * A check that the file has every line, one hint per line (the first missing one is said). First, that the file is in
+ * the project folder at all: a file saved somewhere else would otherwise be told its first line is missing.
+ */
 function lines(file: string, want: Line[]): Check {
-  const checks: Check[] = want.map(([contains, hint]) => ({ kind: "file", path: `{project}/${file}`, contains, hint }));
+  const checks: Check[] = [
+    { kind: "file", path: `{project}/${file}`, hint: `${file} isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S.` },
+    ...want.map(([contains, hint]): Check => ({ kind: "file", path: `{project}/${file}`, contains, hint })),
+  ];
   if (checks.length <= 6) return { kind: "all", checks };
   // `all` takes up to 6: a longer list goes in groups of 6.
   const groups: Check[] = [];

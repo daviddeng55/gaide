@@ -105,6 +105,9 @@ test("each code check passes on the exact lines, and before them says the first 
       assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passed after ${n} of ${added.length} lines`);
     }
   }
+  // No file in the project folder (saved somewhere else, or not made yet): said so, not "line 1 is missing".
+  rmSync(join(dir, "model.py"));
+  assert.match((await runCheck(step("Write model.py").check, ctx())).detail, /^model\.py isn't in your project folder yet/);
   // A typo is named: the last layer with 9 outputs.
   put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)")}`);
   assert.match((await runCheck(step("Write your network").check, ctx())).detail, /nn\.Linear\(32, 10\)/);
