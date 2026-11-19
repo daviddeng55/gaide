@@ -80,7 +80,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 /** `hideType`: they do it from memory (or write their own request), so the cursor guide's card doesn't show what to type. */
 /** `guess`: a question to guess before the step, for the cursor guide's card (it takes the place of the note). */
 /** `result`: how the guess before the step just done went, for the card (shown with this step only). */
-export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult };
+/** `stepWordsOnCard`: `say` is for the bubble only; the card keeps the step's own words (it shows what to type in its box). */
+export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -636,7 +637,8 @@ export class StepRunner {
     const vars = this.o.vars();
     const command = stepCommand(step);
     const help = this.help(step);
-    let words = help?.say ? fillText(help.say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    const say = help?.say && !(onCard && help.stepWordsOnCard) ? help.say : undefined;
+    let words = say ? fillText(say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
     // The card marks them in its command box instead.
     const change = onCard ? "" : ownValuesSentence(this.ownValues(step));
     if (change) words = `${words.replace(/[.\s]+$/, "")}. ${change}`;

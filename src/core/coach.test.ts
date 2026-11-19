@@ -76,11 +76,13 @@ test("the help fades with the learner's own record, and comes back after 'Show m
   // Second time: the command is shown, no Copy: they type it.
   assert.deepEqual([help().level, help().button, help().say], ["type", "none", "Start your website: type `npm run dev` yourself, then press Return"]);
   assert.match(help().note, /did this once before/);
+  assert.equal(help().stepWordsOnCard, true, "the card keeps the step's own words, with the command in its box");
   rec = after(rec, { helped: false, level: "type" });
   assert.equal(help().level, "type");
   rec = after(rec, { helped: false, level: "type" });
   // Twice alone: from memory, with "Show me" one click away.
   assert.deepEqual([help().level, help().button, help().say], ["recall", "show", "Start your website. You know this one: do it from memory"]);
+  assert.equal(help().stepWordsOnCard, undefined, "from memory: the card says so too");
   // They ask to be shown: everything is back for this step…
   assert.deepEqual([help({ revealed: true }).button, help({ revealed: true }).say], ["copy", undefined]);
   rec = after(rec, { helped: true, level: "recall" });

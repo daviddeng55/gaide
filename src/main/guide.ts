@@ -344,10 +344,11 @@ export class GuideService {
     const p = this.prediction(step);
     const picked = p ? (this.savedGuess(step.id)?.choice ?? null) : null;
     const guess = p ? { guess: { about: p.about, question: p.question, options: p.options, picked } } : {};
-    if (p && picked === null) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button, hideType, ...guess };
+    const words = { say: c.say, ...(c.stepWordsOnCard ? { stepWordsOnCard: true } : {}) };
+    if (p && picked === null) return { ...words, why: "Before you start: make a guess in Gaide's window", button: c.button, hideType, ...guess };
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
     const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
-    return { say: c.say, why, button: c.button, hideType, ...guess };
+    return { ...words, why, button: c.button, hideType, ...guess };
   }
 
   /**

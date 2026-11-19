@@ -193,6 +193,11 @@ export type Coaching = {
   times: number;
   /** The bubble's words in place of the step's own (undefined: the step's own). */
   say?: string;
+  /**
+   * The cursor guide's card keeps the step's own words (where, and how: New File, the terminal's empty line) and shows
+   * what to type in its box: `say` only quotes the command for the character's bubble, which has no box.
+   */
+  stepWordsOnCard?: boolean;
   /** The bubble's button: Copy (the command or prompt), "Show me" (bring the full help back), or none. */
   button: "copy" | "show" | "none";
   /** One line for Gaide's window: why the help looks like this. */
@@ -221,8 +226,8 @@ export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillReco
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
   const before = times === 0 ? `New to you: ${lowerFirst(skill.label)}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
   if (skill.kind === "file")
-    return { ...base, say: `${title}: type the lines Gaide shows into the file yourself, then press ⌘S`, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
+    return { ...base, say: `${title}: type the lines Gaide shows into the file yourself, then press ⌘S`, stepWordsOnCard: true, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
   if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
-    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, button: "none", note: `${before}: typing it is how it sticks.` };
+    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, stepWordsOnCard: true, button: "none", note: `${before}: typing it is how it sticks.` };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
 }
