@@ -47,7 +47,8 @@ What it can't do on this Mac, so those steps are skipped:
    - Home's 3D figure kept moving behind VS Code: about 1.2% CPU + 0.8% GPU. Now it keeps still (and asks for no frames) while Gaide's window isn't in front, and moves again on focus. Unfocused: 0.02%, GPU 0%. Not checked with the window in front: the screen is locked tonight.
    - The character look's idle: overlay 0.37% + GPU 0.46%. Left as is (its idle motion looks meant).
 19. **PATH while guiding** (`shellPath.ts`, `guide.ts`): Gaide started an interactive login shell every 20 s to re-read PATH. That's 36 ms here, but it can take a second of CPU with a big shell setup (oh-my-zsh, nvm). Now the shell is asked only when its start-up files changed (installers add their folder there), or every 10 minutes. Install folders (~/.local/bin, Homebrew, /usr/local/bin) are on the known list anyway, and Gaide's own setup still refreshes at once. Test.
-20. **Looked at, no change needed:**
+20. **Git checks poll once a second** (`run.ts`), not every 250 ms. The project's watcher already checks again the moment `.git` changes, so fast polling only started programs: about 11 a second while waiting on a commit step, now 3. A commit is still seen in about 90 ms in the app. Checks that also wait on something outside the project keep 250 ms. The step benchmark (`scripts/bench-steps.ts`) now has the app's watchers too: folder made 14 ms, git init 67 ms (median of 30, none over 0.5 s). PLAN.md's latency table (125 / 153 ms) is from before; I left PLAN.md as it is. Test.
+21. **Looked at, no change needed:**
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
@@ -60,6 +61,8 @@ What it can't do on this Mac, so those steps are skipped:
    - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
 
 ## For David to decide
+
+- **"Sign in to Claude Code" keeps a CPU core busy.** Its check, `claude auth status`, takes about 150 ms of work and runs every ~300 ms (the rule: wait at least twice as long as the check took). That's about 40% of one core for up to 2 minutes, while the learner signs in in the browser (then it eases off). Waiting 4× the check time (about 0.6 s) would halve it, at up to ~0.4 s more before the tick. Change the rule, or keep it fast?
 
 - **The starter's Finish page.** It asks for a GitHub link, but the starter has no GitHub step. And "Write Them" (README and resume line) needs an AI key, though the starter "needs no AI". With no key the button is just greyed out, with no reason given. Hide Finish for the starter, say why the button is off, or leave it?
 
