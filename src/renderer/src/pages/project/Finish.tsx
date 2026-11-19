@@ -74,7 +74,11 @@ export default function Finish({ view }: { view: PlanView }) {
 
       <Group
         title="README and Resume Line"
-        footer={`Written only from what you did here: the steps you finished, the files that changed and what you learned.${usesAi ? ` It says plainly that you built it with ${CODING_AIS[plan.codingAi].name}.` : ""}`}
+        footer={
+          view.aiReady
+            ? `Written only from what you did here: the steps you finished, the files that changed and what you learned.${usesAi ? ` It says plainly that you built it with ${CODING_AIS[plan.codingAi].name}.` : ""}`
+            : "Writing them needs an AI: add one in Settings → AI. They’re written only from what you did here."
+        }
       >
         <Row>
           <p className="min-w-0 flex-1 text-[12.5px] text-label-2 tabular-nums">
