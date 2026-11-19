@@ -83,6 +83,13 @@ const STARTER: Record<string, Prediction> = {
     answer: { kind: "accuracy", upTo: [0.3, 0.75] },
     explain: "The pictures are tiny, but each digit has its own shape, so even a simple model gets most of them right.",
   },
+  "Compare train and test": {
+    about: "model.py now scores your model twice: on the test pictures it never saw (96.4% before), and on the training pictures it learned from.",
+    question: "How will it do on the pictures it trained on?",
+    options: ["Better than on the test pictures", "About the same", "Worse"],
+    answer: { kind: "fixed", index: 0 },
+    explain: "98.7% on the training pictures, 96.4% on the test ones. A model always does a little better on what it has seen. That is why you test on pictures kept aside: the test score is the honest one. A big gap is called overfitting: the model learned the training pictures by heart.",
+  },
   "Write the training loop": {
     about: "The loop repeats four lines 100 times: zero_grad, the loss, backward and step. backward() works out the corrections; step() applies them to the weights.",
     question: "What would happen if you left out optimizer.step()?",

@@ -11,7 +11,7 @@ import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { LOOK_PY, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, starterMilestones } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, starterMilestones, TRAIN_SCORE } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -130,6 +130,8 @@ test("each code check passes on the exact lines, and before them says the first 
   const cases: [title: string, file: string, before: string, after: string, firstHint: RegExp][] = [
     ["Write look.py", "look.py", "", LOOK_PY, /import pandas as pd/],
     ["Write model.py", "model.py", "", MODEL_PY, /import json/],
+    ["Write digit.py", "digit.py", "", DIGIT_PY, /import matplotlib\.pyplot as plt/],
+    ["Experiment: score it on its training pictures", "model.py", `${MODEL_PY}\n\n`, `${MODEL_PY}\n\n${TRAIN_SCORE}`, /train_accuracy = model\.score/],
     ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import json/],
     ["Write your network", "net.py", NET_DATA, `${NET_DATA}\n\n${NET_MODEL}`, /nn\.Sequential/],
     ["Write the training loop", "net.py", `${NET_DATA}\n\n${NET_MODEL}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, /losses = \[\]/],
@@ -162,6 +164,22 @@ test("each code check passes on the exact lines, and before them says the first 
   // No file in the project folder (saved somewhere else, or not made yet): said so, not "line 1 is missing".
   rmSync(join(dir, "model.py"));
   assert.match((await runCheck(step("Write model.py").check, ctx())).detail, /^model\.py isn't in your project folder yet/);
+  // The first parts' blanks: the label column, the picture's number, what to score on.
+  put("look.py", LOOK_PY.replace("digits.target", "digits.data"));
+  assert.match((await runCheck(step("Write look.py").check, ctx())).detail, /right answer for each picture: digits\.target/);
+  put("look.py", LOOK_PY_BLANKS);
+  assert.match((await runCheck(step("Write look.py").check, ctx())).detail, /digits\.target/);
+  for (const [n, ok] of [["0", true], ["1796", true], ["1797", false], ["5000", false], ["___", false]] as const) {
+    put("digit.py", DIGIT_PY.replace("n = 0", `n = ${n}`));
+    const r = await runCheck(step("Write digit.py").check, ctx());
+    assert.equal(r.ok, ok, `n = ${n}`);
+    if (!ok) assert.match(r.detail, /from 0 to 1796.*Python counts from 0/);
+  }
+  put("model.py", MODEL_PY.replace("model.score(X_test, y_test)", "model.score(X_train, y_train)"));
+  assert.match((await runCheck(step("Write model.py").check, ctx())).detail, /testing a student on the exact questions they practised/);
+  put("model.py", MODEL_PY_BLANKS);
+  assert.match((await runCheck(step("Write model.py").check, ctx())).detail, /test_size=0\.2/);
+  put("model.py", MODEL_PY);
   // A wrong answer in a blank gets a reason, not the answer: the last layer with 9 outputs; blanks left as they are;
   // layers that don't fit together.
   const net = (model: string) => put("net.py", `${NET_DATA}\n\n${model}`);

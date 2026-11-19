@@ -185,6 +185,25 @@ plt.xlabel("round")
 plt.ylabel("loss")
 plt.savefig("loss.png")`;
 
+export const LOOK_PY_BLANKS = LOOK_PY.replace('df["label"] = digits.target', `df["label"] = digits.${BLANK}`);
+export const MODEL_PY_BLANKS = MODEL_PY.replace("test_size=0.2", `test_size=${BLANK}`).replace("model.score(X_test, y_test)", `model.score(${BLANK}, ${BLANK})`);
+
+/** Draws one picture of the data, with its label, into digit.png: what the model sees. */
+export const DIGIT_PY = `import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+
+digits = load_digits()
+n = 0
+plt.imshow(digits.images[n], cmap="gray_r")
+plt.title(f"label: {digits.target[n]}")
+plt.savefig("digit.png")`;
+export const DIGIT_PY_BLANKS = DIGIT_PY.replace("n = 0", `n = ${BLANK}`);
+
+/** The first model scored on its own training pictures (98.7%, against 96.4% on the test pictures). */
+export const TRAIN_SCORE = `train_accuracy = model.score(X_train, y_train)
+print(f"Train accuracy: {train_accuracy:.3f}")`;
+export const TRAIN_SCORE_BLANKS = TRAIN_SCORE.replace("model.score(X_train, y_train)", `model.score(${BLANK}, ${BLANK})`);
+
 /** The experiments: one setting changed in net.py (the numbers in the steps come from real runs of this code). */
 export const LR_LINE = "optimizer = torch.optim.Adam(model.parameters(), lr=1.0)";
 export const ROUNDS_LINES = `optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
@@ -270,7 +289,7 @@ const WITH_OPEN_HINT = 'The line with open("metrics.json", "w") as f: isn\'t the
 function lookMilestone(): NewMilestone {
   return {
     title: "Look at the data",
-    goal: "The data: 1,797 scans of handwritten digits, 0 to 9, each shrunk to 8 by 8 pixels, each with its right answer. Before any model sees it, you look at it: put it in a table and count each digit.",
+    goal: "The data: 1,797 scans of handwritten digits, 0 to 9, each shrunk to 8 by 8 pixels, each with its right answer. Before any model sees it, you look at it: put it in a table, count each digit, then draw one picture.",
     kind: "build",
     steps: [
       write({
@@ -278,21 +297,24 @@ function lookMilestone(): NewMilestone {
         file: "look.py",
         fresh: true,
         code: LOOK_PY,
+        blanks: LOOK_PY_BLANKS,
+        think: "`load_digits()` gives two things: `digits.data`, the 64 pixels of each picture, and `digits.target`, the right answer (the digit) for each. The blank is in the line that adds the label column: which one goes there?",
         explain:
-          "What each part does: `load_digits()` gives the pictures, each 8 by 8 pixels, as 64 numbers; `pd.DataFrame` puts them in a table, one row per picture; `df[\"label\"]` adds the right answer (the digit) as the last column; `df.shape` is the table's size; `value_counts()` counts each digit; `to_csv` saves the table as a file.",
+          "What each part does: `pd.DataFrame` puts the pixels in a table, one row per picture; `df[\"label\"]` adds the right answers as the last column; `df.shape` is the table's size; `value_counts()` counts each digit; `to_csv` saves the table as a file.",
         why: "Every ML project starts by looking at the data: how much there is, what one example looks like, and whether each answer comes up about as often.",
-        expect: "Your nine lines in colour (VS Code knows Python). The tab of look.py shows no white dot.",
+        expect: "Your nine lines in colour (VS Code knows Python), with no ___ left. The tab of look.py shows no white dot.",
         want: [
           [`^import pandas as pd${END}`, "The first line should be: import pandas as pd"],
           [`^from sklearn\\.datasets import load_digits${END}`, "Line 2 should be: from sklearn.datasets import load_digits"],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^df${S}=${S}pd\\.DataFrame\\(${S}digits\\.data${S}\\)`, "The line df = pd.DataFrame(digits.data) isn't there yet."],
-          [`^df\\[${S}["']label["']${S}\\]${S}=${S}digits\\.target`, 'The line df["label"] = digits.target isn\'t there yet.'],
+          [`^df\\[${S}["']label["']${S}\\]${S}=`, 'The line df["label"] = digits.target isn\'t there yet.'],
+          [`^df\\[${S}["']label["']${S}\\]${S}=${S}digits\\.target${END}`, "The label column holds the right answer for each picture: digits.target. (digits.data holds the pixels, and they are in the table already.)"],
           [`^print\\(${S}df\\.shape${S}\\)`, "The line print(df.shape) isn't there yet."],
           [`^print\\(${S}df\\[${S}["']label["']${S}\\]\\.value_counts\\(\\)`, 'The line print(df["label"].value_counts().sort_index()) isn\'t there yet.'],
           [`^df\\.to_csv\\(${S}["']digits\\.csv["']`, 'The last line should be: df.to_csv("digits.csv", index=False)'],
         ],
-        bubble: "Make look.py: hover your folder's name here, click New File, type look.py. Then type the lines and press ⌘S",
+        bubble: "Make look.py: hover your folder's name here, click New File, type look.py. Then type the lines, fill in the ___, and press ⌘S",
         search: "pandas dataframe from numpy",
       }),
       run({
@@ -303,6 +325,39 @@ function lookMilestone(): NewMilestone {
         done: { kind: "file", path: "{project}/digits.csv", contains: "label", hint: `digits.csv isn't there yet. ${RUN_ERROR}` },
         doneWhen: "digits.csv is in your project.",
       }),
+      write({
+        title: "Write digit.py",
+        file: "digit.py",
+        fresh: true,
+        code: DIGIT_PY,
+        blanks: DIGIT_PY_BLANKS,
+        think: "Pick one picture to draw: `n` is its number. There are 1,797 pictures, and Python counts from 0, so which numbers can you use?",
+        explain:
+          "`digits.images` holds each picture as 8 rows of 8 pixels (`digits.data` is the same, in one row of 64); `plt.imshow` draws a grid of numbers as squares, darker for higher (`gray_r`); `plt.title` writes the picture's right answer above it; `savefig` saves the drawing as digit.png.",
+        why: "Numbers in a table hide what the model works with. One picture shows it: 64 squares, and a shape a person can just about read.",
+        expect: "Eight lines in colour, with a number in place of the ___. The tab of digit.py shows no white dot.",
+        want: [
+          [`^import matplotlib\\.pyplot as plt${END}`, "The first line should be: import matplotlib.pyplot as plt"],
+          [`^from sklearn\\.datasets import load_digits${END}`, "The line from sklearn.datasets import load_digits isn't there yet."],
+          [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
+          [`^n${S}=`, "The line n = … isn't there yet: the number of the picture to draw."],
+          [`^n${S}=${S}(?:179[0-6]|17[0-8]\\d|1[0-6]\\d\\d|\\d{1,3})${END}`, "Pick a picture number from 0 to 1796, like n = 5. There are 1,797 pictures, and Python counts from 0, so the last one is 1796."],
+          [`^plt\\.imshow\\(${S}digits\\.images\\[${S}n${S}\\]`, 'The line plt.imshow(digits.images[n], cmap="gray_r") isn\'t there yet.'],
+          [`^plt\\.title\\(.*digits\\.target\\[${S}n${S}\\]`, 'The line plt.title(f"label: {digits.target[n]}") isn\'t there yet.'],
+          [`^plt\\.savefig\\(${S}["']digit\\.png["']${S}\\)`, 'The last line should be: plt.savefig("digit.png")'],
+        ],
+        bubble: "Make digit.py: hover your folder's name here, click New File, type digit.py. Then type the lines, pick a number, and press ⌘S",
+        search: "matplotlib imshow digits",
+      }),
+      run({
+        title: "See one digit",
+        file: "digit.py",
+        instructions: `${TYPE_IN_VSCODE} Then click **digit.png** in the file list: VS Code shows the picture.`,
+        why: "This is all a model ever gets: 64 numbers. Seeing them as a picture tells you how hard the task is.",
+        expect: "No words, just a moment. Then digit.png in the file list: 8 by 8 grey squares that make a blurry digit, with its label above. Try another n and run it again, if you like.",
+        done: { kind: "file", path: "{project}/digit.png", newerThan: "{project}/digit.py", hint: `No new digit.png yet. ${RUN_ERROR}` },
+        doneWhen: "digit.png shows the picture you picked.",
+      }),
     ],
   };
 }
@@ -310,7 +365,7 @@ function lookMilestone(): NewMilestone {
 function modelMilestone(): NewMilestone {
   return {
     title: "Train your first model",
-    goal: "Now a model learns from the pictures. It trains on most of them, then it's tested on pictures it never saw: that shows how often it reads a digit right.",
+    goal: "Now a model learns from the pictures. It trains on most of them, then it's tested on pictures it never saw: that shows how often it reads a digit right. Then you find out why that test matters.",
     kind: "build",
     steps: [
       write({
@@ -318,10 +373,12 @@ function modelMilestone(): NewMilestone {
         file: "model.py",
         fresh: true,
         code: MODEL_PY,
+        blanks: MODEL_PY_BLANKS,
+        think: "Three blanks. `test_size` is the share of pictures kept aside for the test, from 0 to 1: keep 20%. `score()` takes pictures and their right answers: which ones show how the model does on pictures it never saw?",
         explain:
-          "What each part does: `/ 16` turns each pixel (0 to 16) into a number from 0 to 1; `train_test_split` keeps 20% of the pictures aside for the test; `LogisticRegression` is a simple model, and `fit` trains it on the other 80%; `score` is the share of test pictures it gets right; `json.dump` saves that score in metrics.json. Indent the last line with 4 spaces.",
+          "What each part does: `/ 16` turns each pixel (0 to 16) into a number from 0 to 1; `train_test_split` splits the pictures and answers into a training part and a test part; `LogisticRegression` is a simple model, and `fit` trains it; `score` is the share of pictures it gets right; `json.dump` saves that score in metrics.json. Indent the last line with 4 spaces.",
         why: "A model is only as good as its score on data it never saw. That is why the test pictures are kept aside before training.",
-        expect: "Your lines in colour, with the last one indented. The tab of model.py shows no white dot.",
+        expect: "Your lines in colour, with no ___ left, and the last one indented. The tab of model.py shows no white dot.",
         want: [
           [`^import json${END}`, "The first line should be: import json"],
           [`^from sklearn\\.datasets import load_digits${END}`, "The line from sklearn.datasets import load_digits isn't there yet."],
@@ -329,15 +386,17 @@ function modelMilestone(): NewMilestone {
           [`^from sklearn\\.model_selection import train_test_split${END}`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(`, "The line X_train, X_test, y_train, y_test = train_test_split(…) isn't there yet."],
+          [`test_size${S}=${S}0?\\.2${S}[,)]`, "test_size is a share from 0 to 1: 20% of the pictures is test_size=0.2."],
           [`^model${S}=${S}LogisticRegression\\(`, "The line model = LogisticRegression(max_iter=2000) isn't there yet."],
           [`^model\\.fit\\(${S}X_train${S},${S}y_train${S}\\)`, "The line model.fit(X_train, y_train) isn't there yet."],
-          [`^accuracy${S}=${S}model\\.score\\(${S}X_test${S},${S}y_test${S}\\)`, "The line accuracy = model.score(X_test, y_test) isn't there yet."],
+          [`^accuracy${S}=${S}model\\.score\\(`, "The line accuracy = model.score(…) isn't there yet."],
+          [`^accuracy${S}=${S}model\\.score\\(${S}X_test${S},${S}y_test${S}\\)`, "Score it on the pictures kept aside: model.score(X_test, y_test). Scoring on the training pictures is like testing a student on the exact questions they practised."],
           [`^print\\(${S}f["']Test accuracy`, 'The line print(f"Test accuracy: {accuracy:.3f}") isn\'t there yet.'],
           [WITH_OPEN, WITH_OPEN_HINT],
           [`^\\s+json\\.dump\\(`, "The last line, json.dump(…), should be indented under with open(…)."],
         ],
-        bubble: "Make model.py: hover your folder's name here, click New File, type model.py. Then type the lines and press ⌘S",
-        minutes: 4,
+        bubble: "Make model.py: hover your folder's name here, click New File, type model.py. Then type the lines, fill in each ___, and press ⌘S",
+        minutes: 5,
         search: "scikit-learn logistic regression train test split",
       }),
       run({
@@ -345,8 +404,34 @@ function modelMilestone(): NewMilestone {
         file: "model.py",
         why: "fit() is the training: the model adjusts its numbers until its answers on the training pictures are as right as it can make them.",
         expect: "One line, \"Test accuracy: 0.964\", after a second or two. (On some Macs numpy first prints lines with RuntimeWarning: they don't change the score.) metrics.json shows in the file list.",
-        done: { kind: "file", path: "{project}/metrics.json", contains: "logistic regression", hint: `No score in metrics.json yet. ${RUN_ERROR}` },
+        done: { kind: "file", path: "{project}/metrics.json", contains: "logistic regression", newerThan: "{project}/model.py", hint: `No score in metrics.json yet. ${RUN_ERROR}` },
         doneWhen: "metrics.json has the logistic regression's score.",
+      }),
+      write({
+        title: "Experiment: score it on its training pictures",
+        file: "model.py",
+        fresh: false,
+        code: TRAIN_SCORE,
+        blanks: TRAIN_SCORE_BLANKS,
+        think: "This time, score the model on the pictures it trained on: which pictures and answers are those?",
+        explain: "Not indented: start at the left edge (press ⇧Tab, or delete the spaces VS Code keeps after the indented line).",
+        why: "Comparing the two scores is how ML engineers check that a model learned the task, not just the pictures it was shown.",
+        expect: "Two new lines at the end of model.py, not indented. The tab shows no white dot.",
+        want: [
+          [`^train_accuracy${S}=${S}model\\.score\\(`, "The line train_accuracy = model.score(…) isn't there yet, at the left edge."],
+          [`^train_accuracy${S}=${S}model\\.score\\(${S}X_train${S},${S}y_train${S}\\)`, "This time, score it on the pictures it trained on: model.score(X_train, y_train)."],
+          [`^print\\(${S}f["']Train accuracy`, 'The line print(f"Train accuracy: {train_accuracy:.3f}") isn\'t there yet.'],
+        ],
+        bubble: "In model.py, at the end, not indented: type the two lines and fill in the ___. Then press ⌘S",
+        search: "train vs test accuracy overfitting",
+      }),
+      run({
+        title: "Compare train and test",
+        file: "model.py",
+        why: "The test score is the honest one. The gap between the two shows how much the model learned by heart.",
+        expect: "Two lines: \"Test accuracy: 0.964\", then \"Train accuracy: 0.987\".",
+        done: { kind: "file", path: "{project}/metrics.json", contains: "logistic regression", newerThan: "{project}/model.py", hint: `Run model.py again, after your change. ${RUN_ERROR}` },
+        doneWhen: "model.py ran after your change.",
       }),
     ],
   };
