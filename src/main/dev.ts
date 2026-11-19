@@ -121,7 +121,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_STARTER && needs("STARTER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_STARTER;
     const lineMs = Number(env.GAIDE_STARTER_LINE_MS) || undefined;
-    setTimeout(() => done("STARTER", smokeStarter({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, lineMs })), 1500);
+    setTimeout(() => done("STARTER", smokeStarter({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, lineMs, stopAt: env.GAIDE_STARTER_STOP_AT })), 1500);
   }
   if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));

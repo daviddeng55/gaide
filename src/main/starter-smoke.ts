@@ -37,6 +37,8 @@ export async function smokeStarter(o: {
   navigate: (route: string) => BrowserWindow;
   /** Milliseconds between saves while typing (default 300). */
   lineMs?: number;
+  /** Stop when this step comes up (to quit halfway; run again with the same GAIDE_DB to go on from there). */
+  stopAt?: string;
 }) {
   const { guide, projects, views } = o;
   const lineMs = o.lineMs ?? 300;
@@ -61,7 +63,7 @@ export async function smokeStarter(o: {
 
   let t = performance.now();
   const id = projects.startStarter();
-  log(`startStarter in ${Math.round(performance.now() - t)} ms`);
+  log(`startStarter in ${Math.round(performance.now() - t)} ms (project ${id})`);
   const plan = projects.view().plan ?? null;
   const project = plan?.projectDir ?? guide.activePlan()?.projectDir;
   if (!project) throw new Error("the starter has no project folder");
@@ -120,6 +122,10 @@ export async function smokeStarter(o: {
   const seen = new Set<string>();
   for (let i = 0; i < 40 && !run()?.finished; i++) {
     const step = title();
+    if (step === o.stopAt) {
+      log(`stopping at "${step}" (guess saved: ${views.latest?.coach.predict?.guess ?? "none"})`);
+      break;
+    }
     if (seen.has(step)) {
       log(`BUG? back at a step already done: "${step}"`);
       break;
