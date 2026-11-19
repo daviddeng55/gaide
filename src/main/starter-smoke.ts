@@ -37,6 +37,8 @@ export async function smokeStarter(o: {
   navigate: (route: string) => BrowserWindow;
   /** Milliseconds between saves while typing (default 300). */
   lineMs?: number;
+  /** A picture of the overlay alone (the cursor guide's card). */
+  overlayShot?: (name: string) => Promise<void>;
   /** Stop when this step comes up (to quit halfway; run again with the same GAIDE_DB to go on from there). */
   stopAt?: string;
 }) {
@@ -146,6 +148,8 @@ export async function smokeStarter(o: {
     await wait(120);
     const c = views.latest?.coach;
     if (c?.lastGuess) log(`  after "${c.lastGuess.title}": [${c.lastGuess.right}] ${c.lastGuess.text}`);
+    // The card right after a guess says how it went.
+    if (step === "Write model.py" || step === "Save your project in Git") await o.overlayShot?.(`starter-result-${step.split(" ")[0].toLowerCase()}`);
     const t0 = performance.now();
     const how = await act(step);
     if (how === "wait") {
