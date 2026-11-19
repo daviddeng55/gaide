@@ -28,6 +28,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 - **The same first-load wait in the ML project?** Its "Install PyTorch" could also end with `.venv/bin/python -c "import torch, torchvision"`, so the first `python train.py` doesn't spend extra seconds loading PyTorch for the first time. But Gaide only runs commands of fixed shapes (`PROJECT_LINES` in coach.ts), so that list would need one more shape. A safety call, so I left it.
 
+- **TESTING.md for testers** still says they need ChatGPT or Claude, a GitHub account and 1–2 hours, and to pick the coding AI in the Now tab. The starter (the way in since PRD v2) needs none of that: about an hour, no AI, no GitHub. Update part 2 before the next test? (I didn't change your text.)
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
