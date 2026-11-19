@@ -51,7 +51,8 @@ What it can't do on this Mac, so those steps are skipped:
 20. **Git checks poll once a second** (`run.ts`), not every 250 ms. The project's watcher already checks again the moment `.git` changes, so fast polling only started programs: about 11 a second while waiting on a commit step, now 3. A commit is still seen in about 90 ms in the app. Checks that also wait on something outside the project keep 250 ms. The step benchmark (`scripts/bench-steps.ts`) now has the app's watchers too: folder made 14 ms, git init 67 ms (median of 30, none over 0.5 s). PLAN.md's latency table (125 / 153 ms) is from before; I left PLAN.md as it is. Test.
 21. **Install-packages check** (`start.ts` `packages()`, e.g. the ML project's "Install PyTorch"): it ran `pip show` (about 0.4 s) on every check while the install ran, about half a CPU core for 30–60 s. Now it reads requirements.txt first (the install line writes it only after the install worked), and `pip show` runs once to confirm. Same answer: both must pass. ML E2E: finished, 33 of 33.
 22. **Tests in 8 balanced parts**: see change 3.
-23. **Looked at, no change needed:**
+23. **Test report** (`report.ts`): the starter's guesses didn't show at all (only the old AI-written predictions counted). Now "predictions 2 of 4 right". The explain-back part shows only when there was one, and a plan with no coding AI says so instead of "builds with Claude Code". The starter smoke saves the report. Test.
+24. **Looked at, no change needed:**
    - **The starter's code, run for real** (Python 3.9, PyTorch 2.8, scikit-learn 1.6, pandas 2.3, in the throwaway E2E project's `.venv`, no pip cache): look.py prints (1797, 65) and about 180 of each digit; model.py prints 0.964 (after numpy's RuntimeWarning lines, which the step warns about); net.py's loss goes 2.325 → 0.072 and it prints 0.961, in about 3 s. Every number in the step texts matches, and the guess "about the same" (96.4% → 96.1%) is judged right. (The starter itself installs Python 3.12; not run here.)
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
@@ -88,4 +89,4 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
 - The questions above.
 
-State (updated as I go): typecheck clean, 298 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
+State (updated as I go): typecheck clean, 299 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
