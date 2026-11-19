@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BEFORE_AI, GIT_IDENTITY } from "../core/setup/milestone0.ts";
 import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
+import { predictionFor } from "../core/predict.ts";
 import { LOOK_PY } from "../core/setup/starter.ts";
 import { fillText, ownValuesIn } from "../shared/plan.ts";
 import type { DevContext } from "./dev.ts";
@@ -29,7 +30,6 @@ export async function smokeCard(c: DevContext, dir: string) {
       say: "Write look.py: type the lines Gaide shows into the file yourself, then press ⌘S",
       type: LOOK_PY,
       why: "Every ML project starts by looking at the data: how much there is, what one example looks like, and whether each answer comes up about as often.",
-      note: "Before you start: make a guess in Gaide's window",
     },
   });
   await wait(1200);
@@ -39,14 +39,19 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(300);
   await shot("card-checked.png");
   const RUN_SAY = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
+  const p = predictionFor("ml", "Look at the data")!;
+  const lookCard = (picked: number | null) => ({
+    title: "Look at the data",
+    n: 13,
+    of: 20,
+    say: RUN_SAY,
+    app: "VS Code",
+    type: ".venv/bin/python look.py",
+    guess: { about: p.about, question: p.question, options: p.options, picked },
+  });
   await c.overlay.point({ x: 1100, y: 700 }, RUN_SAY, {
     card: {
-      title: "Look at the data",
-      n: 13,
-      of: 20,
-      say: RUN_SAY,
-      app: "VS Code",
-      type: ".venv/bin/python look.py",
+      ...lookCard(null),
       why: "Running it is how you find out what the data really is, before any model sees it.",
     },
   });
@@ -54,6 +59,10 @@ export async function smokeCard(c: DevContext, dir: string) {
   await shot("card-sliding.png");
   await wait(1100);
   await shot("card-next.png");
+  // The guess was picked on the card: the pick stays, and when the answer comes.
+  await c.overlay.point({ x: 1100, y: 700 }, RUN_SAY, { card: lookCard(1) });
+  await wait(400);
+  await shot("card-guessed.png");
 
   // 3. Real steps' words, as the action strip draws them: Terminal, Finder, and a command with a part to change.
   const open = 'open -a "Visual Studio Code" ~/Gaide/digits';

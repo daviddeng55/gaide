@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
-import type { StepCard } from "../../../shared/ipc.ts";
+import type { CardGuess, StepCard } from "../../../shared/ipc.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -119,13 +119,66 @@ function ChipView({ chip, boxed, at }: { chip: Chip; boxed?: string; at?: string
   }
 }
 
+/**
+ * A guess before the step ("predict, then check"): what's about to happen, the question, and the choices, clicked
+ * right here (the overlay takes clicks on them, as on the Copy button). After the pick: the pick, and when the answer
+ * comes. `hot`: the choice the cursor is on (the overlay window can't see hover itself).
+ */
+function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?: (i: number) => void }) {
+  const open = g.picked === null;
+  return (
+    <div className="cc-guess">
+      <span className="cc-label">{open ? "Guess first" : "Your guess"}</span>
+      <p className="cc-guess-about">{g.about}</p>
+      <p className="cc-guess-q">{g.question}</p>
+      <div className="cc-choices">
+        {g.options.map((o, i) => (
+          <button
+            key={i}
+            type="button"
+            tabIndex={-1}
+            className="cc-choice"
+            data-hot={open && hot === i ? "" : undefined}
+            data-picked={g.picked === i ? "" : undefined}
+            data-other={!open && g.picked !== i ? "" : undefined}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (open) onGuess?.(i);
+            }}
+            onMouseLeave={() => window.api.overlayRelease()}
+          >
+            {g.picked === i && <Check size={11} strokeWidth={3} aria-hidden />}
+            {o}
+          </button>
+        ))}
+      </div>
+      {!open && <p className="cc-guess-after">Gaide tells you how it went after this step.</p>}
+    </div>
+  );
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 
 /**
  * `text`: the words of the moment (the step's own, or the way into its app first). `card`: null for words that aren't
  * a step (an explanation of a change): then only the words. `children`: the Copy row.
  */
-export function CursorCard({ card, text, done, children }: { card: StepCard | null; text: string; done: boolean; children?: ReactNode }) {
+export function CursorCard({
+  card,
+  text,
+  done,
+  children,
+  hotChoice,
+  onGuess,
+}: {
+  card: StepCard | null;
+  text: string;
+  done: boolean;
+  children?: ReactNode;
+  /** The guess choice the cursor is on, and what a click on one does (see GuessBlock). */
+  hotChoice?: number;
+  onGuess?: (i: number) => void;
+}) {
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
   return (
@@ -174,6 +227,7 @@ export function CursorCard({ card, text, done, children }: { card: StepCard | nu
           )}
         </div>
       )}
+      {card?.guess && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
       {card?.note && <p className="cc-note">{card.note}</p>}
       {children}
       <footer className="cc-foot">

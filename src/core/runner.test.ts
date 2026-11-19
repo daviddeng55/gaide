@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { StepCard } from "../shared/ipc.ts";
 import type { Check, TargetRef } from "../shared/plan.ts";
 import type { Point } from "../shared/pointing.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
@@ -42,6 +43,8 @@ function setup(
   const calls: { tip: Point | null; text: string }[] = [];
   // What each point() offered to copy (the bubble's Copy button), in the same order as `calls`.
   const copies: (string | undefined)[] = [];
+  // The cursor guide's card with each point(), in the same order.
+  const cards: (StepCard | undefined)[] = [];
   let hidden = 0;
   let locates = 0;
   let cheers = 0;
@@ -58,6 +61,7 @@ function setup(
       point: async (tip, text, opts) => {
         calls.push({ tip, text });
         copies.push(opts?.copy?.text);
+        cards.push(opts?.card);
       },
       hide: () => void hidden++,
       celebrate: () => void cheers++,
@@ -89,7 +93,7 @@ function setup(
       return firsts.now;
     },
   });
-  return { db, projectId, runner, done, needs, calls, copies, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
+  return { db, projectId, runner, done, needs, calls, copies, cards, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -924,5 +928,16 @@ test("spots: a button that goes away: the one before it, then the step's own tar
   delete t.up["Visual Studio Code"];
   await wait(400);
   assert.deepEqual(t.pointed.at(-1), { tip: null, at: undefined });
+  t.runner.stop();
+});
+
+test("a guess before the step goes on the card, with its choices, in place of the note", async () => {
+  const guess = { about: "look.py counts the pictures.", question: "How many?", options: ["About 200", "About 1,800"], picked: null };
+  const t = setup(["a"], {}, undefined, {}, {}, undefined, () => ({ button: "copy", why: "Before you start: make a guess in Gaide's window", guess }));
+  await t.runner.start();
+  const card = t.cards.at(-1)!;
+  assert.deepEqual(card.guess, guess);
+  assert.equal(card.note, undefined, "the card asks the question itself");
+  assert.match(t.calls.at(-1)!.text, /make a guess in Gaide's window/, "the character's bubble still points to the window");
   t.runner.stop();
 });

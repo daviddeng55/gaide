@@ -20,6 +20,7 @@ const api: Api = {
   onOverlay: (callback) => on<OverlayEvent>("overlay:event", callback),
   overlayZones: (zones) => ipcRenderer.send("overlay:zones", zones),
   overlayCopy: () => ipcRenderer.invoke("overlay:copy"),
+  overlayGuess: (choice) => ipcRenderer.invoke("overlay:guess", choice),
   overlayRelease: () => ipcRenderer.send("overlay:release"),
   overlayHidden: () => ipcRenderer.send("overlay:hidden"),
   guideAssets: () => ipcRenderer.invoke("guide:assets"),

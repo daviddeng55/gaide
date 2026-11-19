@@ -12,6 +12,8 @@ export type Answer =
   | { kind: "change" };
 
 export type Prediction = {
+  /** What the learner is about to do, and what the question is about: shown above it, so a guess isn't in the dark. */
+  about: string;
   question: string;
   options: string[];
   answer: Answer;
@@ -29,30 +31,35 @@ const CHANGE = ["Higher", "About the same", "Lower"];
 /** The questions, by the title of the pre-written step they come before (setup/start.ts). */
 const ML: Record<string, Prediction> = {
   "Write your model": {
+    about: "You're about to type the model's layers. A picture goes in at the first layer; the last layer's numbers are its answer.",
     question: "Your model gets one picture of a digit. How many numbers does its last layer give back?",
     options: ["1: the digit it sees", "10: one score for each digit", "128: one for each hidden number"],
     answer: { kind: "fixed", index: 1 },
     explain: "Ten scores, one for each digit from 0 to 9. The highest score is the model's guess.",
   },
   "Write the training step": {
+    about: "The training step is four lines: zero_grad, the loss, backward and step. Each one has its own job.",
     question: "What happens if you leave out optimizer.step()?",
     options: ["It learns more slowly", "It never learns: the weights never change", "Python stops with an error"],
     answer: { kind: "fixed", index: 1 },
     explain: "backward() only works out the corrections. step() applies them. Without it the code runs, but the model stays as random as it started.",
   },
   "Train your model": {
+    about: "Training shows the model every training picture once (one epoch). Then it's tested on pictures it never saw: test accuracy is the share it gets right.",
     question: "Before you train: what test accuracy do you expect after one epoch? (Guessing at random gets 10%.)",
     options: ["About 10%", "About 50%", "About 90% or more"],
     answer: { kind: "accuracy", upTo: [0.3, 0.75] },
     explain: "One pass over 60,000 pictures, in batches of 64, is about 940 small corrections: already a lot of practice.",
   },
   "Train again and compare": {
+    about: "You'll train again for three epochs (three passes over the training pictures), then compare the test accuracy with the first run.",
     question: "Three epochs instead of one. Will the test accuracy be higher, about the same, or lower?",
     options: CHANGE,
     answer: { kind: "change" },
     explain: "More passes usually help at first. After many, a model can learn the training pictures by heart and do worse on new ones.",
   },
   "Train the deeper network": {
+    about: "You'll add one more layer to the network, train it again, and compare its test accuracy with the last run.",
     question: "One more layer. Will the test accuracy be higher, about the same, or lower than the last run?",
     options: CHANGE,
     answer: { kind: "change" },
@@ -63,25 +70,29 @@ const ML: Record<string, Prediction> = {
 /** The starter project's questions (setup/starter.ts): the same data and split for both models, so the scores compare. */
 const STARTER: Record<string, Prediction> = {
   "Look at the data": {
-    question: "Before you run it: how many pictures of digits are in this dataset?",
+    about: "look.py loads scikit-learn's dataset of handwritten digits (small pictures of 0 to 9) and counts the pictures in it.",
+    question: "How many pictures of digits are in it?",
     options: ["About 200", "About 1,800", "About 60,000"],
     answer: { kind: "fixed", index: 1 },
     explain: "1,797 pictures, about 180 of each digit. Small enough to train on in seconds, big enough to learn from.",
   },
   "Train your first model": {
-    question: "Before you run it: what test accuracy do you expect? (Guessing at random gets 10%.)",
+    about: "model.py trains a model on 80% of the pictures, then tests it on the 20% it never saw. Test accuracy is the share of those it gets right.",
+    question: "What test accuracy do you expect? (Guessing at random gets 10%.)",
     options: ["About 10%", "About 50%", "About 90% or more"],
     answer: { kind: "accuracy", upTo: [0.3, 0.75] },
     explain: "The pictures are tiny, but each digit has its own shape, so even a simple model gets most of them right.",
   },
   "Write the training loop": {
+    about: "The loop you're about to type repeats four lines 100 times, and each time the network gets a little better. One of the lines is loss.backward().",
     question: "What does loss.backward() do?",
     options: ["It undoes the last step", "It works out which way to nudge each weight", "It prints the loss"],
     answer: { kind: "fixed", index: 1 },
     explain: "backward() works out the corrections (the gradients). optimizer.step() then applies them.",
   },
   "Train your neural network": {
-    question: "Your neural network against your first model (the score in metrics.json now). Higher, about the same, or lower?",
+    about: "net.py trains your neural network on the same pictures, and writes its test accuracy to metrics.json, where your first model's score is now.",
+    question: "Will your network score higher, about the same, or lower than your first model?",
     options: CHANGE,
     answer: { kind: "change" },
     explain: "On small, simple data a simple model is already near the top. Neural networks pull ahead on bigger data, like photos.",

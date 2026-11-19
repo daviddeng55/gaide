@@ -16,7 +16,7 @@ import { appOfTarget, spotsIn } from "../shared/strip.ts";
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
-import type { RunnerView, StepCard } from "../shared/ipc.ts";
+import type { CardGuess, RunnerView, StepCard } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
 
 /** The first sentence of `text` (10 to 160 characters), or all of it when it has no short first sentence. */
@@ -78,7 +78,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
  */
 /** `gaide`: Gaide does (or offers to do) this step itself: the learner needn't open its app, so no arrow to the Dock. */
 /** `hideType`: they do it from memory (or write their own request), so the cursor guide's card doesn't show what to type. */
-export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean };
+/** `guess`: a question to guess before the step, for the cursor guide's card (it takes the place of the note). */
+export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -669,7 +670,7 @@ export class StepRunner {
       ...(runs ? { gaideRuns: true } : {}),
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
-      ...(extra && extra !== why ? { note: extra } : {}),
+      ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
     };
   }
 

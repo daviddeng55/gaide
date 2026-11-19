@@ -663,6 +663,63 @@ select:focus {
   font-family: var(--font-mono);
   font-size: 11px;
 }
+/* A guess before the step: what's about to happen, the question, and the choices, clicked right on the card. */
+.cc-guess {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 0.5px dashed var(--bubble-edge);
+}
+.cc-guess-about {
+  font-size: 12px;
+  line-height: 16.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 72%, transparent);
+}
+.cc-guess-q {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.cc-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.cc-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+  cursor: default;
+  transition: background 120ms ease-out;
+}
+.cc-choice[data-hot] {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.cc-choice[data-picked] {
+  background: var(--accent);
+  box-shadow: none;
+  color: #fff;
+}
+.cc-choice[data-other] {
+  opacity: 0.45;
+}
+.cc-guess-after {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+}
 .cc-note {
   margin-top: 7px;
   padding-top: 6px;

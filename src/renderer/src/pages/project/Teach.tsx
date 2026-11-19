@@ -132,7 +132,8 @@ export function Guess({ v }: { v: NonNullable<CoachView["predict"]> }) {
   const answered = v.guess !== null;
   return (
     <Group title="Before You Start: Make a Guess" footer={answered ? "Gaide tells you after this step how your guess went." : "There is no wrong guess. It's how you learn what to expect."}>
-      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      <p className="px-3 pt-2.5 text-[12.5px] leading-snug text-label-2">{v.about}</p>
+      <p className="px-3 pt-1 pb-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
       {v.options.map((o, i) => (
         <button
           key={i}

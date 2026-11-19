@@ -1,6 +1,7 @@
 // The overlay: a see-through, always-on-top, click-through window over one display. It draws only the arrow,
 // the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus. It takes a click
-// in one place only: the bubble's Copy button, while the cursor is on it. Clicks everywhere else go to the apps below.
+// only on its buttons (the Copy button, and the card's guess choices), while the cursor is on one. Clicks everywhere
+// else go to the apps below.
 import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
 import type { Copyable } from "../shared/bubble.ts";
 import { DEFAULT_GUIDE_LOOK, type GuideLook, type OverlayEvent, type OverlayZones, type StepCard } from "../shared/ipc.ts";
@@ -142,14 +143,16 @@ export class Overlay {
 
   // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null, copy: null };
-  private peek = { bubble: false, guy: false, copy: false };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [] };
+  private peek = { bubble: false, guy: false, copy: false, choice: -1 };
   private peekTimer: NodeJS.Timeout | undefined;
   /** The step's command for the bubble's Copy button (null = no button). */
   private copyText: string | null = null;
   private copyAction: "show" | "do" | null = null;
   /** The bubble's button was clicked and it isn't a Copy button ("Show me", "Do it for me"). */
   onAction: ((action: "show" | "do") => void) | null = null;
+  /** A guess choice on the card was clicked (true: the guess was saved). */
+  onGuess: ((choice: number) => boolean) | null = null;
   /** The overlay takes clicks (only while the cursor is on the Copy button). */
   private clickable = false;
 
@@ -157,7 +160,8 @@ export class Overlay {
   setZones(from: WebContents, zones: unknown) {
     if (from !== this.live?.webContents) return;
     const z = (zones ?? {}) as Record<string, unknown>;
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy) };
+    const choices = Array.isArray(z.choices) ? z.choices.slice(0, 6).map(rect).filter((r): r is Rect => !!r) : [];
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices };
     this.watchCursor();
   }
 
@@ -186,8 +190,9 @@ export class Overlay {
     if (!this.display) return;
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
-    // Near the Copy button, read the cursor often: a quick click must find the button ready, not go to the app below.
-    const every = within(p, this.zones.copy, COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
+    // Near a button, read the cursor often: a quick click must find the button ready, not go to the app below.
+    const near = (margin: number) => [this.zones.copy, ...this.zones.choices].some((b) => within(p, b, margin));
+    const every = near(COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
     if (every !== this.peekEvery) {
       this.peekEvery = every;
       clearInterval(this.peekTimer);
@@ -195,17 +200,18 @@ export class Overlay {
     }
     const onCopy = within(p, this.zones.copy);
     this.setPeek(
-      !within(p, this.zones.copy, COPY_NEAR) && within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
+      !near(COPY_NEAR) && within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
       within(p, this.zones.guy, this.peek.guy ? PEEK_OUT : PEEK_IN),
       onCopy,
+      this.zones.choices.findIndex((b) => within(p, b)),
     );
   }
 
-  private setPeek(bubble: boolean, guy: boolean, copy: boolean) {
-    this.setClickable(copy);
-    if (bubble === this.peek.bubble && guy === this.peek.guy && copy === this.peek.copy) return;
-    this.peek = { bubble, guy, copy };
-    this.send({ type: "peek", bubble, guy, copy });
+  private setPeek(bubble: boolean, guy: boolean, copy: boolean, choice = -1) {
+    this.setClickable(copy || choice >= 0);
+    if (bubble === this.peek.bubble && guy === this.peek.guy && copy === this.peek.copy && choice === this.peek.choice) return;
+    this.peek = { bubble, guy, copy, choice };
+    this.send({ type: "peek", bubble, guy, copy, choice });
   }
 
   /** Clicks go to the overlay (on the Copy button) or through it to the apps below (everywhere else). */
@@ -234,6 +240,13 @@ export class Overlay {
   }
 
   private copies = 0;
+
+  /** A guess choice on the card was clicked. Only the overlay window may say so, and only for a choice it shows. */
+  guess(from: WebContents, choice: unknown): boolean {
+    if (from !== this.live?.webContents || typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice >= this.zones.choices.length) return false;
+    this.setClickable(false);
+    return this.onGuess?.(choice) ?? false;
+  }
 
   /** The overlay saw the cursor leave the Copy button: clicks go through again now, not at the next look. */
   release(from: WebContents) {

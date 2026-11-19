@@ -339,11 +339,15 @@ export class GuideService {
     if (!c) return null;
     // From memory, or a request in their own words: the cursor guide's card doesn't show the answer either.
     const hideType = !revealed && (c.level === "recall" || (c.skill.kind === "prompt" && c.level !== "show"));
-    // A question waits in Gaide's window: the bubble says so, in place of the reason.
-    if (this.prediction(step) && !this.savedGuess(step.id)) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button, hideType };
+    // A question before the step: on the cursor guide's card, with what's about to happen and the choices to click.
+    // The character's bubble can't hold choices: it says the question waits in Gaide's window, in place of the reason.
+    const p = this.prediction(step);
+    const picked = p ? (this.savedGuess(step.id)?.choice ?? null) : null;
+    const guess = p ? { guess: { about: p.about, question: p.question, options: p.options, picked } } : {};
+    if (p && picked === null) return { say: c.say, why: "Before you start: make a guess in Gaide's window", button: c.button, hideType, ...guess };
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
     const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
-    return { say: c.say, why, button: c.button, hideType };
+    return { say: c.say, why, button: c.button, hideType, ...guess };
   }
 
   /** The step on screen, as saved (the view only has its words). */
@@ -447,7 +451,7 @@ export class GuideService {
       lastGuess: this.lastGuess,
       predict: (() => {
         const p = step && this.prediction(step);
-        return p && step ? { question: p.question, options: p.options, guess: this.savedGuess(step.id)?.choice ?? null } : null;
+        return p && step ? { about: p.about, question: p.question, options: p.options, guess: this.savedGuess(step.id)?.choice ?? null } : null;
       })(),
       skills: Object.entries(book)
         .filter(([id]) => known.has(id))

@@ -46,3 +46,17 @@ test("a fixed question has its answer; metrics.json is read with plain code", ()
   assert.equal(accuracyIn('{"epochs": 1, "accuracy": 0.9263, "model": "x"}'), 0.9263);
   for (const bad of [null, "", "not json", '{"accuracy": "0.9"}', '{"accuracy": 92.6}', "[]"]) assert.equal(accuracyIn(bad), undefined, String(bad));
 });
+
+test("each question says first what's about to happen, in one or two short sentences", () => {
+  const titles = [
+    ...["Write your model", "Write the training step", "Train your model", "Train again and compare", "Train the deeper network"],
+    ...["Look at the data", "Train your first model", "Write the training loop", "Train your neural network"],
+  ];
+  for (const t of titles) {
+    const p = predictionFor("ml", t);
+    assert.ok(p, t);
+    assert.ok(p.about.length >= 40 && p.about.length <= 170, `${t}: ${p.about.length} characters`);
+    assert.match(p.about, /\.$/, t);
+    assert.ok(!p.about.includes(p.options[rightOption(p, {}) ?? -1] ?? "\u0000"), `${t}: the line doesn't give the answer away`);
+  }
+});

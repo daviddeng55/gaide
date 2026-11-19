@@ -20,6 +20,9 @@ export const DEFAULT_GUIDE_LOOK: GuideLook = "cursor";
  * The cursor guide's card: the step on screen, in three numbered callouts. (1) `text` (the point event's words: what
  * to do, here), (2) `type`: what to type (or what Gaide runs), (3) `why`: one line on why it matters.
  */
+/** A guess before a step, on the cursor guide's card: what's about to happen, the question, and the choices. */
+export type CardGuess = { about: string; question: string; options: string[]; picked: number | null };
+
 export type StepCard = {
   title: string;
   /** Its place in the plan, from 1. */
@@ -37,6 +40,8 @@ export type StepCard = {
   app?: string;
   /** The spot the arrow points at now (a named button, like "Install"): its chip on the strip is marked. */
   at?: string;
+  /** A question to guess before the step ("predict, then check"), answered on the card. `picked`: their choice, null until then. */
+  guess?: CardGuess;
   /** A line to read first (make a guess in Gaide's window). */
   note?: string;
 };
@@ -57,14 +62,16 @@ export type OverlayEvent =
    * The cursor is on the bubble or the character: that part turns see-through, so it doesn't hide your work. On the
    * Copy button (`copy`), the bubble stays as it is and the button takes the click.
    */
-  | { type: "peek"; bubble: boolean; guy: boolean; copy: boolean };
+  /** `choice`: the guess choice on the card the cursor is on (-1: none). */
+  | { type: "peek"; bubble: boolean; guy: boolean; copy: boolean; choice: number };
 
 /**
  * Overlay window → main: where the bubble, its Copy button and the character's body are (overlay coordinates;
  * null = not shown). The overlay lets clicks through and gets no mouse events, so the main process watches the cursor
  * for it. Only while the cursor is on the Copy button does the overlay take clicks.
  */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null };
+/** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[] };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -135,7 +142,7 @@ export type CoachView = {
   /** What happened at the last step they did themselves (shown once, with the next step). */
   lastWin: { title: string; text: string } | null;
   /** A question before this step ("predict, then check"): `guess` is their choice, null until they answer. */
-  predict: { question: string; options: string[]; guess: number | null } | null;
+  predict: { about: string; question: string; options: string[]; guess: number | null } | null;
   /** How their guess at the last step went (shown once, with the next step). `right` null: it couldn't be told. */
   lastGuess: { title: string; text: string; right: boolean | null } | null;
   /** Their record: each skill they have practised, and how much help it gets now. */
@@ -296,6 +303,8 @@ export type Api = {
   overlayZones: (zones: OverlayZones) => void;
   /** The bubble's Copy button was clicked: the main process puts the step's command on the clipboard. */
   overlayCopy: () => Promise<boolean>;
+  /** A guess choice on the card was clicked (its number). */
+  overlayGuess: (choice: number) => Promise<boolean>;
   /** The cursor left the Copy button: clicks go through the overlay again at once. */
   overlayRelease: () => void;
   /** The overlay's page went out of sight (macOS left its window on another Space): show it here again. */

@@ -47,6 +47,8 @@ type BubbleState = {
   copy: BubbleCopy | null;
   /** Where the Copy button is, from the bubble's top-left corner (null = no button). */
   copyBox: Rect | null;
+  /** Where the card's guess choices are, from its top-left corner. */
+  choiceBoxes?: Rect[];
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -233,7 +235,7 @@ export default function Overlay() {
   });
   // The cursor is on the bubble or the character (the main process watches it): that part turns see-through. On the
   // Copy button, the button lights up instead.
-  const [peek, setPeek] = useState({ bubble: false, guy: false, copy: false });
+  const [peek, setPeek] = useState({ bubble: false, guy: false, copy: false, choice: -1 });
   // The words whose command was just copied (the button says "Copied" for a while; new words reset it).
   const [copied, setCopied] = useState<{ text: string; at: number } | null>(null);
   const bubbleText = useRef("");
@@ -327,7 +329,7 @@ export default function Overlay() {
     };
 
     const off = window.api.onOverlay((ev: OverlayEvent) => {
-      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy, copy: ev.copy });
+      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy, copy: ev.copy, choice: ev.choice });
       if (ev.type === "think") {
         thinking.current = ev.on;
         if (guyAt.current && !busy.current) setGuy((g) => ({ ...g, pose: settled() }));
@@ -471,8 +473,10 @@ export default function Overlay() {
       const btn = m.querySelector<HTMLElement>(".guide-copy");
       const size = { w: cardWidth(card), h: m.offsetHeight };
       const copyBox = btn ? { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight } : null;
+      // The guess choices (their offset parent is the card, like the Copy button's).
+      const choiceBoxes = [...m.querySelectorAll<HTMLElement>(".cc-choice")].map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
       const p = place(ev.tip, ev.display, size, ev.area);
-      const words: Words = { text: ev.text, copy, copyBox, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
+      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
       pointing.current = ev.arrow;
       const key = stepKey(card, ev.text);
       if (cardShown.current && said.current === key) {
@@ -516,6 +520,11 @@ export default function Overlay() {
     bubble: bubble.shown ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
     guy: guy.visible ? { x: Math.round(guy.at.x + fig.size.w / 2 - fig.bodyR), y: Math.round(guy.at.y + fig.top), w: fig.bodyR * 2, h: figH } : null,
     copy: cb ? { x: bubbleAt.x + cb.x, y: bubbleAt.y + cb.y, w: cb.w, h: cb.h } : null,
+    // The guess choices take clicks only until one is picked.
+    choices:
+      bubble.shown && bubble.cursor && bubble.card?.guess?.picked === null
+        ? (bubble.choiceBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h }))
+        : [],
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
@@ -578,7 +587,14 @@ export default function Overlay() {
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
           <div className="cc-pop" data-shown={bubble.shown ? "" : undefined}>
-            <CursorCard key={stepKey(bubble.card, bubble.text)} card={bubble.card} text={bubble.text} done={bubble.done}>
+            <CursorCard
+              key={stepKey(bubble.card, bubble.text)}
+              card={bubble.card}
+              text={bubble.text}
+              done={bubble.done}
+              hotChoice={peek.choice}
+              onGuess={(i) => void window.api.overlayGuess(i)}
+            >
               {bubble.copy && (
                 <CopyRow
                   copy={bubble.copy}
