@@ -41,6 +41,7 @@ What it can't do on this Mac, so those steps are skipped:
 14. **The README prompt always said "built with Claude Code"** (`wrapup.ts`, `codingAi.ts`). For the starter (no coding AI at all), the README would credit an AI that wasn't used. (Codex projects were fine: the AI client already swaps the name. My commit message `45a6ef6` wrongly says Codex was affected too.) Now the record says which coding AI the plan uses, or "none. They typed every line themselves", and the rules follow it. The Finish page says "built it with …" only when there was one. "Every step is done" says "check that your site is live" only for projects with a host; the others say "add your project's link". Tests.
 15. **Plan tab:** "All 1 steps done" → "The step is done".
 16. **Looked at, no change needed:**
+   - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
    - A step whose window check can't run (Accessibility off) asks for Done, so the learner isn't stuck.
@@ -62,7 +63,6 @@ What it can't do on this Mac, so those steps are skipped:
 - **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
 
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
-- **The mock ML plan has web steps** ("Try it: add three climbs and refresh" with no "Start your website" step), so the E2E smoke reports "NOT ASKED" there. That is the mock AI's plan, not the product. Fix the mock plan, or leave it?
 
 ## Where I stopped
 
