@@ -838,3 +838,91 @@ test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaid
   assert.deepEqual(t.calls.at(-1), { tip: null, text: "a. Gaide can do it for you" });
   t.runner.stop();
 });
+
+/**
+ * A one-step plan whose words name spots (buttons the arrow points at one by one), on a stand-in screen: `up` holds
+ * the named buttons showing now, `own` the step's own target. `click` is the learner clicking somewhere.
+ */
+function spotSetup(bubble: string) {
+  const db = new GuideDb(":memory:");
+  const projectId = db.createPlan({
+    idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
+    milestones: [{ title: "Setup", goal: "", kind: "setup", steps: [step("s", { check: { kind: "file", path: "s" }, target: { name: "term" }, bubble })] }],
+  });
+  const up: Record<string, Located> = {};
+  const own: { now: Located } = { now: { tip: { x: 1, y: 1 }, area: { x: 0, y: 0, w: 10, h: 10 } } };
+  const pointed: { tip: Point | null; at?: string }[] = [];
+  let onClick: ((p: Point) => void) | undefined;
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: { point: async (tip, _text, opts) => void pointed.push({ tip, at: opts?.card?.at }), hide: () => {}, celebrate: () => {} },
+    locator: { locate: async () => own.now, locateLabel: async (label) => up[label] ?? { missing: "element", appName: "" } },
+    checker: async () => ({ ok: false, detail: "not yet", ms: 1 }),
+    vars: () => ({ project: "/Users/a/p", home: "/Users/a" }),
+    clicks: (fn) => {
+      onClick = fn;
+      return () => (onClick = undefined);
+    },
+  });
+  return { runner, up, own, pointed, click: (p: Point) => onClick?.(p), listening: () => !!onClick };
+}
+/** A named button showing at (x, y), 20 × 10 points. */
+const shows = (x: number, y: number): Located => ({ tip: { x, y }, area: { x: x - 10, y: y - 5, w: 20, h: 10 } });
+
+test("spots: the arrow starts at the step's own target, then goes to each named button as it comes up", async () => {
+  const t = spotSetup("Paste this here and press Return. A window opens: click Install, then Agree");
+  await t.runner.start();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 1, y: 1 }, at: undefined }, "where to paste first: Terminal");
+  t.up.Install = shows(100, 100); // the installer's window opened after Return
+  await t.runner.reshow();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 100, y: 100 }, at: "Install" }, "the card marks the chip");
+  t.up.Agree = shows(200, 200); // its next page, after the click on Install
+  await t.runner.reshow();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 200, y: 200 }, at: "Agree" });
+  t.runner.stop();
+  assert.equal(t.listening(), false, "stops listening to clicks");
+});
+
+test("spots: when the next button shows all along, the arrow moves on only after a click on the one it points at", async () => {
+  const t = spotSetup("Click Downloads, then drag Visual Studio Code onto Applications");
+  t.up.Downloads = shows(50, 50);
+  t.up["Visual Studio Code"] = shows(300, 300); // already in Finder's Recents
+  await t.runner.start();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 50, y: 50 }, at: "Downloads" }, "a step that starts with a named button starts there");
+  await t.runner.reshow();
+  assert.equal(t.pointed.at(-1)?.at, "Downloads", "no click yet: it stays");
+  t.click({ x: 500, y: 500 }); // somewhere else
+  await wait(400);
+  assert.equal(t.pointed.at(-1)?.at, "Downloads");
+  t.click({ x: 58, y: 48 }); // on Downloads
+  await wait(400);
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 300, y: 300 }, at: "Visual Studio Code" });
+  t.runner.stop();
+});
+
+test("spots: a button that goes away: the one before it, then the step's own target; after the last click, no arrow", async () => {
+  const t = spotSetup("Click Downloads, then drag Visual Studio Code onto Applications");
+  t.up.Downloads = shows(50, 50);
+  await t.runner.start();
+  t.up["Visual Studio Code"] = shows(300, 300); // came up after the click on Downloads
+  await t.runner.reshow();
+  assert.equal(t.pointed.at(-1)?.at, "Visual Studio Code");
+  delete t.up["Visual Studio Code"]; // the learner went back a page
+  await t.runner.reshow();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 50, y: 50 }, at: "Downloads" });
+  delete t.up.Downloads; // Finder's window closed
+  await t.runner.reshow();
+  assert.deepEqual(t.pointed.at(-1), { tip: { x: 1, y: 1 }, at: undefined });
+  // Back on the last button; it's clicked and goes away (dragged): nothing is left to point at.
+  t.up.Downloads = shows(50, 50);
+  t.up["Visual Studio Code"] = shows(300, 300);
+  await t.runner.reshow();
+  assert.equal(t.pointed.at(-1)?.at, "Visual Studio Code");
+  t.click({ x: 300, y: 300 });
+  delete t.up["Visual Studio Code"];
+  await wait(400);
+  assert.deepEqual(t.pointed.at(-1), { tip: null, at: undefined });
+  t.runner.stop();
+});

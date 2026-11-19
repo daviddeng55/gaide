@@ -69,10 +69,14 @@ function Code_({ text, own }: { text: string; own: string[] }) {
 
 const APP_ICON: Record<string, LucideIcon> = { Terminal: SquareTerminal, "VS Code": Code, Chrome: Globe, Safari: Globe, Finder: Folder };
 
-/** One picture of the strip: an icon and a few words. `boxed`: the command in the card's box (not shown twice). */
-function ChipView({ chip, boxed }: { chip: Chip; boxed?: string }) {
+/**
+ * One picture of the strip: an icon and a few words. `boxed`: the command in the card's box (not shown twice). `at`:
+ * the spot the arrow points at now: its chip is marked.
+ */
+function ChipView({ chip, boxed, at }: { chip: Chip; boxed?: string; at?: string }) {
+  const here = !!at && ((chip.kind === "click" && chip.label === at) || (chip.kind === "drag" && chip.from === at));
   const pill = (Icon: LucideIcon, body: ReactNode, kind: string) => (
-    <span className="cc-chip" data-kind={kind}>
+    <span className="cc-chip" data-kind={kind} data-at={here ? "" : undefined}>
       <Icon size={13} strokeWidth={2} aria-hidden />
       {body}
     </span>
@@ -146,7 +150,7 @@ export function CursorCard({ card, text, done, children }: { card: StepCard | nu
               {b.chips.map((c, j) => (
                 <span key={j} className="cc-step">
                   {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
-                  <ChipView chip={c} boxed={card?.type} />
+                  <ChipView chip={c} boxed={card?.type} at={card?.at} />
                 </span>
               ))}
             </div>

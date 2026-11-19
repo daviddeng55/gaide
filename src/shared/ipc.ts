@@ -35,6 +35,8 @@ export type StepCard = {
   say: string;
   /** The app the step happens in (Terminal, VS Code), for the card's action strip. Not while it says how to get there. */
   app?: string;
+  /** The spot the arrow points at now (a named button, like "Install"): its chip on the strip is marked. */
+  at?: string;
   /** A line to read first (make a guess in Gaide's window). */
   note?: string;
 };

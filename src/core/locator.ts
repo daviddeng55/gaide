@@ -90,6 +90,29 @@ export class AxLocator implements Locator {
     }
   }
 
+  /**
+   * A button or item by the name written on it (one of a step's spots: "Downloads", "Install"). In the app in front
+   * first: a step often opens another app's window (the installer's "Install", VS Code's "Yes, I trust…"). Then in the
+   * app of `near`, the step's own target. Gaide's own windows don't count.
+   */
+  async locateLabel(label: string, near: TargetRef): Promise<Located> {
+    const t = this.resolve(near);
+    const helper = this.ax();
+    if (!helper) return { missing: "element", appName: t?.appName ?? "" };
+    const query: AxQuery = { text: label, match: "prefix" };
+    const front = await helper.frontmost().catch(() => null);
+    const apps: Target[] = [];
+    if (front?.bundleId && front.pid !== this.ownPid) apps.push({ app: { bundleId: front.bundleId }, appName: front.name, query, anchor: "center" });
+    for (const c of t ? [t, ...(t.alts ?? [])] : []) {
+      if (!apps.some((a) => a.app.bundleId && a.app.bundleId === c.app.bundleId)) apps.push({ app: c.app, appName: c.appName, query, anchor: "center" });
+    }
+    for (const a of apps) {
+      const r = await this.locateIn(helper, a, 2);
+      if ("tip" in r) return r;
+    }
+    return { missing: "element", appName: t?.appName ?? "" };
+  }
+
   /** The first of `points` that no other app's window covers (null = each one is covered). */
   private async clearSpot(helper: Ax, t: Target, points: Point[], ref: number): Promise<Point | null> {
     for (const p of points) if (!(await this.covered(helper, t, p, ref))) return p;

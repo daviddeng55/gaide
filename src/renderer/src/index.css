@@ -574,6 +574,14 @@ select:focus {
 .cc-chip[data-kind="app"] > svg {
   color: var(--accent);
 }
+/* The chip whose spot the arrow points at now. */
+.cc-chip[data-at] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.cc-chip[data-at] > svg {
+  color: var(--accent);
+}
 .cc-chip[data-kind="wait"] {
   background: none;
   color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);

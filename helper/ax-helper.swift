@@ -8,13 +8,16 @@ import ApplicationServices
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
+/// Replies and click events come from two threads: one line at a time.
+let sendLock = NSLock()
+
 func send(_ obj: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: obj),
           let line = String(data: data, encoding: .utf8) else {
-        print(#"{"ok":false,"error":"could not encode reply"}"#)
+        sendLock.lock(); print(#"{"ok":false,"error":"could not encode reply"}"#); sendLock.unlock()
         return
     }
-    print(line)
+    sendLock.lock(); print(line); sendLock.unlock()
 }
 
 struct HelperError: Error, CustomStringConvertible {
@@ -402,6 +405,44 @@ func dump(_ req: [String: Any]) throws -> [String: Any] {
 
 // MARK: - Commands
 
+// ---------- clicks ----------
+// Where each left click lands, so the guide can move its arrow on after the learner clicked the spot it points at.
+// A listen-only event tap on its own thread: it gets mouse presses only (no keys), and never changes or holds up a
+// click. macOS asks for no permission for it. Each press is sent as {"event": "click", "x": …, "y": …}, in the same
+// global points as every frame here.
+var clickTap: CFMachPort?
+var clicksOn = false
+
+func watchClicks(_ on: Bool) -> [String: Any] {
+    clicksOn = on
+    if let tap = clickTap {
+        CGEvent.tapEnable(tap: tap, enable: on)
+        return ["ok": true, "watching": on]
+    }
+    if !on { return ["ok": true, "watching": false] }
+    let ready = DispatchSemaphore(value: 0)
+    Thread {
+        let mask = CGEventMask(1 << CGEventType.leftMouseDown.rawValue)
+        clickTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly, eventsOfInterest: mask,
+                                     callback: { _, type, event, _ in
+            if type == .leftMouseDown {
+                let p = event.location
+                send(["event": "click", "x": Double(p.x), "y": Double(p.y)])
+            } else if (type == .tapDisabledByTimeout || type == .tapDisabledByUserInput), clicksOn, let tap = clickTap {
+                CGEvent.tapEnable(tap: tap, enable: true) // macOS turned it off (it was slow): on again
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: nil)
+        guard let tap = clickTap else { ready.signal(); return }
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0), .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        ready.signal()
+        CFRunLoopRun()
+    }.start()
+    ready.wait()
+    return clickTap != nil ? ["ok": true, "watching": true] : ["ok": false, "error": "could not watch clicks"]
+}
+
 func handle(_ req: [String: Any]) -> [String: Any] {
     let cmd = req["cmd"] as? String ?? ""
     do {
@@ -438,6 +479,8 @@ func handle(_ req: [String: Any]) -> [String: Any] {
         case "focused":
             guard AXIsProcessTrusted() else { throw HelperError("no permission") }
             return try focused(req)
+        case "watchClicks":
+            return watchClicks(req["on"] as? Bool ?? true)
         default:
             return ["ok": false, "error": "unknown command: \(cmd)"]
         }

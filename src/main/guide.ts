@@ -233,6 +233,8 @@ export class GuideService {
         this.judgeGuess(step);
         this.learnerDid(step, o.revealed);
       },
+      // Where the learner clicks, so the arrow moves on to the next spot after they clicked the one it points at.
+      clicks: (onClick) => this.ax()?.onClick(onClick) ?? (() => {}),
     });
   }
 

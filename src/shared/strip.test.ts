@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionStrip, appOfTarget, type StripBlock } from "./strip.ts";
+import { actionStrip, appOfTarget, spotsIn, type StripBlock } from "./strip.ts";
 
 /** A short form of the blocks: chips joined by >, words in quotes. */
 const show = (blocks: StripBlock[]) =>
@@ -62,4 +62,18 @@ test("appOfTarget: the app from a target's name, or its own app name", () => {
   assert.equal(appOfTarget({ app: "Godot" }), "Godot");
   assert.equal(appOfTarget({ name: "unknown.thing" }), undefined);
   assert.equal(appOfTarget(undefined), undefined);
+});
+
+test("spotsIn: the named buttons to point at one by one, and whether the step starts with one", () => {
+  assert.deepEqual(spotsIn("Click Downloads. Double-click the VSCode zip if it's there, then drag Visual Studio Code onto Applications"), {
+    labels: ["Downloads", "Visual Studio Code"],
+    first: true,
+  });
+  assert.deepEqual(spotsIn("Paste this here and press Return. A window opens: click Install, then Agree. It takes about 10 minutes"), { labels: ["Install", "Agree"], first: false });
+  assert.deepEqual(spotsIn("Paste this here and press Return: VS Code opens with your project. Click Yes if it asks about trust"), { labels: ["Yes"], first: false });
+  // One of several Install buttons: no spot (the arrow would guess).
+  assert.deepEqual(spotsIn("Click Extensions here, type Python in the search box, then click Install on Python by Microsoft"), { labels: ["Extensions"], first: true });
+  // Things named in small words aren't names on screen.
+  assert.deepEqual(spotsIn("Click here, paste this address and press Return. Then click the big blue Mac button on the page"), { labels: [], first: false });
+  assert.deepEqual(spotsIn(""), { labels: [], first: false });
 });

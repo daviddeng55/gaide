@@ -150,3 +150,21 @@ test("frameOf: where the element is now, or null when it's gone", async () => {
   assert.deepEqual(await loc.frameOf({ ref: 1, frame: { x: 0, y: 0, w: 3, h: 4 } }), { x: 1, y: 2, w: 3, h: 4 });
   assert.equal(await loc.frameOf({ ref: 2, frame: { x: 0, y: 0, w: 3, h: 4 } }), null);
 });
+
+test("a spot by its name: in the app in front first (a window the step opened), then in the step's own app, never in Gaide", async () => {
+  const installer = "com.apple.dt.CommandLineTools.installondemand";
+  const button = (q: AxQuery) => (q.text === "Install" && q.match === "prefix" ? { frame: { x: 600, y: 400, w: 80, h: 24 } } : null);
+  const a = locator({ front: installer, found: { [installer]: button } });
+  const r = await a.loc.locateLabel("Install", { name: "terminal.input" });
+  assert.deepEqual("tip" in r && r.tip, { x: 640, y: 412 });
+  assert.equal(a.asked[0], installer, "the installer's window is in front");
+  // Not in the app in front: Finder's sidebar, the step's own app.
+  const b = locator({ front: "com.apple.Safari", found: { "com.apple.Safari": null, [APPS.finder.bundleId]: { x: 10, y: 100, w: 90, h: 20 } } });
+  assert.ok("tip" in (await b.loc.locateLabel("Downloads", { name: "finder.window" })));
+  assert.deepEqual(b.asked, ["com.apple.Safari", APPS.finder.bundleId]);
+  // Gaide in front: its own windows don't count.
+  const c = helper({ front: APPS.finder.bundleId, found: { [APPS.finder.bundleId]: null } });
+  const own = new AxLocator(() => c.ax, { displays: () => [display], ownPid: 1 });
+  assert.deepEqual(await own.locateLabel("Downloads", { name: "finder.window" }), { missing: "element", appName: "Finder" });
+  assert.deepEqual(c.asked, [APPS.finder.bundleId], "asked the step's app only");
+});

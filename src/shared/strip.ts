@@ -167,3 +167,32 @@ export function actionStrip(text: string, opts: { app?: string; title?: string }
   if (opts.app && first && !first.chips.some((c) => c.kind === "place")) first.chips.unshift({ kind: "app", app: opts.app });
   return blocks;
 }
+
+/** "Install on Python by Microsoft": one of several Install buttons. The arrow can't tell which, so it doesn't point. */
+const QUALIFIED = /\s(?:on|by|of|in|for)\s/;
+
+/**
+ * The step's spots: the buttons and items its words name, one per action, in order ("click Downloads", "click
+ * Install, then Agree", the thing to drag), for the arrow to point at one by one. Only a name as written on screen
+ * counts (capitals, nothing like "on …" after it): the arrow must never point at a wrong button, so every other
+ * action is done at the step's own target. `first`: the step starts with one of them ("Click Downloads"), so the arrow
+ * starts there, not at the step's own target.
+ */
+export function spotsIn(text: string, opts: { title?: string } = {}): { labels: string[]; first: boolean } {
+  const labels: string[] = [];
+  let first: boolean | undefined;
+  for (const b of actionStrip(text, opts)) {
+    if (b.kind === "text") {
+      first ??= false; // a sentence it can't read comes first: what's done first is unknown
+      continue;
+    }
+    for (const c of b.chips) {
+      if (c.kind === "app" || c.kind === "place" || c.kind === "wait") continue;
+      const name = c.kind === "click" ? c.label : c.kind === "drag" ? c.from : undefined;
+      const spot = name && NAME.test(name) && !QUALIFIED.test(name) ? name : undefined;
+      first ??= !!spot;
+      if (spot && labels.at(-1) !== spot) labels.push(spot);
+    }
+  }
+  return { labels, first: !!first };
+}

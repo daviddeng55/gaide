@@ -11,7 +11,7 @@ import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
 import { currentStep, fillText, nextStepAfter, ownValuesIn, ownValuesSentence, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
 import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
-import { appOfTarget } from "../shared/strip.ts";
+import { appOfTarget, spotsIn } from "../shared/strip.ts";
 
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
@@ -44,7 +44,8 @@ export interface Pointer {
  * another app's window is on top of it.
  */
 export type Located =
-  | { tip: Point; say?: string; typing?: boolean; area?: Rect; watch?: Watch }
+  /** `spot`: the arrow is on one of the step's spots (a named button: see StepRunner.spots), not its own target. */
+  | { tip: Point; say?: string; typing?: boolean; area?: Rect; watch?: Watch; spot?: string }
   | { missing: "app" | "element" | "covered"; appName: string };
 
 /** The element a spot was found on, and its frame then: for a cheap look at whether it moved (Locator.frameOf). */
@@ -62,6 +63,11 @@ export interface Locator {
   opener?(appName: string, why?: "open" | "switch"): Promise<Opener | null>;
   /** Where a found element is now, without a search (about 1 ms). null = it's gone. Optional: without it, only the regular lookup follows the target. */
   frameOf?(watch: Watch): Promise<Rect | null>;
+  /**
+   * A button or item by the name written on it (a step's spot: "Downloads", "Install"), in the app in front, else in
+   * the app of `near` (the step's own target). Optional: without it, the arrow stays on the step's own target.
+   */
+  locateLabel?(label: string, near: TargetRef): Promise<Located>;
 }
 
 export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
@@ -98,6 +104,11 @@ export type RunnerOptions = {
   help?: (step: Step, revealed: boolean) => StepHelp | null;
   /** The learner did the current step (its check passed after they worked on it, or they said Done): for their record. */
   onPassed?: (step: Step, o: { revealed: boolean }) => void;
+  /**
+   * The learner's clicks (where they land on screen), so the arrow moves on after they clicked the spot it points
+   * at. Returns the function that stops listening. Optional: without it, the arrow moves on when the next spot shows.
+   */
+  clicks?: (onClick: (p: Point) => void) => () => void;
 };
 
 /** While a step's target is shown, it's looked up again this often, and pointed at again if it moved this far. */
@@ -123,6 +134,10 @@ const SEEK_SLOW_MS = 1200;
  * Dock for a split second right after the learner opened the app from Spotlight.
  */
 const CONFIRM_MS = 1500;
+/** After a click on the spot the arrow points at, the next spot is looked for this soon (the app shows what the click opened). */
+const CLICK_LOOK_MS = 300;
+/** A click this close to the spot counts as on it (a list row is wider than its name, which is what's found). */
+const CLICK_MARGIN = 16;
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -202,6 +217,20 @@ export class StepRunner {
   private ask = false;
   /** The learner asked to be shown how to do the current step ("Show me"): full help for this step. */
   private revealed = false;
+  /**
+   * The current step's spots: one per action done on a named button or item, in order (shared/strip.ts spotsIn).
+   * `spotAt` is the furthest the learner has got (-1: none yet, the step's own target). The arrow points at the
+   * furthest spot up to there that is showing, else at the step's own target.
+   */
+  private spots: string[] = [];
+  private spotAt = -1;
+  /** Whether the next spot was already showing when the arrow came to this one (then only a click on this one moves on). */
+  private nextWasUp: boolean | undefined;
+  /** The learner clicked the spot the arrow points at, since the arrow came there. */
+  private spotClicked = false;
+  /** Where the arrow points now (`at`: which spot; -1 the step's own target), to tell whether a click was on it. */
+  private pointedArea: { rect: Rect; at: number } | null = null;
+  private stopClicks: (() => void) | undefined;
 
   constructor(o: RunnerOptions) {
     this.o = o;
@@ -211,6 +240,7 @@ export class StepRunner {
   async start() {
     this.running = true;
     this.paused = false;
+    this.stopClicks ??= this.o.clicks?.(this.onClick);
     this.reload();
     this.loadSeenFailing();
     // Only cheap checks: `npm run build` for every later step would be minutes of work at every launch. And none that
@@ -231,6 +261,8 @@ export class StepRunner {
   stop() {
     this.running = false;
     this.epoch++;
+    this.stopClicks?.();
+    this.stopClicks = undefined;
     clearTimeout(this.timer);
     clearTimeout(this.relocateTimer);
     this.o.pointer.hide();
@@ -424,13 +456,15 @@ export class StepRunner {
     clearTimeout(this.relocateTimer);
     this.reload();
     const cur = currentStep(this.plan);
-    if (cur?.step.id !== this.step?.id) {
+    const changed = cur?.step.id !== this.step?.id;
+    if (changed) {
       this.failedOnStep = false;
       this.noQuickLook = null;
       this.ask = false;
       this.revealed = false;
     }
     this.step = cur?.step ?? null;
+    if (changed && this.step) this.planSpots(this.step);
     this.detail = "";
     this.hinted = false;
     this.needs = undefined;
@@ -492,7 +526,7 @@ export class StepRunner {
     const next = nextStepAfter(this.plan, step.id);
     if (!next?.target) return;
     if (JSON.stringify(targetFor(next)) === JSON.stringify(targetFor(step))) {
-      if ("tip" in located) this.prefetched.set(next.id, { at: Date.now(), located });
+      if ("tip" in located && !located.spot) this.prefetched.set(next.id, { at: Date.now(), located });
       return;
     }
     if (performance.now() - this.activeAt >= QUIET_MS) return;
@@ -511,7 +545,8 @@ export class StepRunner {
     if (!step.target) return { located: null };
     const hit = this.prefetched.get(step.id);
     this.prefetched.delete(step.id);
-    if (hit && "tip" in hit.located && Date.now() - hit.at <= this.prefetchMaxAgeMs) return { located: hit.located, prefetched: true };
+    // A step with spots may start on one (not its own target, which is what was prefetched).
+    if (hit && "tip" in hit.located && !this.spots.length && Date.now() - hit.at <= this.prefetchMaxAgeMs) return { located: hit.located, prefetched: true };
     return { located: await this.lookup(step) };
   }
 
@@ -519,13 +554,77 @@ export class StepRunner {
   private async lookup(step: Step): Promise<Located> {
     const t0 = Date.now();
     try {
-      return await this.o.locator.locate(targetFor(step)!);
+      return this.spots.length && step.id === this.step?.id ? await this.spotLookup(step) : await this.o.locator.locate(targetFor(step)!);
     } catch {
       return { missing: "element", appName: "" };
     } finally {
       this.lookMs = Date.now() - t0;
     }
   }
+
+  /** The current step's spots, from its own words (the coach's shorter words name the same actions, or fewer). */
+  private planSpots(step: Step) {
+    const s = this.o.locator.locateLabel && step.target ? spotsIn(fillText(step.bubble, this.o.vars()), { title: step.title }) : { labels: [], first: false };
+    this.spots = s.labels;
+    this.spotAt = s.first ? 0 : -1;
+    this.nextWasUp = undefined;
+    this.spotClicked = false;
+    this.pointedArea = null;
+  }
+
+  /**
+   * Where the arrow goes on a step with spots (see `spots`). It moves on to the next spot once that one shows and the
+   * learner clicked the one it points at, or the next one came up since (a dialog that opened after Return), or the
+   * one it points at went away. A spot that isn't showing (the learner went back a page): the furthest earlier one
+   * that is, else the step's own target. After the last spot was clicked and went away: no arrow (nothing is left
+   * to point at; the step's check moves on).
+   */
+  private async spotLookup(step: Step): Promise<Located> {
+    const ref = targetFor(step)!;
+    const look = async (i: number): Promise<Located> => {
+      const r = i < 0 ? await this.o.locator.locate(ref) : await this.o.locator.locateLabel!(this.spots[i], ref);
+      return "tip" in r && i >= 0 ? { ...r, spot: this.spots[i] } : r;
+    };
+    const point = (r: Located, i: number): Located => {
+      this.pointedArea = "tip" in r ? { rect: r.area ?? { x: r.tip.x, y: r.tip.y, w: 1, h: 1 }, at: i } : null;
+      return r;
+    };
+    // "Went away" counts only for a spot the arrow was on (not one that never showed: its app may be closed).
+    const wasShown = this.pointedArea?.at === this.spotAt;
+    const cur = await look(this.spotAt);
+    const up = "tip" in cur;
+    const n = this.spotAt + 1;
+    if (n < this.spots.length) {
+      const next = await look(n);
+      if ("tip" in next && (this.spotClicked || this.nextWasUp === false || (!up && wasShown))) {
+        this.spotAt = n;
+        this.spotClicked = false;
+        // Is the one after it already showing? Then only a click on this one moves on (see nextWasUp).
+        this.nextWasUp = n + 1 < this.spots.length ? "tip" in (await look(n + 1)) : undefined;
+        return point(next, n);
+      }
+      if (up && this.nextWasUp === undefined) this.nextWasUp = "tip" in next;
+    }
+    if (up) return point(cur, this.spotAt);
+    if (this.spotAt === this.spots.length - 1 && this.spotClicked) return point({ missing: "element", appName: "" }, this.spotAt);
+    for (let i = this.spotAt - 1; i >= 0; i--) {
+      const r = await look(i);
+      if ("tip" in r) return point(r, i);
+    }
+    return point(this.spotAt < 0 ? cur : await look(-1), -1);
+  }
+
+  /** A click on the spot the arrow points at: that action is done, and the next spot is looked for at once. */
+  private onClick = (p: Point) => {
+    const a = this.pointedArea;
+    const step = this.step;
+    if (!a || !step || this.paused || !this.running || a.at !== this.spotAt || !this.spots.length) return;
+    const { x, y, w, h } = a.rect;
+    if (p.x < x - CLICK_MARGIN || p.y < y - CLICK_MARGIN || p.x > x + w + CLICK_MARGIN || p.y > y + h + CLICK_MARGIN) return;
+    this.spotClicked = true;
+    this.activeAt = performance.now();
+    this.track(step, this.epoch, CLICK_LOOK_MS);
+  };
 
   /**
    * The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. While the
@@ -548,7 +647,8 @@ export class StepRunner {
    * The cursor guide's card (PRD §5.9): the step, (1) what to do here, (2) what to type, (3) why it matters. `say`
    * replaces the step's own words (a way into its app first). The character guide gets the same step, as words.
    */
-  private card(step: Step, say?: string): StepCard {
+  /** `at`: the spot the arrow points at (a named button), marked on the card's strip. */
+  private card(step: Step, say?: string, at?: string): StepCard {
     const vars = this.o.vars();
     const all = this.plan.milestones.flatMap((m) => m.steps);
     const help = this.help(step);
@@ -564,6 +664,7 @@ export class StepRunner {
       of: all.length,
       say: say ?? this.text(step, false, true),
       ...(app ? { app } : {}),
+      ...(at ? { at } : {}),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
       ...(own.length ? { own } : {}),
@@ -612,7 +713,7 @@ export class StepRunner {
   }
 
   /** What's on screen for the current step: "tip" (its target), "opener" (the way into its app) or "bubble". */
-  private shown: { kind: "tip" | "opener" | "bubble"; missing?: Exclude<Located, { tip: Point }>["missing"]; at?: Point; say?: string } = {
+  private shown: { kind: "tip" | "opener" | "bubble"; missing?: Exclude<Located, { tip: Point }>["missing"]; at?: Point; say?: string; spot?: string } = {
     kind: "bubble",
   };
 
@@ -700,9 +801,9 @@ export class StepRunner {
     if (located && "tip" in located) {
       this.targetFound = true;
       const say = first?.say ?? located.say;
-      this.shown = { kind: "tip", at: located.tip, say };
+      this.shown = { kind: "tip", at: located.tip, say, spot: located.spot };
       const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
-      await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say) });
+      await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say, located.spot) });
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       this.follow(step, epoch, located);
       return;
@@ -745,7 +846,7 @@ export class StepRunner {
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
-      if (at && (first?.say ?? located.say) === this.shown.say && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+      if (at && (first?.say ?? located.say) === this.shown.say && located.spot === this.shown.spot && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.unconfirmed = null;
         this.follow(step, epoch, located);
         return;

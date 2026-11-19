@@ -64,7 +64,7 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(1600);
   await shot("card-open.png");
   const move = BEFORE_AI.find((s) => s.title === "Move VS Code to Applications")!;
-  await c.overlay.point({ x: 420, y: 300 }, move.bubble, { card: { title: move.title, n: 3, of: 19, say: move.bubble, app: "Finder" } });
+  await c.overlay.point({ x: 420, y: 300 }, move.bubble, { card: { title: move.title, n: 3, of: 19, say: move.bubble, app: "Finder", at: "Downloads" } });
   await wait(1600);
   await shot("card-finder.png");
   const gitVars = { gitName: "Gaide Test" };

@@ -54,6 +54,7 @@ export class AxHelper {
   private proc: ChildProcessWithoutNullStreams;
   private nextId = 1;
   private pending = new Map<number, Pending>();
+  private clickListeners = new Set<(p: { x: number; y: number }) => void>();
 
   constructor(opts: { helperPath?: string } = {}) {
     const path = opts.helperPath ?? AX_HELPER_PATH;
@@ -72,6 +73,10 @@ export class AxHelper {
     try {
       msg = JSON.parse(line);
     } catch {
+      return;
+    }
+    if (msg.event === "click") {
+      for (const fn of this.clickListeners) fn({ x: msg.x, y: msg.y });
       return;
     }
     const p = this.pending.get(msg.id);
@@ -110,6 +115,19 @@ export class AxHelper {
   /** Shows macOS's Accessibility prompt (once) and adds the responsible app to the list in System Settings. */
   async requestPermission(): Promise<boolean> {
     return (await this.request<{ granted: boolean }>("requestPermission")).granted;
+  }
+
+  /**
+   * Calls `fn` with where each left click lands (global points) while subscribed. The helper watches mouse presses
+   * only, with a listen-only tap (no keys; the click itself is untouched), and only while someone listens. Returns
+   * the function that stops listening.
+   */
+  onClick(fn: (p: { x: number; y: number }) => void): () => void {
+    if (!this.clickListeners.size) this.request("watchClicks", { on: true }).catch(() => {});
+    this.clickListeners.add(fn);
+    return () => {
+      if (this.clickListeners.delete(fn) && !this.clickListeners.size) this.request("watchClicks", { on: false }).catch(() => {});
+    };
   }
 
   async frontmost(): Promise<{ name: string; bundleId: string; pid: number }> {
