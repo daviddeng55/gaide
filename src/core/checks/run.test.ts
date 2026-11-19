@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commandEnv, expand, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, shortPath, type CheckContext } from "./run.ts";
+import { commandEnv, expand, leftEdge, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, shortPath, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths, pathFilesStamp } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
@@ -149,6 +149,23 @@ test("polling: after a long quiet, local checks ease off (more for checks that c
   assert.equal(pollInterval(claude, 9, 900, LONG_QUIET_MS), 4000);
   // A very slow check (a build) keeps its own pace: never more often than before.
   assert.equal(pollInterval({ kind: "command", argv: ["npm", "run", "build"] }, 2, 5000, LONG_QUIET_MS), 10_000);
+});
+
+test("a line that must start at the left edge, there but indented: the hint says so, not that it's missing", async () => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-indent-"));
+  const check = { kind: "file" as const, path: `${d}/net.py`, contains: "^accuracy\\s*=", hint: "The line accuracy = … isn't right yet." };
+  writeFileSync(join(d, "net.py"), "for epoch in range(3):\n    step()\n    accuracy = 1\n");
+  const r = await runCheck(check, ctx());
+  assert.ok(!r.ok && r.hinted);
+  assert.equal(r.detail, "The line accuracy = … should start at the left edge, with no spaces before it (Python stops on a line indented by mistake).");
+  writeFileSync(join(d, "net.py"), "for epoch in range(3):\n    step()\n");
+  assert.equal((await runCheck(check, ctx())).detail, "The line accuracy = … isn't right yet.", "not there at all: the hint as it is");
+  writeFileSync(join(d, "net.py"), "accuracy = 1\n");
+  assert.ok((await runCheck(check, ctx())).ok);
+  // A pattern that wants the indent (`^\s+…`) is never "indented by mistake".
+  writeFileSync(join(d, "net.py"), "x = 1\n");
+  assert.equal((await runCheck({ ...check, contains: "^\\s+json\\.dump\\(" , hint: "Indent it." }, ctx())).detail, "Indent it.");
+  assert.match(leftEdge("Line 2 should be: from x import y"), /^Line 2 should be: from x import y\. It's there, but it should start at the left edge/);
 });
 
 test("PATH helpers: merge without repeats, versions compare by number", () => {

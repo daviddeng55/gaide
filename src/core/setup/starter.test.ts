@@ -135,6 +135,9 @@ test("each code check passes on the exact lines, and before them says the first 
   // A typo is named: the last layer with 9 outputs.
   put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)")}`);
   assert.match((await runCheck(step("Write your network").check, ctx())).detail, /nn\.Linear\(32, 10\)/);
+  // The score lines typed inside the loop (VS Code keeps the indent after the loop's last line): said plainly.
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n        ${NET_SCORE.split("\n")[0]}\n`);
+  assert.match((await runCheck(step("Score your network").check, ctx())).detail, /^The line accuracy = .* should start at the left edge/);
   // The training step not indented under `for`.
   put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP.replace("    optimizer.zero_grad()", "optimizer.zero_grad()")}`);
   assert.match((await runCheck(step("Write the training loop").check, ctx())).detail, /zero_grad\(\) isn't there yet, indented/);

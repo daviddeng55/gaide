@@ -45,6 +45,8 @@ export type CheckResult = {
   needs?: keyof CheckVars;
   /** `detail` is the check's own hint for the learner (what to look at in their work), not the plain reason. */
   hinted?: boolean;
+  /** A file check: the line is there, but indented where it must start at the left edge. */
+  indented?: boolean;
   /** Plain code can't tell here (a `confirm` check, or the screen can't be read): the learner says when it's done. */
   ask?: boolean;
   ms: number;
@@ -125,7 +127,15 @@ export function shortPath(path: string, project: string | undefined, home: strin
 /** A failing check with a hint for the learner says the hint instead of the plain reason. */
 async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
   const r = await checkOne(c, ctx);
-  return !r.ok && !r.needs && "hint" in c && c.hint ? { ...r, detail: c.hint, hinted: true } : r;
+  if (r.ok || r.needs || !("hint" in c) || !c.hint) return r;
+  return { ...r, detail: r.indented ? leftEdge(c.hint) : c.hint, hinted: true };
+}
+
+/** The hint for a line that is there, but indented: "The line x isn't there yet." → "The line x should start at the left edge…". */
+export function leftEdge(hint: string): string {
+  const edge = "should start at the left edge, with no spaces before it (Python stops on a line indented by mistake).";
+  const m = /^(The (?:first |last )?line .+?) (?:isn't there yet|isn't right yet)\b.*$/.exec(hint);
+  return m ? `${m[1]} ${edge}` : `${hint.replace(/[.\s]+$/, "")}. It's there, but it ${edge}`;
 }
 
 async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
@@ -163,7 +173,12 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
       if (!exists) return { ok: false, detail: `${name} doesn't exist yet` };
       if (c.contains) {
         if (!statSync(p.text).isFile()) return { ok: false, detail: `${name} isn't a file` };
-        if (!new RegExp(c.contains, "m").test(readFileSync(p.text, "utf8"))) return { ok: false, detail: `${name} doesn't have it yet` };
+        const text = readFileSync(p.text, "utf8");
+        if (!new RegExp(c.contains, "m").test(text)) {
+          // A line that must start at the left edge, there but with spaces before it (Python stops on it): say so.
+          const indented = /^\^[^\\\s]/.test(c.contains) && new RegExp(`^[ \t]+${c.contains.slice(1)}`, "m").test(text);
+          return { ok: false, detail: indented ? `${name} has it, but indented` : `${name} doesn't have it yet`, ...(indented ? { indented } : {}) };
+        }
       }
       return { ok: true, detail: `${name} exists` };
     }
