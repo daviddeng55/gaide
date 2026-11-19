@@ -620,8 +620,10 @@ select:focus {
   color: color-mix(in srgb, var(--bubble-ink) 50%, transparent);
 }
 /* What to type: the lines as they go in the file, with their indents. */
+/* 20 lines: the longest file the starter has you type (model.py: 15 lines, one wraps) fits whole. The overlay can't
+   be scrolled (scrolls go to the app under it), so a cut line could not be read here. */
 .cc-code {
-  max-height: 232px;
+  max-height: 318px;
   overflow: hidden;
   padding: 5px 7px;
   border-radius: 4px;
