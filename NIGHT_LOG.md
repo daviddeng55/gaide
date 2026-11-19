@@ -10,6 +10,13 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 - **Checked for real:** the starter's install line (sandboxed HOME, 37 s) and its code on the Python it installs: every number in the step texts matches.
 - **Can't check here:** the arrow on real buttons (Accessibility is off for this terminal, and the screen is locked).
 
+## Try it yourself (about 10 minutes)
+
+1. `npm test`: 306 pass in about 9 s.
+2. `npm run smoke:starter` from a terminal that has Accessibility: the whole starter played in the app (this time with the arrow), pictures of every card in the folder its "report:" line names.
+3. By hand: Home → Start the Starter Project → Start guiding. In look.py, leave out a `)` (the hint says Python can't read it), then indent a line by mistake (the hint names it), then fix both. Guess on "Look at the data" and see the result on the next card.
+4. `git log --oneline 88016ce..HEAD`: every change is its own commit, so any one can be reverted alone.
+
 ## For David to decide
 
 - **About 50 MB less in the cursor look?** The overlay always loads the 3D character (three.js, its model, a WebGL canvas), even in the cursor look, which never draws it. Without it: overlay 149 → 110 MB, GPU process 104 → 94 MB (measured). The catch: loaded only when the character look is picked, the character's first step would show the bubble without the figure while it loads (well under a second). Worth it?
