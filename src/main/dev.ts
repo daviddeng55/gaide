@@ -121,7 +121,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_STARTER && needs("STARTER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_STARTER;
     const lineMs = Number(env.GAIDE_STARTER_LINE_MS) || undefined;
-    setTimeout(() => done("STARTER", smokeStarter({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, lineMs, stopAt: env.GAIDE_STARTER_STOP_AT, everyCard: !!env.GAIDE_STARTER_SHOTS, look: env.GAIDE_STARTER_LOOK, python: env.GAIDE_STARTER_PYTHON, overlayShot: async (name) => {
+    setTimeout(() => done("STARTER", smokeStarter({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, lineMs, stopAt: env.GAIDE_STARTER_STOP_AT, everyCard: !!env.GAIDE_STARTER_SHOTS, look: env.GAIDE_STARTER_LOOK, python: env.GAIDE_STARTER_PYTHON, doTools: !!env.GAIDE_STARTER_DO_TOOLS, overlayShot: async (name) => {
       await wait(1200); // the green check (650 ms), the old card out, the new one in
       const png = await c.overlay.picture();
       if (png) writeFileSync(join(dir, `${name}.png`), png);

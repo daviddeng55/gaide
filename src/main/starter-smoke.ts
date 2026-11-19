@@ -41,6 +41,8 @@ export async function smokeStarter(o: {
   overlayShot?: (name: string) => Promise<void>;
   /** A Python with pandas, scikit-learn and PyTorch: the run steps run the learner's files with it. */
   python?: string;
+  /** Say yes at the install step: Gaide runs the real line. */
+  doTools?: boolean;
   /** Settings → Guide: "cursor" (the default) or "character". */
   look?: string;
   /** A picture of the card at every step. */
@@ -98,6 +100,16 @@ export async function smokeStarter(o: {
     if (step === "Install Python and the ML tools") {
       const offer = views.latest?.coach.setup;
       log(`Gaide's offer at "${step}": ${offer?.state} | ${offer?.command.slice(0, 80)}…`);
+      // GAIDE_STARTER_DO_TOOLS: say yes, and Gaide runs the real line (run it with HOME set to a throwaway folder:
+      // the line puts uv in ~/.local/bin and its downloads in ~/.cache).
+      if (o.doTools) {
+        const t1 = performance.now();
+        const job = guide.doSetup();
+        await wait(1500);
+        log(`  while it runs: ${views.latest?.coach.setup?.state} | ${current()?.detail}`);
+        log(`  Gaide ran it: ${await job} in ${Math.round(performance.now() - t1)} ms`);
+        return true;
+      }
       mkdirSync(join(project, ".venv/bin"), { recursive: true });
       writeFileSync(join(project, ".venv/bin/python"), "#!/bin/sh\necho Python 3.12.7\n", { mode: 0o755 });
       await wait(400); // uv takes its time; the list comes last
