@@ -37,10 +37,16 @@ export const ML_PACKAGES = ["jupyter", "pandas", "scikit-learn", "torch", "matpl
  * releases (no install script), into ~/.local/bin. It gets Python 3.12 for this project only, if the Mac has none, and
  * installs the packages into .venv. Safe to run again: each part is skipped when it is there already. .venv goes in
  * .gitignore (added to one that's there already), so `git add .` never takes its gigabyte of packages.
+ * Then Python loads the tools once (WARM_UP): macOS checks new native libraries the first time they load, and on a
+ * fresh install that made the learner's first `python look.py` sit silent for about 30 s (now about 1 s).
  */
+/** What the starter's files import, loaded once at the end of the install (see ML_TOOLS_LINE). */
+const WARM_UP = '.venv/bin/python -c "import pandas, matplotlib, torch, sklearn.datasets, sklearn.linear_model, sklearn.model_selection"';
+
 export const ML_TOOLS_LINE =
   'export PATH="$HOME/.local/bin:$PATH" && (command -v uv >/dev/null || (mkdir -p ~/.local/bin && curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x86_64)-apple-darwin.tar.gz" | tar xz -C ~/.local/bin --strip-components 1)) && ([ -x .venv/bin/python ] || uv venv --seed --python 3.12 .venv) && uv pip install --python .venv/bin/python ' +
   ML_PACKAGES.join(" ") +
+  ` && ${WARM_UP}` +
   " && uv pip freeze --python .venv/bin/python > requirements.txt && (grep -qsx '.venv/*' .gitignore || printf '\\n.venv/\\n__pycache__/\\n' >> .gitignore)";
 
 /**
@@ -60,7 +66,7 @@ export const ML_TOOLS: NewStep = {
   instructions: `In Terminal, ${PASTE}. Or let Gaide run it: one approval does all of it. It gets Python 3.12 for this project (no password), then installs Jupyter, pandas, scikit-learn, PyTorch and matplotlib into .venv, your project's own Python. It takes 1 to 3 minutes.`,
   whyItMatters: "These are the tools of ML: pandas for tables, scikit-learn for classic models, PyTorch for neural networks, Jupyter for notebooks. In .venv they don't touch anything else on your Mac.",
   doneWhen: "Python 3.10 or newer, PyTorch, scikit-learn, pandas and Jupyter are in .venv.",
-  expect: "Lines about downloading (PyTorch is the big one, about 70 MB), then \"Installed\" and a list of packages with + in front. The file list gets requirements.txt and .gitignore.",
+  expect: "Lines about downloading (PyTorch is the big one, about 70 MB), then \"Installed\" and a list of packages with + in front. Then up to a minute with nothing new: Python loads the tools once, so your first run is fast. The file list gets requirements.txt and .gitignore.",
   estimatedMinutes: 3,
   searchTerms: ["python venv pip install torch"],
   check: {
