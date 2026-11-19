@@ -4,7 +4,7 @@
 // the same in the real app, with pictures.)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,12 +13,18 @@ import { GuideDb } from "../db.ts";
 import { StepRunner } from "../runner.ts";
 import { LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, STARTER_IDEA, STARTER_PROFILE, starterMilestones } from "./starter.ts";
 
+/** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
+const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test("the starter, typed line by line: each step ticks off with its last line, within half a second", async (t) => {
   const project = mkdtempSync(join(tmpdir(), "gaide-starter-flow-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   execFileSync("git", ["init", "-q", project]);
+  // The project's own Python, as the install step leaves it (any Python 3 reads the starter's code).
+  mkdirSync(join(project, ".venv/bin"), { recursive: true });
+  symlinkSync(realPython3(), join(project, ".venv/bin/python"));
+  writeFileSync(join(project, ".gitignore"), ".venv/\n__pycache__/\n");
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({ idea: STARTER_IDEA, profile: STARTER_PROFILE, projectDir: project, milestones: starterMilestones().filter((m) => m.kind === "build") });
   const runner = new StepRunner({

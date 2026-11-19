@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,6 +13,8 @@ import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
 import { LOOK_PY, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, starterMilestones } from "./starter.ts";
 
+/** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
+const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
 const vars = { project: "/Users/a/Projects/digits-starter", home: "/Users/a" };
 const all = () => starterMilestones().flatMap((m) => m.steps.map((s) => ({ ...s, milestone: m.title })));
 const step = (title: string) => all().find((s) => s.title === title)!;
@@ -81,6 +83,24 @@ test("the commit step: before the first commit, its hint names the usual reason 
   const r = await runCheck(step("Save your project in Git").check, { vars: { project: d }, path: process.env.PATH ?? "", home: d });
   assert.ok(!r.ok && r.hinted);
   assert.match(r.detail, /^No commit yet\. If Git said "Please tell me who you are": git config --global user\.name/);
+});
+
+test("once every line is there, Python must be able to read the file: a bracket left open or a stray indent is said now", async (t) => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-compile-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  mkdirSync(join(d, ".venv/bin"), { recursive: true });
+  symlinkSync(realPython3(), join(d, ".venv/bin/python")); // the starter's code is plain Python: any Python 3 reads it
+  const c: CheckContext = { vars: { project: d }, path: process.env.PATH ?? "", home: d };
+  const look = step("Write look.py").check;
+  writeFileSync(join(d, "look.py"), LOOK_PY + "\n");
+  assert.ok((await runCheck(look, c)).ok);
+  writeFileSync(join(d, "look.py"), LOOK_PY.replace("sort_index())", "sort_index()") + "\n");
+  const open = await runCheck(look, c);
+  assert.ok(!open.ok && open.hinted);
+  assert.match(open.detail, /^Python can't read look\.py yet: look for a \( \[ \{ or quote that isn't closed/);
+  // Without .venv (the install was skipped), there's no Python to ask: the lines alone decide.
+  rmSync(join(d, ".venv"), { recursive: true });
+  assert.ok((await runCheck(look, c)).ok);
 });
 
 test("the ML tools check: done when .venv's Python runs and requirements.txt lists every package (no pip needed)", async (t) => {

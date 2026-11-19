@@ -158,6 +158,21 @@ with open("metrics.json", "w") as f:
 type Line = [pattern: string, hint: string];
 
 /**
+ * Last, once every line is there: Python can read the file (py_compile only reads it, it runs nothing). A bracket or
+ * quote left open, or a line indented by mistake, stops it, and the learner hears it now rather than from the run.
+ * Without a .venv (the install step was skipped) there's no Python to ask: then it doesn't hold the step up.
+ */
+function compiles(file: string): Check {
+  return {
+    kind: "any",
+    checks: [
+      { kind: "command", argv: [".venv/bin/python", "-m", "py_compile", file], cwd: "project", hint: `Python can't read ${file} yet: look for a ( [ { or quote that isn't closed, or a line indented by mistake. Then press ⌘S.` },
+      { kind: "file", path: "{project}/.venv/bin/python", exists: false },
+    ],
+  };
+}
+
+/**
  * A check that the file has every line, one hint per line (the first missing one is said). First, that the file is in
  * the project folder at all: a file saved somewhere else would otherwise be told its first line is missing.
  */
@@ -165,6 +180,7 @@ function lines(file: string, want: Line[]): Check {
   const checks: Check[] = [
     { kind: "file", path: `{project}/${file}`, hint: `${file} isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S.` },
     ...want.map(([contains, hint]): Check => ({ kind: "file", path: `{project}/${file}`, contains, hint })),
+    compiles(file),
   ];
   if (checks.length <= 6) return { kind: "all", checks };
   // `all` takes up to 6: a longer list goes in groups of 6.
@@ -280,9 +296,9 @@ function modelMilestone(): NewMilestone {
         expect: "Your lines in colour, with the last one indented. The tab of model.py shows no white dot.",
         want: [
           [`^import json${END}`, "The first line should be: import json"],
-          [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
-          [`^from sklearn\\.linear_model import LogisticRegression`, "The line from sklearn.linear_model import LogisticRegression isn't there yet."],
-          [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
+          [`^from sklearn\\.datasets import load_digits${END}`, "The line from sklearn.datasets import load_digits isn't there yet."],
+          [`^from sklearn\\.linear_model import LogisticRegression${END}`, "The line from sklearn.linear_model import LogisticRegression isn't there yet."],
+          [`^from sklearn\\.model_selection import train_test_split${END}`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(`, "The line X_train, X_test, y_train, y_test = train_test_split(…) isn't there yet."],
           [`^model${S}=${S}LogisticRegression\\(`, "The line model = LogisticRegression(max_iter=2000) isn't there yet."],
@@ -326,9 +342,9 @@ function netMilestone(): NewMilestone {
         want: [
           [`^import json${END}`, "The first line should be: import json"],
           [`^import torch${END}`, "The line import torch isn't there yet."],
-          [`^from torch import nn`, "The line from torch import nn isn't there yet."],
-          [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
-          [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
+          [`^from torch import nn${END}`, "The line from torch import nn isn't there yet."],
+          [`^from sklearn\\.datasets import load_digits${END}`, "The line from sklearn.datasets import load_digits isn't there yet."],
+          [`^from sklearn\\.model_selection import train_test_split${END}`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
           [`^torch\\.manual_seed\\(${S}0${S}\\)`, "The line torch.manual_seed(0) isn't there yet."],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(${S}digits\\.data${S}/${S}16`, "The split should be the same as in model.py: train_test_split(digits.data / 16, …)."],
