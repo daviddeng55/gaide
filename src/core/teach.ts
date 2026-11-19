@@ -1,6 +1,6 @@
 // The teaching layer (PRD §5.5): AI calls with their output checked, and the rule-based stuck detector.
 import { z } from "zod";
-import { NAMES_CODING_AI } from "../shared/codingAi.ts";
+import { CODING_AIS, NAMES_CODING_AI, plansCodingAi } from "../shared/codingAi.ts";
 import type { Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
 import { diffPriority, type FileChange } from "./observe/snapshot.ts";
@@ -72,6 +72,16 @@ export function explainChange(
 export function wantsPrompt(plan: Pick<Plan, "milestones">, step: Step): boolean {
   const isBuild = plan.milestones.find((m) => m.steps.some((s) => s.id === step.id))?.kind === "build";
   return isBuild && NAMES_CODING_AI.test(`${step.title} ${step.instructions} ${step.bubble}`);
+}
+
+/**
+ * A change seen in the project counts as the coding AI's turn (recorded, explained by the AI) only in a plan that has a
+ * coding AI (not the starter), and, for one without hooks (Codex: a quiet moment ends a "turn"), only on a step that
+ * asks it for something. Otherwise it is the learner's own typing.
+ */
+export function isCodingAiTurn(plan: Pick<Plan, "milestones" | "codingAi">, step: Step | null): boolean {
+  if (!plansCodingAi(plan)) return false;
+  return CODING_AIS[plan.codingAi].hooks || !step || wantsPrompt(plan, step);
 }
 
 export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<PromptHelp> {

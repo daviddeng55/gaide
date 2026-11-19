@@ -22,7 +22,7 @@ import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
 import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
-import { wantsPrompt } from "../core/teach.ts";
+import { isCodingAiTurn, wantsPrompt } from "../core/teach.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
@@ -590,12 +590,10 @@ export class GuideService {
   /** The coding AI finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
   private aiTurn(c: TurnChanges) {
     void this.runner?.sweep();
-    // Not the coding AI's work, so nothing to record or explain: a project with no coding AI (the starter), or one
-    // whose coding AI has no hooks (Codex: a quiet moment ends a "turn") on a step where the learner types the code
-    // themselves. Explaining those cost an AI call each, and said the coding AI made the learner's own change.
+    // The learner's own typing (core/teach.ts isCodingAiTurn): nothing to record or explain. Explaining it cost an AI
+    // call each, and said the coding AI made the learner's own change.
     const plan = this.activePlan();
-    const step = this.currentStep();
-    if (plan && (!plansCodingAi(plan) || (!CODING_AIS[plan.codingAi].hooks && step && !wantsPrompt(plan, step)))) return;
+    if (plan && !isCodingAiTurn(plan, this.currentStep())) return;
     const files = c.files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed }));
     this.lastChange = { at: c.at, files };
     const projectId = this.db.getState(ACTIVE);

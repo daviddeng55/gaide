@@ -9,7 +9,7 @@ import { MockProvider, type ChatRequest } from "./ai/provider.ts";
 import { GuideDb, SCHEMA_VERSION } from "./db.ts";
 import { samplePlan, step } from "./fixtures.ts";
 import { explainSystem, firstSentence, hintSystem, worthPredicting } from "./prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, looksLikeError, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, isCodingAiTurn, looksLikeError, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
 
 const setup = (reply: (r: ChatRequest) => string) => {
   const db = new GuideDb(":memory:");
@@ -167,4 +167,21 @@ test("plain code before the AI: only lockfiles or images changed means fixed wor
   assert.equal(plainExplanation([{ path: "package-lock.json" }, { path: "app/page.tsx" }]), null, "real code changed: the AI explains");
   assert.equal(plainExplanation([{ path: "package.json" }]), null, "package.json is read by people");
   assert.equal(plainExplanation([]), null);
+});
+
+test("a change counts as the coding AI's turn only with a coding AI, and without hooks only on a step that asks it", async () => {
+  const { starterMilestones, STARTER_IDEA } = await import("./setup/starter.ts");
+  const { setupMilestone } = await import("./setup/milestone0.ts");
+  const typed = { ...step("Write your model", { instructions: "In VS Code, type the six lines under YOUR MODEL HERE." }), id: "typed", status: "todo" as const };
+  const asks = { ...step("Ask Codex for a plot", { instructions: "In Terminal, where Codex is open, paste the prompt." }), id: "asks", status: "todo" as const };
+  const build = { title: "Train", goal: "", kind: "build" as const, steps: [typed, asks] };
+  const withAi = (codingAi: "claude" | "codex") => ({ codingAi, milestones: [{ ...setupMilestone(codingAi), steps: setupMilestone(codingAi).steps.map((s, i) => ({ ...s, id: `s${i}`, status: "todo" as const })) }, build] });
+  // The starter has no coding AI: every change there is the learner's.
+  const starter = { codingAi: "claude" as const, idea: STARTER_IDEA, milestones: starterMilestones().map((m) => ({ ...m, steps: m.steps.map((s, i) => ({ ...s, id: `${m.title}${i}`, status: "todo" as const })) })) };
+  assert.equal(isCodingAiTurn(starter as never, null), false);
+  // Claude Code tells the guide when a turn ends (hooks): any step.
+  assert.equal(isCodingAiTurn(withAi("claude") as never, typed), true);
+  // Codex has no hooks: on a step where the learner types, a quiet moment after their own typing isn't Codex's turn.
+  assert.equal(isCodingAiTurn(withAi("codex") as never, typed), false);
+  assert.equal(isCodingAiTurn(withAi("codex") as never, asks), true);
 });
