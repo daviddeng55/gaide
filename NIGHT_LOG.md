@@ -33,11 +33,16 @@ What it can't do on this Mac, so those steps are skipped:
 6. **The ML tools step is seen at once, and can't get stuck** (`starter.ts` `has()`). Its check ran `.venv/bin/python -m pip show <pkg>` 4 times in a row: about 0.4 s each, so about 1.7 s after the install ended. It also needed pip inside `.venv`, and a `.venv` made by `uv venv` without `--seed` has none. The install line keeps a `.venv` that is already there, so that learner would wait forever. Now: Python's `--version` (10 ms), plus `requirements.txt` lists each package. The line writes that file with `uv pip freeze` only after every package installed. In the smoke: 36–107 ms after the file appears.
 7. **Predict, then check, on the cursor card** (`guide.ts`, `runner.ts`, `CursorCard.tsx`, `index.css`, `ipc.ts`). The card says "Gaide tells you how it went after this step", but the result was only in Gaide's window. Now the next step's card starts with it: "Your guess · Look at the data / You were right. … 1,797 pictures…", with a green edge (right) or an orange edge (not this time). ⚠️ It adds a block to the card. I count it as a fix (the card promised it), but if you see it as a new feature, revert `29a8fa3`.
 8. **Cursor card: the code box was cut off at 15 lines.** model.py is 15 lines plus a wrap, so its last line (`json.dump`, which the check wants) was hidden, and the overlay can't be scrolled. Now 20 lines. Checked in the picture.
-9. **Looked at, no change needed:**
+9. **Starter code checks: a missing file is named** (`starter.ts` `lines()`). With look.py saved somewhere else (or not made yet), the hint said "The first line should be: import pandas as pd", even when the learner's own file had that line. Now: "look.py isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S." Test.
+10. **Looked at, no change needed:**
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
    - A step whose window check can't run (Accessibility off) asks for Done, so the learner isn't stuck.
    - Cards in the smoke pictures look faded: the card turns see-through when the cursor is on it, and it docks in the corner where the mouse was. Not a bug.
+   - The ML project's typed steps ("Write your model", "Write the training step") pass only on their last line: no early tick there.
+   - Step-to-arrow benchmark (`scripts/bench-steps.ts 30`): median 151 ms, max 251 ms, 0 of 60 over 0.5 s. Same as in PLAN.md.
+   - Database after a whole starter run: 56 events. No noise.
+   - "Add Python to VS Code": Gaide uses the full path to VS Code's `code`, so it works without the shell command.
    - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
 
 ## For David to decide
@@ -47,3 +52,12 @@ What it can't do on this Mac, so those steps are skipped:
 
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 - **The mock ML plan has web steps** ("Try it: add three climbs and refresh" with no "Start your website" step), so the E2E smoke reports "NOT ASKED" there. That is the mock AI's plan, not the product. Fix the mock plan, or leave it?
+
+## Where I stopped
+
+Everything I can run on this Mac is now fast (every starter step passes 20–110 ms after the learner's save) and checked by the starter smoke. What's left needs things I can't do here:
+- **The arrow on real buttons** (cursor guide, spots, the locator) needs Accessibility for the app that runs the smoke. Run `npm run build`, then `GAIDE_PROJECTS_DIR=/tmp/gs GAIDE_SMOKE_STARTER=/tmp/gs-out npx electron-vite preview` from a terminal that has Accessibility. Then the "Open your project in VS Code" step and the arrow get checked too.
+- **The real install** (uv, Python 3.12, PyTorch): not run (it installs outside the project).
+- The questions above.
+
+Final state: typecheck clean, 293 tests pass (about 14 s), all on `feat/predict-check`, not pushed.
