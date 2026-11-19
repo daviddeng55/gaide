@@ -32,6 +32,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 - **Idea: "not saved yet".** The most likely confusion in the typed steps: the learner typed the line but didn't press ⌘S, and the hint says "isn't there yet". With Accessibility on, VS Code's window title shows "●" for an unsaved file, so Gaide could say "Press ⌘S: look.py isn't saved yet" instead. New behaviour, so not built.
 
+- **Try again after a failed install?** If Gaide's run of the install line fails (a network blip), the window says "It didn't work. Do the step yourself…" and doesn't offer "Do it for me" again. The line is safe to run again (done parts are skipped), so a "Try again" button would be cheap. PRD 5.3 asks for retries. New behaviour, so not built.
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
