@@ -1,7 +1,7 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
 import { useEffect, useState, type ReactNode } from "react";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
-import { CODING_AI_IDS, CODING_AIS, type CodingAiId } from "../../../../shared/codingAi.ts";
+import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
@@ -101,8 +101,9 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
         <Skills skills={guide.coach.skills} />
-        <CodingAi value={plan.codingAi} />
-        {guide.started && (
+        {/* The starter has no coding AI: the learner types every line. */}
+        {plansCodingAi(plan) && <CodingAi value={plan.codingAi} />}
+        {guide.started && plansCodingAi(plan) && (
           <p className="-mt-3 flex items-center gap-2 px-1 text-[11.5px] text-label-2">
             <Dot state={guide.aiConnected ? "good" : "off"} />
             {guide.aiConnected ? `Watching what ${ai.name} changes in this project` : `${ai.name} connects once the folder is a Git repo`}
