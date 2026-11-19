@@ -234,6 +234,9 @@ export function coachFor(step: Pick<Step, "title"> & { bubble?: string }, skill:
       ...base,
       // The step's own words with the command in place of "this" (they say where: VS Code's terminal, its empty line).
       say: step.bubble && /\btype this\b/.test(step.bubble) ? step.bubble.replace(/\btype this\b/, `type \`${o.command}\``) : `${title}: type \`${o.command}\` yourself, then press Return`,
-      stepWordsOnCard: true, button: "none", note: `${before}: typing it is how it sticks.` };
+      stepWordsOnCard: true,
+      button: "none",
+      note: `${before}: typing it is how it sticks.`,
+    };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
 }

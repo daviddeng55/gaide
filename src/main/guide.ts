@@ -508,7 +508,6 @@ export class GuideService {
     if (this.runner?.view().current?.id === stepId) void this.runner.reshow();
   }
 
-  /** The user's shell PATH changes as they install things (Node, Claude Code): refresh it while guiding. */
   private pathStamp = "";
   private pathAt = 0;
 
@@ -524,6 +523,7 @@ export class GuideService {
     await this.refreshPath();
   }
 
+  /** The user's shell PATH changes as they install things (Node, Claude Code): refresh it while guiding. */
   private async refreshPath() {
     this.path = mergePaths(await userPath(), this.path);
   }
