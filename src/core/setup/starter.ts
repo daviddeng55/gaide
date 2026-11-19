@@ -35,12 +35,13 @@ export const ML_PACKAGES = ["jupyter", "pandas", "scikit-learn", "torch", "matpl
 /**
  * Python and the ML tools in one line, run in the project folder. uv comes as a plain archive from its own GitHub
  * releases (no install script), into ~/.local/bin. It gets Python 3.12 for this project only, if the Mac has none, and
- * installs the packages into .venv. Safe to run again: each part is skipped when it is there already.
+ * installs the packages into .venv. Safe to run again: each part is skipped when it is there already. .venv goes in
+ * .gitignore (added to one that's there already), so `git add .` never takes its gigabyte of packages.
  */
 export const ML_TOOLS_LINE =
   'export PATH="$HOME/.local/bin:$PATH" && (command -v uv >/dev/null || (mkdir -p ~/.local/bin && curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x86_64)-apple-darwin.tar.gz" | tar xz -C ~/.local/bin --strip-components 1)) && ([ -x .venv/bin/python ] || uv venv --seed --python 3.12 .venv) && uv pip install --python .venv/bin/python ' +
   ML_PACKAGES.join(" ") +
-  " && uv pip freeze --python .venv/bin/python > requirements.txt && ([ -f .gitignore ] || printf '.venv/\\n__pycache__/\\n' > .gitignore)";
+  " && uv pip freeze --python .venv/bin/python > requirements.txt && (grep -qsx '.venv/*' .gitignore || printf '\\n.venv/\\n__pycache__/\\n' >> .gitignore)";
 
 /**
  * A package is in .venv: requirements.txt lists it. The line writes that list only after every package installed
