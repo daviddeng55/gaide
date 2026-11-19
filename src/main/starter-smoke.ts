@@ -73,6 +73,13 @@ export async function smokeStarter(o: {
     return null;
   };
 
+  // Warnings and errors from the app's pages (React, the overlay): they don't reach this log otherwise.
+  const { webContents } = await import("electron");
+  for (const w of webContents.getAllWebContents())
+    w.on("console-message", (e) => {
+      const level = String((e as unknown as { level?: string | number }).level);
+      if (/warn|error|^[23]$/.test(level)) log(`PAGE ${level}: ${String((e as unknown as { message?: string }).message).slice(0, 300)}`);
+    });
   if (o.look) await guide.setLook(o.look);
   // The coding AI picked last (the starter takes it over, though it uses none): "codex" has no hooks.
   if (o.codingAi) projects.setCodingAi(o.codingAi);
