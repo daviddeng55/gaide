@@ -130,6 +130,8 @@ test("polling: local checks fast, network checks back off to 30 s", () => {
   const git = { kind: "git" as const, is: "hasCommits" as const };
   assert.equal(pollInterval(git, 0, 15), 1000);
   assert.equal(pollInterval({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, git] }, 0, 20), 1000);
+  // A git command run in the project is the same: the ML project's "Save this version yourself".
+  assert.equal(pollInterval({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, { kind: "command", argv: ["git", "rev-list", "--count", "HEAD"], cwd: "project" }] }, 0, 20), 1000);
   // Not when it also waits on something outside the project (an install in Terminal).
   assert.equal(pollInterval({ kind: "all", checks: [{ kind: "command", argv: ["node", "--version"], cwd: "home" }, git] }, 0, 20), 250);
 });

@@ -318,7 +318,8 @@ function httpUrls(c: Check): string[] {
  */
 function watchedGit(c: Check): boolean {
   if (c.kind === "git") return true;
-  if (c.kind === "all") return c.checks.some((x) => x.kind === "git") && c.checks.every((x) => watchedGit(x) || (x.kind === "command" && x.argv[0] === "xcode-select") || (x.kind === "file" && x.path.startsWith("{project}/")));
+  if (c.kind === "command" && c.argv[0] === "git" && c.cwd === "project") return true; // `git rev-list …` in the project
+  if (c.kind === "all") return c.checks.some((x) => watchedGit(x) && x.kind !== "all") && c.checks.every((x) => watchedGit(x) || (x.kind === "command" && x.argv[0] === "xcode-select") || (x.kind === "file" && x.path.startsWith("{project}/")));
   return false;
 }
 
