@@ -1,7 +1,8 @@
-// Home's hologram: the plan as a core in a shell of rings. Each step is a spoke from the core out to a small flat tile
-// on the shell. Finished steps are warm (--warm), the step you're on is the accent with a "You are here" tag, and steps
-// still to come are the hologram colour (--holo). The warm core grows as you finish steps. It stands on a projector
-// with a beam, a band of light that sweeps up, rising specks and scan lines. One canvas, redrawn 30 times a second.
+// Home's figure: the plan as a small neural network inside a spinning orb. Each step is a neuron; the steps go in
+// order through the layers, input to output, so progress moves through the network the way a signal does. Finished
+// steps are ink (--warm), the step you're on is the accent with a "You are here" tag, and steps still to come are grey
+// (--holo). Signals run along the connections that leave finished neurons. Around it: the orb's faint shell, on a
+// projector base. One canvas, redrawn 30 times a second while the window is in front.
 import { useEffect, useRef } from "react";
 
 export type CoreSeg = "done" | "skipped" | "now" | "todo";
@@ -50,11 +51,11 @@ const circle = (R: number, tilt: V3, N = 96): V3[] =>
 /** The fixed parts of the drawing: the broken shell rings, the dots on the shell, the specks in the beam. */
 function makeScene() {
   const r = makeRandom(41);
-  const shell = Array.from({ length: 11 }, () => ({
+  const shell = Array.from({ length: 5 }, () => ({
     tilt: [r() * Math.PI, r() * Math.PI, 0] as V3,
     seed: r(),
   }));
-  const dots = Array.from({ length: 300 }, () => {
+  const dots = Array.from({ length: 140 }, () => {
     const u = r() * 2 - 1;
     const th = r() * TAU;
     const s = Math.sqrt(1 - u * u);
@@ -73,12 +74,35 @@ function makeScene() {
   return { shell, dots, specks };
 }
 
-/** Where spoke i of n points: spread evenly over the sphere (a golden-angle spiral), first step at the top. */
-function spokeDir(i: number, n: number): V3 {
-  const u = n === 1 ? 0 : 0.82 - (i / (n - 1)) * 1.64;
-  const th = i * 2.39996;
-  const s = Math.sqrt(1 - u * u);
-  return [s * Math.cos(th), u, s * Math.sin(th)];
+/** How many neurons each layer has: 3 to 5 layers, fuller in the middle (like a network's hidden layers). */
+export function layerSizes(n: number): number[] {
+  if (n <= 0) return [];
+  const L = Math.max(Math.min(n, 3), Math.min(5, Math.round(Math.sqrt(n))));
+  const w = Array.from({ length: L }, (_, l) => 1 + 0.6 * Math.sin((Math.PI * (l + 0.5)) / L));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const sizes = w.map((x) => Math.max(1, Math.floor((x / sum) * n)));
+  // What rounding left over goes to the middle layers first.
+  const order = sizes.map((_, l) => l).sort((a, b) => Math.abs(a - (L - 1) / 2) - Math.abs(b - (L - 1) / 2));
+  for (let k = 0; sizes.reduce((a, b) => a + b, 0) < n; k++) sizes[order[k % L]]++;
+  for (let k = 0; sizes.reduce((a, b) => a + b, 0) > n; k++) if (sizes[order[L - 1 - (k % L)]] > 1) sizes[order[L - 1 - (k % L)]]--;
+  return sizes;
+}
+
+/**
+ * Where each neuron sits: layers in columns from left (input) to right (output), as in the usual drawing of a
+ * network, inside the orb. Neighbours sit a little in front and behind, so the network has depth as it turns.
+ */
+function layout(n: number): { p: V3; layer: number }[] {
+  const sizes = layerSizes(n);
+  const L = sizes.length;
+  const most = Math.max(1, ...sizes);
+  const gap = Math.min(0.26, 1.3 / most);
+  const out: { p: V3; layer: number }[] = [];
+  sizes.forEach((m, l) => {
+    const x = L === 1 ? 0 : -0.68 + (1.36 * l) / (L - 1);
+    for (let j = 0; j < m; j++) out.push({ p: [x, (j - (m - 1) / 2) * gap, (j % 2 ? 0.12 : -0.12) * (l % 2 ? -1 : 1)], layer: l });
+  });
+  return out;
 }
 
 export function CoreFigure({
@@ -102,9 +126,9 @@ export function CoreFigure({
     // The highlights: the page's ink colour (white on the old dark page; ink on the white one).
     const WHITE = hex(css.getPropertyValue("--ink"), [29, 29, 31]);
     const scene = makeScene();
+    const nodes = layout(segs.length);
     const total = segs.length;
     const done = segs.filter((s) => s === "done" || s === "skipped").length;
-    const frac = total ? done / total : 0;
     // Still while the window isn't in front (the learner is in VS Code): moving there cost about 1% CPU and 1% GPU.
     const motion = () =>
       !document.hidden &&
@@ -131,44 +155,24 @@ export function CoreFigure({
       const cy = H * 0.42;
       const F = 3.4;
       const yaw = t * 0.00013;
-      const P = (p: V3) => {
-        const q = rot(p, -0.38, yaw, 0);
+      // The network sways (side on, it always reads as layers); the shell around it turns all the way.
+      const sway = Math.sin(t * 0.00016) * 0.8;
+      const P = (p: V3, turn = yaw) => {
+        const q = rot(p, -0.3, turn, 0);
         const k = F / (F + q[2]);
         return [cx + q[0] * S * k, cy + q[1] * S * k, q[2], k] as const;
       };
       // Near the viewer is bright, the back of the shell is dim.
       const depth = (z: number) => 0.22 + 0.78 * (1 - (z + 1) / 2);
-      g.globalCompositeOperation = "lighter";
       g.lineCap = "round";
 
-      // The projector and its beam.
-      const py = cy + S * 1.32;
+      // The projector base: three rings, one turning slowly.
+      const py = cy + S * 1.22;
       const prx = S * 0.6;
       const pry = S * 0.13;
-      const beam = g.createLinearGradient(0, py, 0, cy - S);
-      beam.addColorStop(0, rgba(HOLO, 0.26));
-      beam.addColorStop(0.6, rgba(HOLO, 0.05));
-      beam.addColorStop(1, rgba(HOLO, 0));
-      g.fillStyle = beam;
-      g.beginPath();
-      g.moveTo(cx - prx * 0.8, py);
-      g.lineTo(cx - S * 1.05, cy - S * 0.6);
-      g.lineTo(cx + S * 1.05, cy - S * 0.6);
-      g.lineTo(cx + prx * 0.8, py);
-      g.closePath();
-      g.fill();
-      if (moving) {
-        const sy = py - ((t * 0.00018) % 1) * (py - (cy - S));
-        const band = g.createLinearGradient(0, sy - 18, 0, sy + 18);
-        band.addColorStop(0, rgba(HOLO, 0));
-        band.addColorStop(0.5, rgba(HOLO, 0.12));
-        band.addColorStop(1, rgba(HOLO, 0));
-        g.fillStyle = band;
-        g.fillRect(cx - S * 1.1, sy - 18, S * 2.2, 36);
-      }
       for (let i = 0; i < 3; i++) {
-        g.strokeStyle = rgba(i === 0 ? WHITE : HOLO, 0.7 - i * 0.2);
-        g.lineWidth = i === 0 ? 1.5 : 1;
+        g.strokeStyle = rgba(i === 0 ? WHITE : HOLO, 0.55 - i * 0.15);
+        g.lineWidth = i === 0 ? 1.2 : 1;
         g.setLineDash(i === 1 ? [10, 6] : []);
         g.lineDashOffset = -t * 0.02;
         g.beginPath();
@@ -176,38 +180,15 @@ export function CoreFigure({
         g.stroke();
       }
       g.setLineDash([]);
-      const pad = g.createRadialGradient(cx, py, 0, cx, py, prx);
-      pad.addColorStop(0, rgba(HOLO, 0.32));
-      pad.addColorStop(1, rgba(HOLO, 0));
-      g.fillStyle = pad;
-      g.beginPath();
-      g.ellipse(cx, py, prx, pry, 0, 0, TAU);
-      g.fill();
-      for (const m of scene.specks) {
-        const f = (m.o + t * 0.00006 * m.v) % 1;
-        const y = py - f * (py - cy + S * 0.5);
-        const x = cx + m.x * prx * (0.8 + f * 0.6);
-        g.fillStyle = rgba(HOLO, (1 - f) * 0.8);
-        g.fillRect(x, y, 1.5, 1.5);
-      }
 
       // A ring, shaded by depth, with optional gaps so it looks broken up.
       const ring = (pts: V3[], c: RGB, w: number, a: number, gaps: number, seed: number) => {
         let prev: ReturnType<typeof P> | null = null;
         for (let i = 0; i < pts.length; i++) {
           const q = P(pts[i]);
-          const on =
-            !gaps ||
-            Math.sin((i / pts.length + seed) * 38 + seed * 9) > -1 + gaps * 1.2;
+          const on = !gaps || Math.sin((i / pts.length + seed) * 38 + seed * 9) > -1 + gaps * 1.2;
           if (prev && on) {
-            const d = depth((q[2] + prev[2]) / 2);
-            g.strokeStyle = rgba(c, a * d * 0.18);
-            g.lineWidth = w * 4;
-            g.beginPath();
-            g.moveTo(prev[0], prev[1]);
-            g.lineTo(q[0], q[1]);
-            g.stroke();
-            g.strokeStyle = rgba(c, a * d);
+            g.strokeStyle = rgba(c, a * depth((q[2] + prev[2]) / 2));
             g.lineWidth = w;
             g.beginPath();
             g.moveTo(prev[0], prev[1]);
@@ -218,89 +199,83 @@ export function CoreFigure({
         }
       };
 
-      // The shell and its dots.
-      for (const s of scene.shell) ring(circle(1, s.tilt), HOLO, 0.7, 0.32, 0.4, s.seed);
+      // The orb: a faint shell of broken rings and dots, and one ring that turns on its own axis.
+      for (const s of scene.shell) ring(circle(1, s.tilt), HOLO, 0.6, 0.18, 0.4, s.seed);
       for (const d of scene.dots) {
         const q = P(d.p);
         const k = depth(q[2]) * (0.55 + 0.45 * Math.sin(t * 0.003 + d.tw));
-        g.fillStyle = rgba(k > 0.8 ? WHITE : HOLO, k * 0.75);
+        g.fillStyle = rgba(HOLO, k * 0.35);
         g.fillRect(q[0], q[1], d.size * q[3], d.size * q[3]);
       }
-      // Two gyro rings that turn on their own axes.
-      ring(circle(0.78, [1.2, t * 0.0004, 0]), HOLO, 1.6, 0.7, 0.12, 0.4);
-      ring(circle(0.62, [0.3, 1.0, -t * 0.0005]), HOLO, 1.2, 0.6, 0.12, 0.7);
+      ring(circle(0.96, [1.2, t * 0.0004, 0]), HOLO, 0.9, 0.25, 0.12, 0.4);
 
-      // One spoke per step, ending in a flat tile on the shell.
-      const tileSize = total > 24 ? 6 : 8;
+      // The network: every neuron joined to every neuron of the next layer.
+      const at = nodes.map((nd) => P(nd.p, sway));
+      const lit = (i: number) => segs[i] !== "todo";
+      for (let i = 0; i < nodes.length; i++)
+        for (let j = 0; j < nodes.length; j++) {
+          if (nodes[j].layer !== nodes[i].layer + 1) continue;
+          const a = at[i];
+          const b = at[j];
+          const d = depth((a[2] + b[2]) / 2);
+          const toNow = segs[j] === "now" && lit(i);
+          g.strokeStyle = toNow ? rgba(NOW, 0.55 * d) : lit(i) && lit(j) ? rgba(WARM, 0.42 * d) : lit(i) ? rgba(WARM, 0.2 * d) : rgba(HOLO, 0.3 * d);
+          g.lineWidth = toNow || (lit(i) && lit(j)) ? 1 : 0.7;
+          g.beginPath();
+          g.moveTo(a[0], a[1]);
+          g.lineTo(b[0], b[1]);
+          g.stroke();
+          // Signals on some connections: ink from a finished neuron, faint grey from one still to come.
+          if (moving && (i * 7 + j * 3) % 3 === 0) {
+            const f = (t * 0.00035 + ((i * 13 + j * 29) % 17) / 17) % 1;
+            g.fillStyle = toNow ? rgba(NOW, 0.9 * d) : lit(i) ? rgba(WARM, 0.75 * d) : rgba(HOLO, 0.45 * d);
+            g.beginPath();
+            g.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 1.5 * a[3], 0, TAU);
+            g.fill();
+          }
+        }
+
+      // The neurons, back to front.
       let here: ReturnType<typeof P> | null = null;
-      segs.forEach((seg, i) => {
-        const dir = spokeDir(i, total);
-        const a = P([dir[0] * 0.16, dir[1] * 0.16, dir[2] * 0.16]);
-        const b = P([dir[0] * 0.94, dir[1] * 0.94, dir[2] * 0.94]);
-        const lit = seg !== "todo";
-        const c = seg === "now" ? NOW : lit ? WARM : HOLO;
-        const fade = seg === "skipped" ? 0.5 : 1;
-        const line = g.createLinearGradient(a[0], a[1], b[0], b[1]);
-        line.addColorStop(0, rgba(c, (lit ? 0.8 : 0.15) * fade));
-        line.addColorStop(1, rgba(c, (lit ? 0.5 : 0.35) * fade));
-        g.strokeStyle = line;
-        g.lineWidth = lit ? 1.4 : 0.8;
-        g.beginPath();
-        g.moveTo(a[0], a[1]);
-        g.lineTo(b[0], b[1]);
-        g.stroke();
-
-        const d = depth(b[2]);
-        const s = tileSize * b[3];
+      const R = (total > 24 ? 3.8 : 5) * (S / 220);
+      [...at.keys()].sort((a, b) => at[b][2] - at[a][2]).forEach((i) => {
+        const [x, y, z, k] = at[i];
+        const seg = segs[i];
+        const d = depth(z);
+        const r = R * k * 1.6;
         if (seg === "now") {
-          const pulse = moving ? 0.75 + 0.25 * Math.sin(t * 0.005) : 1;
-          g.fillStyle = rgba(NOW, 0.9 * pulse);
-          g.fillRect(b[0] - s / 2, b[1] - s / 2, s, s);
-          g.strokeStyle = rgba(NOW, 0.5 * pulse);
+          const pulse = moving ? 0.5 + 0.5 * Math.sin(t * 0.005) : 1;
+          g.fillStyle = rgba(NOW, 1);
+          g.beginPath();
+          g.arc(x, y, r * 1.3, 0, TAU);
+          g.fill();
+          g.strokeStyle = rgba(NOW, 0.45 * pulse);
           g.lineWidth = 1;
-          g.strokeRect(b[0] - s * 1.2, b[1] - s * 1.2, s * 2.4, s * 2.4);
-          here = b;
-        } else if (lit) {
-          g.fillStyle = rgba(WARM, 0.95 * d * fade);
-          g.fillRect(b[0] - s / 2, b[1] - s / 2, s, s);
-          g.fillStyle = rgba(WARM, 0.18 * d * fade);
-          g.fillRect(b[0] - s, b[1] - s, s * 2, s * 2);
+          g.beginPath();
+          g.arc(x, y, r * (2.2 + 0.4 * pulse), 0, TAU);
+          g.stroke();
+          here = at[i];
+        } else if (seg === "todo") {
+          g.fillStyle = "#ffffff";
+          g.strokeStyle = rgba(HOLO, 0.95 * d);
+          g.lineWidth = 1.3;
+          g.beginPath();
+          g.arc(x, y, r, 0, TAU);
+          g.fill();
+          g.stroke();
         } else {
-          g.strokeStyle = rgba(HOLO, 0.85 * d);
-          g.lineWidth = 1;
-          g.strokeRect(b[0] - s / 2, b[1] - s / 2, s, s);
+          g.fillStyle = rgba(WARM, (seg === "skipped" ? 0.4 : 0.92) * d);
+          g.beginPath();
+          g.arc(x, y, r, 0, TAU);
+          g.fill();
         }
       });
 
-      // The warm core: it grows as you finish steps, and a ring round it shows how far you are.
-      const coreR = S * (0.12 + 0.28 * frac) * (moving ? 1 + 0.03 * Math.sin(t * 0.002) : 1);
-      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, coreR * 1.8);
-      glow.addColorStop(0, rgba(WHITE, 0.7));
-      glow.addColorStop(0.3, rgba(WARM, 0.55));
-      glow.addColorStop(1, rgba(WARM, 0));
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(cx, cy, coreR * 1.8, 0, TAU);
-      g.fill();
-      if (frac > 0) {
-        g.strokeStyle = rgba(WARM, 0.8);
-        g.lineWidth = 1.2;
-        g.beginPath();
-        g.arc(cx, cy, coreR, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
-        g.stroke();
-      }
-
-      // Scan lines over the hologram.
-      g.globalCompositeOperation = "destination-out";
-      g.fillStyle = "rgba(0,0,0,0.22)";
-      for (let y = Math.floor(cy - S * 1.1); y < py - pry; y += 3)
-        g.fillRect(cx - S * 1.2, y, S * 2.4, 1);
-
-      g.globalCompositeOperation = "source-over";
+      // How far: under the orb.
       g.font = '600 11px ui-monospace, "SF Mono", Menlo, monospace';
       g.textAlign = "center";
-      g.fillStyle = "rgba(10,8,20,0.85)";
-      g.fillText(`${done}/${total}`, cx, cy + 4);
+      g.fillStyle = rgba(WHITE, 0.55);
+      g.fillText(`${done}/${total}`, cx, cy + S * 1.0);
       g.textAlign = "start";
 
       // The hairline "You are here" tag next to the step you're on.
@@ -318,7 +293,7 @@ export function CoreFigure({
         g.moveTo(hx + 6, hy - 6);
         g.lineTo(x, y + 8);
         g.stroke();
-        g.fillStyle = "rgba(6,8,20,0.78)";
+        g.fillStyle = "#ffffff";
         g.fillRect(x, y, w, 16);
         g.strokeRect(x + 0.5, y + 0.5, w, 16);
         g.fillStyle = rgba(NOW, 1);
