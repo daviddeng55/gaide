@@ -50,3 +50,19 @@ test("memory from the database names steps by their titles", () => {
   assert.deepEqual(m.hardSteps, ["Create app"]);
   assert.equal(m.stepsDone, 1);
 });
+
+test("memory: a guess before a pre-written step, judged after it, counts as a prediction", () => {
+  const title = (id: string | null) => (id === "s1" ? "Look at the data" : id === "s2" ? "Train your neural network" : "");
+  const m = rememberFrom(
+    [
+      ev("understanding", "How many pictures of digits are in it?", { kind: "guess", choice: 1 }, "s1"),
+      ev("understanding", "You were right. …", { kind: "guess_result", right: true }, "s1"),
+      ev("understanding", "Not this time. …", { kind: "guess_result", right: false }, "s2"),
+      ev("understanding", "…", { kind: "guess_result", right: null }, "s2"), // no score to judge by: not counted
+    ],
+    title,
+  );
+  assert.deepEqual(m.predictions, { right: 1, total: 2 });
+  assert.deepEqual(m.understood, ["How many pictures of digits are in it?"], "the question they got right");
+  assert.deepEqual(m.struggled, ["Train your neural network"], "no question logged: the step's title");
+});

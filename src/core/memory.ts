@@ -26,12 +26,19 @@ export function rememberFrom(events: GuideEvent[], stepTitle: (id: string | null
   let total = 0;
   let done = 0;
   let questions = 0;
+  const asked = new Map<string | null, string>();
   for (const e of events) {
     if (e.kind === "step_done") done++;
     if (e.kind === "question_asked") questions++;
     if (e.kind === "understanding") {
-      const d = e.data as { kind?: string; correct?: boolean; verdict?: string };
-      if (d.kind === "predict") {
+      const d = e.data as { kind?: string; correct?: boolean; verdict?: string; right?: boolean | null };
+      // A guess before a pre-written step (its question), judged after it (predict.ts). null: it couldn't be told.
+      if (d.kind === "guess") asked.set(e.stepId, e.text);
+      else if (d.kind === "guess_result" && typeof d.right === "boolean") {
+        total++;
+        if (d.right) right++;
+        (d.right ? understood : struggled).push(asked.get(e.stepId) ?? stepTitle(e.stepId));
+      } else if (d.kind === "predict") {
         total++;
         if (d.correct) right++;
         (d.correct ? understood : struggled).push(e.text);
