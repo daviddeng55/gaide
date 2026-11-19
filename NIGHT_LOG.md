@@ -140,5 +140,5 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - `GAIDE_SMOKE_SPACE=1` (the overlay comes back when macOS hides it) fails tonight, exactly the same on the commit I started from, so not from my changes; most likely the locked screen. Worth a run with the screen unlocked.
 - The questions above.
 
-State (updated as I go): typecheck clean, 306 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
+Stopped at 09:50 (a usage-limit pause took 07:05–09:50). State (updated as I go): typecheck clean, 306 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
 Last full pass (06:58): every dev smoke on the latest build (starter with real Python, starter in the character look, card, teach, setup, plan, ML E2E): no problems; ML E2E finished 33 of 33.
