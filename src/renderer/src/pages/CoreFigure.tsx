@@ -104,8 +104,10 @@ export function CoreFigure({
     const total = segs.length;
     const done = segs.filter((s) => s === "done" || s === "skipped").length;
     const frac = total ? done / total : 0;
+    // Still while the window isn't in front (the learner is in VS Code): moving there cost about 1% CPU and 1% GPU.
     const motion = () =>
       !document.hidden &&
+      document.hasFocus() &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let W = 0;
@@ -326,11 +328,18 @@ export function CoreFigure({
     let frame = 0;
     let last = -Infinity;
     const tick = (now: number) => {
+      // Still: no more frames until the window is in front again (wake).
+      if (!motion()) return void (frame = 0);
       frame = requestAnimationFrame(tick);
       if (now - last < FRAME_MS) return;
       last = now;
-      if (motion()) draw(now, true);
+      draw(now, true);
     };
+    const wake = () => {
+      if (!frame && motion()) frame = requestAnimationFrame(tick);
+    };
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
     const redraw = () => {
       size();
       draw(motion() ? performance.now() : STILL_T, motion());
@@ -342,6 +351,8 @@ export function CoreFigure({
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
