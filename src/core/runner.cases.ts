@@ -967,9 +967,41 @@ test("how the guess went goes on the next step's card; the step's own words and 
 });
 
 /** How many parts (runner.part<n>.test.ts files). */
-export const PARTS = 5;
+export const PARTS = 8;
 
-/** Runs part `n` (1 to PARTS) of the tests: every PARTS-th one. */
+/**
+ * How long the slow tests take (ms, measured on an M-series Mac). They are spread over the parts first, so each part
+ * takes about as long as the others (every PARTS-th test made parts of 1 to 13 s). Any other test counts as 0.3 s.
+ */
+const SLOW_MS: Record<string, number> = {
+  "a shown target that moves (window dragged, cursor down a line) is followed; small jitter is ignored": 7600,
+  "the next step's spot is kept fresh while the guide follows this one: its arrow needs no lookup": 5800,
+  "a missing app: the guide points at its Dock icon, then walks to the target once the app opens": 5100,
+  "a moved prefetched target never leaves two lookup loops running": 4900,
+  "quick looks never leave two loops running, and stop with the step": 4500,
+  "a lookup that fails while following a target doesn't stop the guide: it points again once the target is back": 3700,
+  "an app opened from Spotlight: no flash at its Dock icon while its window is still coming": 2400,
+  "a closed panel: the guide points at what opens it (with its own words), then at the target once it shows": 2200,
+  "something to do first (start Claude Code in the project) is said instead of the step, until it's done": 2200,
+  "while the window is still being dragged the guide waits; it points once when the window is at rest": 1800,
+  "the element is gone (its window closed): looked up at once; an app whose elements never last is followed the slow way": 1700,
+  "a slow arrow lookup doesn't hold up the check: the step passes while its arrow is still being found": 1500,
+  "a window that is moved and let go: the arrow is back on the target in about half a second, not two": 1500,
+  "a target covered by another app's window: point at the way to switch to it, then at the target": 1400,
+  "a missing app shows the open-app hint near the cursor, then points once the app appears": 1400,
+  "an app that isn't open is looked for several times a second: the arrow goes there right after it opens": 1200,
+  "checking again never starts a second polling loop": 1100,
+};
+
+/** Runs part `n` (1 to PARTS): slowest first, each test goes to the part with the least time so far. */
 export function runPart(n: number) {
-  tests.forEach(([name, fn], i) => i % PARTS === n - 1 && nodeTest(name, fn));
+  const load: number[] = Array(PARTS).fill(0);
+  const part = new Map<number, number>();
+  const bySize = tests.map((t, i) => [i, SLOW_MS[t[0]] ?? 300] as const).sort((a, b) => b[1] - a[1]);
+  for (const [i, ms] of bySize) {
+    const p = load.indexOf(Math.min(...load));
+    part.set(i, p);
+    load[p] += ms;
+  }
+  tests.forEach(([name, fn], i) => part.get(i) === n - 1 && nodeTest(name, fn));
 }
