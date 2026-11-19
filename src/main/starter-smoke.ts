@@ -113,7 +113,10 @@ export async function smokeStarter(o: {
         log(`  while it runs: ${views.latest?.coach.setup?.state} | ${current()?.detail}`);
         const ran = await job;
         log(`  Gaide ran it: ${ran} in ${Math.round(performance.now() - t1)} ms`);
-        if (!ran) await shot("starter-tools-failed", `project/${id}`); // what the learner sees when it didn't work
+        if (!ran) {
+          await shot("starter-tools-failed", `project/${id}`); // what the learner sees when it didn't work
+          await o.overlayShot?.("starter-tools-failed-card");
+        }
         return true;
       }
       mkdirSync(join(project, ".venv/bin"), { recursive: true });

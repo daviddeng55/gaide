@@ -334,7 +334,9 @@ export class GuideService {
     if (job?.state === "running")
       return { say: `Gaide is doing this step for you (${title}). ${step.estimatedMinutes > 1 ? `It takes about ${step.estimatedMinutes} minutes` : "One moment"}`, button: "none", gaide: true };
     if (job?.state === "ran") return { say: `Gaide ran the command for you. It ticks off when Gaide's check sees it worked`, button: "none", gaide: true };
-    const setup = job?.state === "failed" ? null : this.setupFor(step); // it failed: the step as written, for the learner
+    // It failed: the learner does it, with the command to copy (the window shows what went wrong).
+    if (job?.state === "failed") return { say: `Gaide's run didn't work: its window says why. Paste the command here and press Return to try it yourself`, button: "copy" };
+    const setup = this.setupFor(step);
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
     if (!c) return null;
