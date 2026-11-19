@@ -731,6 +731,23 @@ select:focus {
   font-size: 12px;
   line-height: 16.5px;
 }
+.cc-intro {
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+  border-bottom: 0.5px dashed var(--bubble-edge);
+  font-size: 12px;
+  line-height: 16.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 80%, transparent);
+}
+.cc-intro .cc-label {
+  display: block;
+  margin-bottom: 2px;
+}
+.cc-intro-project {
+  margin-bottom: 3px;
+  font-weight: 600;
+  color: var(--bubble-ink);
+}
 .cc-result[data-right] {
   border-left-color: var(--green);
 }

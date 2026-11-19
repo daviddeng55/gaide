@@ -967,6 +967,52 @@ test("how the guess went goes on the next step's card, and in one sentence at th
   t.runner.stop();
 });
 
+test("a part's first step says what the part is for; the first build part also says what the project is; other steps don't", async () => {
+  const db = new GuideDb(":memory:");
+  const projectId = db.createPlan({
+    idea: { title: "T", pitch: "Teach your Mac to read digits.", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "ml" },
+    profile: { interests: ["x"], dailyApps: [], skills: [], hoursPerWeek: 2 },
+    milestones: [
+      { title: "Setup", goal: "First, the tools.", kind: "setup", steps: [step("s1", { check: { kind: "file", path: "s1" } })] },
+      { title: "Look", goal: "The data: scans of digits.", kind: "build", steps: ["b1", "b2"].map((n) => step(n, { check: { kind: "file", path: n }, bubble: `Do ${n}` })) },
+      { title: "Train", goal: "By the end of this milestone you'll have a model.", kind: "build", steps: [step("c1", { check: { kind: "file", path: "c1" }, bubble: "Do c1" })] },
+    ],
+  });
+  const done = new Set<string>();
+  const shown: { text: string; card?: StepCard }[] = [];
+  const runner = new StepRunner({
+    db,
+    projectId,
+    pointer: { point: async (_tip, text, opts) => void shown.push({ text, card: opts?.card ?? undefined }), hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 5, y: 5 } }) },
+    checker: async (c) => {
+      const name = c.kind === "file" ? c.path : "";
+      return { ok: done.has(name), detail: "", ms: 1 };
+    },
+    vars: () => ({ project: "/p" }),
+  });
+  const at = async (title: string) => {
+    for (let i = 0; i < 100 && shown.at(-1)?.card?.title !== title; i++) await wait(10);
+    return shown.at(-1)!;
+  };
+  await runner.start();
+  assert.deepEqual((await at("s1")).card!.intro, { part: "Setup", goal: "First, the tools." }, "a setup part: no number, no project");
+  done.add("s1");
+  runner.recheck();
+  const b1 = await at("b1");
+  assert.deepEqual(b1.card!.intro, { part: "Part 1 of 2 · Look", goal: "The data: scans of digits.", project: "Teach your Mac to read digits." });
+  assert.equal(b1.text, "Do b1. Teach your Mac to read digits. The data: scans of digits.", "the character's bubble ends with it");
+  done.add("b1");
+  runner.recheck();
+  const b2 = await at("b2");
+  assert.equal(b2.card!.intro, undefined);
+  assert.equal(b2.text, "Do b2");
+  done.add("b2");
+  runner.recheck();
+  assert.deepEqual((await at("c1")).card!.intro, { part: "Part 2 of 2 · Train", goal: "By the end of this part you'll have a model." });
+  runner.stop();
+});
+
 /** How many parts (runner.part<n>.test.ts files). */
 export const PARTS = 8;
 

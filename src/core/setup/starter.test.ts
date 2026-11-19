@@ -225,7 +225,7 @@ test("each kind of starter step is a skill the learner types, so the help fades 
 
 test("the starter's guesses are judged by the real scores (0.964 for the first model, 0.961 for the network)", () => {
   const p = (t: string) => predictionFor("ml", t)!;
-  assert.match(judge(p("Look at the data"), 1, {}).text, /^You were right\. .*1,797 pictures/);
+  assert.match(judge(p("Look at the data"), 0, {}).text, /^You were right\. .*About 180 of each digit, 1,797 in all/);
   assert.match(judge(p("Train your first model"), 1, { after: 0.9639 }).text, /^Not this time\. You guessed "About 50%"\. It got 96\.4%\./);
   const net = judge(p("Train your neural network"), 0, { before: 0.9639, after: 0.9611 });
   assert.equal(net.right, false);

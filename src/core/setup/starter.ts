@@ -89,7 +89,7 @@ function starterSetup(): NewMilestone {
   const before = BEFORE_AI.filter((s) => !(s.check.kind === "http" && s.check.url.includes("api.github.com")));
   return {
     title: "Get your Mac ready",
-    goal: "By the end of this milestone you'll have VS Code, Git, Python and the ML tools installed, and a project folder open in VS Code.",
+    goal: "First, your Mac gets its tools: VS Code to write code in, Git to save it, and Python with the ML tools. Then your project folder opens in VS Code.",
     kind: "setup",
     steps: [...before, ...AFTER_AI, ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION].map((s) => ({ ...s })),
   };
@@ -227,7 +227,7 @@ const WITH_OPEN_HINT = 'The line with open("metrics.json", "w") as f: isn\'t the
 function lookMilestone(): NewMilestone {
   return {
     title: "Look at the data",
-    goal: "By the end of this milestone you'll have loaded 1,797 pictures of digits into a pandas table, and seen how many there are of each.",
+    goal: "The data: 1,797 scans of handwritten digits, 0 to 9, each shrunk to 8 by 8 pixels, each with its right answer. Before any model sees it, you look at it: put it in a table and count each digit.",
     kind: "build",
     steps: [
       write({
@@ -267,7 +267,7 @@ function lookMilestone(): NewMilestone {
 function modelMilestone(): NewMilestone {
   return {
     title: "Train your first model",
-    goal: "By the end of this milestone you'll have trained a scikit-learn model on the digits, and seen its score on pictures it never saw.",
+    goal: "Now a model learns from the pictures. It trains on most of them, then it's tested on pictures it never saw: that shows how often it reads a digit right.",
     kind: "build",
     steps: [
       write({
@@ -312,7 +312,7 @@ function modelMilestone(): NewMilestone {
 function netMilestone(): NewMilestone {
   return {
     title: "Train a neural network",
-    goal: "By the end of this milestone you'll have written and trained your first neural network in PyTorch, and compared it with your first model.",
+    goal: "Next, a neural network, the kind of model behind most of today's AI. You write one in PyTorch, train it on the same pictures, and compare its score with your first model.",
     kind: "build",
     steps: [
       write({
@@ -418,7 +418,7 @@ function netMilestone(): NewMilestone {
 function saveMilestone(): NewMilestone {
   return {
     title: "Save your work",
-    goal: "By the end of this milestone your project is saved in Git, with a message that says what it is.",
+    goal: "Last, you save your project in Git, so you can always get back to this working version.",
     kind: "build",
     steps: [
       {

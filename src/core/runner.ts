@@ -16,7 +16,7 @@ import { appOfTarget, spotsIn } from "../shared/strip.ts";
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
-import type { CardGuess, GuessResult, RunnerView, StepCard } from "../shared/ipc.ts";
+import type { CardGuess, CardIntro, GuessResult, RunnerView, StepCard } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
 
 /** The first sentence of `text` (10 to 160 characters), or all of it when it has no short first sentence. */
@@ -366,6 +366,24 @@ export class StepRunner {
     return this.o.help?.(step, this.revealed) ?? null;
   }
 
+  /**
+   * On a milestone's first step: what the part is for (its goal), so the learner knows why before the first "do this".
+   * The first build part also says what the whole project is. Null on any other step, or a part with no goal.
+   */
+  private intro(step: Step): CardIntro | null {
+    const ms = this.plan.milestones;
+    const m = ms.find((x) => x.steps[0]?.id === step.id);
+    if (!m?.goal.trim()) return null;
+    const vars = this.o.vars();
+    const builds = ms.filter((x) => x.kind === "build");
+    const i = builds.indexOf(m);
+    const part = i < 0 ? m.title : `Part ${i + 1} of ${builds.length} · ${m.title}`;
+    const project = i === 0 && this.plan.idea.pitch.trim() ? fillText(this.plan.idea.pitch, vars) : undefined;
+    // Plans say "milestone"; the card says "part", as in its label.
+    const goal = fillText(m.goal, vars).replace(/^By the end of this milestone\b/, "By the end of this part");
+    return { part, goal, ...(project ? { project } : {}) };
+  }
+
   /** The saved list of steps seen failing, without steps that are gone from the plan. */
   private loadSeenFailing() {
     try {
@@ -647,6 +665,9 @@ export class StepRunner {
     // bubble starts with where to do the step, "In VS Code: …").
     const r = help?.result;
     if (r && !onCard) words = `${words.replace(/[.\s]+$/, "")}. Your guess at "${r.title}" ${r.right === false ? "wasn't right: Gaide's window shows why" : r.right ? "was right" : "is checked in Gaide's window"}.`;
+    // The card has its own block for what this part is for; the character's bubble ends with it.
+    const intro = onCard ? null : this.intro(step);
+    if (intro) words = `${words.replace(/[.\s]+$/, "")}. ${intro.project ? `${intro.project.replace(/[.\s]+$/, "")}. ` : ""}${intro.goal}`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
     return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
   }
@@ -666,6 +687,7 @@ export class StepRunner {
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : step.copyText ? fillText(step.copyText, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
     const app = say ? undefined : appOfTarget(step.target);
+    const intro = this.intro(step);
     return {
       title: step.title,
       n: all.findIndex((s) => s.id === step.id) + 1,
@@ -679,6 +701,7 @@ export class StepRunner {
       ...(why ? { why } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
+      ...(intro ? { intro } : {}),
     };
   }
 

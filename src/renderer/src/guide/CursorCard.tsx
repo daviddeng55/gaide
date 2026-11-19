@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
-import type { CardGuess, GuessResult, StepCard } from "../../../shared/ipc.ts";
+import type { CardGuess, CardIntro, GuessResult, StepCard } from "../../../shared/ipc.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -167,6 +167,17 @@ function ResultBlock({ r }: { r: GuessResult }) {
   );
 }
 
+/** On a part's first step: what the project is (first part only) and what this part is for, before the first "do this". */
+function IntroBlock({ i }: { i: CardIntro }) {
+  return (
+    <div className="cc-intro">
+      <span className="cc-label">{i.part}</span>
+      {i.project && <p className="cc-intro-project">{i.project}</p>}
+      <p>{i.goal}</p>
+    </div>
+  );
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -201,6 +212,7 @@ export function CursorCard({
         </span>
       </header>
       {card?.result && <ResultBlock r={card.result} />}
+      {card?.intro && <IntroBlock i={card.intro} />}
       {card && <p className="cc-title">{card.title}</p>}
       <div className="cc-do">
         {blocks.map((b, i) =>

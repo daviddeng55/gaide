@@ -48,7 +48,11 @@ export type StepCard = {
   note?: string;
   /** How the guess before the step just done went: the "check" of predict, then check. */
   result?: GuessResult;
+  /** On a milestone's first step: what this part is for. `project`: on the first build part, what the whole project is. */
+  intro?: CardIntro;
 };
+
+export type CardIntro = { part: string; goal: string; project?: string };
 
 export type OverlayEvent =
   /**

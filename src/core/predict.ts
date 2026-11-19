@@ -70,11 +70,11 @@ const ML: Record<string, Prediction> = {
 /** The starter project's questions (setup/starter.ts): the same data and split for both models, so the scores compare. */
 const STARTER: Record<string, Prediction> = {
   "Look at the data": {
-    about: "look.py loads scikit-learn's dataset of handwritten digits (small pictures of 0 to 9) and counts the pictures in it.",
-    question: "How many pictures of digits are in it?",
-    options: ["About 200", "About 1,800", "About 60,000"],
-    answer: { kind: "fixed", index: 1 },
-    explain: "1,797 pictures, about 180 of each digit. Small enough to train on in seconds, big enough to learn from.",
+    about: "When you run look.py, it counts the scanned digits: how many pictures there are of each digit, 0 to 9.",
+    question: "What do you think the count will show?",
+    options: ["About the same number of each digit", "Many more 1s and 0s than other digits", "Only some of the digits"],
+    answer: { kind: "fixed", index: 0 },
+    explain: "About 180 of each digit, 1,797 in all. That matters: if one digit came up far more often, a model could score well just by guessing it.",
   },
   "Train your first model": {
     about: "model.py trains a model on 80% of the pictures, then tests it on the 20% it never saw. Test accuracy is the share of those it gets right.",
