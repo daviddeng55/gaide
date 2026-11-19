@@ -238,9 +238,9 @@ const NEW_FILE = (name: string) =>
  * `blanks`: the code as the card shows it, with ___ where the learner works the answer out (`code` is then the full
  * answer, shown after "Show me"). `think`: what to work out, said before the rest.
  */
-function write(o: { title: string; file: string; fresh: boolean; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
-  const where = o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`;
-  const blanks = o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
+function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
+  const where = o.where ?? (o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`);
+  const blanks = o.where ? "" : o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
   return {
     title: o.title,
     instructions: `${where} ${blanks} ${o.explain} ${SAVE}`.replace(/\s+/g, " "),
@@ -682,6 +682,98 @@ function netMilestone(): NewMilestone {
   };
 }
 
+// ---------- find the bug: code that runs, and a network that doesn't learn ----------
+
+/** What the card says Gaide does (its "Do it for me"). The bug itself isn't named anywhere the learner sees first. */
+export const PLANT_BUG = "Gaide copies net.py to buggy.py, without its comments, and hides one bug in it";
+
+/**
+ * Run by the project's Python, in the project folder: buggy.py is net.py without its comments (they say what each line
+ * is for), with optimizer.zero_grad() moved to between backward() and step(). It runs without an error, and every
+ * round's corrections are wiped out just before they are applied: the loss stays at 2.325, the score falls to 5.3%.
+ */
+export const PLANT_BUG_PY = [
+  "import re, sys",
+  'src = open("net.py").read().split("\\n")',
+  'out = [l for l in src if not re.match(r"^\\s*#", l)]',
+  'z = [i for i, l in enumerate(out) if re.match(r"^\\s+optimizer\\.zero_grad\\(\\)", l)]',
+  "if len(z) != 1: sys.exit('net.py needs its optimizer.zero_grad() line, once')",
+  "line = out.pop(z[0])",
+  'b = [i for i, l in enumerate(out) if re.match(r"^\\s+loss\\.backward\\(\\)", l)]',
+  "if len(b) != 1: sys.exit('net.py needs its loss.backward() line, once')",
+  "out.insert(b[0] + 1, line)",
+  'open("buggy.py", "w").write("\\n".join(out))',
+].join("\n");
+
+/** The loop as buggy.py has it (the card), and as it should be (after "Show me"). */
+export const BUGGY_LOOP = NET_LOOP.split("\n")
+  .filter((l) => !/^\s*#/.test(l) && !/zero_grad/.test(l))
+  .join("\n")
+  .replace("    loss.backward()", "    loss.backward()\n    optimizer.zero_grad()");
+export const FIXED_LOOP = NET_LOOP.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+
+const RAN_BUGGY: FileCheck = { kind: "file", path: "{project}/metrics.json", contains: '"losses"', newerThan: "{project}/buggy.py", hint: `metrics.json is older than buggy.py: run it. ${RUN_ERROR}` };
+
+function bugMilestone(): NewMilestone {
+  return {
+    title: "Find the bug",
+    goal: "Most ML bugs don't stop Python with an error: the code runs, and the model just doesn't learn. Gaide hides one such bug in a copy of your network. You find it the way ML engineers do: run it, read the numbers, then read the code.",
+    kind: "build",
+    steps: [
+      {
+        title: "Gaide hides a bug",
+        instructions: "Click **Do it for me**. Gaide copies your net.py to a new file, buggy.py, takes out the comments, and changes one thing. buggy.py still runs without an error. Don't look for the change yet: first, run it.",
+        whyItMatters: "A bug that stops Python is easy: it tells you the line. A bug that runs is the hard kind, and the usual kind in ML.",
+        doneWhen: "buggy.py is in your project.",
+        expect: "buggy.py shows in VS Code's file list.",
+        estimatedMinutes: 1,
+        searchTerms: ["debugging neural network not learning"],
+        check: { kind: "file", path: "{project}/buggy.py", hint: "buggy.py isn't there yet. Click Do it for me." },
+        target: { name: "vscode.explorer" },
+        bubble: "Gaide hides one bug in a copy of your network. Click Do it for me",
+        copyText: PLANT_BUG,
+      },
+      run({
+        title: "Run buggy.py",
+        file: "buggy.py",
+        why: "Run it before you read it: the numbers tell you what kind of bug to look for.",
+        expect: "No error. Five loss lines, all the same, 2.325, and Test accuracy about 0.05: worse than guessing.",
+        done: RAN_BUGGY,
+        doneWhen: "buggy.py ran.",
+      }),
+      write({
+        title: "Find and fix the bug",
+        file: "buggy.py",
+        fresh: false,
+        where: "In VS Code, click **buggy.py** in the file list and find its training loop.",
+        code: FIXED_LOOP,
+        blanks: BUGGY_LOOP,
+        think: "The loss never moved, so the weights never changed. The card shows buggy.py's loop. Which line applies the corrections? Does anything wipe them out before it runs? Fix buggy.py itself.",
+        explain: "Don't add lines: one line is in the wrong place. Your loop in net.py is right, if you want to compare.",
+        why: "Reading the numbers first told you where to look: a loss that doesn't move means the weights don't change, so the bug is in the four training lines.",
+        expect: "The four training lines of buggy.py in the right order. The tab shows no white dot.",
+        want: [
+          [`^\\s+optimizer\\.zero_grad\\(\\)`, "optimizer.zero_grad() should still be in buggy.py's loop: move it, don't delete it."],
+          [`zero_grad\\(\\)[\\s\\S]*^\\s+loss${S}=${S}loss_fn`, "The loss doesn't move: the weights never change. step() applies what backward() worked out. Look at what runs between those two lines."],
+          [`^\\s+loss${S}=${S}loss_fn[\\s\\S]*loss\\.backward\\(\\)`, "loss.backward() works out the corrections from the loss, so the loss = … line must come before it."],
+          [`loss\\.backward\\(\\)[\\s\\S]*optimizer\\.step\\(\\)`, "optimizer.step() applies the corrections that loss.backward() worked out, so step comes after backward."],
+        ],
+        bubble: "In buggy.py: find the line in the wrong place in the loop, and move it. Then press ⌘S",
+        minutes: 5,
+        search: "pytorch zero_grad order",
+      }),
+      run({
+        title: "Run the fixed copy",
+        file: "buggy.py",
+        why: "A fix isn't done until the numbers say so.",
+        expect: "The loss falls again, from 2.325 to about 0.07, and Test accuracy is 0.961, the same as net.py.",
+        done: { ...RAN_BUGGY, contains: '"accuracy": 0\\.9', hint: "Still not learning, or not run since your fix? Run buggy.py again. If the loss still stays at 2.325, look at the order of the four lines." },
+        doneWhen: "buggy.py learns again: about 96%.",
+      }),
+    ],
+  };
+}
+
 /** The README the learner writes: a heading for each part, the words their own. */
 export const README_MD = `# Reading handwritten digits
 
@@ -783,5 +875,5 @@ function saveMilestone(): NewMilestone {
 
 /** The whole starter project, ready for the database. */
 export function starterMilestones(): NewMilestone[] {
-  return [starterSetup(), lookMilestone(), modelMilestone(), netMilestone(), saveMilestone()];
+  return [starterSetup(), lookMilestone(), modelMilestone(), netMilestone(), bugMilestone(), saveMilestone()];
 }

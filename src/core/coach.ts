@@ -9,7 +9,7 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import { fillText, type FillVars, type Step } from "../shared/plan.ts";
 import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN } from "./setup/milestone0.ts";
-import { ML_TOOLS_LINE } from "./setup/starter.ts";
+import { ML_TOOLS_LINE, PLANT_BUG, PLANT_BUG_PY } from "./setup/starter.ts";
 import { DOCKER_INSTALL_LINE } from "./setup/tools.ts";
 
 // ---------- what Gaide can do itself ----------
@@ -48,6 +48,8 @@ function extensionOf(check: Step["check"] | undefined): string | null {
  */
 export function doable(step: Pick<Step, "copyText"> & Partial<Pick<Step, "check">>, vars: FillVars, prewritten: boolean): Doable | null {
   const c = step.copyText;
+  // The starter's bug to find: a fixed script, run by the project's Python in the project folder (it writes buggy.py).
+  if (c === PLANT_BUG && vars.project) return { command: c, runs: [{ argv: [`${vars.project}/.venv/bin/python`, "-c", PLANT_BUG_PY], cwd: "project" }] };
   if (!prewritten || !c || /\bsudo\b/.test(c)) return null;
   const project = vars.project;
   const command = fillText(c, vars);
@@ -115,6 +117,7 @@ export function asksCodingAi(step: Pick<Step, "title" | "instructions" | "bubble
  * installer's buttons). The same skill comes back in later steps: that's when the help fades.
  */
 export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText" | "target">): Skill | null {
+  if (step.copyText === PLANT_BUG) return null; // Gaide's own job
   const role = codingAiStepRole(step);
   if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
   if (role) return null;

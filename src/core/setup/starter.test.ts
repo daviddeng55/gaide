@@ -11,7 +11,7 @@ import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLANT_BUG_PY, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE, BUGGY_LOOP, FIXED_LOOP } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -23,7 +23,7 @@ test("the starter: setup, then 4 milestones the learner types; every step valid,
   const ms = starterMilestones();
   assert.deepEqual(
     ms.map((m) => m.title),
-    ["Get your Mac ready", "Look at the data", "Train your first model", "Train a neural network", "Explain it, then save it"],
+    ["Get your Mac ready", "Look at the data", "Train your first model", "Train a neural network", "Find the bug", "Explain it, then save it"],
   );
   assert.equal(ms[0].kind, "setup");
   assert.ok(ms.slice(1).every((m) => m.kind === "build"));
@@ -235,6 +235,45 @@ test("each code check passes on the exact lines, and before them says the first 
   put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP.replace("range(100)", "range(10)")}\n\n${NET_SCORE}`);
   assert.ok((await runCheck(step("Experiment: fewer rounds").check, ctx())).ok);
   assert.match((await runCheck(step("Back to 100 rounds").check, ctx())).detail, /range\(10\) back to range\(100\)/);
+});
+
+test("find the bug: Gaide's script hides it (no comments, zero_grad between backward and step); the fix is checked by the order", async () => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-bug-"));
+  try {
+    const hide = step("Gaide hides a bug");
+    const plan = doable(hide, { project: d }, false)!;
+    assert.ok(plan, "Gaide can do it, in any plan: it only writes buggy.py from net.py");
+    assert.deepEqual(plan.runs, [{ argv: [`${d}/.venv/bin/python`, "-c", PLANT_BUG_PY], cwd: "project" }]);
+    assert.doesNotMatch(plan.command, /zero_grad|order|step\(\)/, "the card doesn't say what the bug is");
+    assert.equal(skillOf(hide), null);
+    const net = `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE}\n`;
+    writeFileSync(join(d, "net.py"), net);
+    execFileSync(realPython3(), ["-c", PLANT_BUG_PY], { cwd: d });
+    const buggy = readFileSync(join(d, "buggy.py"), "utf8");
+    assert.ok(buggy.includes(BUGGY_LOOP), "the loop as the card shows it");
+    assert.doesNotMatch(buggy, /^\s*#/m, "no comments to give it away");
+    const c: CheckContext = { vars: { project: d }, path: "", home: d };
+    const fix = step("Find and fix the bug").check;
+    assert.match((await runCheck(fix, c)).detail, /step\(\) applies what backward\(\) worked out\. Look at what runs between those two lines/);
+    writeFileSync(join(d, "buggy.py"), buggy.replace("    optimizer.zero_grad()\n", ""));
+    assert.match((await runCheck(fix, c)).detail, /move it, don't delete it/);
+    writeFileSync(join(d, "buggy.py"), buggy.replace(BUGGY_LOOP, FIXED_LOOP));
+    assert.ok((await runCheck(fix, c)).ok);
+    // A net.py without its zero_grad line: the script says so, and writes nothing.
+    rmSync(join(d, "buggy.py"));
+    writeFileSync(join(d, "net.py"), net.replace("    optimizer.zero_grad()\n", ""));
+    assert.throws(() => execFileSync(realPython3(), ["-c", PLANT_BUG_PY], { cwd: d, stdio: "pipe" }), /zero_grad\(\) line, once/);
+    // The runs: after the fix, only a score of 90% or more counts.
+    const fixed = step("Run the fixed copy").check;
+    writeFileSync(join(d, "metrics.json"), '{"model": "neural network", "accuracy": 0.0527, "losses": [2.32]}');
+    writeFileSync(join(d, "buggy.py"), "x");
+    utimesSync(join(d, "buggy.py"), 1000, 1000);
+    assert.match((await runCheck(fixed, c)).detail, /Still not learning/);
+    writeFileSync(join(d, "metrics.json"), '{"model": "neural network", "accuracy": 0.961, "losses": [2.32, 0.05]}');
+    assert.ok((await runCheck(fixed, c)).ok);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 /** A README as a beginner might write it after the starter: plain words, no jargon needed. */

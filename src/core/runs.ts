@@ -37,6 +37,8 @@ export function lossStory(losses: number[]): string | null {
   const ups = losses.slice(1).filter((x, i) => x > losses[i]).length;
   const top = Math.max(...losses);
   const rounds = losses.length;
+  if (Math.abs(first - last) < first * 0.01 && ups === 0)
+    return `The loss stayed at ${num(first)} for all ${rounds} rounds: the weights never changed. Python found nothing wrong, so the bug is in what the code does, not how it's written.`;
   if (top > first * 2 || ups > rounds / 10)
     return `The loss jumped around: it went up ${ups} times out of ${rounds} rounds, once as high as ${num(top)}, and ended at ${num(last)}. The steps were too big: each nudge overshot, so the weights never settled.`;
   // Stopped early: still going down at the end, and not far from where it started (a full run ends near 0.05).

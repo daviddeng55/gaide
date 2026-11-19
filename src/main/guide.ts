@@ -17,7 +17,7 @@ import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
-import { isStarter } from "../core/setup/starter.ts";
+import { isStarter, PLANT_BUG } from "../core/setup/starter.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -340,6 +340,7 @@ export class GuideService {
     // It failed: the learner does it, with the command to copy (the window shows what went wrong).
     if (job?.state === "failed") return { say: `Gaide's run didn't work: its window says why. Paste the command here and press Return to try it yourself`, button: "copy" };
     const setup = this.setupFor(step);
+    if (setup && step.copyText === PLANT_BUG) return { say: "Gaide hides one bug in a copy of your network. Click Do it for me", button: "do", command: setup.command, gaide: true };
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
     if (!c) return null;

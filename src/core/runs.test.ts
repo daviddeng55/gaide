@@ -22,6 +22,7 @@ test("the loss is told as it moved: smoothly down, jumping around, or still fall
   assert.match(lossStory(TOO_BIG)!, /jumped around: .*as high as 121.*too big/);
   assert.match(lossStory(TOO_SHORT)!, /from 2\.33 to 1\.66 and was still falling.*more rounds/);
   assert.equal(lossStory([1]), null);
+  assert.match(lossStory(Array(100).fill(2.3246))!, /^The loss stayed at 2\.32 for all 100 rounds: the weights never changed\. Python found nothing wrong/);
 });
 
 test("a good run is said in the learner's own numbers, against the run before", () => {
