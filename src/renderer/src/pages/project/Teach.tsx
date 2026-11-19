@@ -165,7 +165,14 @@ export function Help({ v }: { v: TeachView }) {
     setQ("");
   };
   return (
-    <Group title="Stuck?" footer="Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move.">
+    <Group
+      title="Stuck?"
+      footer={
+        v.aiReady
+          ? "Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move."
+          : "These need an AI: add one in Settings → AI. Until then, the step’s own words and “Gaide checked” say what to do."
+      }
+    >
       {v.stuck && (
         <Row className="items-start bg-accent-soft text-[12.5px] leading-snug">
           <p className="min-w-0 flex-1">{v.stuck}</p>
