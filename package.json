@@ -13,7 +13,7 @@
     "icons": "swift scripts/make-tray-icons.swift",
     "timings": "node scripts/ai-timings.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test --test-force-exit --test-timeout=60000 'src/**/*.test.ts'",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",

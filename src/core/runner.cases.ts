@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test as nodeTest } from "node:test";
+import { test as nodeTest } from "node:test";
 import type { StepCard } from "../shared/ipc.ts";
 import type { Check, TargetRef } from "../shared/plan.ts";
 import type { Point } from "../shared/pointing.ts";
@@ -11,8 +11,9 @@ import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Lo
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// The tests share nothing (each has its own runner and database) and mostly wait on timers: they run side by side,
-// all at once (one after the other took about 55 s). They are collected here and run at the end of the file.
+// The runner's tests, run in parts (runner.part1.test.ts …): one after the other they took about 55 s, mostly waiting
+// on timers. Each part is its own process, so the parts run side by side; within a part the tests run one after the
+// other, with the timing they were written for (all in one process at once, a test's timing was off by up to 350 ms).
 const tests: [name: string, fn: () => Promise<void> | void][] = [];
 const test = (name: string, fn: () => Promise<void> | void) => void tests.push([name, fn]);
 
@@ -573,14 +574,15 @@ test("an app that isn't open is looked for several times a second: the arrow goe
 
 test("what must happen first is found out while the arrow is looked up, not after it", async () => {
   const t = setup(["a"]);
-  t.slow.locateMs = 150;
-  t.slow.firstMs = 150;
+  // Long enough that the other tests running at the same time can't blur it: together 400 ms, one after the other 800.
+  t.slow.locateMs = 400;
+  t.slow.firstMs = 400;
   try {
     const t0 = performance.now();
     await t.runner.start();
     const ms = performance.now() - t0;
     assert.equal(t.calls.length, 1);
-    assert.ok(ms < 260, `the arrow took ${Math.round(ms)} ms (one after the other would be 300)`);
+    assert.ok(ms < 600, `the arrow took ${Math.round(ms)} ms (one after the other would be 800)`);
   } finally {
     t.runner.stop();
   }
@@ -943,6 +945,10 @@ test("a guess before the step goes on the card, with its choices, in place of th
   t.runner.stop();
 });
 
-describe("StepRunner", { concurrency: true }, () => {
-  for (const [name, fn] of tests) nodeTest(name, fn);
-});
+/** How many parts (runner.part<n>.test.ts files). */
+export const PARTS = 5;
+
+/** Runs part `n` (1 to PARTS) of the tests: every PARTS-th one. */
+export function runPart(n: number) {
+  tests.forEach(([name, fn], i) => i % PARTS === n - 1 && nodeTest(name, fn));
+}
