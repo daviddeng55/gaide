@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,6 +55,23 @@ test("setup is one approval: Gaide runs one fixed line that installs Python, Jup
     c.checks.map((x) => (x.kind === "command" ? x.argv.slice(1).join(" ") : x.kind === "file" ? x.contains : "")),
     ["--version", "^torch==", "^scikit[-_]learn==", "^pandas==", "^jupyter=="],
   );
+});
+
+test("the install line keeps .venv out of Git: .gitignore gets it if missing, once, also in a .gitignore that's there", () => {
+  const last = ML_TOOLS_LINE.split(" && ").at(-1)!;
+  assert.match(last, /gitignore/);
+  for (const [before, want] of [
+    [null, "\n.venv/\n__pycache__/\n"],
+    ["node_modules", "node_modules\n.venv/\n__pycache__/\n"],
+    [".venv/\n", ".venv/\n"],
+  ] as const) {
+    const d = mkdtempSync(join(tmpdir(), "gaide-ignore-"));
+    if (before !== null) writeFileSync(join(d, ".gitignore"), before);
+    execFileSync("/bin/zsh", ["-c", last], { cwd: d });
+    execFileSync("/bin/zsh", ["-c", last], { cwd: d }); // run again: nothing doubles
+    assert.equal(readFileSync(join(d, ".gitignore"), "utf8"), want, String(before));
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 test("the ML tools check: done when .venv's Python runs and requirements.txt lists every package (no pip needed)", async (t) => {
