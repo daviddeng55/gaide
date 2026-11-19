@@ -18,6 +18,7 @@ import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predi
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { isStarter, PLANT_BUG } from "../core/setup/starter.ts";
+import { afterAnswer, pickReview, readReviewRecord, REVIEW_GAP_MS, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -281,6 +282,7 @@ export class GuideService {
 
   /** The learner's guess for the step on screen. The score now is kept, to compare with the one after the step. */
   guess(choice: number): boolean {
+    if (this.review) return this.answerReview(choice);
     const step = this.currentStep();
     const p = step && this.prediction(step);
     if (!step || !p || !Number.isInteger(choice) || choice < 0 || choice >= p.options.length || this.savedGuess(step.id)) return false;
@@ -364,6 +366,9 @@ export class GuideService {
    */
   private withResult(step: Step, help: StepHelp | null): StepHelp | null {
     let h = help;
+    // A review question from last time comes before the step's own guess.
+    const q = this.reviewQuestion();
+    if (q) h = { ...(h ?? { button: "copy" }), guess: { label: "From last time", about: q.about, question: q.q.question, options: q.q.options, picked: null } };
     const r = this.lastGuess;
     if (r && r.title !== step.title) h = { ...(h ?? { button: "copy" }), result: r };
     // The guess's result already gives the score: with one, the run adds only how the loss moved.
@@ -375,6 +380,53 @@ export class GuideService {
     const hint = this.runHint(step);
     if (hint) h = { ...(h ?? { button: "copy" }), hint };
     return h;
+  }
+
+  // ---------- a review when the learner comes back: one or two questions about what they did before ----------
+
+  private review: { qs: ReviewQuestion[]; i: number } | null = null;
+
+  private reviewQuestion(): { q: ReviewQuestion; about: string } | null {
+    const r = this.review;
+    if (!r) return null;
+    const n = r.qs.length;
+    return { q: r.qs[r.i], about: `Welcome back. ${n > 1 ? `Question ${r.i + 1} of ${n}` : "One question"} about what you did last time, then you go on.` };
+  }
+
+  /** Now is when the learner was last here (a review starts only after a long time away). */
+  private touchActive() {
+    const id = this.db.getState(ACTIVE);
+    if (id) this.db.setState(`lastActive:${id}`, String(Date.now()));
+  }
+
+  /** Guiding starts again: after a long time away, a short review of what they did (the starter only). */
+  private startReview() {
+    const id = this.db.getState(ACTIVE);
+    const plan = this.activePlan();
+    const last = id ? Number(this.db.getState(`lastActive:${id}`)) : 0;
+    this.touchActive();
+    if (!id || !plan || !isStarter(plan) || !last || Date.now() - last < REVIEW_GAP_MS) return;
+    const done = new Set(plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title));
+    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)));
+    this.review = qs.length ? { qs, i: 0 } : null;
+  }
+
+  private answerReview(choice: number): boolean {
+    const r = this.review;
+    const id = this.db.getState(ACTIVE);
+    const q = r?.qs[r.i];
+    if (!r || !q || !id || !Number.isInteger(choice) || choice < 0 || choice >= q.options.length) return false;
+    const key = `review:${id}`;
+    this.db.setState(key, JSON.stringify(afterAnswer(readReviewRecord(this.db.getState(key)), q, choice, new Date().toISOString())));
+    const reply = reviewReply(q, choice);
+    // Said on the card at once (the step on screen), and gone with the next step.
+    this.lastGuess = { title: "From last time", text: reply.text, right: reply.right };
+    this.guessAge = 1;
+    this.review = r.i + 1 < r.qs.length ? { qs: r.qs, i: r.i + 1 } : null;
+    this.db.logEvent({ projectId: id, stepId: this.currentStep()?.id, kind: "understanding", text: q.question.slice(0, 120), data: { kind: "review", right: reply.right } });
+    this.push();
+    void this.runner?.reshow();
+    return true;
   }
 
   // ---------- the learner's runs: their own numbers after a run; what went wrong when it doesn't get to the end ----------
@@ -539,6 +591,8 @@ export class GuideService {
       lastWin: this.lastWin,
       lastGuess: this.lastGuess,
       predict: (() => {
+        const rq = this.reviewQuestion();
+        if (rq) return { about: rq.about, question: rq.q.question, options: rq.q.options, guess: null };
         const p = step && this.prediction(step);
         return p && step ? { about: p.about, question: p.question, options: p.options, guess: this.savedGuess(step.id)?.choice ?? null } : null;
       })(),
@@ -727,6 +781,7 @@ export class GuideService {
       this.lastStepId = stepId;
       this.listener.stepShown?.(run.projectId, stepId);
       this.agent.clear(); // the step Gaide did is behind us
+      this.touchActive();
       if (this.winAge++ >= 1) this.lastWin = null; // said once, with the step that came next
       if (this.guessAge++ >= 1) this.lastGuess = null;
       if (this.runAge++ >= 1) this.lastRun = null;
@@ -762,6 +817,7 @@ export class GuideService {
   }
 
   private async begin() {
+    this.startReview();
     this.started = true;
     this.db.setState(GUIDING, "1");
     void this.learnGithub(this.db.getState(GITHUB_USER));
@@ -780,11 +836,13 @@ export class GuideService {
   async resume() {
     if (!this.runner) return;
     if (!this.started) return this.begin();
+    this.startReview();
     this.db.setState(GUIDING, "1");
     await this.runner.resume();
   }
 
   pause() {
+    this.touchActive();
     this.runner?.pause();
     this.db.setState(GUIDING, null);
   }

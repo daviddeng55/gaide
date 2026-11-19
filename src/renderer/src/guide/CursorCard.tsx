@@ -128,7 +128,7 @@ function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?:
   const open = g.picked === null;
   return (
     <div className="cc-guess">
-      <span className="cc-label">{open ? "Guess first" : "Your guess"}</span>
+      <span className="cc-label">{g.label ?? (open ? "Guess first" : "Your guess")}</span>
       <p className="cc-guess-about">{g.about}</p>
       <p className="cc-guess-q">{g.question}</p>
       <div className="cc-choices">
@@ -161,7 +161,7 @@ function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?:
 function ResultBlock({ r }: { r: GuessResult }) {
   return (
     <div className="cc-result" data-right={r.right === true ? "" : undefined} data-wrong={r.right === false ? "" : undefined}>
-      <span className="cc-label">Your guess · {r.title}</span>
+      <span className="cc-label">{r.title === REVIEW_LABEL ? r.title : `Your guess · ${r.title}`}</span>
       <p>{r.text}</p>
     </div>
   );
@@ -177,6 +177,9 @@ function IntroBlock({ i }: { i: CardIntro }) {
     </div>
   );
 }
+
+/** The name of a review question's block, and of its answer's (shared/ipc.ts CardGuess.label). */
+const REVIEW_LABEL = "From last time";
 
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -219,6 +222,8 @@ export function CursorCard({
       )}
       {card?.result && <ResultBlock r={card.result} />}
       {card?.intro && <IntroBlock i={card.intro} />}
+      {/* A review question from last time comes before the step; a guess about the step comes after it. */}
+      {card?.guess?.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
       {card && <p className="cc-title">{card.title}</p>}
       <div className="cc-do">
         {blocks.map((b, i) =>
@@ -272,7 +277,7 @@ export function CursorCard({
           </p>
         </div>
       )}
-      {card?.guess && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
+      {card?.guess && !card.guess.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
       {card?.note && <p className="cc-note">{card.note}</p>}
       {children}
       <footer className="cc-foot">

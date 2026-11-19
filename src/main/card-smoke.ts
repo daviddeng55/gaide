@@ -116,6 +116,26 @@ export async function smokeCard(c: DevContext, dir: string) {
   });
   await wait(1600);
   await shot("card-ran.png");
+  await c.overlay.point({ x: 260, y: 160 }, "In net.py: change lr=0.01 to lr=1.0 in the optimizer line. Then press ⌘S", {
+    copy: { text: "", action: "show" },
+    card: {
+      title: "Experiment: a much bigger learning rate",
+      n: 18,
+      of: 37,
+      say: "In net.py: change lr=0.01 to lr=1.0 in the optimizer line. Then press ⌘S",
+      type: "optimizer = torch.optim.Adam(model.parameters(), lr=1.0)",
+      result: { title: "From last time", right: false, text: 'Not quite: the answer is "One score for each digit, 0 to 9". The last layer gives one score for each possible answer. The highest score is the network\'s guess.' },
+      guess: {
+        label: "From last time",
+        about: "Welcome back. Question 2 of 2 about what you did last time, then you go on.",
+        question: "Why do you score a model on test pictures it never saw?",
+        options: ["They are easier", "A model does better on what it has seen, so only new pictures give an honest score", "It is faster"],
+        picked: null,
+      },
+    },
+  });
+  await wait(1600);
+  await shot("card-review.png");
 
   // 4. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
   const id = c.projects.startStarter();

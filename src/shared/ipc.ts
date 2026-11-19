@@ -21,7 +21,8 @@ export const DEFAULT_GUIDE_LOOK: GuideLook = "cursor";
  * to do, here), (2) `type`: what to type (or what Gaide runs), (3) `why`: one line on why it matters.
  */
 /** A guess before a step, on the cursor guide's card: what's about to happen, the question, and the choices. */
-export type CardGuess = { about: string; question: string; options: string[]; picked: number | null };
+/** `label`: the block's name in place of "Guess first" (a review question from last time). */
+export type CardGuess = { about: string; question: string; options: string[]; picked: number | null; label?: string };
 /** How the guess before the last step went (shown with the next step). `right` null: it can't be told (no score). */
 export type GuessResult = { title: string; right: boolean | null; text: string };
 

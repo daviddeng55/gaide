@@ -1750,3 +1750,9 @@ select:focus {
     animation: none;
   }
 }
+/* A review question from last time sits above the step: space before the step's title. */
+.cc-guess + .cc-title {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 0.5px dashed var(--bubble-edge);
+}
