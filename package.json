@@ -19,7 +19,8 @@
     "start": "electron-vite preview",
     "package": "node scripts/package.ts",
     "icon": "swift scripts/make-app-icon.swift /tmp/gaide-icon.iconset && iconutil -c icns /tmp/gaide-icon.iconset -o resources/icon.icns",
-    "demo": "electron demo/render.cjs"
+    "demo": "electron demo/render.cjs",
+    "smoke:starter": "electron-vite build && GAIDE_PROJECTS_DIR=$(mktemp -d -t gaide-starter) GAIDE_SMOKE_STARTER=$(mktemp -d -t gaide-starter-out) GAIDE_STARTER_SHOTS=1 electron-vite preview"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

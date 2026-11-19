@@ -124,7 +124,7 @@ What it can't do on this Mac, so those steps are skipped:
 ## Where I stopped
 
 Everything I can run on this Mac is now fast (every starter step passes 20–110 ms after the learner's save, or after its Python run ends) and checked by the starter smoke, with real Python too (`GAIDE_STARTER_PYTHON`). What's left needs things I can't do here:
-- **The arrow on real buttons** (cursor guide, spots, the locator) needs Accessibility for the app that runs the smoke. Run `npm run build`, then `GAIDE_PROJECTS_DIR=/tmp/gs GAIDE_SMOKE_STARTER=/tmp/gs-out npx electron-vite preview` from a terminal that has Accessibility. Then the "Open your project in VS Code" step and the arrow get checked too.
+- **The arrow on real buttons** (cursor guide, spots, the locator) needs Accessibility for the app that runs the smoke. Run `npm run smoke:starter` from a terminal that has Accessibility (it builds, uses fresh throwaway folders, and takes a picture of the card at every step; the folder is in its "report:" line). Then the "Open your project in VS Code" step and the arrow get checked too.
 - **The real install** ran only with a throwaway `HOME` (see "Looked at"), not in your real home folder.
 - **Disk:** my throwaway folders (venvs with PyTorch, test projects, pictures) are in `/private/tmp/claude-501/-Users-david-Desktop-gaide/9d1bac86-dcbf-451a-be9c-67d9f5e828c9/scratchpad`, about 3 GB now (I deleted the rest: test projects with a 1 GB `.venv` each). macOS clears /private/tmp on restart; delete it sooner if you want the space.
 - The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
