@@ -296,6 +296,12 @@ function useRunningFor(running: boolean): string {
 
 function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["setup"]>; auto: boolean; minutes?: number }) {
   const runningFor = useRunningFor(setup.state === "running");
+  const failed = (
+    <Row className="flex-col items-stretch gap-1.5 py-2.5">
+      <p className="text-[12.5px] text-red">It didn’t work. Do the step yourself with the command below, or press ⌥G to ask about it.</p>
+      {setup.output.trim() && <pre className="selectable max-h-[140px] overflow-auto font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-label-2">{setup.output.trim()}</pre>}
+    </Row>
+  );
   const command = <pre className="selectable min-w-0 flex-1 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all">{setup.command}</pre>;
   const footer = auto ? (
     <>
@@ -310,6 +316,8 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
   return (
     <div className="mt-4 max-w-[640px]">
       <Group title={setup.state === "failed" ? "Gaide couldn’t do this step" : "Gaide can do this step for you"} footer={footer}>
+        {/* What went wrong first: the command can be long (the ML tools line), and pushed it below the fold. */}
+        {setup.state === "failed" && failed}
         <Row className="items-start py-2.5">{command}</Row>
         {setup.state === "offer" && (
           <Row className="gap-2">
@@ -329,12 +337,7 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
           </Row>
         )}
         {setup.state === "ran" && <Row className="text-[12.5px] text-label-2">Gaide ran it. The step ticks off when its check passes.</Row>}
-        {setup.state === "failed" && (
-          <Row className="flex-col items-stretch gap-1.5 py-2.5">
-            <p className="text-[12.5px] text-red">It didn’t work. Do the step yourself with the command below, or press ⌥G to ask about it.</p>
-            {setup.output.trim() && <pre className="selectable max-h-[140px] overflow-auto font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-label-2">{setup.output.trim()}</pre>}
-          </Row>
-        )}
+
       </Group>
     </div>
   );

@@ -111,7 +111,9 @@ export async function smokeStarter(o: {
         const job = guide.doSetup();
         await wait(1500);
         log(`  while it runs: ${views.latest?.coach.setup?.state} | ${current()?.detail}`);
-        log(`  Gaide ran it: ${await job} in ${Math.round(performance.now() - t1)} ms`);
+        const ran = await job;
+        log(`  Gaide ran it: ${ran} in ${Math.round(performance.now() - t1)} ms`);
+        if (!ran) await shot("starter-tools-failed", `project/${id}`); // what the learner sees when it didn't work
         return true;
       }
       mkdirSync(join(project, ".venv/bin"), { recursive: true });
