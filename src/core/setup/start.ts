@@ -149,7 +149,8 @@ const trainRun = (o: { title: string; why: string; doneWhen: string; expect: str
   copyText: ".venv/bin/python train.py",
 });
 
-const RUN_ERROR = "Read the last lines it printed: the line number points into train.py. Press ⌥G to ask about it.";
+/** Said before the run too (nothing printed yet), so it starts with "If". */
+const RUN_ERROR = "If it stopped with an error, read its last lines: the line number points into train.py. Press ⌥G to ask about it.";
 
 const ML_STARTED = `train.py (the plumbing written by the coding AI): EPOCHS = 1 at the top; it picks the device (mps on Apple silicon, else cpu); loads MNIST with torchvision into data/; batches of 64; the model and the training step are written by the learner themselves (an nn.Sequential with Flatten, Linear(784, 128), ReLU, Linear(128, 10); then optimizer.zero_grad(), loss = loss_fn(model(images), labels), loss.backward(), optimizer.step()); loss_fn = nn.CrossEntropyLoss(), optimizer = torch.optim.SGD(model.parameters(), lr=0.1); after training it prints "Test accuracy: …", saves model.pt and writes metrics.json ({"epochs", "accuracy", "model"}). The learner runs it with \`.venv/bin/python train.py\` in VS Code's terminal. PyTorch and torchvision are in .venv (requirements.txt). There is a .gitignore (.venv, data/, *.pt).`;
 
