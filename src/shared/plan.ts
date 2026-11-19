@@ -150,6 +150,8 @@ export const GitCheckSchema = z.object({
   kind: z.literal("git"),
   /** About the project folder's repository. */
   is: z.enum(["repo", "hasCommits", "hasRemote", "clean", "pushed"]),
+  /** Said to the learner while this fails: what to look at (pre-written steps). */
+  hint: z.string().max(200).optional(),
 });
 
 export const AppCheckSchema = z.object({

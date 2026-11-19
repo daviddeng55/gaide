@@ -427,7 +427,11 @@ function saveMilestone(): NewMilestone {
         expect: "A line with your message and a short code, then how many files changed and their names: look.py, model.py, net.py and the rest. No .venv.",
         estimatedMinutes: 1,
         searchTerms: ["git add commit"],
-        check: withTools({ kind: "git", is: "hasCommits" }),
+        check: withTools({
+          kind: "git",
+          is: "hasCommits",
+          hint: 'No commit yet. If Git said "Please tell me who you are": git config --global user.name "Your Name", the same with user.email and your email, then commit again.',
+        }),
         target: { name: "vscode.panel.terminal" },
         bubble: RUN_BUBBLE,
         copyText: 'git add . && git commit -m "My first ML project"',
