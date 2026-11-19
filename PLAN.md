@@ -853,4 +853,10 @@ Details and open questions: NIGHT_LOG.md.
 - **Cost while waiting:** about 0 (the "live" dots pulsed for good: ~2% CPU+GPU; Home's figure moved behind VS Code).
   Git checks poll once a second (the watcher sees a commit at once). The shell's PATH is read again only when its
   start-up files change.
-- **Tests:** 55 s → 9 s (the runner's tests in 8 balanced processes); 305 pass.
+- **AI calls the learner didn't ask for:** the starter made 5 per run with a key (explain-back at each milestone, an
+  AI predict question); with Codex picked, also one after each pause in the learner's own typing (no hooks: a quiet
+  moment ended a "turn", explained as Codex's). Now 0. No AI predict question where one is pre-written. The README
+  prompt gets the headline packages, not `pip freeze`'s first 15 (anyio, appnope…), and no coding AI for the starter.
+- **The starter has no coding AI:** no `.claude` hooks in its folder, no Coding AI panel.
+- **Tests:** 55 s → 9 s (the runner's tests in 8 balanced processes); 305 pass. The dev smokes for teaching and
+  setup work again (they predated PRD v2).
