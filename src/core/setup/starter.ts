@@ -189,7 +189,8 @@ function write(o: { title: string; file: string; fresh: boolean; code: string; e
 
 const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, type the command and press Return.";
 const RUN_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
-const RUN_ERROR = "Read the last lines it printed: the line number points into your file. Press ⌥G to ask about it.";
+/** Said before the run too (nothing printed yet), so it starts with "If". Plain python has no pandas: the usual slip. */
+const RUN_ERROR = 'If it stopped with an error, read its last lines: the line number points into your file. "No module named"? Start the command with .venv/bin/python.';
 
 /** Running one of the learner's files. Done when the file it writes is there (it is written last, so the run got to the end). */
 function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string }): NewStep {
