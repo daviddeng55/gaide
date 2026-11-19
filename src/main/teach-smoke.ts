@@ -35,8 +35,16 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   const project = plan.projectDir!;
   mkdirSync(project, { recursive: true });
   execFileSync("git", ["init", "-q", project]);
-  // Setup, the tools and the project's start are pre-written (no teaching there): begin at the plan's own first step.
-  for (const m of plan.milestones.filter((m) => m.kind === "setup")) for (const s of m.steps) o.db.setStepStatus(s.id, "done");
+  // What the project's start leaves before the coding AI is started (create-next-app's files): Gaide's hooks go into a
+  // project only once it has its first file, so a turn in an empty folder would never be seen.
+  writeFileSync(join(project, "package.json"), JSON.stringify({ name: "send-log", private: true }, null, 2));
+  mkdirSync(join(project, "app"), { recursive: true });
+  writeFileSync(join(project, "app", "page.tsx"), "export default function Home() {\n  return <main>Hello</main>;\n}\n");
+  // Setup, the tools and the project's start are pre-written (no teaching there), and so is the ML practice after them
+  // (no request to the coding AI): begin at the first step that asks the coding AI for something.
+  const steps = plan.milestones.flatMap((m) => m.steps.map((s) => ({ s, setup: m.kind === "setup" })));
+  const firstAsk = steps.findIndex(({ s, setup }) => !setup && /^Ask /.test(s.title));
+  for (const { s } of steps.slice(0, firstAsk)) o.db.setStepStatus(s.id, "done");
   await o.guide.planChanged(plan.id);
   // The app window opens on Home, and Home puts the guide back to idle when it loads: be on the project's page first.
   o.navigate(`project/${plan.id}`);
