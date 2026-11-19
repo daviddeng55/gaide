@@ -78,9 +78,10 @@ What it can't do on this Mac, so those steps are skipped:
 
 ## Where I stopped
 
-Everything I can run on this Mac is now fast (every starter step passes 20–110 ms after the learner's save) and checked by the starter smoke. What's left needs things I can't do here:
+Everything I can run on this Mac is now fast (every starter step passes 20–110 ms after the learner's save, or after its Python run ends) and checked by the starter smoke, with real Python too (`GAIDE_STARTER_PYTHON`). What's left needs things I can't do here:
 - **The arrow on real buttons** (cursor guide, spots, the locator) needs Accessibility for the app that runs the smoke. Run `npm run build`, then `GAIDE_PROJECTS_DIR=/tmp/gs GAIDE_SMOKE_STARTER=/tmp/gs-out npx electron-vite preview` from a terminal that has Accessibility. Then the "Open your project in VS Code" step and the arrow get checked too.
-- **The real install** (uv, Python 3.12, PyTorch): not run (it installs outside the project).
+- **The real install** (uv, Python 3.12, PyTorch): not run (it puts uv in ~/.local/bin, outside the project).
+- The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
 - The questions above.
 
-Final state: typecheck clean, 293 tests pass (about 14 s), all on `feat/predict-check`, not pushed.
+State (updated as I go): typecheck clean, 298 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
