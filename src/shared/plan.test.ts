@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CheckSchema, currentStep, nextStepAfter, StepSchema, type Step } from "./plan.ts";
+import { CheckSchema, currentStep, nextStepAfter, ownValuesIn, ownValuesSentence, StepSchema, type Step } from "./plan.ts";
 import { toFtsQuery } from "./search.ts";
 
 const ok = (v: unknown) => CheckSchema.safeParse(v).success;
@@ -71,4 +71,15 @@ test("full-text queries ignore punctuation and let the last word be unfinished",
   assert.equal(toFtsQuery("npm ERR! enoe"), `"npm" "ERR" "enoe"*`);
   assert.equal(toFtsQuery(`a OR b`), `"a" "OR" "b"*`); // FTS5 operators become plain words
   assert.equal(toFtsQuery(`" * !`), "");
+});
+
+test("ownValuesIn: the examples the learner must change, in order, and only the unknown ones", () => {
+  const cmd = 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"';
+  assert.deepEqual(ownValuesIn(cmd, {}).map((o) => o.example), ["Your Name", "you@example.com"]);
+  assert.deepEqual(ownValuesIn(cmd, { gitName: "Ada" }), [{ example: "you@example.com", what: "your email" }]);
+  assert.deepEqual(ownValuesIn(cmd, { gitName: "Ada", gitEmail: "a@b.co" }), []);
+  assert.deepEqual(ownValuesIn("uv venv .venv", {}), []);
+  assert.equal(ownValuesSentence(ownValuesIn(cmd, { gitName: "Ada" })), "First change `you@example.com` to your email.");
+  assert.equal(ownValuesSentence(ownValuesIn(cmd, {})), "First change `Your Name` to your name and `you@example.com` to your email.");
+  assert.equal(ownValuesSentence([]), "");
 });

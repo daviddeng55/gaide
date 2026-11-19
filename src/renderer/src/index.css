@@ -574,6 +574,26 @@ select:focus {
   -webkit-line-clamp: 3;
   white-space: normal;
 }
+/* A part of the command the learner must change to their own (an example Gaide filled in). */
+.cc-own {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orange) 70%, transparent);
+  color: inherit;
+  font: inherit;
+}
+.cc-own-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.cc-own-list .cc-own {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
 .cc-note {
   margin-top: 7px;
   padding-top: 6px;

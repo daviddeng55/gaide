@@ -9,7 +9,7 @@
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
-import { currentStep, fillText, nextStepAfter, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
+import { currentStep, fillText, nextStepAfter, ownValuesIn, ownValuesSentence, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
 import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
 
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
@@ -535,6 +535,8 @@ export class StepRunner {
     const command = stepCommand(step);
     const help = this.help(step);
     let words = help?.say ? fillText(help.say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
+    const change = ownValuesSentence(this.ownValues(step));
+    if (change) words = `${words.replace(/[.\s]+$/, "")}. ${change}`;
     if (help?.why && withWhy) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
     return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
@@ -552,6 +554,7 @@ export class StepRunner {
     const extra = help?.why ? fillText(help.why, vars) : undefined;
     const runs = help?.button === "do" ? help.command : undefined;
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : step.copyText ? fillText(step.copyText, vars) : this.o.promptFor?.(step.id));
+    const own = type && !runs ? this.ownValues(step) : [];
     return {
       title: step.title,
       n: all.findIndex((s) => s.id === step.id) + 1,
@@ -559,9 +562,16 @@ export class StepRunner {
       say: say ?? this.text(step, false),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
+      ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
       ...(extra && extra !== why ? { note: extra } : {}),
     };
+  }
+
+  /** Examples in the step's command that the learner must change (none when Gaide runs it for them). */
+  private ownValues(step: Step) {
+    if (!step.copyText || this.help(step)?.button === "do") return [];
+    return ownValuesIn(step.copyText, this.o.vars());
   }
 
   /** The milestone a step is in was written by the AI (not a pre-written checklist). */

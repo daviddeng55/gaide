@@ -370,6 +370,26 @@ export function fillText(text: string, vars: FillVars): string {
   });
 }
 
+/** An example that fillText put in a command because the real value isn't known: the learner types their own over it. */
+export type OwnValue = { example: string; what: string };
+
+/** The examples that fillText puts into `text` with these vars, in the order they appear. */
+export function ownValuesIn(text: string, vars: FillVars): OwnValue[] {
+  const out: (OwnValue & { at: number })[] = [];
+  const name = text.indexOf("{gitName}");
+  const email = text.indexOf("{gitEmail}");
+  if (!vars.gitName && name >= 0) out.push({ example: GIT_EXAMPLE.name, what: "your name", at: name });
+  if (!vars.gitEmail && email >= 0) out.push({ example: GIT_EXAMPLE.email, what: "your email", at: email });
+  return out.sort((a, b) => a.at - b.at).map(({ example, what }) => ({ example, what }));
+}
+
+/** "First change `you@example.com` to your email." for the bubble and the card, or "" when there is nothing to change. */
+export function ownValuesSentence(own: OwnValue[]): string {
+  if (!own.length) return "";
+  const parts = own.map((o) => `\`${o.example}\` to ${o.what}`);
+  return `First change ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]}.`;
+}
+
 /** A project started with setup only (no idea yet): its idea is filled in when one is picked. */
 export const SETUP_ONLY_PITCH = "Getting your Mac ready. You'll pick what to build next.";
 

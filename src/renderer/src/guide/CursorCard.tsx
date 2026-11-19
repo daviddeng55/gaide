@@ -31,6 +31,21 @@ function Words({ text }: { text: string }) {
   );
 }
 
+/** The command, with each example the learner must change marked (orange, dashed edge). */
+function Code({ text, own }: { text: string; own: string[] }) {
+  if (!own.length) return text;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.split(new RegExp(`(${own.map(esc).join("|")})`)).map((p, i) =>
+    own.includes(p) ? (
+      <mark key={i} className="cc-own">
+        {p}
+      </mark>
+    ) : (
+      p
+    ),
+  );
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -40,12 +55,24 @@ const two = (n: number) => String(n).padStart(2, "0");
 export function CursorCard({ card, text, done, children }: { card: StepCard | null; text: string; done: boolean; children?: ReactNode }) {
   const parts: { label: string; body: ReactNode }[] = [{ label: card ? "Do" : "Note", body: <p><Words text={card?.say ?? text} /></p> }];
   if (card?.type) {
+    const own = card.own ?? [];
     parts.push({
-      label: card.gaideRuns ? "Gaide runs" : "Type",
+      label: card.gaideRuns ? "Gaide runs" : own.length ? "Type, then change the orange parts" : "Type",
       body: (
-        <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
-          {card.type}
-        </div>
+        <>
+          <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
+            <Code text={card.type} own={own.map((o) => o.example)} />
+          </div>
+          {own.length > 0 && (
+            <p className="cc-own-list">
+              {own.map((o) => (
+                <span key={o.example}>
+                  <mark className="cc-own">{o.example}</mark> → {o.what}
+                </span>
+              ))}
+            </p>
+          )}
+        </>
       ),
     });
   }

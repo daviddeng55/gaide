@@ -2,7 +2,7 @@
 import type { Copyable } from "./bubble.ts";
 import type { CodingAiId } from "./codingAi.ts";
 import type { Point, Rect } from "./pointing.ts";
-import type { Check, Plan, Profile, ProjectIdea, Step, TargetRef } from "./plan.ts";
+import type { Check, OwnValue, Plan, Profile, ProjectIdea, Step, TargetRef } from "./plan.ts";
 
 export type AppStatus = {
   appName: string;
@@ -28,6 +28,8 @@ export type StepCard = {
   type?: string;
   /** `type` is what Gaide runs for the learner, not what they type. */
   gaideRuns?: boolean;
+  /** Examples in `type` that the learner must change to their own (an email Gaide doesn't know): marked on the card. */
+  own?: OwnValue[];
   why?: string;
   /** (1): what to do now, in the step's place. */
   say: string;
