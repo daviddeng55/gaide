@@ -82,8 +82,8 @@ test("each code check passes on the exact lines, and before them says the first 
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cases: [title: string, file: string, before: string, after: string, firstHint: RegExp][] = [
     ["Write look.py", "look.py", "", LOOK_PY, /import pandas as pd/],
-    ["Write model.py", "model.py", "", MODEL_PY, /LogisticRegression/],
-    ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import torch/],
+    ["Write model.py", "model.py", "", MODEL_PY, /import json/],
+    ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import json/],
     ["Write your network", "net.py", NET_DATA, `${NET_DATA}\n\n${NET_MODEL}`, /nn\.Sequential/],
     ["Write the training loop", "net.py", `${NET_DATA}\n\n${NET_MODEL}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, /for epoch in range\(100\)/],
     ["Score your network", "net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE}`, /accuracy = /],
@@ -103,6 +103,12 @@ test("each code check passes on the exact lines, and before them says the first 
       if (added.slice(n).every((l) => !l.trim())) break; // only empty lines left
       put(file, before + added.slice(0, n).join("\n") + "\n");
       assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passed after ${n} of ${added.length} lines`);
+    }
+    // Any one line left out is noticed (each one is needed: without it Python stops, or the score isn't printed or saved).
+    for (let n = 0; n < added.length; n++) {
+      if (!added[n].trim()) continue;
+      put(file, before + added.filter((_, i) => i !== n).join("\n") + "\n");
+      assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passes without the line ${added[n].trim()}`);
     }
   }
   // No file in the project folder (saved somewhere else, or not made yet): said so, not "line 1 is missing".

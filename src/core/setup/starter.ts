@@ -210,6 +210,8 @@ function run(o: { title: string; file: string; why: string; expect: string; done
 
 /** Patterns: `\s*` where a learner may put spaces. */
 const S = "\\s*";
+const WITH_OPEN = `^with open\\(${S}["']metrics\\.json["']${S},${S}["']w["']${S}\\)${S}as f${S}:`;
+const WITH_OPEN_HINT = 'The line with open("metrics.json", "w") as f: isn\'t there yet (with the colon at the end).';
 
 function lookMilestone(): NewMilestone {
   return {
@@ -267,12 +269,17 @@ function modelMilestone(): NewMilestone {
         why: "A model is only as good as its score on data it never saw. That is why the test pictures are kept aside before training.",
         expect: "Your lines in colour, with the last one indented. The tab of model.py shows no white dot.",
         want: [
+          [`^import json${S}$`, "The first line should be: import json"],
+          [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
           [`^from sklearn\\.linear_model import LogisticRegression`, "The line from sklearn.linear_model import LogisticRegression isn't there yet."],
           [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
+          [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(`, "The line X_train, X_test, y_train, y_test = train_test_split(…) isn't there yet."],
           [`^model${S}=${S}LogisticRegression\\(`, "The line model = LogisticRegression(max_iter=2000) isn't there yet."],
           [`^model\\.fit\\(${S}X_train${S},${S}y_train${S}\\)`, "The line model.fit(X_train, y_train) isn't there yet."],
           [`^accuracy${S}=${S}model\\.score\\(${S}X_test${S},${S}y_test${S}\\)`, "The line accuracy = model.score(X_test, y_test) isn't there yet."],
+          [`^print\\(${S}f["']Test accuracy`, 'The line print(f"Test accuracy: {accuracy:.3f}") isn\'t there yet.'],
+          [WITH_OPEN, WITH_OPEN_HINT],
           [`^\\s+json\\.dump\\(`, "The last line, json.dump(…), should be indented under with open(…)."],
         ],
         bubble: "Make model.py: hover your folder's name here, click New File, type model.py. Then type the lines and press ⌘S",
@@ -307,11 +314,17 @@ function netMilestone(): NewMilestone {
         why: "PyTorch works on tensors, not on pandas tables or numpy arrays. Using the same split as model.py makes the two scores fair to compare.",
         expect: "Your lines in colour. The tab of net.py shows no white dot.",
         want: [
+          [`^import json${S}$`, "The first line should be: import json"],
           [`^import torch${S}$`, "The line import torch isn't there yet."],
           [`^from torch import nn`, "The line from torch import nn isn't there yet."],
+          [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
+          [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
           [`^torch\\.manual_seed\\(${S}0${S}\\)`, "The line torch.manual_seed(0) isn't there yet."],
+          [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(${S}digits\\.data${S}/${S}16`, "The split should be the same as in model.py: train_test_split(digits.data / 16, …)."],
           [`^X_train${S}=${S}torch\\.tensor\\(${S}X_train${S},${S}dtype${S}=${S}torch\\.float32`, "The line X_train = torch.tensor(X_train, dtype=torch.float32) isn't there yet."],
+          [`^X_test${S}=${S}torch\\.tensor\\(${S}X_test${S},${S}dtype${S}=${S}torch\\.float32`, "The line X_test = torch.tensor(X_test, dtype=torch.float32) isn't there yet."],
+          [`^y_train${S}=${S}torch\\.tensor\\(${S}y_train${S}\\)`, "The line y_train = torch.tensor(y_train) isn't there yet."],
           [`^y_test${S}=${S}torch\\.tensor\\(${S}y_test${S}\\)`, "The last line should be: y_test = torch.tensor(y_test)"],
         ],
         bubble: "Make net.py: hover your folder's name here, click New File, type net.py. Then type the lines and press ⌘S",
@@ -372,7 +385,8 @@ function netMilestone(): NewMilestone {
         want: [
           [`^accuracy${S}=${S}\\(${S}model\\(${S}X_test${S}\\)\\.argmax\\(${S}1${S}\\)${S}==${S}y_test${S}\\)`, "The line accuracy = (model(X_test).argmax(1) == y_test).float().mean().item() isn't right yet."],
           [`^print\\(${S}f["']Test accuracy`, 'The line print(f"Test accuracy: {accuracy:.3f}") isn\'t there yet.'],
-          [`["']neural network["']`, 'json.dump should save "model": "neural network".'],
+          [WITH_OPEN, WITH_OPEN_HINT],
+          [`["']neural network["']`,'json.dump should save "model": "neural network".'],
         ],
         bubble: "In net.py, at the end, not indented: type the four lines that score your network. Then press ⌘S",
         search: "pytorch accuracy argmax",
