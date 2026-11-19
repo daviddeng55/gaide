@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { runCheck } from "../checks/run.ts";
 import { GuideDb } from "../db.ts";
 import { StepRunner } from "../runner.ts";
-import { DIGIT_PY, LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, BUGGY_LOOP, FIXED_LOOP, PLOT_PY, README_MD, STARTER_IDEA, TRAIN_SCORE, STARTER_PROFILE, starterMilestones } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, BUGGY_LOOP, FIXED_LOOP, MISTAKES, PLOT_PY, README_MD, STARTER_IDEA, TRAIN_SCORE, STARTER_PROFILE, starterMilestones } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -91,6 +91,11 @@ test("the starter, typed line by line: each step ticks off with its last line, w
       save("net.py", netPy());
       void runBoth();
     },
+    "Find its mistakes": () => save("net.py", `${netPy().replace("from torch import nn\n", "from torch import nn\nimport matplotlib.pyplot as plt\n")}\n${MISTAKES}\n`),
+    "See its mistakes": async () => {
+      await wait(20);
+      save("mistakes.png", "png");
+    },
     "Gaide hides a bug": () => save("buggy.py", netPy().replace(/^\s*#.*\n/gm, "").replace(FIXED_LOOP, BUGGY_LOOP)),
     "Run buggy.py": () => void runBoth(),
     "Find and fix the bug": () => save("buggy.py", netPy().replace(/^\s*#.*\n/gm, "")),
@@ -114,7 +119,7 @@ test("the starter, typed line by line: each step ticks off with its last line, w
       runner.recheck();
     },
   };
-  const order = ["Write look.py", "Look at the data", "Write digit.py", "See one digit", "Write model.py", "Train your first model", "Experiment: score it on its training pictures", "Compare train and test", "Get the data ready for PyTorch", "Write your network", "Write the training loop", "Score your network", "Train your neural network", "Write plot.py", "See the loss curve", "Experiment: a much bigger learning rate", "Train with the big learning rate", "Experiment: fewer rounds", "Train for 10 rounds", "Back to 100 rounds", "Gaide hides a bug", "Run buggy.py", "Find and fix the bug", "Run the fixed copy", "Explain your project in README.md", "Save your project in Git"];
+  const order = ["Write look.py", "Look at the data", "Write digit.py", "See one digit", "Write model.py", "Train your first model", "Experiment: score it on its training pictures", "Compare train and test", "Get the data ready for PyTorch", "Write your network", "Write the training loop", "Score your network", "Train your neural network", "Write plot.py", "See the loss curve", "Experiment: a much bigger learning rate", "Train with the big learning rate", "Experiment: fewer rounds", "Train for 10 rounds", "Back to 100 rounds", "Find its mistakes", "See its mistakes", "Gaide hides a bug", "Run buggy.py", "Find and fix the bug", "Run the fixed copy", "Explain your project in README.md", "Save your project in Git"];
   for (const step of order) {
     assert.equal(current(), step);
     const t = typed.find(([s]) => s === step);

@@ -11,7 +11,7 @@ import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLANT_BUG_PY, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE, BUGGY_LOOP, FIXED_LOOP } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, MISTAKES, PLANT_BUG_PY, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE, BUGGY_LOOP, FIXED_LOOP } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -122,6 +122,8 @@ test("the ML tools check: done when .venv's Python runs and requirements.txt lis
 });
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-starter-"));
+/** net.py with matplotlib imported at the top, ready for its mistakes. */
+const WITH_PLT = `${NET_DATA.replace("from torch import nn\n", "from torch import nn\nimport matplotlib.pyplot as plt\n")}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE}\n\n`;
 const ctx = (): CheckContext => ({ vars: { project: dir }, path: process.env.PATH ?? "", home: dir });
 const put = (file: string, text: string) => writeFileSync(join(dir, file), text);
 
@@ -131,6 +133,7 @@ test("each code check passes on the exact lines, and before them says the first 
     ["Write look.py", "look.py", "", LOOK_PY, /import pandas as pd/],
     ["Write model.py", "model.py", "", MODEL_PY, /import json/],
     ["Write digit.py", "digit.py", "", DIGIT_PY, /import matplotlib\.pyplot as plt/],
+    ["Find its mistakes", "net.py", WITH_PLT, `${WITH_PLT}${MISTAKES}`, /guesses = model\(X_test\)/],
     ["Experiment: score it on its training pictures", "model.py", `${MODEL_PY}\n\n`, `${MODEL_PY}\n\n${TRAIN_SCORE}`, /train_accuracy = model\.score/],
     ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import json/],
     ["Write your network", "net.py", NET_DATA, `${NET_DATA}\n\n${NET_MODEL}`, /nn\.Sequential/],
@@ -193,6 +196,11 @@ test("each code check passes on the exact lines, and before them says the first 
   assert.ok((await runCheck(step("Write your network").check, ctx())).ok, "any hidden size that fits is right");
   put("net.py", NET_DATA_BLANKS.replace("/ ___", "/ 16"));
   assert.match((await runCheck(step("Get the data ready for PyTorch").check, ctx())).detail, /test_size=0\.2/);
+  // The mistakes: == finds the right ones; the import must be at the top.
+  put("net.py", `${WITH_PLT}${MISTAKES.replace("guesses != y_test", "guesses == y_test")}`);
+  assert.match((await runCheck(step("Find its mistakes").check, ctx())).detail, /"not equal" as !=/);
+  put("net.py", `${WITH_PLT.replace("import matplotlib.pyplot as plt\n", "")}${MISTAKES}`);
+  assert.match((await runCheck(step("Find its mistakes").check, ctx())).detail, /^At the top of net\.py/);
   // The loop's lines out of order: why the order matters.
   const loop = (body: string) => put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${body}`);
   loop(NET_LOOP.replace("    optimizer.step()", "    optimizer.stepX()").replace("    loss.backward()", "    optimizer.step()").replace("    optimizer.stepX()", "    loss.backward()"));

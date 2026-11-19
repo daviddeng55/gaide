@@ -83,6 +83,13 @@ const STARTER: Record<string, Prediction> = {
     answer: { kind: "accuracy", upTo: [0.3, 0.75] },
     explain: "The pictures are tiny, but each digit has its own shape, so even a simple model gets most of them right.",
   },
+  "See its mistakes": {
+    about: "Your network scored 96.1% on the 360 test pictures. net.py will now count the ones it got wrong, and draw six of them.",
+    question: "How many of the 360 will it get wrong?",
+    options: ["About 1", "About 14", "About 50"],
+    answer: { kind: "fixed", index: 1 },
+    explain: "96.1% right means 3.9% wrong: 14 of 360. Look at them in mistakes.png: a 7 drawn like a 4, a 5 drawn like a 9. Some mistakes are the handwriting's, not the network's.",
+  },
   "Compare train and test": {
     about: "model.py now scores your model twice: on the test pictures it never saw (96.4% before), and on the training pictures it learned from.",
     question: "How will it do on the pictures it trained on?",

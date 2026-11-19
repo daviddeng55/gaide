@@ -204,6 +204,18 @@ export const TRAIN_SCORE = `train_accuracy = model.score(X_train, y_train)
 print(f"Train accuracy: {train_accuracy:.3f}")`;
 export const TRAIN_SCORE_BLANKS = TRAIN_SCORE.replace("model.score(X_train, y_train)", `model.score(${BLANK}, ${BLANK})`);
 
+/** The network's mistakes on the test pictures: how many, and six of them drawn with the guess and the right answer. */
+export const MISTAKES = `guesses = model(X_test).argmax(1)
+wrong = (guesses != y_test).nonzero().flatten()
+print(f"Wrong: {len(wrong)} of {len(y_test)} test pictures")
+fig, axes = plt.subplots(1, 6, figsize=(9, 2))
+for ax, i in zip(axes, wrong):
+    ax.imshow(X_test[i].reshape(8, 8), cmap="gray_r")
+    ax.set_title(f"{guesses[i].item()}, not {y_test[i].item()}")
+    ax.axis("off")
+plt.savefig("mistakes.png")`;
+export const MISTAKES_BLANKS = MISTAKES.replace("(guesses != y_test)", `(guesses ${BLANK} y_test)`);
+
 /** The experiments: one setting changed in net.py (the numbers in the steps come from real runs of this code). */
 export const LR_LINE = "optimizer = torch.optim.Adam(model.parameters(), lr=1.0)";
 export const ROUNDS_LINES = `optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
@@ -678,6 +690,42 @@ function netMilestone(): NewMilestone {
         }),
         estimatedMinutes: 2,
       },
+      write({
+        title: "Find its mistakes",
+        file: "net.py",
+        fresh: false,
+        code: MISTAKES,
+        blanks: MISTAKES_BLANKS,
+        think: "`wrong` should hold the test pictures it got wrong: where its guess and the right answer differ. Your score line uses `==` to find the ones it got right. What goes in the blank?",
+        explain:
+          "First, at the top of net.py, under `from torch import nn`, add `import matplotlib.pyplot as plt`. Then, at the end, not indented: `nonzero()` gives the place of each wrong picture; `plt.subplots(1, 6)` makes a row of 6 small drawings; the loop draws one wrong picture in each, titled with its guess, then the right answer.",
+        why: "A score says how often the model is wrong. Looking at the mistakes says why: some are hard even for a person, some show what the model hasn't learned.",
+        expect: "The import at the top, and the new lines at the end of net.py. The tab shows no white dot.",
+        want: [
+          [`^import matplotlib\\.pyplot as plt${END}`, "At the top of net.py, under from torch import nn, add: import matplotlib.pyplot as plt"],
+          [`^guesses${S}=${S}model\\(${S}X_test${S}\\)\\.argmax\\(${S}1${S}\\)`, "The line guesses = model(X_test).argmax(1) isn't there yet, at the left edge."],
+          [`^wrong${S}=${S}\\(${S}guesses${S}!=${S}y_test${S}\\)\\.nonzero\\(\\)`, "== keeps the pictures it got right. You want the ones where the guess and the answer differ: Python writes \"not equal\" as !=."],
+          [`^print\\(${S}f["']Wrong`, 'The line print(f"Wrong: {len(wrong)} of {len(y_test)} test pictures") isn\'t there yet.'],
+          [`^fig${S},${S}axes${S}=${S}plt\\.subplots\\(`, "The line fig, axes = plt.subplots(1, 6, figsize=(9, 2)) isn't there yet."],
+          [`^for ax${S},${S}i in zip\\(${S}axes${S},${S}wrong${S}\\)${S}:`, "The line for ax, i in zip(axes, wrong): isn't there yet (with the colon at the end)."],
+          [`^\\s+ax\\.imshow\\(${S}X_test\\[${S}i${S}\\]\\.reshape\\(${S}8${S},${S}8${S}\\)`, 'The line ax.imshow(X_test[i].reshape(8, 8), cmap="gray_r") isn\'t there yet, indented under for.'],
+          [`^\\s+ax\\.set_title\\(`, "The line ax.set_title(…) isn't there yet, indented under for."],
+          [`^\\s+ax\\.axis\\(${S}["']off["']${S}\\)`, 'The line ax.axis("off") isn\'t there yet, indented under for.'],
+          [`^plt\\.savefig\\(${S}["']mistakes\\.png["']${S}\\)`, 'The last line, plt.savefig("mistakes.png"), isn\'t there yet, at the left edge.'],
+        ],
+        bubble: "In net.py: add the import at the top, then the new lines at the end, and fill in the ___. Then press ⌘S",
+        minutes: 5,
+        search: "pytorch misclassified examples plot",
+      }),
+      run({
+        title: "See its mistakes",
+        file: "net.py",
+        instructions: `${TYPE_IN_VSCODE} Then click **mistakes.png** in the file list.`,
+        why: "Every ML engineer looks at the mistakes after the score: they show what to try next.",
+        expect: "The loss lines and Test accuracy 0.961 as before, then \"Wrong: 14 of 360 test pictures\". mistakes.png: six digits, each titled with the network's guess, then the right answer. Some are hard to read even for you.",
+        done: { kind: "file", path: "{project}/mistakes.png", newerThan: "{project}/net.py", hint: `No new mistakes.png yet. ${RUN_ERROR}` },
+        doneWhen: "mistakes.png shows the network's mistakes.",
+      }),
     ],
   };
 }
@@ -737,7 +785,7 @@ function bugMilestone(): NewMilestone {
         title: "Run buggy.py",
         file: "buggy.py",
         why: "Run it before you read it: the numbers tell you what kind of bug to look for.",
-        expect: "No error. Five loss lines, all the same, 2.325, and Test accuracy about 0.05: worse than guessing.",
+        expect: "No error. Five loss lines, all the same, 2.325, Test accuracy about 0.05 (worse than guessing), and \"Wrong: 341 of 360\".",
         done: RAN_BUGGY,
         doneWhen: "buggy.py ran.",
       }),

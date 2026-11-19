@@ -97,6 +97,7 @@ const CODE_SKILLS: [RegExp, { id: string; label: string }][] = [
   [/^accuracy = \(model\(/, { id: "score-model", label: "Score a model on test data" }],
   [/^import json\nimport matplotlib|^import matplotlib\.pyplot as plt\n/, { id: "matplotlib", label: "Draw with matplotlib" }],
   [/^train_accuracy = model\.score\(/, { id: "train-score", label: "Compare train and test scores" }],
+  [/^guesses = model\(/, { id: "mistakes", label: "Look at a model's mistakes" }],
   // Experiments: one setting changed, then trained again (each its own skill: one doesn't make the other known).
   [/^optimizer = torch\.optim\.\w+\(model\.parameters\(\), lr=1\.0\)$/, { id: "experiment-lr", label: "Try another learning rate" }],
   [/^optimizer = .*\nfor epoch in range\(\d+\):$/, { id: "experiment-rounds", label: "Try another number of rounds" }],
