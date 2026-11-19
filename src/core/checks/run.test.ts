@@ -126,6 +126,12 @@ test("polling: local checks fast, network checks back off to 30 s", () => {
   assert.equal(pollInterval({ kind: "http", url: "http://127.0.0.1:8000/api" }, 9, 5), 250);
   assert.equal(pollInterval({ kind: "any", checks: [dev, http] }, 0, 5), 2000);
   assert.equal(pollInterval({ kind: "http", url: "http://localhost.evil.com" }, 0, 5), 2000);
+  // Git's checks: the project's watcher sees a commit at once, so polling them is a backup: once a second.
+  const git = { kind: "git" as const, is: "hasCommits" as const };
+  assert.equal(pollInterval(git, 0, 15), 1000);
+  assert.equal(pollInterval({ kind: "all", checks: [{ kind: "command", argv: ["xcode-select", "-p"], cwd: "home" }, git] }, 0, 20), 1000);
+  // Not when it also waits on something outside the project (an install in Terminal).
+  assert.equal(pollInterval({ kind: "all", checks: [{ kind: "command", argv: ["node", "--version"], cwd: "home" }, git] }, 0, 20), 250);
 });
 
 test("polling: after a long quiet, local checks ease off (more for checks that cost more)", () => {

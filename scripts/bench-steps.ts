@@ -1,13 +1,14 @@
 // Step-to-arrow latency (PRD §4: under 0.5 s from a step finishing to the next arrow appearing).
-// Real runner, real checks (file and git), real database; the overlay is a stand-in that records when it's told
-// to point. Each trial waits a random time, does the step the way a user would, and times until the next arrow.
+// Real runner, real checks (file and git), real database, and the app's watchers (the project's parent folder, then
+// the project: a change checks again at once); the overlay is a stand-in that records when it's told to point. Each trial waits a random time, does the step the way a user would, and times until the next arrow.
 // Run: node scripts/bench-steps.ts [trials]
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, watch } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCheck } from "../src/core/checks/run.ts";
 import { GuideDb } from "../src/core/db.ts";
+import { ProjectWatcher } from "../src/core/observe/watch.ts";
 import { step } from "../src/core/fixtures.ts";
 import { StepRunner } from "../src/core/runner.ts";
 
@@ -53,6 +54,9 @@ for (let i = 0; i < trials; i++) {
     vars: () => ({ project }),
   });
   await runner.start();
+  // As the app's observer: the parent folder until the project folder is there, then the project folder itself.
+  const parent = watch(root, (_e, f) => String(f) === `p${i}` && runner.recheck());
+  let watcher: ProjectWatcher | null = null;
   const act = async (kind: string, doIt: () => void) => {
     await wait(300 + Math.random() * 400); // the user takes a while; land at a random point between polls
     const before = points;
@@ -62,7 +66,11 @@ for (let i = 0; i < trials; i++) {
     results.push({ kind, ms: lastPoint - t0 });
   };
   await act("folder made", () => mkdirSync(project));
+  watcher = new ProjectWatcher(project, () => runner.recheck());
+  watcher.start();
   await act("git init", () => execFileSync("git", ["init", "-q", project]));
+  watcher.stop();
+  parent.close();
   runner.stop();
   db.close();
 }

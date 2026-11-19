@@ -296,6 +296,17 @@ function httpUrls(c: Check): string[] {
   return "checks" in c && Array.isArray(c.checks) ? c.checks.flatMap(httpUrls) : [];
 }
 
+/**
+ * A check whose answer changes only when the project folder does, and that starts programs: Git's checks (with
+ * `xcode-select -p`, which stays true once the tools are in). The project's watcher checks again the moment the
+ * folder (its .git included) changes, so polling it often only costs programs started.
+ */
+function watchedGit(c: Check): boolean {
+  if (c.kind === "git") return true;
+  if (c.kind === "all") return c.checks.some((x) => x.kind === "git") && c.checks.every((x) => watchedGit(x) || (x.kind === "command" && x.argv[0] === "xcode-select") || (x.kind === "file" && x.path.startsWith("{project}/")));
+  return false;
+}
+
 /** After this long with nothing happening, checks are run less often (see pollInterval). */
 export const QUIET_MS = 2 * 60_000;
 export const LONG_QUIET_MS = 10 * 60_000;
@@ -308,8 +319,9 @@ export function pollInterval(c: Check, attempt: number, lastMs: number, quietMs 
   // A server on this Mac (the learner's dev server) is local: no rate limit, and the tick should come at once.
   const network = httpUrls(c).some((u) => !LOCAL_URL.test(u));
   if (network) return Math.min(30_000, 2000 * 1.5 ** Math.min(attempt, 10));
-  // Local checks: fast, but never more than half the time spent running the check.
-  const fast = Math.max(250, lastMs * 2);
+  // Local checks: fast, but never more than half the time spent running the check. Git's: the watcher is the fast
+  // path (a commit is seen at once), so once a second is enough (it was about 11 programs a second).
+  const fast = Math.max(watchedGit(c) ? 1000 : 250, lastMs * 2);
   if (quietMs < QUIET_MS) return fast;
   // A long quiet (the learner is reading, signing in somewhere, or away): ease off, more for a check that costs
   // more (one that starts a program each time). Anything happening brings the fast pace back at once.
