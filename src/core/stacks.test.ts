@@ -103,6 +103,10 @@ test("wrap-up: dependencies come from package.json or requirements.txt", () => {
   const dir = mkdtempSync(join(tmpdir(), "gaide-deps-"));
   writeFileSync(join(dir, "requirements.txt"), "# data\npandas>=2.0\nmatplotlib==3.9.0\n\n-r other.txt\npygame-ce\n");
   assert.deepEqual(dependencies(dir), ["pandas", "matplotlib", "pygame-ce"]);
+  // From pip freeze: every package, a to z. The ones the project is built with, not anyio, appnope, argon2-cffi…
+  const frozen = ["anyio==4.16.0", "appnope==1.0.0", "argon2-cffi==25.1.0", "arrow==1.4.0", "babel==2.17.0", "beautifulsoup4==4.13.4", "bleach==6.2.0", "certifi==2025.8.3", "jupyter==1.1.1", "matplotlib==3.10.5", "numpy==2.3.2", "pandas==3.1.1", "scikit-learn==1.9.1", "scipy==1.16.1", "torch==2.15.0", "tornado==6.5.2"];
+  writeFileSync(join(dir, "requirements.txt"), frozen.join("\n") + "\n");
+  assert.deepEqual(dependencies(dir), ["torch", "scikit-learn", "pandas", "numpy", "matplotlib", "jupyter"]);
 });
 
 test("AI-written checks may only look, for the older programs too (node -e, git push, vercel deploy are refused)", async () => {

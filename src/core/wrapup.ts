@@ -44,6 +44,12 @@ export function webRepoUrl(remote: string): string | null {
   return m ? `https://github.com/${m[1]}/${m[2]}` : null;
 }
 
+/**
+ * The packages a beginner's project is built with, in this order. A requirements.txt from `pip freeze` lists every
+ * package installed, in a-z order (anyio, appnope, argon2-cffi…): these are what it is built with.
+ */
+const HEADLINE = ["torch", "torchvision", "scikit-learn", "pandas", "numpy", "matplotlib", "seaborn", "jupyter", "notebook", "streamlit", "fastapi", "uvicorn", "flask", "pygame-ce", "pygame", "requests"];
+
 /** The project's packages, from package.json (Node) or requirements.txt (Python). Plain parsing, at most 15. */
 export function dependencies(dir: string): string[] {
   const out: string[] = [];
@@ -65,7 +71,14 @@ export function dependencies(dir: string): string[] {
   } catch {
     /* unreadable requirements.txt: none from it */
   }
-  return [...new Set(out)].slice(0, 15);
+  const all = [...new Set(out)];
+  // A frozen list (more than 15): the headline packages, not the first 15 in a-z order.
+  if (all.length > 15) {
+    const lower = new Set(all.map((n) => n.toLowerCase().replace(/_/g, "-")));
+    const known = HEADLINE.filter((n) => lower.has(n));
+    if (known.length) return known.slice(0, 15);
+  }
+  return all.slice(0, 15);
 }
 
 export async function sessionRecord(db: GuideDb, plan: Plan, liveUrl: string | null): Promise<SessionRecord> {
