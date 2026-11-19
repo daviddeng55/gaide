@@ -1,5 +1,5 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AI_IDS, CODING_AIS, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
@@ -75,7 +75,16 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               </span>
             </p>
           )}
-          {run.current && <CurrentStep run={run} guide={guide} guiding={guiding} stack={plan.idea.stack} ai={ai.name} />}
+          {run.current && (
+            <CurrentStep
+              run={run}
+              guide={guide}
+              guiding={guiding}
+              stack={plan.idea.stack}
+              ai={ai.name}
+              minutes={plan.milestones.flatMap((m) => m.steps).find((s) => s.id === run.current?.id)?.estimatedMinutes}
+            />
+          )}
         </>
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
@@ -155,7 +164,7 @@ function GuideOff({ started }: { started: boolean }) {
 const STARTERS = /^(The|A|An|Your|You|There|It|Its|This|That|These|Every|Everything|Each|All|Some|One|Running|Opening)\b/;
 const midSentence = (s: string) => (STARTERS.test(s) ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
 
-function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId; ai: string }) {
+function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId; ai: string; minutes?: number }) {
   const cur = run.current!;
   const teach = useTeach();
   const index = run.steps.findIndex((s) => s.id === cur.id);
@@ -204,7 +213,9 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
         </p>
       )}
 
-      {guiding && coach.setup && <SetupOffer setup={coach.setup} auto={coach.autoSetup} />}
+      {guiding && coach.setup && (
+        <SetupOffer setup={coach.setup} auto={coach.autoSetup} minutes={minutes} />
+      )}
       {cur.copyText && !hidden && (
         <div className="mt-4 max-w-[640px]">
           <CopyBox text={cur.copyText} label="the command" />
@@ -267,7 +278,23 @@ function CurrentStep({ run, guide, guiding, stack, ai }: { run: RunnerView; guid
  * One-time setup that Gaide can do itself. It says exactly what it will run, and runs it only after a yes: for this
  * step, or for every setup step like it. The step's own check still decides whether it worked.
  */
-function SetupOffer({ setup, auto }: { setup: NonNullable<CoachView["setup"]>; auto: boolean }) {
+/** Time since Gaide started running the step (m:ss), while it runs: an install can take minutes with nothing else moving. */
+function useRunningFor(running: boolean): string {
+  const [since, setSince] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!running) return setSince(null);
+    setSince(Date.now());
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  if (since === null) return "";
+  const s = Math.floor((Date.now() - since) / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["setup"]>; auto: boolean; minutes?: number }) {
+  const runningFor = useRunningFor(setup.state === "running");
   const command = <pre className="selectable min-w-0 flex-1 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all">{setup.command}</pre>;
   const footer = auto ? (
     <>
@@ -296,7 +323,8 @@ function SetupOffer({ setup, auto }: { setup: NonNullable<CoachView["setup"]>; a
         )}
         {setup.state === "running" && (
           <Row className="text-[12.5px] text-label-2">
-            <Spinner size={12} /> Gaide is running this for you…
+            <Spinner size={12} /> Gaide is running this for you… <span className="tabular-nums">{runningFor}</span>
+            {minutes && minutes > 1 ? ` (about ${minutes} min)` : ""}
           </Row>
         )}
         {setup.state === "ran" && <Row className="text-[12.5px] text-label-2">Gaide ran it. The step ticks off when its check passes.</Row>}
