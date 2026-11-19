@@ -53,7 +53,8 @@ What it can't do on this Mac, so those steps are skipped:
 22. **Tests in 8 balanced parts**: see change 3.
 23. **Test report** (`report.ts`): the starter's guesses didn't show at all (only the old AI-written predictions counted). Now "predictions 2 of 4 right". The explain-back part shows only when there was one, and a plan with no coding AI says so instead of "builds with Claude Code". The starter smoke saves the report. Test.
 24. **Small wording fixes:** the test report marks steps "Gaide did it"; the Stuck? panel with no AI set up says why Nudge / Hint / Show Me are off (they were just greyed out, which the starter hits first).
-25. **Looked at, no change needed:**
+25. **The starter in `npm test`** (`starter.flow.test.ts`): the build milestones played start to finish through the real runner and checks, no Electron. Every file typed line by line; each step must tick off only with its last line, within half a second. 1 s. It would have caught change 2.
+26. **Looked at, no change needed:**
    - **The starter's code, run for real** (Python 3.9, PyTorch 2.8, scikit-learn 1.6, pandas 2.3, in the throwaway E2E project's `.venv`, no pip cache): look.py prints (1797, 65) and about 180 of each digit; model.py prints 0.964 (after numpy's RuntimeWarning lines, which the step warns about); net.py's loss goes 2.325 → 0.072 and it prints 0.961, in about 3 s. Every number in the step texts matches, and the guess "about the same" (96.4% → 96.1%) is judged right. (The starter itself installs Python 3.12; not run here.)
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
@@ -90,4 +91,4 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
 - The questions above.
 
-State (updated as I go): typecheck clean, 299 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
+State (updated as I go): typecheck clean, 300 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
