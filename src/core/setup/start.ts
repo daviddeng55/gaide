@@ -531,6 +531,8 @@ const STARTS: Record<StackId, Start> = {
               { kind: "file", path: "{project}/train.py", contains: "torchvision", hint: "train.py isn't there yet. Wait until the coding AI stops." },
               { kind: "file", path: "{project}/train.py", contains: "YOUR MODEL HERE", hint: `train.py has no ${MODEL_MARK} line. Ask the coding AI to put it back.` },
               { kind: "file", path: "{project}/train.py", contains: "YOUR TRAINING STEP HERE", hint: `train.py has no ${STEP_MARK} line. Ask the coding AI to put it back.` },
+              // As for the other kinds: the next step commits everything, and .venv holds PyTorch (about a gigabyte).
+              { kind: "file", path: "{project}/.gitignore", contains: "\\.venv", hint: "No .gitignore that leaves out .venv yet. Ask the coding AI for one: .venv must stay out of Git." },
             ],
           },
           minutes: 3,
