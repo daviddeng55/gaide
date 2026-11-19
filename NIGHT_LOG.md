@@ -113,6 +113,7 @@ What it can't do on this Mac, so those steps are skipped:
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - 12 minutes waiting on one step (stand-in AI on): memory flat or falling (main heap 19 → 13 MB), one "stuck" notice at 5 minutes, no AI calls. With no AI set up, that notice now points to the step in full and "Gaide checked", not to a nudge whose buttons are off (`main/teach.ts`).
+   - No warnings or errors from the app's pages in a whole starter run (the smoke now prints them; checked that it would), and only Chromium's harmless macOS lines in the main log.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
    - A step whose window check can't run (Accessibility off) asks for Done, so the learner isn't stuck.
    - Cards in the smoke pictures look faded: the card turns see-through when the cursor is on it, and it docks in the corner where the mouse was. Not a bug.
