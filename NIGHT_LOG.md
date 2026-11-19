@@ -14,7 +14,7 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 1. `npm test`: 306 pass in about 9 s.
 2. `npm run smoke:starter` from a terminal that has Accessibility: the whole starter played in the app (this time with the arrow), pictures of every card in the folder its "report:" line names.
-3. By hand: Home → Start the Starter Project → Start guiding. In look.py, leave out a `)` (the hint says Python can't read it), then indent a line by mistake (the hint names it), then fix both. Guess on "Look at the data" and see the result on the next card.
+3. By hand: Home → Start the Starter Project → Start guiding. In look.py, leave out the last `)` of the last line (the hint says Python can't read the file), then indent a line by mistake (the hint names it), then fix both. Guess on "Look at the data" and see the result on the next card.
 4. `git log --oneline 88016ce..HEAD`: every change is its own commit, so any one can be reverted alone.
 
 ## For David to decide
