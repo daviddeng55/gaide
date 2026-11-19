@@ -78,3 +78,7 @@ export function nameCodingAi(text: string, id: CodingAiId): string {
   // Headings in prompts are in capitals ("FILES CLAUDE CODE CHANGED").
   return OTHER_NAMES.filter((n) => n !== name).reduce((t, n) => swap(swap(t, n, name), n.toUpperCase(), name.toUpperCase()), text);
 }
+
+/** The plan has the coding AI's steps (start it, leave it…). Not the starter: there the learner types every line. */
+export const plansCodingAi = (plan: { milestones: { steps: { check: { kind: string } }[] }[] }): boolean =>
+  plan.milestones.some((m) => m.steps.some((s) => s.check.kind === "codingAi"));

@@ -42,7 +42,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               </Button>
             }
           >
-            Check that your site is live, then let Gaide write your README and a resume line from what you did.
+            {`${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`}
           </Finished>
         ) : (
           <Finished

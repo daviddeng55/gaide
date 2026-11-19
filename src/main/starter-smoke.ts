@@ -184,4 +184,9 @@ export async function smokeStarter(o: {
   for (const x of timings) log(`${x.ms === null ? "   —  " : String(x.ms).padStart(5) + " ms"}  ${x.how.padEnd(16)} ${x.step}`);
   log("finished:", run()?.finished, "| statuses:", JSON.stringify(run()?.steps.map((s) => s.status)));
   await shot("starter-done", `project/${id}`);
+  if (run()?.finished) {
+    await shot("starter-plan", `project/${id}/plan`);
+    await shot("starter-finish", `project/${id}/finish`);
+    await shot("starter-home", "home");
+  }
 }

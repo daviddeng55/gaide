@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { CODING_AIS, plansCodingAi } from "../shared/codingAi.ts";
 import type { Plan } from "../shared/plan.ts";
 import { SHARE, STACK_LABEL, type StackId } from "../shared/stacks.ts";
 import type { AiClient } from "./ai/client.ts";
@@ -22,6 +23,8 @@ export type SessionRecord = {
   stepsDone: { milestone: string; step: string; at?: string }[];
   stepsSkipped: string[];
   claudeTurns: number;
+  /** The coding AI that wrote code with them (its name), or null: they typed every line themselves (the starter). */
+  codingAi: string | null;
   filesChanged: string[];
   dependencies: string[];
   hintsAsked: number;
@@ -87,6 +90,7 @@ export async function sessionRecord(db: GuideDb, plan: Plan, liveUrl: string | n
     stepsDone: build.flatMap((m) => m.steps.filter((s) => s.status === "done").map((s) => ({ milestone: m.title, step: s.title, at: s.completedAt }))),
     stepsSkipped: build.flatMap((m) => m.steps.filter((s) => s.status === "skipped").map((s) => s.title)),
     claudeTurns: turns,
+    codingAi: plansCodingAi(plan) || turns > 0 ? CODING_AIS[plan.codingAi].name : null,
     filesChanged: [...files].slice(0, 40),
     dependencies: deps,
     hintsAsked: events.filter((e) => e.kind === "hint_shown").length,
@@ -110,11 +114,11 @@ ${AUDIENCE}
 
 Honesty rules (most important):
 - Use ONLY what the record shows. Never invent features, numbers, users, tests or technologies that aren't in it.
-- They built it with Claude Code (an AI coding tool) writing much of the code while they planned, prompted, reviewed, tested, fixed and deployed. Say so plainly in the README ("Built with Claude Code as an AI pair programmer") and make the bullet about what THEY did.
+- The CODING AI line says whether an AI coding tool wrote code with them. If it names one, it wrote much of the code while they planned, prompted, reviewed, tested, fixed and deployed: say so plainly in the README ("Built with <that tool> as an AI pair programmer") and make the bullet about what THEY did. If it says none, they typed every line themselves: never mention an AI tool.
 - Skipped steps are not done. Don't describe them as features.
 
-"readme": Markdown. A title, one-line description, the live link and repo link if known, "What it does" (from the done steps), "Built with" (from the dependencies, plus what the KIND line says it's built with), "How I built it" (3 to 5 honest bullets: planning, prompting Claude Code, reviewing its changes, fixing problems, sharing it), and "Run it locally" (the steps the KIND line gives, as commands in a code block). No badges, no emoji.
-"bullet": one resume line, under 200 characters, starting with a strong verb, honest about the AI help (e.g. "Built and deployed … using Next.js and Claude Code …", "Built … in Python with pandas and Claude Code …").
+"readme": Markdown. A title, one-line description, the live link and repo link if known, "What it does" (from the done steps), "Built with" (from the dependencies, plus what the KIND line says it's built with), "How I built it" (3 to 5 honest bullets from the record: planning, prompting the coding AI and reviewing its changes if there was one, typing and running the code, fixing problems, sharing it), and "Run it locally" (the steps the KIND line gives, as commands in a code block). No badges, no emoji.
+"bullet": one resume line, under 200 characters, starting with a strong verb, honest about any AI help (e.g. "Built and deployed … using Next.js and Claude Code …", "Trained … in Python with scikit-learn and PyTorch …").
 "note": one sentence telling the learner anything they should check or add themselves (e.g. a screenshot).
 
 ${DATA_NOT_INSTRUCTIONS}`;
@@ -127,7 +131,9 @@ export function wrapUpPrompt(r: SessionRecord): string {
     `STEPS DONE\n${r.stepsDone.map((s) => `- [${s.milestone}] ${s.step}`).join("\n") || "(none)"}`,
     r.stepsSkipped.length ? `SKIPPED (not done)\n${r.stepsSkipped.map((s) => `- ${s}`).join("\n")}` : "",
     `DEPENDENCIES: ${r.dependencies.join(", ") || "(unknown)"}`,
-    `FILES CLAUDE CODE CHANGED (${r.claudeTurns} turns): ${r.filesChanged.join(", ") || "(none recorded)"}`,
+    r.codingAi
+      ? `CODING AI: ${r.codingAi}\nFILES IT CHANGED (${r.claudeTurns} turns): ${r.filesChanged.join(", ") || "(none recorded)"}`
+      : "CODING AI: none. They typed every line themselves, step by step.",
     `HOW THEY WORKED: asked for ${r.hintsAsked} hints and ${r.questionsAsked} questions; predictions ${r.memory.predictions.right}/${r.memory.predictions.total} right; explained back: ${r.memory.understood.length} solid, ${r.memory.struggled.length} still learning.`,
     r.firstDay ? `DATES: ${r.firstDay} to ${r.lastDay}` : "",
   ]

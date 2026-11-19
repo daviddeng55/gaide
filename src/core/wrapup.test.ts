@@ -8,7 +8,9 @@ import { AiClient } from "./ai/client.ts";
 import { MockProvider } from "./ai/provider.ts";
 import { GuideDb } from "./db.ts";
 import { samplePlan } from "./fixtures.ts";
-import { cleanLiveUrl, draftWrapUp, sessionRecord, webRepoUrl, wrapUpPrompt } from "./wrapup.ts";
+import { setupMilestone } from "./setup/milestone0.ts";
+import { STARTER_IDEA, STARTER_PROFILE, starterMilestones } from "./setup/starter.ts";
+import { cleanLiveUrl, draftWrapUp, sessionRecord, webRepoUrl, WRAPUP_SYSTEM, wrapUpPrompt } from "./wrapup.ts";
 
 test("the session record holds only what happened: done vs skipped steps, Claude's files, deps, the repo", async () => {
   const dir = mkdtempSync(join(tmpdir(), "gaide-wrap-"));
@@ -35,6 +37,22 @@ test("the session record holds only what happened: done vs skipped steps, Claude
   const prompt = wrapUpPrompt(r);
   assert.match(prompt, /SKIPPED \(not done\)\n- Run dev server/);
   assert.match(prompt, /LIVE LINK: https:\/\/climbing-log\.vercel\.app/);
+  assert.equal(r.codingAi, "Claude Code", "it changed files");
+  assert.match(prompt, /CODING AI: Claude Code\nFILES IT CHANGED \(1 turns\): app\/page\.tsx/);
+});
+
+test("the starter: no coding AI, so the record says they typed every line, and the rules say never to name one", async () => {
+  const db = new GuideDb(":memory:");
+  const id = db.createPlan({ idea: STARTER_IDEA, profile: STARTER_PROFILE, milestones: starterMilestones() });
+  const r = await sessionRecord(db, db.getPlan(id)!, null);
+  assert.equal(r.codingAi, null);
+  assert.match(wrapUpPrompt(r), /CODING AI: none\. They typed every line themselves/);
+  assert.doesNotMatch(wrapUpPrompt(r), /FILES IT CHANGED/);
+  assert.match(WRAPUP_SYSTEM, /If it says none, they typed every line themselves: never mention an AI tool/);
+  assert.doesNotMatch(WRAPUP_SYSTEM, /They built it with Claude Code/);
+  // A project with the coding AI's steps names the one it uses, even before any change was seen.
+  const codex = db.createPlan({ ...samplePlan(), codingAi: "codex", milestones: [setupMilestone("codex"), ...samplePlan().milestones] });
+  assert.equal((await sessionRecord(db, db.getPlan(codex)!, null)).codingAi, "Codex");
 });
 
 test("the README and bullet come back checked", async () => {

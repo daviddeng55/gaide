@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { PlanView } from "../../../../shared/ipc.ts";
 import { SHARE } from "../../../../shared/stacks.ts";
 import { Button, Confirm, CopyButton, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
-import { CODING_AIS } from "../../../../shared/codingAi.ts";
+import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
 
 export default function Finish({ view }: { view: PlanView }) {
   const w = view.wrapup;
@@ -13,6 +13,7 @@ export default function Finish({ view }: { view: PlanView }) {
   const done = build.filter((s) => s.status !== "todo").length;
   const [url, setUrl] = useState(w.liveUrl ?? "");
   const share = SHARE[plan.idea.stack];
+  const usesAi = plansCodingAi(plan);
   const [checking, setChecking] = useState(false);
   const [replace, setReplace] = useState(false);
   useEffect(() => setUrl((u) => u || w.liveUrl || ""), [w.liveUrl]);
@@ -73,7 +74,7 @@ export default function Finish({ view }: { view: PlanView }) {
 
       <Group
         title="README and Resume Line"
-        footer={`Written only from what you did here: the steps you finished, the files that changed and what you learned. It says plainly that you built it with ${CODING_AIS[plan.codingAi].name}.`}
+        footer={`Written only from what you did here: the steps you finished, the files that changed and what you learned.${usesAi ? ` It says plainly that you built it with ${CODING_AIS[plan.codingAi].name}.` : ""}`}
       >
         <Row>
           <p className="min-w-0 flex-1 text-[12.5px] text-label-2 tabular-nums">
