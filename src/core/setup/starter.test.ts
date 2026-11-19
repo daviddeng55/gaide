@@ -74,6 +74,15 @@ test("the install line keeps .venv out of Git: .gitignore gets it if missing, on
   }
 });
 
+test("the commit step: before the first commit, its hint names the usual reason (Git doesn't know the learner's name yet)", async (t) => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-commit-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", d]);
+  const r = await runCheck(step("Save your project in Git").check, { vars: { project: d }, path: process.env.PATH ?? "", home: d });
+  assert.ok(!r.ok && r.hinted);
+  assert.match(r.detail, /^No commit yet\. If Git said "Please tell me who you are": git config --global user\.name/);
+});
+
 test("the ML tools check: done when .venv's Python runs and requirements.txt lists every package (no pip needed)", async (t) => {
   const d = mkdtempSync(join(tmpdir(), "gaide-tools-"));
   t.after(() => rmSync(d, { recursive: true, force: true }));
