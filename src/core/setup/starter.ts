@@ -432,7 +432,7 @@ function saveMilestone(): NewMilestone {
         check: withTools({
           kind: "git",
           is: "hasCommits",
-          hint: 'No commit yet. If Git said "Please tell me who you are": git config --global user.name "Your Name", the same with user.email and your email, then commit again.',
+          hint: 'No commit yet. If Git said "Please tell me who you are", type git config --global user.name "Your Name" and git config --global user.email "you@example.com", then commit again.',
         }),
         target: { name: "vscode.panel.terminal" },
         bubble: RUN_BUBBLE,

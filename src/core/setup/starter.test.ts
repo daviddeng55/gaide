@@ -82,7 +82,7 @@ test("the commit step: before the first commit, its hint names the usual reason 
   execFileSync("git", ["init", "-q", d]);
   const r = await runCheck(step("Save your project in Git").check, { vars: { project: d }, path: process.env.PATH ?? "", home: d });
   assert.ok(!r.ok && r.hinted);
-  assert.match(r.detail, /^No commit yet\. If Git said "Please tell me who you are": git config --global user\.name/);
+  assert.match(r.detail, /^No commit yet\. If Git said "Please tell me who you are", type git config --global user\.name "Your Name" and git config --global user\.email/);
 });
 
 test("once every line is there, Python must be able to read the file: a bracket left open or a stray indent is said now", async (t) => {
