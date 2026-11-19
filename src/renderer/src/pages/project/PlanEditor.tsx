@@ -100,7 +100,7 @@ function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index:
         </div>
       ) : (
         <button className="flex h-[34px] w-full items-center rounded-[9px] bg-fill px-3 text-left text-[12.5px] text-label-2 hover:bg-fill-2" onClick={() => setOpen(true)}>
-          {finished ? `All ${m.steps.length} steps done` : `${m.steps.length} steps`}
+          {m.steps.length === 1 ? (finished ? "The step is done" : "1 step") : finished ? `All ${m.steps.length} steps done` : `${m.steps.length} steps`}
         </button>
       )}
 
