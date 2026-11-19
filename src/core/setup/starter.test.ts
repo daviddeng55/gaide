@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -48,12 +48,30 @@ test("setup is one approval: Gaide runs one fixed line that installs Python, Jup
   // Not for a step the AI wrote, and not with a changed line.
   assert.equal(doable(ML_TOOLS, vars, false), null);
   assert.equal(doable({ ...ML_TOOLS, copyText: `${ML_TOOLS.copyText} && rm -rf ~` }, vars, true), null);
-  // The check reads each package from .venv, and Python must be new enough.
+  // Python in .venv must be new enough, and the list the line writes after the install must have each package.
   const c = ML_TOOLS.check as Extract<Check, { kind: "all" }>;
   assert.deepEqual(
-    c.checks.map((x) => (x.kind === "command" ? x.argv.slice(1).join(" ") : "")),
-    ["--version", "-m pip show torch", "-m pip show scikit-learn", "-m pip show pandas", "-m pip show jupyter"],
+    c.checks.map((x) => (x.kind === "command" ? x.argv.slice(1).join(" ") : x.kind === "file" ? x.contains : "")),
+    ["--version", "^torch==", "^scikit[-_]learn==", "^pandas==", "^jupyter=="],
   );
+});
+
+test("the ML tools check: done when .venv's Python runs and requirements.txt lists every package (no pip needed)", async (t) => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-tools-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  const c: CheckContext = { vars: { project: d }, path: process.env.PATH ?? "", home: d };
+  // A stand-in for .venv's Python: it only answers --version.
+  mkdirSync(join(d, ".venv/bin"), { recursive: true });
+  writeFileSync(join(d, ".venv/bin/python"), "#!/bin/sh\necho Python 3.12.7\n", { mode: 0o755 });
+  const r0 = await runCheck(ML_TOOLS.check, c);
+  assert.ok(!r0.ok && /PyTorch isn't in \.venv yet/.test(r0.detail), r0.detail);
+  const list = ["jupyter==1.1.1", "pandas==2.2.3", "scikit-learn==1.5.2", "torch==2.5.1"];
+  writeFileSync(join(d, "requirements.txt"), list.filter((l) => !l.startsWith("pandas")).join("\n") + "\n");
+  assert.match((await runCheck(ML_TOOLS.check, c)).detail, /pandas isn't in \.venv yet/);
+  writeFileSync(join(d, "requirements.txt"), list.join("\n") + "\n");
+  const t0 = performance.now();
+  assert.ok((await runCheck(ML_TOOLS.check, c)).ok);
+  assert.ok(performance.now() - t0 < 200, "no pip: about as fast as Python's --version");
 });
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-starter-"));

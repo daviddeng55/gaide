@@ -42,10 +42,15 @@ export const ML_TOOLS_LINE =
   ML_PACKAGES.join(" ") +
   " && uv pip freeze --python .venv/bin/python > requirements.txt && ([ -f .gitignore ] || printf '.venv/\\n__pycache__/\\n' > .gitignore)";
 
+/**
+ * A package is in .venv: requirements.txt lists it. The line writes that list only after every package installed
+ * (`uv pip freeze`, after `&&`). A file check is instant and seen as soon as the file is written; `pip show` took
+ * about 0.4 s for each package, and needs pip in .venv (a .venv made by `uv venv` without --seed has none).
+ */
 const has = (pkg: string, label: string): Check => ({
-  kind: "command",
-  argv: [".venv/bin/python", "-m", "pip", "show", pkg],
-  cwd: "project",
+  kind: "file",
+  path: "{project}/requirements.txt",
+  contains: `^${pkg.replace(/-/g, "[-_]")}==`,
   hint: `${label} isn't in .venv yet. Wait until the install ends.`,
 });
 
