@@ -581,7 +581,7 @@ const STARTS: Record<StackId, Start> = {
           ],
         },
         target: { name: "vscode.explorer" },
-        bubble: "Click train.py here. Under YOUR MODEL HERE, type your model from Gaide's window, then press ⌘S",
+        bubble: "Click train.py here. Under YOUR MODEL HERE, type your model, then press ⌘S",
         copyText: ML_MODEL,
       },
       {
@@ -603,7 +603,7 @@ const STARTS: Record<StackId, Start> = {
           ],
         },
         target: { name: "vscode.explorer" },
-        bubble: "In train.py, under YOUR TRAINING STEP HERE: type the four lines from Gaide's window, then press ⌘S",
+        bubble: "In train.py, under YOUR TRAINING STEP HERE: type the four lines, then press ⌘S",
         copyText: ML_STEP,
       },
       trainRun({

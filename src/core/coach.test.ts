@@ -141,7 +141,7 @@ test("the ML project: Gaide sets up Python and PyTorch; the learner types the mo
   assert.deepEqual([model.level, model.button], ["type", "show"]);
   assert.match(model.note, /^New to you: build a model in PyTorch/);
   // The bubble: the step's own words (where and how), and where the lines are (the bubble has no room for them).
-  assert.equal(model.say, by("Write your model").bubble, "its words already say the lines are in Gaide's window");
+  assert.equal(model.say, `${by("Write your model").bubble}. Gaide's window shows the lines`, "the bubble has no room for the lines: it says where they are");
   const look = coachFor({ title: "Write look.py", bubble: "Make look.py: click New File, type look.py. Then type the lines and press ⌘S" }, skill("Write your model")!, undefined);
   assert.equal(look.say, "Make look.py: click New File, type look.py. Then type the lines and press ⌘S. Gaide's window shows the lines");
   assert.equal(coachFor(by("Make your network deeper"), skill("Write your model")!, { solo: 2, helped: 0 }).level, "recall");
