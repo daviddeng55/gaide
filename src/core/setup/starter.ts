@@ -390,7 +390,7 @@ function netMilestone(): NewMilestone {
         fresh: false,
         code: NET_SCORE,
         explain:
-          "Not indented: it runs once, after the loop. What it does: `model(X_test)` scores the test pictures; `argmax(1)` picks the digit with the highest score; `== y_test` checks each answer, and `.mean()` is the share that is right; `json.dump` saves it in metrics.json, in place of the first model's score.",
+          "Not indented: it runs once, after the loop. VS Code keeps the loop's indent on the new line, so first delete those spaces (or press ⇧Tab) until the cursor is at the left edge. What it does: `model(X_test)` scores the test pictures; `argmax(1)` picks the digit with the highest score; `== y_test` checks each answer, and `.mean()` is the share that is right; `json.dump` saves it in metrics.json, in place of the first model's score.",
         why: "The same test as model.py, on the same pictures: now you can say which model is better.",
         expect: "Four new lines at the end of net.py, the first three not indented. The tab shows no white dot.",
         want: [
