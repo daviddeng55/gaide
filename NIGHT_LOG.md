@@ -34,7 +34,8 @@ What it can't do on this Mac, so those steps are skipped:
 7. **Predict, then check, on the cursor card** (`guide.ts`, `runner.ts`, `CursorCard.tsx`, `index.css`, `ipc.ts`). The card says "Gaide tells you how it went after this step", but the result was only in Gaide's window. Now the next step's card starts with it: "Your guess · Look at the data / You were right. … 1,797 pictures…", with a green edge (right) or an orange edge (not this time). ⚠️ It adds a block to the card. I count it as a fix (the card promised it), but if you see it as a new feature, revert `29a8fa3`.
 8. **Cursor card: the code box was cut off at 15 lines.** model.py is 15 lines plus a wrap, so its last line (`json.dump`, which the check wants) was hidden, and the overlay can't be scrolled. Now 20 lines. Checked in the picture.
 9. **Starter code checks: a missing file is named** (`starter.ts` `lines()`). With look.py saved somewhere else (or not made yet), the hint said "The first line should be: import pandas as pd", even when the learner's own file had that line. Now: "look.py isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S." Test.
-10. **Looked at, no change needed:**
+10. **Cursor card: typed steps keep their own words** (`coach.ts`, `runner.ts`, `guide.ts`). From the second time on (the "type it yourself" level), the coach's words replaced the step's own on the card: "Write look.py: type the lines Gaide shows into the file yourself". So the card no longer said to make the file (New File) or where to type a command (VS Code's terminal, its empty line). Now the card keeps the step's own words and shows what to type in its box. The character's bubble still quotes the command, since it has no box. Found by a picture of the card at every step (`GAIDE_STARTER_SHOTS=1`). 2 tests (the commit message says 295 tests; it is 294: one test is new, the other is an extra check in an existing test).
+11. **Looked at, no change needed:**
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
    - A step whose window check can't run (Accessibility off) asks for Done, so the learner isn't stuck.
@@ -46,6 +47,9 @@ What it can't do on this Mac, so those steps are skipped:
    - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
 
 ## For David to decide
+
+- **The next arrow waits for the green check.** In the cursor guide, after a step passes, the card keeps its green check for 650 ms (`CHECK_MS` in Overlay.tsx). The arrow only moves to the next target after that. So the next arrow shows about 0.7 s after the step passes; the PRD says under 0.5 s (the runner alone takes about 20–100 ms). Shorter check (for example 350 ms), or move the arrow at once while the old card still shows the check?
+- **Long Python lines wrap on the card** (480 px at most): `train_test_split(digits.data /` then `16, …` on the next line, and `nn.Linear(32,` then `10))`. Nothing marks the wrap. You reverted a wider card before, so I left it. An option: a small hanging indent on wrapped lines.
 
 - **Check hints on the card?** When the learner's code is wrong, the hint ("The line model.fit(X_train, y_train) isn't there yet.") shows only in Gaide's window ("Gaide checked: …"), not on the card by the cursor. Same for the teaching layer's "stuck" notice. Showing it on the card after a quiet moment would help, but it's new behaviour, so I didn't build it.
 - **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
