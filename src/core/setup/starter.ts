@@ -8,7 +8,7 @@
 import type { Check, ProjectIdea, Profile } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
 import { AFTER_AI, BEFORE_AI, PASTE, withTools } from "./milestone0.ts";
-import { OPEN_IN_EDITOR } from "./start.ts";
+import { compiles, OPEN_IN_EDITOR } from "./start.ts";
 import { PYTHON_EXTENSION } from "./tools.ts";
 
 export const STARTER_PITCH = "Teach your Mac to read handwritten digits: look at the data, train a first model, then a neural network.";
@@ -156,21 +156,6 @@ with open("metrics.json", "w") as f:
 
 /** One line that must be in the file: a pattern (spaces may differ), and what to say while it isn't. */
 type Line = [pattern: string, hint: string];
-
-/**
- * Last, once every line is there: Python can read the file (py_compile only reads it, it runs nothing). A bracket or
- * quote left open, or a line indented by mistake, stops it, and the learner hears it now rather than from the run.
- * Without a .venv (the install step was skipped) there's no Python to ask: then it doesn't hold the step up.
- */
-function compiles(file: string): Check {
-  return {
-    kind: "any",
-    checks: [
-      { kind: "command", argv: [".venv/bin/python", "-m", "py_compile", file], cwd: "project", hint: `Python can't read ${file} yet: look for a ( [ { or quote that isn't closed, or a line indented by mistake. Then press ⌘S.` },
-      { kind: "file", path: "{project}/.venv/bin/python", exists: false },
-    ],
-  };
-}
 
 /**
  * A check that the file has every line, one hint per line (the first missing one is said). First, that the file is in

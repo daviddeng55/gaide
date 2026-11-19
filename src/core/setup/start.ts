@@ -19,6 +19,21 @@ import { DOCKER, DOCKER_RUNNING } from "./tools.ts";
 const IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, paste the command (press ⌘V) and press Return.";
 const VSCODE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, paste this and press Return";
 
+/**
+ * Last, once every line is there: Python can read the file (py_compile only reads it, it runs nothing). A bracket or
+ * quote left open, or a line indented by mistake, stops it, and the learner hears it now rather than from the run.
+ * Without a .venv (the install step was skipped) there's no Python to ask: then it doesn't hold the step up.
+ */
+export function compiles(file: string): Check {
+  return {
+    kind: "any",
+    checks: [
+      { kind: "command", argv: [".venv/bin/python", "-m", "py_compile", file], cwd: "project", hint: `Python can't read ${file} yet: look for a ( [ { or quote that isn't closed, or a line indented by mistake. Then press ⌘S.` },
+      { kind: "file", path: "{project}/.venv/bin/python", exists: false },
+    ],
+  };
+}
+
 export const OPEN_IN_EDITOR: NewStep = {
   title: "Open your project in VS Code",
   instructions: `In Terminal, ${PASTE}. VS Code opens with your project folder. If the Mac asks whether to open an app from the internet, click **Open**. If VS Code asks whether you trust the authors of the files, click **Yes, I trust the authors**.`,
@@ -201,6 +216,7 @@ function mlPractice(): NewMilestone {
           checks: [
             { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*128\\s*,\\s*64\\s*\\)", hint: "The layer nn.Linear(128, 64) isn't there yet." },
             { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*64\\s*,\\s*10\\s*\\)", hint: "The last layer should be nn.Linear(64, 10): 64 in, 10 out." },
+            compiles("train.py"),
           ],
         },
         target: { name: "vscode.explorer" },
@@ -550,12 +566,18 @@ const STARTS: Record<StackId, Start> = {
         check: {
           kind: "all",
           checks: [
-            { kind: "file", path: "{project}/train.py", contains: "^model\\s*=\\s*nn\\.Sequential\\(", hint: "The line model = nn.Sequential( isn't there yet. Press ⌘S after each change." },
-            { kind: "file", path: "{project}/train.py", contains: "nn\\.Flatten\\(\\)", hint: "nn.Flatten() isn't there yet: it comes first." },
-            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*(28\\s*\\*\\s*28|784)\\s*,\\s*128\\s*\\)", hint: "The first layer should be nn.Linear(28 * 28, 128): 784 numbers in, 128 out." },
-            { kind: "file", path: "{project}/train.py", contains: "nn\\.ReLU\\(\\)", hint: "nn.ReLU() isn't there yet: it goes between the two Linear layers." },
-            { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*128\\s*,\\s*10\\s*\\)", hint: "The last layer should be nn.Linear(128, 10): one score for each digit." },
-            { kind: "file", path: "{project}/train.py", contains: "\\)\\.to\\(device\\)", hint: "The model should end with ).to(device), so it runs on your Mac's GPU." },
+            {
+              kind: "all",
+              checks: [
+                { kind: "file", path: "{project}/train.py", contains: "^model\\s*=\\s*nn\\.Sequential\\(", hint: "The line model = nn.Sequential( isn't there yet. Press ⌘S after each change." },
+                { kind: "file", path: "{project}/train.py", contains: "nn\\.Flatten\\(\\)", hint: "nn.Flatten() isn't there yet: it comes first." },
+                { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*(28\\s*\\*\\s*28|784)\\s*,\\s*128\\s*\\)", hint: "The first layer should be nn.Linear(28 * 28, 128): 784 numbers in, 128 out." },
+                { kind: "file", path: "{project}/train.py", contains: "nn\\.ReLU\\(\\)", hint: "nn.ReLU() isn't there yet: it goes between the two Linear layers." },
+                { kind: "file", path: "{project}/train.py", contains: "nn\\.Linear\\(\\s*128\\s*,\\s*10\\s*\\)", hint: "The last layer should be nn.Linear(128, 10): one score for each digit." },
+                { kind: "file", path: "{project}/train.py", contains: "\\)\\.to\\(device\\)", hint: "The model should end with ).to(device), so it runs on your Mac's GPU." },
+              ],
+            },
+            compiles("train.py"),
           ],
         },
         target: { name: "vscode.explorer" },
@@ -577,6 +599,7 @@ const STARTS: Record<StackId, Start> = {
             { kind: "file", path: "{project}/train.py", contains: "^\\s+loss\\s*=\\s*loss_fn\\(\\s*model\\(\\s*images\\s*\\)\\s*,\\s*labels\\s*\\)", hint: "The line loss = loss_fn(model(images), labels) isn't right yet." },
             { kind: "file", path: "{project}/train.py", contains: "^\\s+loss\\.backward\\(\\)", hint: "loss.backward() isn't there yet." },
             { kind: "file", path: "{project}/train.py", contains: "^\\s+optimizer\\.step\\(\\)", hint: "optimizer.step() isn't there yet: it comes last." },
+            compiles("train.py"),
           ],
         },
         target: { name: "vscode.explorer" },
