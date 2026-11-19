@@ -41,6 +41,8 @@ export async function smokeStarter(o: {
   overlayShot?: (name: string) => Promise<void>;
   /** A Python with pandas, scikit-learn and PyTorch: the run steps run the learner's files with it. */
   python?: string;
+  /** The coding AI picked last ("claude", "codex"). */
+  codingAi?: string;
   /** Say yes at the install step: Gaide runs the real line. */
   doTools?: boolean;
   /** Settings → Guide: "cursor" (the default) or "character". */
@@ -72,6 +74,8 @@ export async function smokeStarter(o: {
   };
 
   if (o.look) await guide.setLook(o.look);
+  // The coding AI picked last (the starter takes it over, though it uses none): "codex" has no hooks.
+  if (o.codingAi) projects.setCodingAi(o.codingAi);
   let t = performance.now();
   const id = projects.startStarter();
   log(`startStarter in ${Math.round(performance.now() - t)} ms (project ${id})`);

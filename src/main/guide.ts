@@ -10,7 +10,7 @@ import { ScreenReader } from "../core/checks/screen.ts";
 import { knownDirs, mergePaths, pathFilesStamp, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
-import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
+import { CODING_AIS, DEFAULT_CODING_AI, plansCodingAi } from "../shared/codingAi.ts";
 import { AxLocator } from "../core/locator.ts";
 import { StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
@@ -588,6 +588,12 @@ export class GuideService {
   /** The coding AI finished a turn that changed files: record it (names and counts only). Explaining it is step 8. */
   private aiTurn(c: TurnChanges) {
     void this.runner?.sweep();
+    // Not the coding AI's work, so nothing to record or explain: a project with no coding AI (the starter), or one
+    // whose coding AI has no hooks (Codex: a quiet moment ends a "turn") on a step where the learner types the code
+    // themselves. Explaining those cost an AI call each, and said the coding AI made the learner's own change.
+    const plan = this.activePlan();
+    const step = this.currentStep();
+    if (plan && (!plansCodingAi(plan) || (!CODING_AIS[plan.codingAi].hooks && step && !wantsPrompt(plan, step)))) return;
     const files = c.files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed }));
     this.lastChange = { at: c.at, files };
     const projectId = this.db.getState(ACTIVE);
