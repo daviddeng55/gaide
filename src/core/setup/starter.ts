@@ -141,18 +141,54 @@ export const NET_MODEL = `model = nn.Sequential(nn.Linear(64, 32), nn.ReLU(), nn
 loss_fn = nn.CrossEntropyLoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=0.01)`;
 
-export const NET_LOOP = `for epoch in range(100):
+export const NET_LOOP = `losses = []
+for epoch in range(100):
+    # 1. clear the last round's corrections
     optimizer.zero_grad()
+    # 2. guess, and measure how wrong
     loss = loss_fn(model(X_train), y_train)
+    # 3. work out which way to nudge each weight
     loss.backward()
+    # 4. nudge the weights
     optimizer.step()
+    losses.append(loss.item())
     if epoch % 20 == 0:
         print(f"epoch {epoch}: loss {loss.item():.3f}")`;
 
 export const NET_SCORE = `accuracy = (model(X_test).argmax(1) == y_test).float().mean().item()
 print(f"Test accuracy: {accuracy:.3f}")
 with open("metrics.json", "w") as f:
-    json.dump({"model": "neural network", "accuracy": accuracy}, f)`;
+    json.dump({"model": "neural network", "accuracy": accuracy, "losses": losses}, f)`;
+
+/**
+ * What the card shows for the parts the learner works out (PRD v2, the tutor): the same code with blanks (___) where
+ * the thinking is. "Show me" shows the full code. The checks take any right answer and say why a wrong one is wrong.
+ */
+const BLANK = "___";
+export const NET_DATA_BLANKS = NET_DATA.replace("digits.data / 16", `digits.data / ${BLANK}`).replace("test_size=0.2", `test_size=${BLANK}`);
+export const NET_MODEL_BLANKS = NET_MODEL.replace("nn.Linear(64, 32)", `nn.Linear(${BLANK}, 32)`).replace("nn.Linear(32, 10)", `nn.Linear(32, ${BLANK})`);
+/** The loop with its four lines left out: the comments say what each one does, the learner puts each in its place. */
+export const NET_LOOP_BLANKS = NET_LOOP.split("\n")
+  .filter((l) => !/^ {4}(optimizer\.zero_grad|loss = |loss\.backward|optimizer\.step)/.test(l))
+  .join("\n");
+export const NET_SCORE_BLANKS = NET_SCORE.replace("== y_test)", `== ${BLANK})`);
+
+/** Draws the loss of each round from metrics.json, into loss.png: the learner sees training, not just a number. */
+export const PLOT_PY = `import json
+import matplotlib.pyplot as plt
+
+with open("metrics.json") as f:
+    losses = json.load(f)["losses"]
+
+plt.plot(losses)
+plt.xlabel("round")
+plt.ylabel("loss")
+plt.savefig("loss.png")`;
+
+/** The experiments: one setting changed in net.py (the numbers in the steps come from real runs of this code). */
+export const LR_LINE = "optimizer = torch.optim.Adam(model.parameters(), lr=1.0)";
+export const ROUNDS_LINES = `optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+for epoch in range(10):`;
 
 /** One line that must be in the file: a pattern (spaces may differ), and what to say while it isn't. */
 type Line = [pattern: string, hint: string];
@@ -179,10 +215,16 @@ const NEW_FILE = (name: string) =>
   `In VS Code's file list on the left, move the pointer over your folder's name and click the **New File** icon (a page with a +). Type \`${name}\` and press Return: the empty file opens.`;
 
 /** A step where the learner types lines into a file. */
-function write(o: { title: string; file: string; fresh: boolean; code: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
+/**
+ * `blanks`: the code as the card shows it, with ___ where the learner works the answer out (`code` is then the full
+ * answer, shown after "Show me"). `think`: what to work out, said before the rest.
+ */
+function write(o: { title: string; file: string; fresh: boolean; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
+  const where = o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`;
+  const blanks = o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
   return {
     title: o.title,
-    instructions: `${o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`} Type the lines yourself. ${o.explain} ${SAVE}`,
+    instructions: `${where} ${blanks} ${o.explain} ${SAVE}`.replace(/\s+/g, " "),
     whyItMatters: o.why,
     doneWhen: `${o.file} has the lines, saved.`,
     expect: o.expect,
@@ -191,7 +233,8 @@ function write(o: { title: string; file: string; fresh: boolean; code: string; e
     check: lines(o.file, o.want),
     target: { name: "vscode.explorer" },
     bubble: o.bubble,
-    copyText: o.code,
+    copyText: o.blanks ?? o.code,
+    ...(o.blanks ? { solution: o.code } : {}),
   };
 }
 
@@ -201,10 +244,10 @@ const RUN_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty li
 const RUN_ERROR = 'If it stopped with an error, read its last lines: the line number points into your file. "No module named"? Start the command with .venv/bin/python.';
 
 /** Running one of the learner's files. Done when the file it writes is there (it is written last, so the run got to the end). */
-function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string }): NewStep {
+function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string; command?: string; instructions?: string; bubble?: string }): NewStep {
   return {
     title: o.title,
-    instructions: `${TYPE_IN_VSCODE} \`.venv/bin/python\` is your project's own Python, with the ML tools in it.`,
+    instructions: o.instructions ?? `${TYPE_IN_VSCODE} \`.venv/bin/python\` is your project's own Python, with the ML tools in it.`,
     whyItMatters: o.why,
     doneWhen: o.doneWhen,
     expect: o.expect,
@@ -212,8 +255,8 @@ function run(o: { title: string; file: string; why: string; expect: string; done
     searchTerms: [`run python file ${o.file}`],
     check: o.done,
     target: { name: "vscode.panel.terminal" },
-    bubble: RUN_BUBBLE,
-    copyText: `.venv/bin/python ${o.file}`,
+    bubble: o.bubble ?? RUN_BUBBLE,
+    copyText: o.command ?? `.venv/bin/python ${o.file}`,
   };
 }
 
@@ -309,10 +352,35 @@ function modelMilestone(): NewMilestone {
   };
 }
 
+/** A step where the learner changes one setting in a file they wrote (an experiment). */
+function change(o: { title: string; file: string; line: string; instructions: string; why: string; expect: string; want: Line[]; bubble: string; search: string }): NewStep {
+  return {
+    title: o.title,
+    instructions: `In VS Code, click **${o.file}** in the file list. ${o.instructions} ${SAVE}`,
+    whyItMatters: o.why,
+    doneWhen: `${o.file} has the change, saved.`,
+    expect: o.expect,
+    estimatedMinutes: 1,
+    searchTerms: [o.search],
+    check: lines(o.file, o.want),
+    target: { name: "vscode.explorer" },
+    bubble: o.bubble,
+    copyText: o.line,
+  };
+}
+
+type FileCheck = Extract<Check, { kind: "file" }>;
+/** Run net.py, then plot.py: done when both wrote their file after the last change to net.py. */
+const NET_AND_PLOT = ".venv/bin/python net.py && .venv/bin/python plot.py";
+const RAN_NET: FileCheck = { kind: "file", path: "{project}/metrics.json", contains: "neural network", newerThan: "{project}/net.py", hint: 'metrics.json is from before your last change to net.py: run net.py again. An error? Read its last lines: the line number points into net.py.' };
+const RAN_PLOT: FileCheck = { kind: "file", path: "{project}/loss.png", newerThan: "{project}/metrics.json", hint: "loss.png is older than your last run of net.py: run plot.py too. An error? Read its last lines: the line number points into your file." };
+const RUN_BOTH = `${TYPE_IN_VSCODE} \`&&\` runs plot.py right after net.py. Then click **loss.png** in the file list to see the new curve.`;
+const RUN_BOTH_BUBBLE = "In VS Code's terminal: click its empty line, type this and press Return. Then open loss.png";
+
 function netMilestone(): NewMilestone {
   return {
     title: "Train a neural network",
-    goal: "Next, a neural network, the kind of model behind most of today's AI. You write one in PyTorch, train it on the same pictures, and compare its score with your first model.",
+    goal: "Next, a neural network, the kind of model behind most of today's AI. You work out its key parts yourself, train it, watch its loss on a chart, then change one setting at a time to see what it does.",
     kind: "build",
     steps: [
       write({
@@ -320,10 +388,12 @@ function netMilestone(): NewMilestone {
         file: "net.py",
         fresh: true,
         code: NET_DATA,
+        blanks: NET_DATA_BLANKS,
+        think: "The two blanks are in the split line: make it the same as in model.py. The pixels go from 0 to 16: what do you divide by so they go from 0 to 1? And what share of the pictures did model.py keep for the test?",
         explain:
-          "The same data and the same split as model.py. New: `torch.manual_seed(0)` makes the random start the same each run, so your score matches the one Gaide expects; `torch.tensor` turns each table of numbers into a tensor, the kind of table PyTorch works with; `float32` is the kind of number a network uses.",
-        why: "PyTorch works on tensors, not on pandas tables or numpy arrays. Using the same split as model.py makes the two scores fair to compare.",
-        expect: "Your lines in colour. The tab of net.py shows no white dot.",
+          "New: `torch.manual_seed(0)` makes the random start the same each run, so your numbers match Gaide's; `torch.tensor` turns each table of numbers into a tensor, the kind of table PyTorch works with; `float32` is the kind of number a network uses.",
+        why: "PyTorch works on tensors, not on pandas tables or numpy arrays. The same split as model.py makes the two scores fair to compare: both models are tested on the same pictures.",
+        expect: "Your lines in colour, with no ___ left. The tab of net.py shows no white dot.",
         want: [
           [`^import json${END}`, "The first line should be: import json"],
           [`^import torch${END}`, "The line import torch isn't there yet."],
@@ -332,14 +402,17 @@ function netMilestone(): NewMilestone {
           [`^from sklearn\\.model_selection import train_test_split${END}`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
           [`^torch\\.manual_seed\\(${S}0${S}\\)`, "The line torch.manual_seed(0) isn't there yet."],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
-          [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(${S}digits\\.data${S}/${S}16`, "The split should be the same as in model.py: train_test_split(digits.data / 16, …)."],
+          [`^X_train${S},${S}X_test${S},${S}y_train${S},${S}y_test${S}=${S}train_test_split\\(`, "The line X_train, X_test, y_train, y_test = train_test_split(…) isn't there yet."],
+          [`train_test_split\\(${S}digits\\.data${S}/${S}16(\\.0*)?${S},`, "The pixels go from 0 to 16. Divide by the number that makes them go from 0 to 1: digits.data / 16, as in model.py."],
+          [`test_size${S}=${S}0?\\.2${S}[,)]`, "Keep the same share for the test as model.py: test_size=0.2 (20%). Other test pictures would make the two scores unfair to compare."],
+          [`random_state${S}=${S}0\\b`, "Keep random_state=0, as in model.py: it picks the same test pictures each time."],
           [`^X_train${S}=${S}torch\\.tensor\\(${S}X_train${S},${S}dtype${S}=${S}torch\\.float32`, "The line X_train = torch.tensor(X_train, dtype=torch.float32) isn't there yet."],
           [`^X_test${S}=${S}torch\\.tensor\\(${S}X_test${S},${S}dtype${S}=${S}torch\\.float32`, "The line X_test = torch.tensor(X_test, dtype=torch.float32) isn't there yet."],
           [`^y_train${S}=${S}torch\\.tensor\\(${S}y_train${S}\\)`, "The line y_train = torch.tensor(y_train) isn't there yet."],
           [`^y_test${S}=${S}torch\\.tensor\\(${S}y_test${S}\\)`, "The last line should be: y_test = torch.tensor(y_test)"],
         ],
-        bubble: "Make net.py: hover your folder's name here, click New File, type net.py. Then type the lines and press ⌘S",
-        minutes: 4,
+        bubble: "Make net.py: hover your folder's name here, click New File, type net.py. Then type the lines, fill in each ___, and press ⌘S",
+        minutes: 5,
         search: "torch.tensor from numpy",
       }),
       write({
@@ -347,19 +420,22 @@ function netMilestone(): NewMilestone {
         file: "net.py",
         fresh: false,
         code: NET_MODEL,
+        blanks: NET_MODEL_BLANKS,
+        think: "A network is layers in a row. The first layer takes in the numbers of one picture: it is 8 by 8 pixels, so how many numbers is that? The last layer gives one score for each possible answer: how many digits are there?",
         explain:
-          "What each part does: `nn.Linear(64, 32)` takes the 64 pixels and mixes them into 32 new numbers, with weights it learns; `nn.ReLU()` keeps the positive ones; `nn.Linear(32, 10)` gives one score for each digit; `CrossEntropyLoss` measures how wrong the scores are; `Adam` is the optimizer: it nudges the weights, `lr=0.01` at a time.",
-        why: "This is your neural network: two layers of weights that start random and get better with training.",
-        expect: "Three new lines at the end of net.py. The tab shows no white dot.",
+          "What each part does: `nn.Linear(…, 32)` mixes the pixels into 32 new numbers, with weights it learns; `nn.ReLU()` keeps the positive ones; `nn.Linear(32, …)` turns those 32 into the scores; `CrossEntropyLoss` measures how wrong the scores are; `Adam` is the optimizer: it nudges the weights, `lr=0.01` (the learning rate) at a time.",
+        why: "This is your neural network: two layers of weights that start random and get better with training. Its shape follows the data: what comes in (a picture) and what must come out (a score per digit).",
+        expect: "Three new lines at the end of net.py, with no ___ left. The tab shows no white dot.",
         want: [
           [`^model${S}=${S}nn\\.Sequential\\(`, "The line model = nn.Sequential(…) isn't there yet."],
-          [`nn\\.Linear\\(${S}64${S},${S}32${S}\\)`, "The first layer should be nn.Linear(64, 32): 64 pixels in, 32 out."],
+          [`nn\\.Linear\\(${S}64${S},`, "The first layer's first number is how many numbers come in for one picture. A picture is 8 by 8 pixels: how many numbers is that?"],
+          [`nn\\.Linear\\(${S}\\d+${S},${S}10${S}\\)`, "The last layer's second number is how many scores come out: one for each digit, 0 to 9. How many digits is that?"],
+          [`nn\\.Linear\\(${S}64${S},${S}(\\d+)${S}\\)[\\s\\S]*nn\\.Linear\\(${S}\\1${S},`, "The second layer takes in what the first one gives out: its first number must be the first layer's second number."],
           [`nn\\.ReLU\\(\\)`, "nn.ReLU() goes between the two Linear layers."],
-          [`nn\\.Linear\\(${S}32${S},${S}10${S}\\)`, "The last layer should be nn.Linear(32, 10): one score for each digit."],
           [`^loss_fn${S}=${S}nn\\.CrossEntropyLoss\\(\\)`, "The line loss_fn = nn.CrossEntropyLoss() isn't there yet."],
           [`^optimizer${S}=${S}torch\\.optim\\.Adam\\(${S}model\\.parameters\\(\\)`, "The line optimizer = torch.optim.Adam(model.parameters(), lr=0.01) isn't there yet."],
         ],
-        bubble: "In net.py, at the end: type your network, the loss and the optimizer. Then press ⌘S",
+        bubble: "In net.py, at the end: type your network, the loss and the optimizer, and fill in each ___. Then press ⌘S",
         search: "pytorch nn.Sequential",
       }),
       write({
@@ -367,21 +443,28 @@ function netMilestone(): NewMilestone {
         file: "net.py",
         fresh: false,
         code: NET_LOOP,
+        blanks: NET_LOOP_BLANKS,
+        think: "Under each numbered comment goes one of these four lines, 4 spaces in. Put each where it fits: `loss.backward()`, `optimizer.step()`, `loss = loss_fn(model(X_train), y_train)`, `optimizer.zero_grad()`.",
         explain:
-          "Indent the lines under `for` with 4 spaces (VS Code does it after the colon). What each line does: `range(100)` goes 100 times over all the training pictures; `zero_grad` clears the last corrections; `loss = …` lets the network guess and measures how wrong it was; `backward` works out which way to nudge each weight; `step` nudges them; every 20 rounds it prints the loss.",
-        why: "These four lines are how every neural network learns: guess, measure the mistake, work out the fix, apply it. Again and again.",
-        expect: "The loop at the end of net.py, with the lines under `for` indented. The tab shows no white dot.",
+          "Indent the lines under `for` with 4 spaces (VS Code does it after the colon). `range(100)` goes 100 rounds over all the training pictures; `losses` keeps the loss of each round, to draw later; every 20 rounds it prints the loss.",
+        why: "These four lines are how every neural network learns: guess, measure the mistake, work out the fix, apply it. Again and again. The order matters: each line needs what the one before it made.",
+        expect: "The loop at the end of net.py, each of the four lines under its comment, indented. The tab shows no white dot.",
         want: [
+          [`^losses${S}=${S}\\[${S}\\]`, "The line losses = [] isn't there yet: it goes before the for line, and keeps the loss of each round."],
           [`^for epoch in range\\(${S}100${S}\\)${S}:`, "The line for epoch in range(100): isn't there yet (with the colon at the end)."],
           [`^\\s+optimizer\\.zero_grad\\(\\)`, "optimizer.zero_grad() isn't there yet, indented under for."],
-          [`^\\s+loss${S}=${S}loss_fn\\(${S}model\\(${S}X_train${S}\\)${S},${S}y_train${S}\\)`, "The line loss = loss_fn(model(X_train), y_train) isn't right yet."],
-          [`^\\s+loss\\.backward\\(\\)`, "loss.backward() isn't there yet."],
-          [`^\\s+optimizer\\.step\\(\\)`, "optimizer.step() isn't there yet: it comes after backward."],
+          [`^\\s+loss${S}=${S}loss_fn\\(${S}model\\(${S}X_train${S}\\)${S},${S}y_train${S}\\)`, "The line loss = loss_fn(model(X_train), y_train) isn't there yet, indented under for."],
+          [`^\\s+loss\\.backward\\(\\)`, "loss.backward() isn't there yet, indented under for."],
+          [`^\\s+optimizer\\.step\\(\\)`, "optimizer.step() isn't there yet, indented under for."],
+          [`zero_grad\\(\\)[\\s\\S]*^\\s+loss${S}=${S}loss_fn`, "optimizer.zero_grad() comes first: it clears the last round's corrections before this round works out new ones."],
+          [`^\\s+loss${S}=${S}loss_fn[\\s\\S]*loss\\.backward\\(\\)`, "loss.backward() works out the corrections from the loss, so the loss = … line must come before it."],
+          [`loss\\.backward\\(\\)[\\s\\S]*optimizer\\.step\\(\\)`, "optimizer.step() applies the corrections that loss.backward() worked out, so step comes after backward."],
+          [`^\\s+losses\\.append\\(${S}loss\\.item\\(\\)${S}\\)`, "The line losses.append(loss.item()) isn't there yet, indented under for."],
           [`^\\s+if epoch${S}%${S}20${S}==${S}0${S}:`, "The line if epoch % 20 == 0: isn't there yet, indented under for."],
           [`^\\s+print\\(`, 'The last line, print(f"epoch {epoch}: loss {loss.item():.3f}"), isn\'t there yet, indented under if.'],
         ],
-        bubble: "In net.py, at the end: type the training loop, 4 spaces in under for. Then press ⌘S",
-        minutes: 4,
+        bubble: "In net.py, at the end: type the loop, and put the four lines under their comments. Then press ⌘S",
+        minutes: 5,
         search: "pytorch zero_grad backward step",
       }),
       write({
@@ -389,18 +472,22 @@ function netMilestone(): NewMilestone {
         file: "net.py",
         fresh: false,
         code: NET_SCORE,
+        blanks: NET_SCORE_BLANKS,
+        think: "`model(X_test)` scores the test pictures, and `argmax(1)` picks the digit with the highest score. The blank is what to compare those guesses with: which of your variables holds the right answers for the test pictures?",
         explain:
-          "Not indented: it runs once, after the loop. VS Code keeps the loop's indent on the new line, so first delete those spaces (or press ⇧Tab) until the cursor is at the left edge. What it does: `model(X_test)` scores the test pictures; `argmax(1)` picks the digit with the highest score; `== y_test` checks each answer, and `.mean()` is the share that is right; `json.dump` saves it in metrics.json, in place of the first model's score.",
-        why: "The same test as model.py, on the same pictures: now you can say which model is better.",
+          "Not indented: it runs once, after the loop. VS Code keeps the loop's indent on the new line, so first delete those spaces (or press ⇧Tab). `.mean()` is the share of answers that are right; `json.dump` saves it in metrics.json with the losses, in place of the first model's score.",
+        why: "The same test as model.py, on the same pictures: now you can say which model is better. Saving the losses too lets you see how training went, not just where it ended.",
         expect: "Four new lines at the end of net.py, the first three not indented. The tab shows no white dot.",
         want: [
-          [`^accuracy${S}=${S}\\(${S}model\\(${S}X_test${S}\\)\\.argmax\\(${S}1${S}\\)${S}==${S}y_test${S}\\)`, "The line accuracy = (model(X_test).argmax(1) == y_test).float().mean().item() isn't right yet."],
+          [`^accuracy${S}=${S}\\(${S}model\\(${S}X_test${S}\\)\\.argmax\\(${S}1${S}\\)`, "The line accuracy = (model(X_test).argmax(1) == …).float().mean().item() isn't there yet, at the left edge."],
+          [`argmax\\(${S}1${S}\\)${S}==${S}y_test${S}\\)`, "Compare with the right answers for the test pictures. model(X_test) scored the test pictures, so their answers are y_test (y_train holds the training pictures' answers)."],
           [`^print\\(${S}f["']Test accuracy`, 'The line print(f"Test accuracy: {accuracy:.3f}") isn\'t there yet.'],
           [WITH_OPEN, WITH_OPEN_HINT],
           [`^\\s+json\\.dump\\(`, "The last line, json.dump(…), should be indented under with open(…)."],
           [`["']neural network["']`, 'json.dump should save "model": "neural network".'],
+          [`["']losses["']${S}:${S}losses\\b`, 'json.dump should also save "losses": losses, so you can draw them next.'],
         ],
-        bubble: "In net.py, at the end, not indented: type the four lines that score your network. Then press ⌘S",
+        bubble: "In net.py, at the end, not indented: type the four lines that score your network, and fill in the ___. Then press ⌘S",
         search: "pytorch accuracy argmax",
       }),
       run({
@@ -408,9 +495,104 @@ function netMilestone(): NewMilestone {
         file: "net.py",
         why: "Training runs your loop 100 times. The loss going down means the network is getting less wrong.",
         expect: "Five loss lines, from about 2.3 down to about 0.07, then \"Test accuracy: 0.961\". It takes a few seconds.",
-        done: { kind: "file", path: "{project}/metrics.json", contains: "neural network", hint: `metrics.json still has the first model's score. ${RUN_ERROR}` },
-        doneWhen: "metrics.json has the neural network's score.",
+        done: { kind: "file", path: "{project}/metrics.json", contains: '"losses"', newerThan: "{project}/net.py", hint: `metrics.json doesn't have your network's run yet. ${RUN_ERROR}` },
+        doneWhen: "metrics.json has the neural network's score and losses.",
       }),
+      write({
+        title: "Write plot.py",
+        file: "plot.py",
+        fresh: true,
+        code: PLOT_PY,
+        explain:
+          "It draws the losses net.py saved. `json.load` reads metrics.json back; `plt.plot` draws one point per round and joins them; `xlabel` and `ylabel` name the axes; `savefig` saves the chart as loss.png. This is how ML engineers watch training: a chart of the loss after every run.",
+        why: "Five printed numbers hide most of what happened. A chart of all 100 shows the shape of learning: fast at first, then slower.",
+        expect: "Ten lines in colour. The tab of plot.py shows no white dot.",
+        want: [
+          [`^import json${END}`, "The first line should be: import json"],
+          [`^import matplotlib\\.pyplot as plt${END}`, "The line import matplotlib.pyplot as plt isn't there yet."],
+          [`^with open\\(${S}["']metrics\\.json["']${S}\\)${S}as f${S}:`, 'The line with open("metrics.json") as f: isn\'t there yet (with the colon at the end).'],
+          [`^\\s+losses${S}=${S}json\\.load\\(${S}f${S}\\)\\[${S}["']losses["']${S}\\]`, 'The line losses = json.load(f)["losses"] isn\'t there yet, indented under with.'],
+          [`^plt\\.plot\\(${S}losses${S}\\)`, "The line plt.plot(losses) isn't there yet, at the left edge."],
+          [`^plt\\.xlabel\\(`, 'The line plt.xlabel("round") isn\'t there yet.'],
+          [`^plt\\.ylabel\\(`, 'The line plt.ylabel("loss") isn\'t there yet.'],
+          [`^plt\\.savefig\\(${S}["']loss\\.png["']${S}\\)`, 'The last line should be: plt.savefig("loss.png")'],
+        ],
+        bubble: "Make plot.py: hover your folder's name here, click New File, type plot.py. Then type the lines and press ⌘S",
+        search: "matplotlib plot savefig",
+      }),
+      run({
+        title: "See the loss curve",
+        file: "plot.py",
+        instructions: `${TYPE_IN_VSCODE} Then click **loss.png** in the file list: VS Code shows the chart.`,
+        why: "The curve is the first thing to look at after any training run: it tells you whether the network learned, and whether it was done.",
+        expect: "No words, just a moment. Then loss.png in the file list: a line that drops steeply over the first 30 rounds, then flattens out near 0. That shape is what learning looks like.",
+        done: { ...RAN_PLOT, hint: `loss.png isn't there yet. ${RUN_ERROR}` },
+        doneWhen: "loss.png shows your network's loss.",
+      }),
+      change({
+        title: "Experiment: a much bigger learning rate",
+        file: "net.py",
+        line: LR_LINE,
+        instructions: "Find the optimizer line, and change `lr=0.01` to `lr=1.0`: each nudge to the weights gets 100 times bigger.",
+        why: "ML engineers learn what a setting does by changing just that one, and comparing. The learning rate is the first one they tune.",
+        expect: "The optimizer line now ends in lr=1.0). The tab shows no white dot.",
+        want: [[`^optimizer${S}=.*lr${S}=${S}1(\\.0*)?${S}\\)`, "In the optimizer line, change lr=0.01 to lr=1.0."]],
+        bubble: "In net.py: change lr=0.01 to lr=1.0 in the optimizer line. Then press ⌘S",
+        search: "learning rate too high",
+      }),
+      run({
+        title: "Train with the big learning rate",
+        file: "net.py",
+        command: NET_AND_PLOT,
+        instructions: RUN_BOTH,
+        bubble: RUN_BOTH_BUBBLE,
+        why: "The same network, the same pictures, one setting changed: whatever changes in the result comes from that setting.",
+        expect: "The printed losses stay near 2.3, no better than at the start, and Test accuracy is about 0.08. Open loss.png: it shows what the printout hid, a spike above 100 early on.",
+        done: { kind: "all", checks: [RAN_NET, RAN_PLOT] },
+        doneWhen: "net.py and plot.py ran after your change.",
+      }),
+      change({
+        title: "Experiment: fewer rounds",
+        file: "net.py",
+        line: ROUNDS_LINES,
+        instructions: "First put the learning rate back: `lr=1.0` to `lr=0.01`. Then, in the for line, change `range(100)` to `range(10)`: 10 rounds of training instead of 100.",
+        why: "How long to train is the other setting every ML engineer tunes. Too short, and the network hasn't finished learning.",
+        expect: "lr=0.01 again, and for epoch in range(10):. The tab shows no white dot.",
+        want: [
+          [`^optimizer${S}=.*lr${S}=${S}0?\\.01${S}\\)`, "First, put the learning rate back: lr=0.01 in the optimizer line."],
+          [`^for epoch in range\\(${S}10${S}\\)${S}:`, "In the for line, change range(100) to range(10)."],
+        ],
+        bubble: "In net.py: put lr back to 0.01, and change range(100) to range(10). Then press ⌘S",
+        search: "how many epochs to train",
+      }),
+      run({
+        title: "Train for 10 rounds",
+        file: "net.py",
+        command: NET_AND_PLOT,
+        instructions: RUN_BOTH,
+        bubble: RUN_BOTH_BUBBLE,
+        why: "Same network, same learning rate, only fewer rounds: this shows how much of the score comes from training longer.",
+        expect: "One loss line, \"epoch 0: loss 2.325\", then Test accuracy about 0.825. loss.png: a short line, still going down at its end.",
+        done: { kind: "all", checks: [RAN_NET, RAN_PLOT] },
+        doneWhen: "net.py and plot.py ran after your change.",
+      }),
+      {
+        ...run({
+          title: "Back to 100 rounds",
+          file: "net.py",
+          command: NET_AND_PLOT,
+          instructions: `In net.py, change \`range(10)\` back to \`range(100)\` and press ⌘S. Then: ${RUN_BOTH}`,
+          bubble: "In net.py: range(10) back to range(100), ⌘S. Then in VS Code's terminal, type this and press Return",
+          why: "You keep the settings that worked best. That's the loop of ML work: change one thing, measure, keep what helps.",
+          expect: "Five loss lines again, Test accuracy 0.961, and the smooth curve in loss.png.",
+          done: {
+            kind: "all",
+            checks: [{ kind: "file", path: "{project}/net.py", contains: `^for epoch in range\\(${S}100${S}\\)${S}:`, hint: "In net.py, change range(10) back to range(100), and press ⌘S." }, RAN_NET, RAN_PLOT],
+          },
+          doneWhen: "net.py trains for 100 rounds again, and ran after the change.",
+        }),
+        estimatedMinutes: 2,
+      },
     ],
   };
 }

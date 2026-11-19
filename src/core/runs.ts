@@ -42,8 +42,9 @@ export function lossStory(losses: number[]): string | null {
   // Stopped early: still going down at the end, and not far from where it started (a full run ends near 0.05).
   if (last > 0.3 && last > first * 0.2 && losses[rounds - 2] > last)
     return `The loss went from ${num(first)} to ${num(last)} and was still falling when training stopped. The network had more to learn: more rounds would have helped.`;
-  const early = losses[Math.min(rounds - 1, Math.round(rounds / 5))];
-  return `The loss fell from ${num(first)} to ${num(last)} in ${rounds} rounds: the network got less wrong each time. Most of it came early (down to ${num(early)} in the first fifth), then smaller gains.`;
+  const fifth = Math.max(1, Math.round(rounds / 5));
+  const early = losses[Math.min(rounds - 1, fifth)];
+  return `The loss fell from ${num(first)} to ${num(last)} in ${rounds} rounds: the network got less wrong each time. Most of it came early (down to ${num(early)} in the first ${fifth} rounds), then smaller gains.`;
 }
 
 /** What a run showed, against the run before it (null: nothing in metrics.json to talk about). */
@@ -177,4 +178,87 @@ export function tryRun(o: { projectDir: string; file: string; timeoutMs?: number
 /** The files a step runs, in order (`.venv/bin/python net.py && .venv/bin/python plot.py`): none for any other command. */
 export function fileRun(copyText: string | undefined): string[] {
   return [...(copyText ?? "").matchAll(/(?:^|&&\s*)\.venv\/bin\/python (\w+\.py)\b/g)].map((m) => m[1]);
+}
+
+// ---------- while a run step waits: try the learner's files, and say what went wrong ----------
+
+/** How long a run step is up before Gaide says what its own try showed: first the learner reads Python's words. */
+export const DOCTOR_WAIT_MS = 15_000;
+/** "It works: run it yourself" comes later still (they may just be slow to type it). */
+export const DOCTOR_OK_WAIT_MS = 40_000;
+
+/**
+ * For the run step on screen: tries its files (tryRun) whenever they changed, one try at a time, and keeps what it
+ * showed. A failure is said after DOCTOR_WAIT_MS, or at once when the learner changed the files while on the step (they
+ * are fixing it). `changed` asks for the card again when there is something new to say.
+ */
+export class RunDoctor {
+  private stepId = "";
+  private shownAt = 0;
+  private firstKey = "";
+  private key = "";
+  private busy = false;
+  private result: { ok: boolean; text: string } | null = null;
+  private timers: NodeJS.Timeout[] = [];
+
+  private o: {
+    tryRun: (file: string) => Promise<RunOutput>;
+    /** Changes whenever the files a run reads change (their modification times). */
+    stamp: (files: string[]) => string;
+    changed: () => void;
+    now?: () => number;
+  };
+
+  constructor(o: RunDoctor["o"]) {
+    this.o = o;
+  }
+
+  private now() {
+    return this.o.now?.() ?? Date.now();
+  }
+
+  /** The hint for this run step now (undefined: nothing to say yet). */
+  hintFor(stepId: string, files: string[]): string | undefined {
+    if (stepId !== this.stepId) {
+      this.reset();
+      this.stepId = stepId;
+      this.shownAt = this.now();
+      this.firstKey = this.o.stamp(files);
+      for (const ms of [DOCTOR_WAIT_MS, DOCTOR_OK_WAIT_MS]) this.timers.push(setTimeout(() => this.o.changed(), ms + 50));
+    }
+    const key = this.o.stamp(files);
+    if (key !== this.key && !this.busy) void this.check(stepId, files, key);
+    const r = this.result;
+    if (!r) return undefined;
+    const waited = this.now() - this.shownAt;
+    if (r.ok) return waited >= DOCTOR_OK_WAIT_MS ? r.text : undefined;
+    return waited >= DOCTOR_WAIT_MS || this.key !== this.firstKey ? r.text : undefined;
+  }
+
+  /** Off the run step: nothing waits any more. */
+  reset() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    this.stepId = "";
+    this.key = "";
+    this.result = null;
+  }
+
+  private async check(stepId: string, files: string[], key: string) {
+    this.busy = true;
+    this.key = key;
+    let said: { ok: boolean; text: string } | null = null;
+    try {
+      for (const f of files) {
+        said = diagnose(await this.o.tryRun(f), f);
+        if (!said?.ok) break;
+      }
+    } catch {
+      said = null;
+    }
+    this.busy = false;
+    if (stepId !== this.stepId) return;
+    this.result = said?.ok && files.length > 1 ? { ok: true, text: said.text.replace(`your ${files.at(-1)}`, `your ${files.join(" and ")}`).replace("it works", "they work") } : said;
+    this.o.changed();
+  }
 }

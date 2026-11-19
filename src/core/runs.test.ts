@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, existsSync, symlinkSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { diagnose, explainRun, fileRun, lossStory, readMetrics, readTraceback, tryRun } from "./runs.ts";
+import { diagnose, DOCTOR_OK_WAIT_MS, DOCTOR_WAIT_MS, explainRun, fileRun, lossStory, readMetrics, readTraceback, RunDoctor, tryRun } from "./runs.ts";
 
 // Real outputs of the starter's net.py on this Mac (torch 2.8; the losses of each run every 10 rounds are enough here).
 const SMOOTH = [2.325, 1.6, 0.643, 0.4, 0.186, 0.14, 0.104, 0.09, 0.072, 0.06, 0.054];
@@ -93,4 +93,45 @@ test("Gaide's own try runs in a copy: the project folder doesn't change", async 
   assert.ok(!existsSync(join(p, "metrics.json")), "written in the copy, not in the project");
   writeFileSync(join(p, "bad.js"), "process.exit(3)");
   assert.equal((await tryRun({ projectDir: p, file: "bad.js" })).code, 3);
+});
+
+test("the doctor: a failing try is said after a wait, or at once while the learner fixes it; a working one much later", async () => {
+  let t = 0;
+  let stamp = "a";
+  let out: { code: number; output: string } = { code: 1, output: attr };
+  let changes = 0;
+  const tries: string[] = [];
+  const d = new RunDoctor({
+    tryRun: async (f) => (tries.push(f), out),
+    stamp: () => stamp,
+    changed: () => void changes++,
+    now: () => t,
+  });
+  assert.equal(d.hintFor("s", ["net.py"]), undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(changes, 1, "asks for the card again once the try is done");
+  assert.equal(d.hintFor("s", ["net.py"]), undefined, "too soon: the learner reads Python's words first");
+  t = DOCTOR_WAIT_MS;
+  assert.match(d.hintFor("s", ["net.py"])!, /asks for `linear`/);
+  assert.equal(tries.length, 1, "files unchanged: not tried again");
+  // They fix it (the file changes), and it works: said only much later.
+  stamp = "b";
+  out = { code: 0, output: "Test accuracy: 0.961" };
+  d.hintFor("s", ["net.py", "plot.py"]);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(tries, ["net.py", "net.py", "plot.py"]);
+  assert.equal(d.hintFor("s", ["net.py", "plot.py"]), undefined);
+  t = DOCTOR_OK_WAIT_MS;
+  assert.match(d.hintFor("s", ["net.py", "plot.py"])!, /your net\.py and plot\.py, and they work/);
+  // A new step starts fresh; a fix while on it is said at once.
+  stamp = "c";
+  out = { code: 1, output: attr };
+  d.hintFor("s2", ["net.py"]);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(d.hintFor("s2", ["net.py"]), undefined);
+  stamp = "d";
+  d.hintFor("s2", ["net.py"]);
+  await new Promise((r) => setImmediate(r));
+  assert.match(d.hintFor("s2", ["net.py"])!, /asks for `linear`/, "they changed the file on this step: said at once");
+  d.reset();
 });

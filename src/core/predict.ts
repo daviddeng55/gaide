@@ -84,11 +84,11 @@ const STARTER: Record<string, Prediction> = {
     explain: "The pictures are tiny, but each digit has its own shape, so even a simple model gets most of them right.",
   },
   "Write the training loop": {
-    about: "The loop you're about to type repeats four lines 100 times, and each time the network gets a little better. One of the lines is loss.backward().",
-    question: "What does loss.backward() do?",
-    options: ["It undoes the last step", "It works out which way to nudge each weight", "It prints the loss"],
+    about: "The loop repeats four lines 100 times: zero_grad, the loss, backward and step. backward() works out the corrections; step() applies them to the weights.",
+    question: "What would happen if you left out optimizer.step()?",
+    options: ["It learns more slowly", "It never learns: the weights never change", "Python stops with an error"],
     answer: { kind: "fixed", index: 1 },
-    explain: "backward() works out the corrections (the gradients). optimizer.step() then applies them.",
+    explain: "Without step(), the corrections are worked out every round but never applied. The code runs without an error, and the network stays as random as it started: a bug Python can't catch for you.",
   },
   "Train your neural network": {
     about: "net.py trains your neural network on the same pictures, and writes its test accuracy to metrics.json, where your first model's score is now.",
@@ -97,6 +97,21 @@ const STARTER: Record<string, Prediction> = {
     answer: { kind: "change" },
     explain: "On small, simple data a simple model is already near the top. Neural networks pull ahead on bigger data, like photos.",
     same: "Less than half a point counts as about the same: on 360 test pictures, that is one or two pictures.",
+  },
+  "Train with the big learning rate": {
+    about: "You changed one setting: the learning rate, from 0.01 to 1.0. Each nudge to the weights is now 100 times bigger. Everything else is the same.",
+    question: "What will the test accuracy do?",
+    options: ["Go up: bigger steps learn faster", "Stay about the same", "Go down"],
+    answer: { kind: "change" },
+    explain: "Each nudge overshoots: the weights jump past the good values, back and forth, and never settle. Too big a learning rate is one of the most common reasons a network doesn't learn.",
+    same: "Less than half a point counts as about the same: on 360 test pictures, that is one or two pictures.",
+  },
+  "Train for 10 rounds": {
+    about: "The learning rate is back to 0.01, but the network now trains for 10 rounds instead of 100. With 100 it got about 96%.",
+    question: "What test accuracy do you expect after 10 rounds?",
+    options: ["Below 70%", "Between 70% and 93%", "93% or more, about the same as 100 rounds"],
+    answer: { kind: "accuracy", upTo: [0.7, 0.93] },
+    explain: "Ten rounds is ten small corrections. The network learns fastest at the start, so it is already far above guessing (10%), but it hasn't finished: its loss is still falling when training stops.",
   },
 };
 

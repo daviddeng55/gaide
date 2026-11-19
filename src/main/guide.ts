@@ -1,7 +1,7 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
 import { screen } from "electron";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
@@ -16,6 +16,8 @@ import { StepRunner, type First, type Pointer, type StepHelp } from "../core/run
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
+import { explainRun, fileRun, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
+import { isStarter } from "../core/setup/starter.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -231,6 +233,7 @@ export class GuideService {
       help: (step, revealed) => this.withResult(step, this.stepHelp(step, revealed)),
       onPassed: (step, o) => {
         this.judgeGuess(step);
+        this.noteRun(step);
         this.learnerDid(step, o.revealed);
       },
       // Where the learner clicks, so the arrow moves on to the next spot after they clicked the one it points at.
@@ -359,9 +362,75 @@ export class GuideService {
    * went after this step"; the window says it too). Help as it is otherwise: a step with none gets just the result.
    */
   private withResult(step: Step, help: StepHelp | null): StepHelp | null {
+    let h = help;
     const r = this.lastGuess;
-    if (!r || r.title === step.title) return help;
-    return { ...(help ?? { button: "copy" }), result: r };
+    if (r && r.title !== step.title) h = { ...(h ?? { button: "copy" }), result: r };
+    const ran = this.lastRun;
+    if (ran && ran.title !== step.title) h = { ...(h ?? { button: "copy" }), ran };
+    const hint = this.runHint(step);
+    if (hint) h = { ...(h ?? { button: "copy" }), hint };
+    return h;
+  }
+
+  // ---------- the learner's runs: their own numbers after a run; what went wrong when it doesn't get to the end ----------
+
+  /** What the last run showed (the starter's metrics.json), on the card of the step after it. */
+  private lastRun: { title: string; text: string } | null = null;
+  private runAge = 0;
+
+  private doctor = new RunDoctor({
+    tryRun: (file) => tryRun({ projectDir: this.vars().project!, file }),
+    stamp: (files) => {
+      const dir = this.vars().project ?? "";
+      return [...files, "metrics.json"].map((f) => {
+        try {
+          return statSync(join(dir, f)).mtimeMs;
+        } catch {
+          return 0;
+        }
+      }).join(" ");
+    },
+    changed: () => void this.runner?.reshow(),
+  });
+
+  /** The files a starter step runs with the project's Python (none: it isn't such a step, or there's no .venv yet). */
+  private runsOf(step: Step): string[] {
+    const plan = this.activePlan();
+    const dir = this.vars().project;
+    if (!plan || !isStarter(plan) || !dir || !existsSync(join(dir, ".venv", "bin", "python"))) return [];
+    return fileRun(step.copyText);
+  }
+
+  /** While a run step waits: what Gaide's own try of the learner's files showed (RunDoctor says when). */
+  private runHint(step: Step): string | undefined {
+    const files = this.runsOf(step);
+    if (!files.length || step.status !== "todo") {
+      this.doctor.reset();
+      return undefined;
+    }
+    return this.doctor.hintFor(step.id, files);
+  }
+
+  /** A run step just passed: what it showed, in the learner's numbers, against the run before (kept per project). */
+  private noteRun(step: Step) {
+    const dir = this.vars().project;
+    const projectId = this.db.getState(ACTIVE);
+    if (!dir || !projectId || !this.runsOf(step).length) return;
+    let text: string | null = null;
+    try {
+      text = readFileSync(join(dir, "metrics.json"), "utf8");
+    } catch {
+      return;
+    }
+    const key = `runMetrics:${projectId}`;
+    const before = this.db.getState(key);
+    if (text === before) return; // this run didn't train (it drew the chart): nothing new to say
+    this.db.setState(key, text);
+    const said = explainRun(readMetrics(text), readMetrics(before));
+    if (!said) return;
+    this.lastRun = { title: step.title, text: said };
+    this.runAge = 0;
+    this.db.logEvent({ projectId, stepId: step.id, kind: "understanding", text: said.slice(0, 200), data: { kind: "run" } });
   }
 
   /** The step on screen, as saved (the view only has its words). */
@@ -654,6 +723,7 @@ export class GuideService {
       this.agent.clear(); // the step Gaide did is behind us
       if (this.winAge++ >= 1) this.lastWin = null; // said once, with the step that came next
       if (this.guessAge++ >= 1) this.lastGuess = null;
+      if (this.runAge++ >= 1) this.lastRun = null;
       // They said yes to all setup steps of this kind: Gaide does this one too (what it runs shows in the bubble and the window).
       if (this.db.getState(AUTO_SETUP) === "1" && !run.paused) queueMicrotask(() => void this.doSetup());
     }

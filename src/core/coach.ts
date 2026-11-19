@@ -91,8 +91,12 @@ const CODE_SKILLS: [RegExp, { id: string; label: string }][] = [
   [/^import pandas as pd\n/, { id: "pandas-look", label: "Look at data with pandas" }],
   [/^import json\nfrom sklearn\./, { id: "sklearn-model", label: "Train a scikit-learn model" }],
   [/^import json\nimport torch\n/, { id: "torch-data", label: "Get data ready for PyTorch" }],
-  [/^for epoch in range\(/, { id: "training-loop", label: "Write a training loop" }],
+  [/^(?:losses = \[\]\n)?for epoch in range\(/, { id: "training-loop", label: "Write a training loop" }],
   [/^accuracy = \(model\(/, { id: "score-model", label: "Score a model on test data" }],
+  [/^import json\nimport matplotlib/, { id: "plot-loss", label: "Draw a chart with matplotlib" }],
+  // Experiments: one setting changed, then trained again (each its own skill: one doesn't make the other known).
+  [/^optimizer = torch\.optim\.\w+\(model\.parameters\(\), lr=1\.0\)$/, { id: "experiment-lr", label: "Try another learning rate" }],
+  [/^optimizer = .*\nfor epoch in range\(\d+\):$/, { id: "experiment-rounds", label: "Try another number of rounds" }],
 ];
 
 const RUNS_APP = /^(?:npm (?:run dev|start)|(?:\.venv\/bin\/)?(?:streamlit run|uvicorn|flask run)\b|docker compose up|(?:\.venv\/bin\/python|python3?) \S+\.py)/;
@@ -125,6 +129,8 @@ export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "
     // Training a model is the ML project's main command: typed from the start.
     if (/^(?:\.venv\/bin\/python|python3?) train\w*\.py$/.test(c)) return { id: "train", label: "Train your model", kind: "command", typeFirst: true };
     // Running one of the learner's own Python files with the project's Python (the starter project).
+    // Two files, one after the other (train, then draw): new the first time, so its own skill.
+    if (/^\.venv\/bin\/python \w+\.py(?: && \.venv\/bin\/python \w+\.py)+$/.test(c)) return { id: "run-two", label: "Run two files, one after the other", kind: "command", typeFirst: true };
     if (/^\.venv\/bin\/python \w+\.py$/.test(c)) return { id: "run-python", label: "Run a Python file", kind: "command", typeFirst: true };
     if (RUNS_APP.test(c)) return { id: "run-app", label: "Start your app", kind: "command" };
     const git = /^git (\w[\w-]*)/.exec(c)?.[1];

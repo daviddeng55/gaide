@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -11,7 +11,7 @@ import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { LOOK_PY, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, starterMilestones } from "./starter.ts";
+import { LOOK_PY, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, starterMilestones } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -132,7 +132,7 @@ test("each code check passes on the exact lines, and before them says the first 
     ["Write model.py", "model.py", "", MODEL_PY, /import json/],
     ["Get the data ready for PyTorch", "net.py", "", NET_DATA, /import json/],
     ["Write your network", "net.py", NET_DATA, `${NET_DATA}\n\n${NET_MODEL}`, /nn\.Sequential/],
-    ["Write the training loop", "net.py", `${NET_DATA}\n\n${NET_MODEL}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, /for epoch in range\(100\)/],
+    ["Write the training loop", "net.py", `${NET_DATA}\n\n${NET_MODEL}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, /losses = \[\]/],
     ["Score your network", "net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`, `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE}`, /accuracy = /],
   ];
   for (const [title, file, before, after, firstHint] of cases) {
@@ -152,8 +152,9 @@ test("each code check passes on the exact lines, and before them says the first 
       assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passed after ${n} of ${added.length} lines`);
     }
     // Any one line left out is noticed (each one is needed: without it Python stops, or the score isn't printed or saved).
+    // (Not the loop's comments: they help the learner place each line; their own words are fine.)
     for (let n = 0; n < added.length; n++) {
-      if (!added[n].trim()) continue;
+      if (!added[n].trim() || added[n].trim().startsWith("#")) continue;
       put(file, before + added.filter((_, i) => i !== n).join("\n") + "\n");
       assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passes without the line ${added[n].trim()}`);
     }
@@ -161,9 +162,27 @@ test("each code check passes on the exact lines, and before them says the first 
   // No file in the project folder (saved somewhere else, or not made yet): said so, not "line 1 is missing".
   rmSync(join(dir, "model.py"));
   assert.match((await runCheck(step("Write model.py").check, ctx())).detail, /^model\.py isn't in your project folder yet/);
-  // A typo is named: the last layer with 9 outputs.
-  put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)")}`);
-  assert.match((await runCheck(step("Write your network").check, ctx())).detail, /nn\.Linear\(32, 10\)/);
+  // A wrong answer in a blank gets a reason, not the answer: the last layer with 9 outputs; blanks left as they are;
+  // layers that don't fit together.
+  const net = (model: string) => put("net.py", `${NET_DATA}\n\n${model}`);
+  net(NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)"));
+  assert.match((await runCheck(step("Write your network").check, ctx())).detail, /one for each digit, 0 to 9\. How many digits/);
+  net(NET_MODEL_BLANKS);
+  assert.match((await runCheck(step("Write your network").check, ctx())).detail, /8 by 8 pixels: how many numbers/);
+  net(NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(16, 10)"));
+  assert.match((await runCheck(step("Write your network").check, ctx())).detail, /takes in what the first one gives out/);
+  net(NET_MODEL.replace(/32/g, "128"));
+  assert.ok((await runCheck(step("Write your network").check, ctx())).ok, "any hidden size that fits is right");
+  put("net.py", NET_DATA_BLANKS.replace("/ ___", "/ 16"));
+  assert.match((await runCheck(step("Get the data ready for PyTorch").check, ctx())).detail, /test_size=0\.2/);
+  // The loop's lines out of order: why the order matters.
+  const loop = (body: string) => put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${body}`);
+  loop(NET_LOOP.replace("    optimizer.step()", "    optimizer.stepX()").replace("    loss.backward()", "    optimizer.step()").replace("    optimizer.stepX()", "    loss.backward()"));
+  assert.match((await runCheck(step("Write the training loop").check, ctx())).detail, /step comes after backward/);
+  loop(NET_LOOP.replace("    optimizer.zero_grad()\n", "").replace("    loss.backward()", "    loss.backward()\n    optimizer.zero_grad()"));
+  assert.match((await runCheck(step("Write the training loop").check, ctx())).detail, /zero_grad\(\) comes first/);
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n\n${NET_SCORE.replace("== y_test", "== y_train")}`);
+  assert.match((await runCheck(step("Score your network").check, ctx())).detail, /their answers are y_test/);
   // The score lines typed inside the loop (VS Code keeps the indent after the loop's last line): said plainly.
   put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}\n        ${NET_SCORE.split("\n")[0]}\n`);
   assert.match((await runCheck(step("Score your network").check, ctx())).detail, /^The line accuracy = .* should start at the left edge/);
@@ -178,8 +197,26 @@ test("each code check passes on the exact lines, and before them says the first 
   put("metrics.json", '{"model": "logistic regression", "accuracy": 0.9638888888888889}');
   assert.ok((await runCheck(step("Train your first model").check, ctx())).ok);
   assert.ok(!(await runCheck(step("Train your neural network").check, ctx())).ok, "the first model's score isn't the network's");
-  put("metrics.json", '{"model": "neural network", "accuracy": 0.9611111283302307}');
+  put("metrics.json", '{"model": "neural network", "accuracy": 0.9611111283302307, "losses": [2.3, 0.05]}');
   assert.ok((await runCheck(step("Train your neural network").check, ctx())).ok);
+  // The experiments: a run counts only after the change it tests (metrics.json newer than net.py, loss.png newer still).
+  put("plot.py", PLOT_PY);
+  assert.ok((await runCheck(step("Write plot.py").check, ctx())).ok);
+  put("loss.png", "png");
+  assert.ok((await runCheck(step("See the loss curve").check, ctx())).ok);
+  const later = (file: string, s: number) => utimesSync(join(dir, file), s, s);
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("lr=0.01", "lr=1.0")}\n\n${NET_LOOP}\n\n${NET_SCORE}`);
+  assert.ok((await runCheck(step("Experiment: a much bigger learning rate").check, ctx())).ok);
+  later("metrics.json", 1000);
+  later("loss.png", 1000);
+  assert.ok(!(await runCheck(step("Train with the big learning rate").check, ctx())).ok, "ran before the change");
+  later("metrics.json", Date.now() / 1000 + 5);
+  assert.match((await runCheck(step("Train with the big learning rate").check, ctx())).detail, /run plot\.py too/);
+  later("loss.png", Date.now() / 1000 + 6);
+  assert.ok((await runCheck(step("Train with the big learning rate").check, ctx())).ok);
+  put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP.replace("range(100)", "range(10)")}\n\n${NET_SCORE}`);
+  assert.ok((await runCheck(step("Experiment: fewer rounds").check, ctx())).ok);
+  assert.match((await runCheck(step("Back to 100 rounds").check, ctx())).detail, /range\(10\) back to range\(100\)/);
 });
 
 test("right code in another style passes: single quotes, no spaces, tabs, Windows line ends, a layer list over several lines", async () => {

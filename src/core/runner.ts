@@ -84,7 +84,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 /** `result`: how the guess before the step just done went, for the card (shown with this step only). */
 /** `stepWordsOnCard`: `say` is for the bubble only; the card keeps the step's own words (it shows what to type in its box). */
 /** `hint`: a hint of the guide's own for the card (what Gaide saw when it ran the learner's file), when the check has none. */
-export type StepHelp = { hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean };
+/** `ran`: what the learner's last run showed, in their numbers, for the card (shown with the step after it). */
+export type StepHelp = { ran?: { title: string; text: string }; hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -722,7 +723,9 @@ export class StepRunner {
       ...(why ? { why } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
-      ...(this.cardHint || help?.hint ? { hint: this.cardHint ?? help?.hint } : {}),
+      ...(help?.ran ? { ran: help.ran } : {}),
+      // What Gaide saw when it ran their file says more than the check's "not there yet".
+      ...(help?.hint || this.cardHint ? { hint: help?.hint ?? this.cardHint } : {}),
       ...(intro ? { intro } : {}),
     };
   }
