@@ -331,7 +331,8 @@ export class GuideService {
   private stepHelp(step: Step, revealed: boolean): StepHelp | null {
     const title = step.title.replace(/[.\s]+$/, "");
     const job = this.agent.for(step.id);
-    if (job?.state === "running") return { say: `Gaide is doing this step for you (${title}). One moment`, button: "none", gaide: true };
+    if (job?.state === "running")
+      return { say: `Gaide is doing this step for you (${title}). ${step.estimatedMinutes > 1 ? `It takes about ${step.estimatedMinutes} minutes` : "One moment"}`, button: "none", gaide: true };
     if (job?.state === "ran") return { say: `Gaide ran the command for you. It ticks off when Gaide's check sees it worked`, button: "none", gaide: true };
     const setup = job?.state === "failed" ? null : this.setupFor(step); // it failed: the step as written, for the learner
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
