@@ -158,6 +158,8 @@ test("right code in another style passes: single quotes, no spaces, tabs, Window
   const cases: [title: string, file: string, text: string][] = [
     ["Write look.py", "look.py", style(LOOK_PY)],
     ["Write look.py", "look.py", LOOK_PY.replace(/\n/g, "\r\n")],
+    ["Write look.py", "look.py", LOOK_PY.replace("import pandas as pd", "import pandas as pd  # tables")],
+    ["Get the data ready for PyTorch", "net.py", NET_DATA.replace("import torch\n", "import torch # neural networks\n")],
     ["Write model.py", "model.py", style(MODEL_PY)],
     ["Get the data ready for PyTorch", "net.py", style(NET_DATA)],
     ["Write your network", "net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Sequential(nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 10))", "nn.Sequential(\n    nn.Linear(64, 32),\n    nn.ReLU(),\n    nn.Linear(32, 10),\n)")}`],

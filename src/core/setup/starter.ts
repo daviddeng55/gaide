@@ -218,6 +218,8 @@ function run(o: { title: string; file: string; why: string; expect: string; done
 
 /** Patterns: `\s*` where a learner may put spaces. */
 const S = "\\s*";
+/** The end of a line that must be just that: spaces, or a comment of the learner's own, may follow. */
+const END = `${S}(#.*)?$`;
 const WITH_OPEN = `^with open\\(${S}["']metrics\\.json["']${S},${S}["']w["']${S}\\)${S}as f${S}:`;
 const WITH_OPEN_HINT = 'The line with open("metrics.json", "w") as f: isn\'t there yet (with the colon at the end).';
 
@@ -237,8 +239,8 @@ function lookMilestone(): NewMilestone {
         why: "Every ML project starts by looking at the data: how much there is, what one example looks like, and whether each answer comes up about as often.",
         expect: "Your nine lines in colour (VS Code knows Python). The tab of look.py shows no white dot.",
         want: [
-          [`^import pandas as pd${S}$`, "The first line should be: import pandas as pd"],
-          [`^from sklearn\\.datasets import load_digits${S}$`, "Line 2 should be: from sklearn.datasets import load_digits"],
+          [`^import pandas as pd${END}`, "The first line should be: import pandas as pd"],
+          [`^from sklearn\\.datasets import load_digits${END}`, "Line 2 should be: from sklearn.datasets import load_digits"],
           [`^digits${S}=${S}load_digits\\(\\)`, "The line digits = load_digits() isn't there yet."],
           [`^df${S}=${S}pd\\.DataFrame\\(${S}digits\\.data${S}\\)`, "The line df = pd.DataFrame(digits.data) isn't there yet."],
           [`^df\\[${S}["']label["']${S}\\]${S}=${S}digits\\.target`, 'The line df["label"] = digits.target isn\'t there yet.'],
@@ -277,7 +279,7 @@ function modelMilestone(): NewMilestone {
         why: "A model is only as good as its score on data it never saw. That is why the test pictures are kept aside before training.",
         expect: "Your lines in colour, with the last one indented. The tab of model.py shows no white dot.",
         want: [
-          [`^import json${S}$`, "The first line should be: import json"],
+          [`^import json${END}`, "The first line should be: import json"],
           [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
           [`^from sklearn\\.linear_model import LogisticRegression`, "The line from sklearn.linear_model import LogisticRegression isn't there yet."],
           [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
@@ -322,8 +324,8 @@ function netMilestone(): NewMilestone {
         why: "PyTorch works on tensors, not on pandas tables or numpy arrays. Using the same split as model.py makes the two scores fair to compare.",
         expect: "Your lines in colour. The tab of net.py shows no white dot.",
         want: [
-          [`^import json${S}$`, "The first line should be: import json"],
-          [`^import torch${S}$`, "The line import torch isn't there yet."],
+          [`^import json${END}`, "The first line should be: import json"],
+          [`^import torch${END}`, "The line import torch isn't there yet."],
           [`^from torch import nn`, "The line from torch import nn isn't there yet."],
           [`^from sklearn\\.datasets import load_digits`, "The line from sklearn.datasets import load_digits isn't there yet."],
           [`^from sklearn\\.model_selection import train_test_split`, "The line from sklearn.model_selection import train_test_split isn't there yet."],
