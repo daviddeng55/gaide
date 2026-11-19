@@ -39,6 +39,8 @@ export async function smokeStarter(o: {
   lineMs?: number;
   /** A picture of the overlay alone (the cursor guide's card). */
   overlayShot?: (name: string) => Promise<void>;
+  /** A Python with pandas, scikit-learn and PyTorch: the run steps run the learner's files with it. */
+  python?: string;
   /** Settings → Guide: "cursor" (the default) or "character". */
   look?: string;
   /** A picture of the card at every step. */
@@ -126,6 +128,14 @@ export async function smokeStarter(o: {
         }
       }
       log(`"${step}" hints while typing:`, hints.join(" || ") || "(none)");
+      return true;
+    }
+    // With a real Python (GAIDE_STARTER_PYTHON): the learner's own files, run for real, timed.
+    const RUNS: Record<string, string> = { "Look at the data": "look.py", "Train your first model": "model.py", "Train your neural network": "net.py" };
+    if (o.python && RUNS[step]) {
+      const t1 = performance.now();
+      const out = execFileSync(o.python, [RUNS[step]], { cwd: project, stdio: "pipe" }).toString();
+      log(`  ran ${RUNS[step]} in ${Math.round(performance.now() - t1)} ms: ${out.trim().split("\n").slice(-2).join(" | ")}`);
       return true;
     }
     // Python's output, as real runs of the starter's code make it (PLAN.md, "The starter project").
