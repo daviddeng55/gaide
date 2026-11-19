@@ -180,6 +180,12 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
           return { ok: false, detail: indented ? `${name} has it, but indented` : `${name} doesn't have it yet`, ...(indented ? { indented } : {}) };
         }
       }
+      if (c.newerThan) {
+        const o = expand(c.newerThan, ctx);
+        if ("needs" in o) return { ok: false, detail: `needs ${o.needs}`, needs: o.needs };
+        if (existsSync(o.text) && statSync(p.text).mtimeMs < statSync(o.text).mtimeMs)
+          return { ok: false, detail: `${name} is older than ${shortPath(o.text, ctx.vars.project, home)}` };
+      }
       return { ok: true, detail: `${name} exists` };
     }
     case "http": {

@@ -134,6 +134,11 @@ export const FileCheckSchema = z.object({
   exists: z.boolean().optional(),
   /** Regex the file's text must match. */
   contains: z.string().max(200).optional(),
+  /**
+   * The file must have changed after this one (a template, like `path`): a run's output newer than the code it ran.
+   * So a run counts only after the learner's last edit. Fine when the other file isn't there.
+   */
+  newerThan: Template.optional(),
   /** Said to the learner while this fails: what to look at in their own work (pre-written steps). */
   hint: z.string().max(200).optional(),
 });
@@ -267,6 +272,11 @@ export const StepSchema = z.object({
   bubble: z.string().min(1).max(140),
   /** A command or prompt the user can copy with one click (PRD §4: zero copy-paste of errors; this is the reverse). */
   copyText: z.string().min(1).max(2000).optional(),
+  /**
+   * The full answer, when `copyText` has blanks (___) for the learner to fill in: a step where they think, not copy.
+   * Shown only after "Show me".
+   */
+  solution: z.string().min(1).max(2000).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

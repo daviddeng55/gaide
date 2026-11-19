@@ -7,7 +7,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
+import { ASK_DONE, cheap, HINT_QUIET_MS, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -838,6 +838,44 @@ test("help that fades: other words and no Copy; 'Show me' brings the step back; 
   runner.stop();
 });
 
+test("a step with blanks: the card shows the blanks; 'Show me' shows and copies the full answer", async () => {
+  const t = setup(["a"], {}, undefined, { a: "nn.Linear(___, 32)" }, { a: { solution: "nn.Linear(64, 32)" } }, undefined, () => ({ button: "show" }));
+  await t.runner.start();
+  assert.equal(t.cards.at(-1)?.type, "nn.Linear(___, 32)");
+  await t.runner.reveal();
+  assert.equal(t.cards.at(-1)?.type, "nn.Linear(64, 32)");
+  assert.equal(t.runner.view().current?.copyText, "nn.Linear(64, 32)");
+  t.runner.stop();
+});
+
+test("a check's hint goes on the card once the learner stops working, not while they type; a fixed line's hint goes", async () => {
+  const t = setup(["a"]);
+  let hint = "The first layer takes the 64 pixels in.";
+  const cards: (StepCard | undefined)[] = [];
+  const runner = new StepRunner({
+    db: t.db,
+    projectId: t.projectId,
+    pointer: { point: async (_tip, _text, opts) => void cards.push(opts?.card), hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async () => ({ ok: false, detail: hint, hinted: true, ms: 0 }),
+    vars: () => ({ project: "/Users/a/p", home: "/Users/a" }),
+  });
+  await runner.start();
+  assert.equal(cards.at(-1)?.hint, undefined, "not before they worked on it");
+  runner.recheck(); // they saved the file
+  await wait(100);
+  assert.equal(cards.at(-1)?.hint, undefined, "not while they work");
+  await wait(HINT_QUIET_MS + 200);
+  assert.equal(cards.at(-1)?.hint, "The first layer takes the 64 pixels in.");
+  hint = "The last layer gives one score for each digit.";
+  runner.recheck(); // they fixed that line
+  await wait(100);
+  assert.equal(cards.at(-1)?.hint, undefined, "the old hint no longer fits");
+  await wait(HINT_QUIET_MS + 200);
+  assert.equal(cards.at(-1)?.hint, "The last layer gives one score for each digit.");
+  runner.stop();
+});
+
 test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaide's offer, no arrow to the closed app's Dock icon", async () => {
   const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
   const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Open ${app}: click its icon in the Dock` }), {}, {}, undefined, () => ({ say: "a. Gaide can do it for you", button: "do", command: "mkdir x", gaide: true }));
@@ -1038,6 +1076,7 @@ const SLOW_MS: Record<string, number> = {
   "a missing app shows the open-app hint near the cursor, then points once the app appears": 1400,
   "an app that isn't open is looked for several times a second: the arrow goes there right after it opens": 1200,
   "checking again never starts a second polling loop": 1100,
+  "a check's hint goes on the card once the learner stops working, not while they type; a fixed line's hint goes": 5500,
 };
 
 /** Runs part `n` (1 to PARTS): slowest first, each test goes to the part with the least time so far. */

@@ -748,6 +748,26 @@ select:focus {
   font-weight: 600;
   color: var(--bubble-ink);
 }
+.cc-hint,
+.cc-ran {
+  margin: 8px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border-left: 2px solid var(--orange);
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+  font-size: 12px;
+  line-height: 16.5px;
+}
+.cc-ran {
+  margin-top: 0;
+  border-left-color: var(--bubble-edge);
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+}
+.cc-hint .cc-label,
+.cc-ran .cc-label {
+  display: block;
+  margin-bottom: 2px;
+}
 .cc-result[data-right] {
   border-left-color: var(--green);
 }

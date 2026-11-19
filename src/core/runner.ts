@@ -15,6 +15,8 @@ import { appOfTarget, spotsIn } from "../shared/strip.ts";
 
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
+/** What to type: the step's own text, or, once the learner asked to be shown ("Show me"), its full answer (a step with blanks). */
+const typeText = (step: Step, revealed: boolean) => (revealed && step.solution ? step.solution : step.copyText);
 import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
 import type { CardGuess, CardIntro, GuessResult, RunnerView, StepCard } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
@@ -81,7 +83,8 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 /** `guess`: a question to guess before the step, for the cursor guide's card (it takes the place of the note). */
 /** `result`: how the guess before the step just done went, for the card (shown with this step only). */
 /** `stepWordsOnCard`: `say` is for the bubble only; the card keeps the step's own words (it shows what to type in its box). */
-export type StepHelp = { say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean };
+/** `hint`: a hint of the guide's own for the card (what Gaide saw when it ran the learner's file), when the check has none. */
+export type StepHelp = { hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -141,6 +144,11 @@ const CONFIRM_MS = 1500;
 const CLICK_LOOK_MS = 300;
 /** A click this close to the spot counts as on it (a list row is wider than its name, which is what's found). */
 const CLICK_MARGIN = 16;
+/**
+ * A check's hint goes on the card only after the learner stopped changing files for this long: not while they type
+ * (a line not typed yet isn't a mistake), but soon after they save and look up.
+ */
+export const HINT_QUIET_MS = 2500;
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -220,6 +228,10 @@ export class StepRunner {
   private ask = false;
   /** The learner asked to be shown how to do the current step ("Show me"): full help for this step. */
   private revealed = false;
+  /** When the learner last changed something while on this step (0: not yet), and the check's hint on the card now. */
+  private workedAt = 0;
+  private cardHint: string | undefined;
+  private hintTimer: NodeJS.Timeout | undefined;
   /**
    * The current step's spots: one per action done on a named button or item, in order (shared/strip.ts spotsIn).
    * `spotAt` is the furthest the learner has got (-1: none yet, the step's own target). The arrow points at the
@@ -268,6 +280,7 @@ export class StepRunner {
     this.stopClicks = undefined;
     clearTimeout(this.timer);
     clearTimeout(this.relocateTimer);
+    clearTimeout(this.hintTimer);
     this.o.pointer.hide();
   }
 
@@ -276,6 +289,7 @@ export class StepRunner {
     this.epoch++;
     clearTimeout(this.timer);
     clearTimeout(this.relocateTimer);
+    clearTimeout(this.hintTimer);
     this.o.pointer.hide();
     this.emit();
   }
@@ -414,8 +428,11 @@ export class StepRunner {
 
   /** Something happened (a file changed, the user typed their GitHub username or pressed Check): check again right now, and keep checking fast. */
   recheck() {
-    this.activeAt = performance.now();
+    this.activeAt = this.workedAt = performance.now();
     this.pollNow();
+    // Once they stop, look again: a check that still fails then puts its hint on the card.
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => this.pollNow(), HINT_QUIET_MS + 50);
   }
 
   /** Checks the current step right now. The regular sweep uses this: it isn't a sign that anything happened. */
@@ -444,7 +461,7 @@ export class StepRunner {
             ask: this.ask || this.step.check.kind === "confirm",
             bubble: fill(this.step.bubble),
             copyText: (() => {
-              const command = stepCommand(this.step);
+              const command = typeText(this.step, this.revealed) ?? stepCommand(this.step);
               return command && fill(command);
             })(),
             detail: this.detail,
@@ -483,6 +500,9 @@ export class StepRunner {
       this.noQuickLook = null;
       this.ask = false;
       this.revealed = false;
+      this.workedAt = 0;
+      this.cardHint = undefined;
+      clearTimeout(this.hintTimer);
     }
     this.step = cur?.step ?? null;
     if (changed && this.step) this.planSpots(this.step);
@@ -684,7 +704,8 @@ export class StepRunner {
     const why = firstSentence(fillText(step.whyItMatters, vars));
     const extra = help?.why ? fillText(help.why, vars) : undefined;
     const runs = help?.button === "do" ? help.command : undefined;
-    const type = runs ?? (help?.hideType || help?.gaide ? undefined : step.copyText ? fillText(step.copyText, vars) : this.o.promptFor?.(step.id));
+    const toType = typeText(step, this.revealed);
+    const type = runs ?? (help?.hideType || help?.gaide ? undefined : toType ? fillText(toType, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
     const app = say ? undefined : appOfTarget(step.target);
     const intro = this.intro(step);
@@ -701,6 +722,7 @@ export class StepRunner {
       ...(why ? { why } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
+      ...(this.cardHint || help?.hint ? { hint: this.cardHint ?? help?.hint } : {}),
       ...(intro ? { intro } : {}),
     };
   }
@@ -726,7 +748,8 @@ export class StepRunner {
     if (help?.button === "none") return undefined;
     if (help?.button === "show") return { text: "", action: "show" };
     if (help?.button === "do") return { text: help.command ?? "", action: "do" };
-    if (step.copyText) return { text: fillText(step.copyText, vars) };
+    const own = typeText(step, this.revealed);
+    if (own) return { text: fillText(own, vars) };
     const prompt = this.o.promptFor?.(step.id);
     if (prompt) return { text: prompt, prompt: true };
     const command = commandToCopy(step);
@@ -956,6 +979,14 @@ export class StepRunner {
       this.ask = ask;
       this.emit();
       if (asked) void this.reshow(); // the bubble says to click Done (or stops saying it)
+    }
+    // The check's hint on the card, once the learner stopped for a moment. While they work, a hint that no longer
+    // fits (they fixed that line) goes; the next one waits for the next pause.
+    const quiet = this.workedAt > 0 && performance.now() - this.workedAt >= HINT_QUIET_MS;
+    const hint = quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
+    if (hint !== this.cardHint) {
+      this.cardHint = hint;
+      void this.reshow();
     }
     this.timer = setTimeout(() => void this.poll(epoch, attempt + 1, seq), pollInterval(step.check, attempt, r.ms, performance.now() - this.activeAt));
   }

@@ -52,6 +52,21 @@ test("file checks: exists, must not exist, contains", async () => {
   assert.equal((await runCheck({ kind: "file", path: "{project}" }, ctx())).needs, "project");
 });
 
+test("file checks: newerThan, so a run's output counts only after the code's last change", async () => {
+  const p = join(dir, "newer");
+  mkdirSync(p, { recursive: true });
+  writeFileSync(join(p, "net.py"), "x = 1");
+  writeFileSync(join(p, "metrics.json"), "{}");
+  const check = { kind: "file", path: "{project}/metrics.json", newerThan: "{project}/net.py" } as const;
+  utimesSync(join(p, "net.py"), 2000, 2000);
+  utimesSync(join(p, "metrics.json"), 1000, 1000); // the run was before the last edit
+  const old = await runCheck(check, ctx({ project: p }));
+  assert.ok(!old.ok && /older than net\.py/.test(old.detail));
+  utimesSync(join(p, "metrics.json"), 3000, 3000); // run again after it
+  assert.ok((await runCheck(check, ctx({ project: p }))).ok);
+  assert.ok((await runCheck({ ...check, newerThan: "{project}/gone.py" }, ctx({ project: p }))).ok); // no other file: fine
+});
+
 test("git checks: repo (the folder itself), commits, clean, remote, pushed", async () => {
   const p = join(dir, "repo");
   mkdirSync(join(p, "sub"), { recursive: true });

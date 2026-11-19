@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { diagnose, explainRun, fileRun, lossStory, readMetrics, readTraceback, tryRun } from "./runs.ts";
+
+// Real outputs of the starter's net.py on this Mac (torch 2.8; the losses of each run every 10 rounds are enough here).
+const SMOOTH = [2.325, 1.6, 0.643, 0.4, 0.186, 0.14, 0.104, 0.09, 0.072, 0.06, 0.054];
+const TOO_BIG = [2.325, 120.956, 30, 9, 14, 3.1, 2.6, 2.9, 2.4, 2.31, 2.302];
+const TOO_SHORT = [2.325, 2.25, 2.17, 2.08, 2.0, 1.93, 1.86, 1.79, 1.72, 1.66];
+
+test("metrics.json is read with care: numbers only, nothing else", () => {
+  assert.deepEqual(readMetrics('{"model": "neural network", "accuracy": 0.961, "losses": [2.3, 0.05]}'), { model: "neural network", accuracy: 0.961, losses: [2.3, 0.05] });
+  assert.deepEqual(readMetrics('{"accuracy": 7, "losses": ["a"]}'), {});
+  assert.equal(readMetrics("not json"), null);
+  assert.equal(readMetrics(null), null);
+});
+
+test("the loss is told as it moved: smoothly down, jumping around, or still falling", () => {
+  assert.match(lossStory(SMOOTH)!, /^The loss fell from 2\.33 to 0\.05 in 11 rounds/);
+  assert.match(lossStory(TOO_BIG)!, /jumped around: .*as high as 121.*too big/);
+  assert.match(lossStory(TOO_SHORT)!, /from 2\.33 to 1\.66 and was still falling.*more rounds/);
+  assert.equal(lossStory([1]), null);
+});
+
+test("a good run is said in the learner's own numbers, against the run before", () => {
+  const first = { model: "logistic regression", accuracy: 0.964 };
+  const net = { model: "neural network", accuracy: 0.961, losses: SMOOTH };
+  const text = explainRun(net, first)!;
+  assert.match(text, /^Test accuracy 96\.1%: about 346 of the 360 test pictures read right\. About the same as your logistic regression \(96\.4%\)\. The loss fell/);
+  const bad = explainRun({ model: "neural network", accuracy: 0.081, losses: TOO_BIG }, net)!;
+  assert.match(bad, /8\.1%.*random guessing.*Down from 96\.1% for the run before\. The loss jumped around/);
+  assert.equal(explainRun({ model: "x" }, null), null);
+});
+
+// Python 3.9's output for the usual slips (3.12 adds "Did you mean" and ^~~ marks: tested below).
+const shapes = `Traceback (most recent call last):
+  File "/x/net.py", line 19, in <module>
+    loss = loss_fn(model(X_train), y_train)
+  File "/x/venv/lib/python3.9/site-packages/torch/nn/modules/linear.py", line 125, in forward
+    return F.linear(input, self.weight, self.bias)
+RuntimeError: mat1 and mat2 shapes cannot be multiplied (1437x64 and 32x32)`;
+const target = `Traceback (most recent call last):
+  File "/x/net.py", line 19, in <module>
+    loss = loss_fn(model(X_train), y_train)
+  File "/x/torch/nn/functional.py", line 3462, in cross_entropy
+    return torch._C._nn.cross_entropy_loss(
+IndexError: Target 9 is out of bounds.`;
+const name312 = `Traceback (most recent call last):
+  File "/Users/me/digits/net.py", line 19, in <module>
+    loss = loss_fn(model(X_train), y_trian)
+                                   ^^^^^^^
+NameError: name 'y_trian' is not defined. Did you mean: 'y_train'?`;
+const attr = `Traceback (most recent call last):
+  File "/x/net.py", line 14, in <module>
+    model = nn.Sequential(nn.linear(64, 32), nn.ReLU(), nn.Linear(32, 10))
+AttributeError: module 'torch.nn' has no attribute 'linear'`;
+
+test("Python's error is read at the learner's own line, not deep in PyTorch", () => {
+  assert.deepEqual(readTraceback(shapes, "net.py"), { line: 19, code: "loss = loss_fn(model(X_train), y_train)", kind: "RuntimeError", message: "mat1 and mat2 shapes cannot be multiplied (1437x64 and 32x32)" });
+  assert.deepEqual(readTraceback(name312, "net.py")?.code, "loss = loss_fn(model(X_train), y_trian)", "the ^^^ line isn't the code");
+  assert.equal(readTraceback("all good\nTest accuracy: 0.961", "net.py"), null);
+});
+
+test("each usual slip gets what it means and what to look at", () => {
+  const say = (out: string) => diagnose({ code: 1, output: out }, "net.py")!.text;
+  assert.match(say(shapes), /^Gaide ran net\.py to see: Line 19 of net\.py .* feeds 64 numbers into a layer that takes 32\. .*64 pixels/);
+  assert.match(say(target), /fewer scores than there are answers.*10 scores/);
+  assert.match(say(name312), /uses `y_trian`, but Python doesn't know that name\. Python thinks you meant `y_train`\./);
+  assert.match(say(attr), /Line 14 .* asks for `linear`.*`nn\.Linear`, not `nn\.linear`/);
+  assert.match(say("Traceback (most recent call last):\n  File \"/x/net.py\", line 1, in <module>\n    import torch\nModuleNotFoundError: No module named 'torch'"), /\.venv\/bin\/python/);
+  assert.match(say("Traceback (most recent call last):\n  File \"/x/plot.py\", line 4, in <module>\n    losses = json.load(f)[\"losses\"]\nKeyError: 'losses'"), /run net\.py again/);
+  assert.equal(diagnose({ code: 1, output: "Killed" }, "net.py"), null, "nothing to read: say nothing");
+  assert.equal(diagnose({ code: 0, output: "" }, "net.py")!.ok, true);
+});
+
+test("the files a run step runs, in order", () => {
+  assert.deepEqual(fileRun(".venv/bin/python net.py"), ["net.py"]);
+  assert.deepEqual(fileRun(".venv/bin/python net.py && .venv/bin/python plot.py"), ["net.py", "plot.py"]);
+  assert.deepEqual(fileRun("git add ."), []);
+});
+
+test("Gaide's own try runs in a copy: the project folder doesn't change", async () => {
+  const p = mkdtempSync(join(tmpdir(), "gaide-runs-"));
+  mkdirSync(join(p, ".venv", "bin"), { recursive: true });
+  // A stand-in for the project's Python: node runs the file (it's JavaScript here), in the copy's folder.
+  symlinkSync(process.execPath, join(p, ".venv", "bin", "python"));
+  writeFileSync(join(p, "net.js"), "require('fs').writeFileSync('metrics.json', '{}'); console.log('ok')");
+  const r = await tryRun({ projectDir: p, file: "net.js" });
+  assert.equal(r.code, 0);
+  assert.match(r.output, /ok/);
+  assert.ok(!existsSync(join(p, "metrics.json")), "written in the copy, not in the project");
+  writeFileSync(join(p, "bad.js"), "process.exit(3)");
+  assert.equal((await tryRun({ projectDir: p, file: "bad.js" })).code, 3);
+});

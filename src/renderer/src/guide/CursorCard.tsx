@@ -211,6 +211,12 @@ export function CursorCard({
           <Check size={11} strokeWidth={3} />
         </span>
       </header>
+      {card?.ran && (
+        <div className="cc-ran">
+          <span className="cc-label">Your run · {card.ran.title}</span>
+          <p>{card.ran.text}</p>
+        </div>
+      )}
       {card?.result && <ResultBlock r={card.result} />}
       {card?.intro && <IntroBlock i={card.intro} />}
       {card && <p className="cc-title">{card.title}</p>}
@@ -248,6 +254,14 @@ export function CursorCard({
               ))}
             </p>
           )}
+        </div>
+      )}
+      {card?.hint && (
+        <div className="cc-hint" role="status">
+          <span className="cc-label">Gaide sees</span>
+          <p>
+            <Words text={card.hint} />
+          </p>
         </div>
       )}
       {card?.guess && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}

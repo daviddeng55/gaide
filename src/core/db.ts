@@ -121,6 +121,8 @@ const MIGRATIONS = [
   `ALTER TABLE projects ADD COLUMN coding_ai TEXT NOT NULL DEFAULT 'claude';`,
   // 6: what the learner should see right after a step's action ("You should see …"). Older steps have none.
   `ALTER TABLE steps ADD COLUMN expect TEXT;`,
+  // 7: the full answer of a step with blanks to fill in (shown after "Show me"). Older steps have none.
+  `ALTER TABLE steps ADD COLUMN solution TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -216,8 +218,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, copy_text, expect, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, expect, solution, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -235,6 +237,7 @@ export class GuideDb {
         v.bubble,
         v.copyText ?? null,
         v.expect ?? null,
+        v.solution ?? null,
         v.status,
         v.completedAt ?? null,
       );
@@ -387,7 +390,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -401,6 +404,7 @@ export class GuideDb {
         merged.bubble,
         merged.copyText ?? null,
         merged.expect ?? null,
+        merged.solution ?? null,
         stepId,
       );
     this.clearCached(stepId); // its prompt and question were written for the old text
@@ -581,6 +585,7 @@ function rowToStep(s: Row): Step {
     bubble: s.bubble,
     copyText: s.copy_text ?? undefined,
     expect: s.expect ?? undefined,
+    solution: s.solution ?? undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });
