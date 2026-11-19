@@ -39,6 +39,8 @@ export async function smokeStarter(o: {
   lineMs?: number;
   /** A picture of the overlay alone (the cursor guide's card). */
   overlayShot?: (name: string) => Promise<void>;
+  /** Settings → Guide: "cursor" (the default) or "character". */
+  look?: string;
   /** A picture of the card at every step. */
   everyCard?: boolean;
   /** Stop when this step comes up (to quit halfway; run again with the same GAIDE_DB to go on from there). */
@@ -65,6 +67,7 @@ export async function smokeStarter(o: {
     return null;
   };
 
+  if (o.look) await guide.setLook(o.look);
   let t = performance.now();
   const id = projects.startStarter();
   log(`startStarter in ${Math.round(performance.now() - t)} ms (project ${id})`);

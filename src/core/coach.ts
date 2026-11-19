@@ -213,7 +213,7 @@ const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`)
  * The help a step gets from the learner's record. `command`: the step's command with its values filled in (none for
  * a request to the coding AI or a click). `revealed`: they asked to be shown, so everything is back for this step.
  */
-export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillRecord | undefined, o: { command?: string; revealed?: boolean; ship?: boolean } = {}): Coaching {
+export function coachFor(step: Pick<Step, "title"> & { bubble?: string }, skill: Skill, rec: SkillRecord | undefined, o: { command?: string; revealed?: boolean; ship?: boolean } = {}): Coaching {
   const times = (rec?.solo ?? 0) + (rec?.helped ?? 0);
   const level = levelOf(rec, { ship: o.ship, typeFirst: skill.typeFirst });
   const base = { skill, level, times };
@@ -225,9 +225,15 @@ export function coachFor(step: Pick<Step, "title">, skill: Skill, rec: SkillReco
   if (skill.kind === "prompt")
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
   const before = times === 0 ? `New to you: ${lowerFirst(skill.label)}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
+  // The step's own words say where and how (New File, under which line); the character's bubble has no room for the
+  // lines, so it says where they are.
   if (skill.kind === "file")
-    return { ...base, say: `${title}: type the lines Gaide shows into the file yourself, then press ⌘S`, stepWordsOnCard: true, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
+    return { ...base, say: step.bubble ? (/Gaide's window/.test(step.bubble) ? step.bubble : `${stop(step.bubble)}. Gaide's window shows the lines`) : `${title}: type the lines from Gaide's window into the file yourself, then press ⌘S`, stepWordsOnCard: true, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
   if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
-    return { ...base, say: `${title}: type \`${o.command}\` yourself, then press Return`, stepWordsOnCard: true, button: "none", note: `${before}: typing it is how it sticks.` };
+    return {
+      ...base,
+      // The step's own words with the command in place of "this" (they say where: VS Code's terminal, its empty line).
+      say: step.bubble && /\btype this\b/.test(step.bubble) ? step.bubble.replace(/\btype this\b/, `type \`${o.command}\``) : `${title}: type \`${o.command}\` yourself, then press Return`,
+      stepWordsOnCard: true, button: "none", note: `${before}: typing it is how it sticks.` };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
 }
