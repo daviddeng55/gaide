@@ -113,7 +113,10 @@ export async function smokeStarter(o: {
       log(`Gaide's offer at "${step}": ${offer?.state} | ${offer?.command.slice(0, 80)}…`);
       // GAIDE_STARTER_DO_TOOLS: say yes, and Gaide runs the real line (run it with HOME set to a throwaway folder:
       // the line puts uv in ~/.local/bin and its downloads in ~/.cache).
-      if (o.doTools) {
+      // Only with a throwaway HOME: the line writes to ~/.local/bin and ~/.cache, and this is a test.
+      const realHome = (await import("node:os")).userInfo().homedir;
+      if (o.doTools && process.env.HOME === realHome) log(`  not running the real line: HOME is your real home folder (set HOME to a throwaway folder)`);
+      if (o.doTools && process.env.HOME !== realHome) {
         const t1 = performance.now();
         const job = guide.doSetup();
         await wait(1500);
