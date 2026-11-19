@@ -72,7 +72,7 @@ export const ML_TOOLS: NewStep = {
   check: {
     kind: "all",
     checks: [
-      { kind: "command", argv: [".venv/bin/python", "--version"], cwd: "project", minVersion: "3.10.0", hint: "Python isn't in .venv yet. Run the line (or let Gaide run it), then wait until it ends." },
+      { kind: "command", argv: [".venv/bin/python", "--version"], cwd: "project", minVersion: "3.10.0", hint: "Python isn't in .venv yet. Run the line, then wait until it ends." },
       has("torch", "PyTorch"),
       has("scikit-learn", "scikit-learn"),
       has("pandas", "pandas"),
