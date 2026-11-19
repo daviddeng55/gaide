@@ -2,6 +2,30 @@
 
 Goal: make the core flow fast and reliable (setup, step player, code checks, cursor guider, predict-then-check). No new features.
 
+## In short
+
+- **Fixed (learner-facing):** a step that ticked off 2 lines early; 12 code lines the checks didn't need; a misleading hint when a file is in the wrong folder; the card's code box cut off model.py's last line; the card and the character's bubble lost "where and how" (New File, the terminal) at the "type it yourself" level; a stray backtick that turned step text into code; the install step's check (slow, and stuck forever with no pip in .venv); .venv could end up in the first commit; guess results now show on the card, and count in "What Gaide remembers" and the test report; the README prompt no longer credits a coding AI for the starter.
+- **Faster:** every starter step passes 20–110 ms after the learner's save; idle cost while guiding about 0 (was ~2% CPU + ~2% GPU); git checks start 3 programs a second, not 11; installs don't run pip every poll; the shell isn't restarted every 20 s.
+- **Tests:** 55 s → 9 s, stable (0 failures in 15+ runs); 301 tests, including the whole starter typed line by line.
+- **Checked for real:** the starter's install line (sandboxed HOME, 37 s) and its code on the Python it installs: every number in the step texts matches.
+- **Can't check here:** the arrow on real buttons (Accessibility is off for this terminal, and the screen is locked).
+
+## For David to decide
+
+- **About 50 MB less in the cursor look?** The overlay always loads the 3D character (three.js, its model, a WebGL canvas), even in the cursor look, which never draws it. Without it: overlay 149 → 110 MB, GPU process 104 → 94 MB (measured). The catch: loaded only when the character look is picked, the character's first step would show the bubble without the figure while it loads (well under a second). Worth it?
+
+- **"Sign in to Claude Code" keeps a CPU core busy.** Its check, `claude auth status`, takes about 150 ms of work and runs every ~300 ms (the rule: wait at least twice as long as the check took). That's about 40% of one core for up to 2 minutes, while the learner signs in in the browser (then it eases off). Waiting 4× the check time (about 0.6 s) would halve it, at up to ~0.4 s more before the tick. Change the rule, or keep it fast?
+
+- **The starter's Finish page.** It asks for a GitHub link, but the starter has no GitHub step. And "Write Them" (README and resume line) needs an AI key, though the starter "needs no AI". With no key the button is just greyed out, with no reason given. Hide Finish for the starter, say why the button is off, or leave it?
+
+- **The next arrow waits for the green check.** In the cursor guide, after a step passes, the card keeps its green check for 650 ms (`CHECK_MS` in Overlay.tsx). The arrow only moves to the next target after that. So the next arrow shows about 0.7 s after the step passes; the PRD says under 0.5 s (the runner alone takes about 20–100 ms). Shorter check (for example 350 ms), or move the arrow at once while the old card still shows the check?
+- **Long Python lines wrap on the card** (480 px at most): `train_test_split(digits.data /` then `16, …` on the next line, and `nn.Linear(32,` then `10))`. Nothing marks the wrap. You reverted a wider card before, so I left it. An option: a small hanging indent on wrapped lines.
+
+- **Check hints on the card?** When the learner's code is wrong, the hint ("The line model.fit(X_train, y_train) isn't there yet.") shows only in Gaide's window ("Gaide checked: …"), not on the card by the cursor. Same for the teaching layer's "stuck" notice. Showing it on the card after a quiet moment would help, but it's new behaviour, so I didn't build it.
+- **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
+
+- **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
+
 ## Before I started
 
 - `feat/predict-check` was 5 commits behind `feat/mark-own-values` (the newer predict work: the guess on the card, the arrow on each spot). I fast-forwarded `feat/predict-check` to it. Nothing was lost; `feat/mark-own-values` is unchanged.
@@ -69,22 +93,6 @@ What it can't do on this Mac, so those steps are skipped:
    - Database after a whole starter run: 56 events. No noise.
    - "Add Python to VS Code": Gaide uses the full path to VS Code's `code`, so it works without the shell command.
    - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
-
-## For David to decide
-
-- **About 50 MB less in the cursor look?** The overlay always loads the 3D character (three.js, its model, a WebGL canvas), even in the cursor look, which never draws it. Without it: overlay 149 → 110 MB, GPU process 104 → 94 MB (measured). The catch: loaded only when the character look is picked, the character's first step would show the bubble without the figure while it loads (well under a second). Worth it?
-
-- **"Sign in to Claude Code" keeps a CPU core busy.** Its check, `claude auth status`, takes about 150 ms of work and runs every ~300 ms (the rule: wait at least twice as long as the check took). That's about 40% of one core for up to 2 minutes, while the learner signs in in the browser (then it eases off). Waiting 4× the check time (about 0.6 s) would halve it, at up to ~0.4 s more before the tick. Change the rule, or keep it fast?
-
-- **The starter's Finish page.** It asks for a GitHub link, but the starter has no GitHub step. And "Write Them" (README and resume line) needs an AI key, though the starter "needs no AI". With no key the button is just greyed out, with no reason given. Hide Finish for the starter, say why the button is off, or leave it?
-
-- **The next arrow waits for the green check.** In the cursor guide, after a step passes, the card keeps its green check for 650 ms (`CHECK_MS` in Overlay.tsx). The arrow only moves to the next target after that. So the next arrow shows about 0.7 s after the step passes; the PRD says under 0.5 s (the runner alone takes about 20–100 ms). Shorter check (for example 350 ms), or move the arrow at once while the old card still shows the check?
-- **Long Python lines wrap on the card** (480 px at most): `train_test_split(digits.data /` then `16, …` on the next line, and `nn.Linear(32,` then `10))`. Nothing marks the wrap. You reverted a wider card before, so I left it. An option: a small hanging indent on wrapped lines.
-
-- **Check hints on the card?** When the learner's code is wrong, the hint ("The line model.fit(X_train, y_train) isn't there yet.") shows only in Gaide's window ("Gaide checked: …"), not on the card by the cursor. Same for the teaching layer's "stuck" notice. Showing it on the card after a quiet moment would help, but it's new behaviour, so I didn't build it.
-- **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
-
-- **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Where I stopped
 
