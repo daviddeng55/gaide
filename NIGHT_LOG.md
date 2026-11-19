@@ -55,7 +55,8 @@ What it can't do on this Mac, so those steps are skipped:
 24. **Small wording fixes:** while Gaide runs a long setup step, the bubble and card say "It takes about 3 minutes" (not "One moment"); hints that showed before anything ran now read right then too (the starter's install step, the ML project's run steps); the test report marks steps "Gaide did it"; the Stuck? panel with no AI set up says why Nudge / Hint / Show Me are off (they were just greyed out, which the starter hits first).
 25. **The starter in `npm test`** (`starter.flow.test.ts`): the build milestones played start to finish through the real runner and checks, no Electron. Every file typed line by line; each step must tick off only with its last line, within half a second. 1 s. It would have caught change 2.
 26. **While Gaide runs a setup step** (`Now.tsx`), the window shows how long it has run and the step's estimate: "Gaide is running this for you… 0:04 (about 2 min)". The ML tools install runs 1–3 minutes with only a spinner, which can look stuck.
-27. **Looked at, no change needed:**
+27. **.venv stays out of Git** (`starter.ts` install line). The line wrote `.gitignore` only when there was none, so with a `.gitignore` already there (without `.venv/`), the last step's `git add .` could take `.venv`'s gigabyte of packages. Now `.venv/` is added whenever it's missing, once. Test (runs it in zsh).
+28. **Looked at, no change needed:**
    - **The starter's code, run for real** (Python 3.9, PyTorch 2.8, scikit-learn 1.6, pandas 2.3, in the throwaway E2E project's `.venv`, no pip cache): look.py prints (1797, 65) and about 180 of each digit; model.py prints 0.964 (after numpy's RuntimeWarning lines, which the step warns about); net.py's loss goes 2.325 → 0.072 and it prints 0.961, in about 3 s. Every number in the step texts matches, and the guess "about the same" (96.4% → 96.1%) is judged right. (The starter itself installs Python 3.12; not run here.)
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
@@ -92,5 +93,5 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
 - The questions above.
 
-State (updated as I go): typecheck clean, 300 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
+State (updated as I go): typecheck clean, 301 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
 Last full pass (05:05): starter with real Python and with the character look, both finished, slowest step 99 ms; card smoke OK; ML E2E finished, 33 of 33.
