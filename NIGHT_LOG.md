@@ -34,6 +34,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 - **Try again after a failed install?** If Gaide's run of the install line fails (a network blip), the window says "It didn't work. Do the step yourself…" and doesn't offer "Do it for me" again. The line is safe to run again (done parts are skipped), so a "Try again" button would be cheap. PRD 5.3 asks for retries. New behaviour, so not built.
 
+- **Codex turns end after 4 s of quiet** (`QUIET_TURN_MS` in observer.ts). Codex has no hooks, so Gaide guesses a turn ended when files stop changing for 4 s. Codex often thinks longer than that between edits, so one task could be split into several "turns", each explained (an AI call each). Not testable here (no Codex; PLAN.md says it was never tried with a real one). Worth watching in the first Codex test.
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
