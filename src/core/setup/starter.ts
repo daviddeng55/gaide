@@ -187,7 +187,7 @@ function write(o: { title: string; file: string; fresh: boolean; code: string; e
   };
 }
 
-const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, type the command and press Return.";
+const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, type the command and press Return.";
 const RUN_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
 const RUN_ERROR = "Read the last lines it printed: the line number points into your file. Press ⌥G to ask about it.";
 

@@ -16,7 +16,7 @@ import { codingAiSteps, PASTE, withTools } from "./milestone0.ts";
 import { DOCKER, DOCKER_RUNNING } from "./tools.ts";
 
 /** A command typed in VS Code's own terminal: the panel at the bottom (the guide says how to open it when it's shut). */
-const IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, paste the command (press ⌘V) and press Return.";
+const IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, paste the command (press ⌘V) and press Return.";
 const VSCODE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, paste this and press Return";
 
 export const OPEN_IN_EDITOR: NewStep = {
@@ -121,7 +121,7 @@ const browse = (title: string, url: string, expect: string, why: string): NewSte
 // The learner types the ML itself: the model, and the four lines of the training step (core/coach.ts: "type first").
 
 /** A command the learner types (not pastes) in VS Code's terminal. */
-const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? press ⌃` to open it), click the empty line under it, type the command and press Return.";
+const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, type the command and press Return.";
 const TYPE_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
 
 /** The two places in train.py where the learner writes the ML. The coding AI leaves them, marked. */

@@ -9,7 +9,8 @@ import { planSystem } from "../prompts/plan.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
 import { codingAiStepRole, setupMilestone } from "./milestone0.ts";
-import { startedState, startMilestone } from "./start.ts";
+import { optionalMilestone, practiceMilestone, startedState, startMilestone } from "./start.ts";
+import { starterMilestones } from "./starter.ts";
 import { toolsMilestone } from "./tools.ts";
 
 const vars = { project: "/Users/a/Projects/my-climbing-log", home: "/Users/a" };
@@ -92,4 +93,17 @@ test("the plan writer is told what the start left, so it goes on from there", ()
   }
   assert.match(startedState("web"), /npm run dev.*VS Code's terminal/s);
   assert.match(startedState("web"), /Claude Code is open in the Terminal app/);
+});
+
+test("every pre-written step's words close each `code` part they open (a stray backtick turns the rest into code)", () => {
+  const milestones = [
+    ...STACK_IDS.flatMap((id) => [setupMilestone("claude"), toolsMilestone(id), startMilestone(id, "Climbing Log", "claude"), practiceMilestone(id), optionalMilestone(id, "claude")]),
+    ...starterMilestones(),
+  ];
+  for (const m of milestones) {
+    if (!m) continue;
+    for (const s of m.steps)
+      for (const [field, text] of Object.entries({ instructions: s.instructions, bubble: s.bubble, expect: s.expect, whyItMatters: s.whyItMatters, doneWhen: s.doneWhen }))
+        assert.equal(((text ?? "").match(/`/g) ?? []).length % 2, 0, `${s.title}: ${field} has an odd number of backticks`);
+  }
 });
