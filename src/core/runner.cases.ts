@@ -945,6 +945,17 @@ test("a guess before the step goes on the card, with its choices, in place of th
   t.runner.stop();
 });
 
+test("how the guess went goes on the next step's card; the step's own words and Copy stay as they are", async () => {
+  const result = { title: "Look at the data", right: true, text: 'You were right. You guessed "About 1,800".' };
+  const t = setup(["a"], {}, undefined, { a: "ls" }, {}, undefined, () => ({ button: "copy", result }));
+  await t.runner.start();
+  assert.deepEqual(t.cards.at(-1)!.result, result);
+  assert.equal(t.cards.at(-1)!.type, "ls");
+  assert.equal(t.copies.at(-1), "ls");
+  assert.equal(t.calls.at(-1)!.text, "Do a in ~/p");
+  t.runner.stop();
+});
+
 /** How many parts (runner.part<n>.test.ts files). */
 export const PARTS = 5;
 

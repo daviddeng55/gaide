@@ -22,6 +22,8 @@ export const DEFAULT_GUIDE_LOOK: GuideLook = "cursor";
  */
 /** A guess before a step, on the cursor guide's card: what's about to happen, the question, and the choices. */
 export type CardGuess = { about: string; question: string; options: string[]; picked: number | null };
+/** How the guess before the last step went (shown with the next step). `right` null: it can't be told (no score). */
+export type GuessResult = { title: string; right: boolean | null; text: string };
 
 export type StepCard = {
   title: string;
@@ -44,6 +46,8 @@ export type StepCard = {
   guess?: CardGuess;
   /** A line to read first (make a guess in Gaide's window). */
   note?: string;
+  /** How the guess before the step just done went: the "check" of predict, then check. */
+  result?: GuessResult;
 };
 
 export type OverlayEvent =

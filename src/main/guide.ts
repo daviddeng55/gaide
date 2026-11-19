@@ -228,7 +228,7 @@ export class GuideService {
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
       before: (step) => this.aiFirst(step),
-      help: (step, revealed) => this.stepHelp(step, revealed),
+      help: (step, revealed) => this.withResult(step, this.stepHelp(step, revealed)),
       onPassed: (step, o) => {
         this.judgeGuess(step);
         this.learnerDid(step, o.revealed);
@@ -348,6 +348,16 @@ export class GuideService {
     // The first time a skill comes up, the bubble also says why (the first sentence; the window has all of it).
     const why = c.times === 0 && !revealed ? /^\s*(.{10,140}?[.!?])(?:\s|$)/.exec(step.whyItMatters)?.[1] : undefined;
     return { say: c.say, why, button: c.button, hideType, ...guess };
+  }
+
+  /**
+   * How the last guess went, on the card of the step that comes right after it (the card said "Gaide tells you how it
+   * went after this step"; the window says it too). Help as it is otherwise: a step with none gets just the result.
+   */
+  private withResult(step: Step, help: StepHelp | null): StepHelp | null {
+    const r = this.lastGuess;
+    if (!r || r.title === step.title) return help;
+    return { ...(help ?? { button: "copy" }), result: r };
   }
 
   /** The step on screen, as saved (the view only has its words). */

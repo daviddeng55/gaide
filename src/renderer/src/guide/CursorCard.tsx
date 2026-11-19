@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
-import type { CardGuess, StepCard } from "../../../shared/ipc.ts";
+import type { CardGuess, GuessResult, StepCard } from "../../../shared/ipc.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -157,6 +157,16 @@ function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?:
   );
 }
 
+/** How the guess before the step just done went ("You were right. … It got 96.4%."), at the top of the next card. */
+function ResultBlock({ r }: { r: GuessResult }) {
+  return (
+    <div className="cc-result" data-right={r.right === true ? "" : undefined} data-wrong={r.right === false ? "" : undefined}>
+      <span className="cc-label">Your guess · {r.title}</span>
+      <p>{r.text}</p>
+    </div>
+  );
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -190,6 +200,7 @@ export function CursorCard({
           <Check size={11} strokeWidth={3} />
         </span>
       </header>
+      {card?.result && <ResultBlock r={card.result} />}
       {card && <p className="cc-title">{card.title}</p>}
       <div className="cc-do">
         {blocks.map((b, i) =>

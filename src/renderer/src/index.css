@@ -720,6 +720,21 @@ select:focus {
   font-size: 11.5px;
   color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
 }
+.cc-result {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border-left: 2px solid var(--bubble-edge);
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+  font-size: 12px;
+  line-height: 16.5px;
+}
+.cc-result[data-right] {
+  border-left-color: var(--green);
+}
+.cc-result[data-wrong] {
+  border-left-color: var(--orange);
+}
 .cc-note {
   margin-top: 7px;
   padding-top: 6px;
