@@ -23,10 +23,11 @@ What it can't do on this Mac, so those steps are skipped:
 
 1. **Starter smoke** (`src/main/starter-smoke.ts`, `src/main/dev.ts`): the run above. First run: every step that it plays passes within about 100 ms of the save; all 4 guesses are judged right (the network's 96.4% → 96.1% counts as "about the same").
 2. **Fix: "Write the training loop" ticked off 2 lines early** (`src/core/setup/starter.ts`). The check didn't want `if epoch % 20 == 0:` and the `print` under it. A learner saw the tick, stopped, and the next step then promised "Five loss lines" that never print. Now the check wants both lines. New test (`starter.test.ts`): for each typed step, no first part of the code (1 line, 2 lines, …) passes; only the whole code does.
-3. **Tests 4× faster: 55 s → about 14 s.** runner.test.ts (45 tests that wait on real timers) took 54 of the 55 s.
+3. **Tests 6× faster: 55 s → about 9 s.** runner.test.ts (45 tests that wait on real timers) took 54 of the 55 s.
    - First try: all 45 at once in one process (9 s). It was flaky: 4 of 25 runs failed, and one run hung. When 45 tests share one event loop, a test's timing is off by up to 350 ms.
    - Now: the tests live in `runner.cases.ts` and run in 5 parts (`runner.part1.test.ts` … `part5`), each its own process. Inside a part they run one after the other, as written. 0 of 25 runs failed.
    - `npm test` now has `--test-force-exit` (a timer a failed test leaves can't hang the run) and `--test-timeout=60000`.
+   - Later: 8 parts, balanced by time (a list of the slow tests' measured times in `runner.cases.ts`; each test goes to the part with the least time so far). Parts take 6–8 s; `npm test` about 9 s. 0 of 15 runs failed. If a new slow test is added, add its time to `SLOW_MS`.
    - One timing test now has a wider margin (400 ms lookups, under 600 ms; before: 150 ms, under 260 ms).
 4. **Quit and reopen in the middle of the starter** (`GAIDE_STARTER_STOP_AT`): checked. It goes on at the same step (start in about 115 ms) and judges a guess on the score saved before the quit.
 5. **Code checks accept other styles.** I tried right code typed differently: single quotes, no spaces around `=`, tabs, Windows line ends, a layer list over several lines, `Epoch` with a capital E. Only the last one failed (my own check from change 2); fixed. All are now in a test.
