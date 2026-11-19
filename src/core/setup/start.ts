@@ -86,11 +86,13 @@ const packages = (names: string[], label: string, why: string): NewStep => ({
   expect: "Lines that start with \"Collecting\" and \"Downloading\", then one that starts with \"Successfully installed\".",
   estimatedMinutes: 2,
   searchTerms: [`pip install ${names[0]}`],
+  // The list first: the line writes it only after the install worked, and reading it costs nothing. pip show (about
+  // 0.4 s) then runs once to confirm, instead of on every check while the install runs.
   check: {
     kind: "all",
     checks: [
-      { kind: "command", argv: [".venv/bin/python", "-m", "pip", "show", names[0]], cwd: "project" },
       { kind: "file", path: "{project}/requirements.txt", contains: names[0] },
+      { kind: "command", argv: [".venv/bin/python", "-m", "pip", "show", names[0]], cwd: "project" },
     ],
   },
   target: { name: "terminal.input" },
