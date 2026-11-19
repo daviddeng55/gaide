@@ -26,6 +26,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 - **"Tell Git your name and email": change the email after pasting.** The card says "paste this here and press Return" and marks `you@example.com` in orange to change. In Terminal, changing pasted text means moving back with the arrow keys, which is hard for a beginner, and pressing Return first saves the example email. (Seen with a fresh home folder.) Ask for the email in Gaide's window and fill it in?
 
+- **The same first-load wait in the ML project?** Its "Install PyTorch" could also end with `.venv/bin/python -c "import torch, torchvision"`, so the first `python train.py` doesn't spend extra seconds loading PyTorch for the first time. But Gaide only runs commands of fixed shapes (`PROJECT_LINES` in coach.ts), so that list would need one more shape. A safety call, so I left it.
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
