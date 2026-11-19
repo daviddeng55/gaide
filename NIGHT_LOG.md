@@ -24,6 +24,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 - **Check hints on the card?** When the learner's code is wrong, the hint ("The line model.fit(X_train, y_train) isn't there yet.") shows only in Gaide's window ("Gaide checked: …"), not on the card by the cursor. Same for the teaching layer's "stuck" notice. Showing it on the card after a quiet moment would help, but it's new behaviour, so I didn't build it.
 - **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
 
+- **"Tell Git your name and email": change the email after pasting.** The card says "paste this here and press Return" and marks `you@example.com` in orange to change. In Terminal, changing pasted text means moving back with the arrow keys, which is hard for a beginner, and pressing Return first saves the example email. (Seen with a fresh home folder.) Ask for the email in Gaide's window and fill it in?
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
