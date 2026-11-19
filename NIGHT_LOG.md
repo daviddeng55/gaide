@@ -30,6 +30,8 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 
 - **TESTING.md for testers** still says they need ChatGPT or Claude, a GitHub account and 1–2 hours, and to pick the coding AI in the Now tab. The starter (the way in since PRD v2) needs none of that: about an hour, no AI, no GitHub. Update part 2 before the next test? (I didn't change your text.)
 
+- **Idea: "not saved yet".** The most likely confusion in the typed steps: the learner typed the line but didn't press ⌘S, and the hint says "isn't there yet". With Accessibility on, VS Code's window title shows "●" for an unsaved file, so Gaide could say "Press ⌘S: look.py isn't saved yet" instead. New behaviour, so not built.
+
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 
 ## Before I started
