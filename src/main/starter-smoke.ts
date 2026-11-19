@@ -39,6 +39,8 @@ export async function smokeStarter(o: {
   lineMs?: number;
   /** A picture of the overlay alone (the cursor guide's card). */
   overlayShot?: (name: string) => Promise<void>;
+  /** A picture of the card at every step. */
+  everyCard?: boolean;
   /** Stop when this step comes up (to quit halfway; run again with the same GAIDE_DB to go on from there). */
   stopAt?: string;
 }) {
@@ -150,6 +152,8 @@ export async function smokeStarter(o: {
     if (c?.lastGuess) log(`  after "${c.lastGuess.title}": [${c.lastGuess.right}] ${c.lastGuess.text}`);
     // The card right after a guess says how it went.
     if (step === "Write model.py" || step === "Save your project in Git") await o.overlayShot?.(`starter-result-${step.split(" ")[0].toLowerCase()}`);
+    // GAIDE_STARTER_SHOTS=1: the card at every step, before the learner does anything (starter-card-NN.png).
+    if (o.everyCard) await o.overlayShot?.(`starter-card-${String(i + 1).padStart(2, "0")}`);
     const t0 = performance.now();
     const how = await act(step);
     if (how === "wait") {
