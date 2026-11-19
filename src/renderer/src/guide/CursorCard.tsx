@@ -239,6 +239,14 @@ export function CursorCard({
           ),
         )}
       </div>
+      {card?.think && (
+        <div className="cc-think">
+          <span className="cc-label">Work it out</span>
+          <p>
+            <Words text={card.think} />
+          </p>
+        </div>
+      )}
       {card?.type && (
         <div className="cc-type">
           {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}

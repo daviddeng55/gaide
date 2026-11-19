@@ -277,6 +277,8 @@ export const StepSchema = z.object({
    * Shown only after "Show me".
    */
   solution: z.string().min(1).max(2000).optional(),
+  /** With blanks: what to work out to fill them in, on the card above the code (until "Show me"). */
+  think: z.string().min(1).max(600).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

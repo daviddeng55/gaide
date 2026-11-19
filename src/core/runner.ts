@@ -724,6 +724,7 @@ export class StepRunner {
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
       ...(help?.ran ? { ran: help.ran } : {}),
+      ...(step.think && step.solution && !this.revealed && type && !runs ? { think: fillText(step.think, vars) } : {}),
       // What Gaide saw when it ran their file says more than the check's "not there yet".
       ...(help?.hint || this.cardHint ? { hint: help?.hint ?? this.cardHint } : {}),
       ...(intro ? { intro } : {}),

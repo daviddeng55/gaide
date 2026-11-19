@@ -234,7 +234,7 @@ function write(o: { title: string; file: string; fresh: boolean; code: string; b
     target: { name: "vscode.explorer" },
     bubble: o.bubble,
     copyText: o.blanks ?? o.code,
-    ...(o.blanks ? { solution: o.code } : {}),
+    ...(o.blanks ? { solution: o.code, ...(o.think ? { think: o.think } : {}) } : {}),
   };
 }
 

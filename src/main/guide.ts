@@ -16,7 +16,7 @@ import { StepRunner, type First, type Pointer, type StepHelp } from "../core/run
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
-import { explainRun, fileRun, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
+import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -365,8 +365,12 @@ export class GuideService {
     let h = help;
     const r = this.lastGuess;
     if (r && r.title !== step.title) h = { ...(h ?? { button: "copy" }), result: r };
+    // The guess's result already gives the score: with one, the run adds only how the loss moved.
     const ran = this.lastRun;
-    if (ran && ran.title !== step.title) h = { ...(h ?? { button: "copy" }), ran };
+    const sameRun = !!r && !!ran && r.title === ran.title;
+    // (Its first sentence: what the loss did. The guess's result already says why.)
+    const ranText = ran && (sameRun ? (ran.story && (/^(.*?\.)\s+[A-Z]/.exec(ran.story)?.[1] ?? ran.story)) : ran.text);
+    if (ran && ranText && ran.title !== step.title) h = { ...(h ?? { button: "copy" }), ran: { title: ran.title, text: ranText } };
     const hint = this.runHint(step);
     if (hint) h = { ...(h ?? { button: "copy" }), hint };
     return h;
@@ -375,7 +379,7 @@ export class GuideService {
   // ---------- the learner's runs: their own numbers after a run; what went wrong when it doesn't get to the end ----------
 
   /** What the last run showed (the starter's metrics.json), on the card of the step after it. */
-  private lastRun: { title: string; text: string } | null = null;
+  private lastRun: { title: string; text: string; story: string | null } | null = null;
   private runAge = 0;
 
   private doctor = new RunDoctor({
@@ -426,9 +430,10 @@ export class GuideService {
     const before = this.db.getState(key);
     if (text === before) return; // this run didn't train (it drew the chart): nothing new to say
     this.db.setState(key, text);
-    const said = explainRun(readMetrics(text), readMetrics(before));
+    const now = readMetrics(text);
+    const said = explainRun(now, readMetrics(before));
     if (!said) return;
-    this.lastRun = { title: step.title, text: said };
+    this.lastRun = { title: step.title, text: said, story: now?.losses ? lossStory(now.losses) : null };
     this.runAge = 0;
     this.db.logEvent({ projectId, stepId: step.id, kind: "understanding", text: said.slice(0, 200), data: { kind: "run" } });
   }

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { BEFORE_AI, GIT_IDENTITY } from "../core/setup/milestone0.ts";
 import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
 import { predictionFor } from "../core/predict.ts";
-import { LOOK_PY } from "../core/setup/starter.ts";
+import { LOOK_PY, NET_MODEL_BLANKS } from "../core/setup/starter.ts";
 import { fillText, ownValuesIn } from "../shared/plan.ts";
 import type { DevContext } from "./dev.ts";
 
@@ -84,6 +84,38 @@ export async function smokeCard(c: DevContext, dir: string) {
   });
   await wait(1600);
   await shot("card-git.png");
+  // The tutor's cards: a part with blanks, and the check's reason once the learner paused; then what their run showed.
+  await c.overlay.point({ x: 260, y: 160 }, "In net.py, at the end: type your network, the loss and the optimizer, and fill in each ___. Then press ⌘S", {
+    copy: { text: "", action: "show" },
+    card: {
+      title: "Write your network",
+      n: 14,
+      of: 28,
+      say: "In net.py, at the end: type your network, the loss and the optimizer, and fill in each ___. Then press ⌘S",
+      type: NET_MODEL_BLANKS,
+      think: "A network is layers in a row. The first layer takes in the numbers of one picture: it is 8 by 8 pixels, so how many numbers is that? The last layer gives one score for each possible answer: how many digits are there?",
+      hint: "The last layer's second number is how many scores come out: one for each digit, 0 to 9. How many digits is that?",
+    },
+  });
+  await wait(1600);
+  await shot("card-blanks-hint.png");
+  await c.overlay.point({ x: 260, y: 160 }, "In VS Code's terminal: click its empty line, type this and press Return. Then open loss.png", {
+    copy: { text: "", action: "show" },
+    card: {
+      title: "Experiment: fewer rounds",
+      n: 20,
+      of: 28,
+      say: "In net.py: put lr back to 0.01, and change range(100) to range(10). Then press ⌘S",
+      type: "optimizer = torch.optim.Adam(model.parameters(), lr=0.01)\nfor epoch in range(10):",
+      ran: {
+        title: "Train with the big learning rate",
+        text: "The loss jumped around: it went up 35 times out of 100 rounds, once as high as 121, and ended at 2.30. The steps were too big: each nudge overshot, so the weights never settled.",
+      },
+      result: { title: "Train with the big learning rate", right: false, text: 'Not this time. You guessed "Go up: bigger steps learn faster". It went from 96.1% to 8.1%. Each nudge overshoots: the weights jump past the good values, back and forth, and never settle.' },
+    },
+  });
+  await wait(1600);
+  await shot("card-ran.png");
 
   // 4. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
   const id = c.projects.startStarter();

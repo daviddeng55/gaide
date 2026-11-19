@@ -48,6 +48,8 @@ export type StepCard = {
   note?: string;
   /** How the guess before the step just done went: the "check" of predict, then check. */
   result?: GuessResult;
+  /** What to work out to fill in the blanks in `type` (gone once they asked to be shown). */
+  think?: string;
   /** What is wrong in the learner's work now, and why (a check's hint, once they paused; or what Gaide saw when it ran their file). */
   hint?: string;
   /** What the learner's last run showed, in their own numbers (the step just done), at the top of the card. */
