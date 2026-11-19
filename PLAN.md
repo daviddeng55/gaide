@@ -832,3 +832,25 @@ character is optional.
   is unchanged).
 - **Limits:** the guesses are still answered in Gaide's window, not on the card. The longest line of `model.py` (the
   split, ~105 characters) still wraps at the card's widest (480 px). New Project's AI ideas can still pick non-ML kinds.
+
+## The core flow, fast and checked (night of 2026-11-19, `feat/predict-check`)
+
+Details and open questions: NIGHT_LOG.md.
+
+- **The starter, played in the real app** (`GAIDE_SMOKE_STARTER`, `src/main/starter-smoke.ts`): typed line by line,
+  run (with `GAIDE_STARTER_PYTHON`, for real), guessed, committed. Every step passes 20–110 ms after the learner's
+  save or run. The same in `npm test` without Electron (`starter.flow.test.ts`).
+- **Checked for real (was "Not checked" above):** the one-approval line, with `HOME` set to a throwaway folder: exit 0
+  in 37 s, Python 3.12.16, torch 2.15, scikit-learn 1.9.1, pandas 3.1.1. Same numbers (0.964, loss 2.325 → 0.072,
+  0.961) and no RuntimeWarnings. Then Gaide ran it in the app ("Do it for me") and the step passed.
+- **First run after a fresh install sat silent for 30 s** (macOS checks new native libraries the first time they
+  load): the line now imports the tools once at its end. First `look.py` 33.5 s → 1.6 s.
+- **Code checks:** every line of each file is checked, in order, to the line's end for imports; a line indented by
+  mistake is named as such; once all lines are there, `py_compile` must read the file (open brackets, stray indents).
+  A missing file, or a commit that fails for want of Git's name, gets its own hint.
+- **Predict, then check:** the result is on the next card (it was only in the window), and counts in "What Gaide
+  remembers" and the test report.
+- **Cost while waiting:** about 0 (the "live" dots pulsed for good: ~2% CPU+GPU; Home's figure moved behind VS Code).
+  Git checks poll once a second (the watcher sees a commit at once). The shell's PATH is read again only when its
+  start-up files change.
+- **Tests:** 55 s → 9 s (the runner's tests in 8 balanced processes); 305 pass.
