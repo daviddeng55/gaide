@@ -30,11 +30,20 @@ What it can't do on this Mac, so those steps are skipped:
    - One timing test now has a wider margin (400 ms lookups, under 600 ms; before: 150 ms, under 260 ms).
 4. **Quit and reopen in the middle of the starter** (`GAIDE_STARTER_STOP_AT`): checked. It goes on at the same step (start in about 115 ms) and judges a guess on the score saved before the quit.
 5. **Code checks accept other styles.** I tried right code typed differently: single quotes, no spaces around `=`, tabs, Windows line ends, a layer list over several lines, `Epoch` with a capital E. Only the last one failed (my own check from change 2); fixed. All are now in a test.
+7. **The ML tools step is seen at once, and can't get stuck** (`starter.ts` `has()`). Its check ran `.venv/bin/python -m pip show <pkg>` 4 times in a row: about 0.4 s each, so about 1.7 s after the install ended. It also needed pip inside `.venv`, and a `.venv` made by `uv venv` without `--seed` has none. The install line keeps a `.venv` that is already there, so that learner would wait forever. Now: Python's `--version` (10 ms), plus `requirements.txt` lists each package. The line writes that file with `uv pip freeze` only after every package installed. In the smoke: 36–107 ms after the file appears.
+8. **Predict, then check, on the cursor card** (`guide.ts`, `runner.ts`, `CursorCard.tsx`, `index.css`, `ipc.ts`). The card says "Gaide tells you how it went after this step", but the result was only in Gaide's window. Now the next step's card starts with it: "Your guess · Look at the data / You were right. … 1,797 pictures…", with a green edge (right) or an orange edge (not this time). ⚠️ It adds a block to the card. I count it as a fix (the card promised it), but if you see it as a new feature, revert `29a8fa3`.
+9. **Cursor card: the code box was cut off at 15 lines.** model.py is 15 lines plus a wrap, so its last line (`json.dump`, which the check wants) was hidden, and the overlay can't be scrolled. Now 20 lines. Checked in the picture.
 6. **Looked at, no change needed:**
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
+   - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
+   - A step whose window check can't run (Accessibility off) asks for Done, so the learner isn't stuck.
+   - Cards in the smoke pictures look faded: the card turns see-through when the cursor is on it, and it docks in the corner where the mouse was. Not a bug.
    - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
 
 ## For David to decide
+
+- **Check hints on the card?** When the learner's code is wrong, the hint ("The line model.fit(X_train, y_train) isn't there yet.") shows only in Gaide's window ("Gaide checked: …"), not on the card by the cursor. Same for the teaching layer's "stuck" notice. Showing it on the card after a quiet moment would help, but it's new behaviour, so I didn't build it.
+- **The starter needs 2 clicks to begin:** "Start the Starter Project" on Home, then "Start guiding" on the Now tab. Start guiding at once?
 
 - **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
 - **The mock ML plan has web steps** ("Try it: add three climbs and refresh" with no "Start your website" step), so the E2E smoke reports "NOT ASKED" there. That is the mock AI's plan, not the product. Fix the mock plan, or leave it?
