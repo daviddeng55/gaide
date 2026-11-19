@@ -25,7 +25,7 @@ Then: **Settings** (⌘,) → paste a Gemini API key (saved in the Keychain) or 
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit and integration tests (`node --test`, ~100 tests, no network except a local server) |
+| `npm test` | Unit and integration tests (`node --test`, about 300 tests in about 9 s, no network except a local server). The runner's timing tests are in `src/core/runner.cases.ts`, run in 8 parts balanced by time (`SLOW_MS`: add a new slow test's time there) |
 | `npm run typecheck` | Both TypeScript projects (main/core and windows) |
 | `npm run package` | `release/Gaide-darwin-arm64/Gaide.app` and a zip for testers (ad-hoc signed, or Developer ID with `GAIDE_SIGN_IDENTITY`; see `scripts/package.ts`) |
 | `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
