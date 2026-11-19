@@ -51,6 +51,9 @@ export async function smokeSetup(o: {
   guide.setGithubUser("octocat");
   const t0 = performance.now();
   o.projects.startSetupOnly(); // Home → "Get my Mac ready first"
+  // The app window opens on Home, and Home puts the guide back to idle when it loads: be on the project's page first.
+  o.navigate(`project/${guide.activePlan()?.id}`);
+  await wait(1500);
   await guide.resume(); // "Start guiding"
   log("start took", Math.round(performance.now() - t0), "ms; now at:", current());
   log("statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => `${s.status}:${s.title}`)));
@@ -86,7 +89,10 @@ export async function smokeSetup(o: {
   log(`home progress after setup: ${home.done}/${home.total}`);
   log("final statuses:", JSON.stringify(views.latest?.run?.steps.map((s) => s.status)));
 
-  // Play one Claude Code turn: the same lines its hooks write, plus the files it would change.
+  // Play one Claude Code turn: the same lines its hooks write, plus the files it would change. First what a project's
+  // start leaves (its first file): Gaide's hooks go into a project only once it has one, as before any real turn.
+  writeFileSync(join(project, "package.json"), JSON.stringify({ name: "climbing-log", private: true }, null, 2));
+  guide.setGithubUser("octocat"); // any update of the guide (in the app: picking the project) puts the hooks in
   await wait(800);
   log("claude connected:", views.latest?.aiConnected);
   const events = o.eventsFile;
