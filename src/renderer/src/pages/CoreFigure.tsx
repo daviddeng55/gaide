@@ -99,7 +99,8 @@ export function CoreFigure({
     const HOLO = hex(css.getPropertyValue("--holo"), [127, 168, 255]);
     const WARM = hex(css.getPropertyValue("--warm"), [255, 158, 94]);
     const NOW = hex(css.getPropertyValue("--accent"), [197, 242, 54]);
-    const WHITE: RGB = [240, 246, 255];
+    // The highlights: the page's ink colour (white on the old dark page; ink on the white one).
+    const WHITE = hex(css.getPropertyValue("--ink"), [29, 29, 31]);
     const scene = makeScene();
     const total = segs.length;
     const done = segs.filter((s) => s === "done" || s === "skipped").length;

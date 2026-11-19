@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Two looks share this file.
- * - The app window (`.app`, further down) is a dark drafting table: graphite, chalk-white ink, one acid green.
- * - The guide on screen and the ⌥G panel sit over other Mac apps, so they use the colours below: the Mac's light or
- *   dark mode, and the accent colour the person chose in System Settings (set at runtime from the main process;
- *   system blue until then).
+ * One look: white and quiet. Black ink, grey for what matters less, hairlines in place of boxes, and one blue for the
+ * thing to do next.
+ * - The app window (`.app`, further down) sets its own tokens: the same white, with Gaide's blue as the accent.
+ * - The guide on screen and the ⌥G panel use the colours below, light even in the Mac's dark mode, with the accent
+ *   colour the person chose in System Settings (set at runtime from the main process; system blue until then).
  * Gaide's own blue (the arrow and the logo) is "brand" and is used for nothing else.
  *
  * `@theme inline`: a class such as `bg-accent` reads `--accent` at the element that uses it, so `.app` can change it.
@@ -76,41 +76,6 @@
   --shadow-control: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 1px 1.5px rgb(0 0 0 / 0.07);
   --knob: #ffffff; /* slider knobs */
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1e1e1e;
-    --sidebar: rgb(40 40 42 / 0.6);
-    --panel: rgb(36 36 38 / 0.9);
-    --elevated: #2c2c2e;
-    --fill: rgb(255 255 255 / 0.045);
-    --fill-2: rgb(255 255 255 / 0.08);
-    --fill-3: rgb(255 255 255 / 0.13);
-    --label: rgb(255 255 255 / 0.88);
-    --label-2: rgb(255 255 255 / 0.55);
-    --label-3: rgb(255 255 255 / 0.28);
-    --sep: rgb(255 255 255 / 0.09);
-    --field: rgb(255 255 255 / 0.05);
-    --field-border: rgb(255 255 255 / 0.14);
-    --accent: #0a84ff;
-    --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
-    --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
-    --brand: #4c8bff;
-    --green: #30d158;
-    --green-soft: rgb(48 209 88 / 0.16);
-    --orange: #ff9f0a;
-    --orange-soft: rgb(255 159 10 / 0.16);
-    --red: #ff453a;
-    --red-soft: rgb(255 69 58 / 0.16);
-    --bubble: rgb(44 44 46 / 0.97);
-    --bubble-ink: rgb(255 255 255 / 0.88);
-    --bubble-edge: rgb(255 255 255 / 0.18);
-    --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 14px 40px -8px rgb(0 0 0 / 0.7);
-    --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 1px 1px rgb(0 0 0 / 0.3);
-    --knob: #c9c9cc;
-    color-scheme: dark;
-  }
 }
 
 html,
@@ -1014,7 +979,7 @@ select:focus {
   min-height: 22px;
 }
 
-/* ---------- the app window: a workshop lit by a hologram ----------
+/* ---------- the app window: white, with hairlines ----------
  * The whole app window (the sidebar and every page) has one set of colours: a dark blue ground, cool white ink, cyan
  * for the hologram (lines, panels, headings) and one acid green for the thing to do next. It is dark in light mode
  * too. The colours are set on `.app` (App.tsx), so the two other windows, the guide on screen and the ⌥G panel, keep
@@ -1022,41 +987,40 @@ select:focus {
  * glass panels (`.glass`), so that forms and long text stay easy to read.
  */
 .app {
-  --ink: #e8ecfa;
-  --holo: #7fa8ff; /* periwinkle: the hologram */
-  --warm: #ff9e5e; /* coral: steps you finished, the core on Home */
+  --ink: #1d1d1f;
+  --holo: #8e939c; /* grey: lines, steps still to come (the Home figure reads it) */
+  --warm: #1d1d1f; /* ink: steps you finished */
   --holo-2: color-mix(in srgb, var(--holo) 62%, transparent);
   --holo-3: color-mix(in srgb, var(--holo) 30%, transparent);
-  --glass: color-mix(in srgb, #0f1636 62%, transparent);
-  --on-accent: #14170a;
-  --faint: color-mix(in srgb, var(--ink) 11%, transparent);
-  --soft: color-mix(in srgb, var(--holo) 26%, transparent);
-  --bg: #070814;
-  --sidebar: #05060f;
-  --elevated: #121831;
-  --fill: color-mix(in srgb, var(--holo) 5%, transparent);
-  --fill-2: color-mix(in srgb, var(--holo) 10%, transparent);
-  --fill-3: color-mix(in srgb, var(--holo) 16%, transparent);
+  --glass: #ffffff;
+  --on-accent: #ffffff;
+  --faint: color-mix(in srgb, var(--ink) 8%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 10%, transparent);
+  --bg: #ffffff;
+  --sidebar: #fafafa;
+  --elevated: #ffffff;
+  --fill: rgb(0 0 0 / 0.03);
+  --fill-2: rgb(0 0 0 / 0.05);
+  --fill-3: rgb(0 0 0 / 0.08);
   --label: var(--ink);
-  /* Grey words stay bright enough to read on the grid. */
-  --label-2: color-mix(in srgb, var(--ink) 76%, transparent);
-  --label-3: color-mix(in srgb, var(--ink) 60%, transparent);
-  --sep: color-mix(in srgb, var(--holo) 15%, transparent);
-  --field: color-mix(in srgb, #02070c 55%, transparent);
-  --field-border: color-mix(in srgb, var(--holo) 24%, transparent);
-  --accent: #c5f236;
-  --accent-hover: #d6fb5c;
-  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
-  --green: #c5f236;
-  --green-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --orange: #ff9f0a;
-  --orange-soft: rgb(255 159 10 / 0.16);
-  --red: #ff6257;
-  --red-soft: rgb(255 69 58 / 0.16);
-  --shadow-pop: 0 0 0 1px color-mix(in srgb, var(--holo) 28%, transparent), 0 0 24px -6px color-mix(in srgb, var(--holo) 35%, transparent), 0 14px 40px -8px rgb(0 0 0 / 0.7);
-  --shadow-control: 0 0 0 0.5px color-mix(in srgb, var(--holo) 30%, transparent), 0 1px 1px rgb(0 0 0 / 0.3);
+  --label-2: rgb(0 0 0 / 0.55);
+  --label-3: rgb(0 0 0 / 0.38);
+  --sep: rgb(0 0 0 / 0.08);
+  --field: #ffffff;
+  --field-border: rgb(0 0 0 / 0.14);
+  --accent: #2f6fed; /* Gaide's blue: the thing to do next */
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, black);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --green: #248a3d;
+  --green-soft: rgb(52 199 89 / 0.12);
+  --orange: #c93400;
+  --orange-soft: rgb(255 149 0 / 0.12);
+  --red: #d70015;
+  --red-soft: rgb(255 59 48 / 0.1);
+  --shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 12px 32px -8px rgb(0 0 0 / 0.14);
+  --shadow-control: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 1px rgb(0 0 0 / 0.04);
   color: var(--label);
-  color-scheme: dark;
+  color-scheme: light;
 }
 .app aside {
   border-right: 1px solid var(--sep);
@@ -1067,29 +1031,12 @@ select:focus {
  * out from the lines.
  */
 .app-main {
-  --grid: color-mix(in srgb, var(--holo) 3.2%, transparent);
-  font-weight: 500;
-  background-image:
-    radial-gradient(ellipse 60% 40% at 50% 0%, color-mix(in srgb, var(--holo) 7%, transparent), transparent 70%),
-    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    100px 100px,
-    100px 100px,
-    10px 10px,
-    10px 10px;
-  background-position: 0 0, 18px 18px, 18px 18px, 18px 18px, 18px 18px;
-  background-attachment: fixed;
+  background: var(--bg);
 }
-/* A glass panel, lit at the edges: Settings' and New Project's groups, and other boxes on the pages. */
+/* A panel: Settings' and New Project's groups, and other boxes on the pages. White, with a hairline. */
 .glass {
-  border: 1px solid var(--holo-3);
+  border: 1px solid var(--sep);
   background: var(--glass);
-  box-shadow:
-    0 0 28px -10px color-mix(in srgb, var(--holo) 40%, transparent),
-    inset 0 0 32px -20px color-mix(in srgb, var(--holo) 50%, transparent);
-  backdrop-filter: blur(6px);
 }
 /* A panel's title: small capitals in the hologram's colour, like a heads-up display. */
 .glass-title {
@@ -1141,6 +1088,7 @@ select:focus {
 }
 /* The light from the hologram, on the room. */
 .holo-glow {
+  display: none;
   position: absolute;
   inset: 0;
   background:
@@ -1149,6 +1097,7 @@ select:focus {
 }
 /* A floor grid that runs away from you, and fades out. */
 .holo-floor {
+  display: none;
   position: absolute;
   left: -50%;
   right: -50%;
@@ -1193,11 +1142,7 @@ select:focus {
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.04em;
-  background: linear-gradient(100deg, var(--warm), #ffd9b8 40%, var(--holo) 80%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--holo) 40%, transparent));
+  color: var(--ink);
 }
 .holo-brand p {
   margin: 12px auto 0;
@@ -1206,12 +1151,12 @@ select:focus {
   font-size: 14.5px;
   font-weight: 400;
   line-height: 1.55;
-  color: color-mix(in srgb, var(--holo) 30%, #c6ced8);
+  color: var(--label-2);
   text-wrap: balance;
 }
 .holo-brand p b {
-  font-weight: 500;
-  color: var(--warm);
+  font-weight: 600;
+  color: var(--ink);
 }
 .holo-stage {
   grid-area: stage;
@@ -1234,14 +1179,9 @@ select:focus {
   align-self: center;
   min-width: 0;
   padding: 18px 20px 20px;
-  border: 1px solid color-mix(in srgb, var(--holo) 20%, transparent);
+  border: 1px solid var(--sep);
   border-radius: 10px;
-  background: linear-gradient(to bottom, color-mix(in srgb, #121a3e 70%, transparent), color-mix(in srgb, #0a0f28 76%, transparent));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #e0e6ff 12%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.4),
-    0 24px 48px -16px rgb(0 0 0 / 0.65);
-  backdrop-filter: blur(14px) saturate(1.2);
+  background: #ffffff;
   transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
   animation: holo-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 200ms backwards;
 }
@@ -1296,7 +1236,7 @@ select:focus {
   font: 600 26px/1 "SF Pro Display", var(--font-sans);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: #f2f4ff;
+  color: var(--ink);
 }
 .holo-bar {
   height: 3px;
@@ -1309,7 +1249,6 @@ select:focus {
   display: block;
   height: 100%;
   background: var(--warm);
-  box-shadow: 0 0 8px var(--warm);
   transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .holo-next {
@@ -1353,7 +1292,7 @@ select:focus {
   scrollbar-color: var(--holo-3) transparent;
 }
 .holo-right .sheet-parts table {
-  --label-2: color-mix(in srgb, #e0e6ff 70%, transparent);
+  --label-2: rgb(0 0 0 / 0.55);
 }
 .holo-right .sheet-parts tr[data-s="now"]:not(.sheet-sub) td:first-child,
 .holo-right .sheet-parts th {
@@ -1565,9 +1504,6 @@ select:focus {
   color: var(--on-accent);
   font-size: 14px;
   font-weight: 600;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 1px 2px rgb(0 0 0 / 0.35);
   transition: background-color 120ms;
 }
 .sheet-go:hover {
@@ -1700,8 +1636,7 @@ select:focus {
   background: var(--fill-2);
 }
 .wait-grid i[data-on] {
-  background: var(--holo, var(--accent));
-  box-shadow: 0 0 8px -1px var(--holo, var(--accent));
+  background: var(--accent);
   animation: wait-tile 320ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 @keyframes wait-tile {
