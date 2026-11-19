@@ -343,7 +343,7 @@ function netMilestone(): NewMilestone {
           [`^\\s+loss\\.backward\\(\\)`, "loss.backward() isn't there yet."],
           [`^\\s+optimizer\\.step\\(\\)`, "optimizer.step() isn't there yet: it comes after backward."],
           [`^\\s+if epoch${S}%${S}20${S}==${S}0${S}:`, "The line if epoch % 20 == 0: isn't there yet, indented under for."],
-          [`^\\s+print\\(${S}f["']epoch`, 'The last line, print(f"epoch {epoch}: loss {loss.item():.3f}"), should be indented under if.'],
+          [`^\\s+print\\(`, 'The last line, print(f"epoch {epoch}: loss {loss.item():.3f}"), isn\'t there yet, indented under if.'],
         ],
         bubble: "In net.py, at the end: type the training loop, 4 spaces in under for. Then press ⌘S",
         minutes: 4,

@@ -105,6 +105,32 @@ test("each code check passes on the exact lines, and before them says the first 
   assert.ok((await runCheck(step("Train your neural network").check, ctx())).ok);
 });
 
+test("right code in another style passes: single quotes, no spaces, tabs, Windows line ends, a layer list over several lines", async () => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-style-"));
+  const c: CheckContext = { vars: { project: d }, path: "", home: d };
+  const style = (s: string) => s.replace(/"/g, "'").replace(/ = /g, "=").replace(/, /g, ",").replace(/ {4}/g, "\t");
+  const net = `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP}`;
+  const cases: [title: string, file: string, text: string][] = [
+    ["Write look.py", "look.py", style(LOOK_PY)],
+    ["Write look.py", "look.py", LOOK_PY.replace(/\n/g, "\r\n")],
+    ["Write model.py", "model.py", style(MODEL_PY)],
+    ["Get the data ready for PyTorch", "net.py", style(NET_DATA)],
+    ["Write your network", "net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Sequential(nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 10))", "nn.Sequential(\n    nn.Linear(64, 32),\n    nn.ReLU(),\n    nn.Linear(32, 10),\n)")}`],
+    ["Write the training loop", "net.py", style(net).replace("epoch % 20 == 0", "epoch%20==0")],
+    ["Write the training loop", "net.py", net.replace('f"epoch', 'f"Epoch')],
+    ["Score your network", "net.py", style(`${net}\n\n${NET_SCORE}`)],
+  ];
+  try {
+    for (const [title, file, text] of cases) {
+      writeFileSync(join(d, file), text);
+      const r = await runCheck(step(title).check, c);
+      assert.ok(r.ok, `${title}: ${r.detail}`);
+    }
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
 test("each kind of starter step is a skill the learner types, so the help fades with practice", () => {
   const skill = (title: string) => skillOf(step(title));
   assert.equal(skill("Write look.py")?.id, "pandas-look");
