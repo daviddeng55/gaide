@@ -22,6 +22,7 @@ import type { ProjectService } from "./projects.ts";
 import { runPointingBench } from "./pointing-bench.ts";
 import type { TeachService } from "./teach.ts";
 import { smokeSetup } from "./setup-smoke.ts";
+import { smokeStarter } from "./starter-smoke.ts";
 import { smokeTeach } from "./teach-smoke.ts";
 
 const env = process.env;
@@ -39,7 +40,8 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_ASK ||
   env.GAIDE_SMOKE_COPY ||
   env.GAIDE_SMOKE_SPACE ||
-  env.GAIDE_SMOKE_CARD
+  env.GAIDE_SMOKE_CARD ||
+  env.GAIDE_SMOKE_STARTER
 );
 
 /** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
@@ -115,6 +117,11 @@ export function runDevChecks(c: DevContext) {
         const png = await c.overlay.picture();
         if (png) writeFileSync(join(dir, `${name}.png`), png);
       } })), 1500);
+  }
+  if (env.GAIDE_SMOKE_STARTER && needs("STARTER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
+    const dir = env.GAIDE_SMOKE_STARTER;
+    const lineMs = Number(env.GAIDE_STARTER_LINE_MS) || undefined;
+    setTimeout(() => done("STARTER", smokeStarter({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, lineMs })), 1500);
   }
   if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));
