@@ -315,9 +315,14 @@ export class TeachService {
   private tick() {
     const r = this.stuck.tick();
     if (r?.kind !== "slow" || !this.stepId) return;
-    this.state.stuck = `No progress for ${r.minutes} minutes. Want a nudge?`;
+    // Without an AI the nudge buttons are off (the starter needs none): point to what's there, the step in full and
+    // what Gaide's check sees.
+    const ai = this.aiReady();
+    this.state.stuck = ai
+      ? `No progress for ${r.minutes} minutes. Want a nudge?`
+      : `No progress for ${r.minutes} minutes. Read the step again in full, and what "Gaide checked" says under it.`;
     this.log("stuck", "", { minutes: r.minutes });
-    void this.guide.lendArrow(null, "Stuck? Open Gaide for a nudge", 6000);
+    void this.guide.lendArrow(null, ai ? "Stuck? Open Gaide for a nudge" : "Stuck? Gaide's window has the step in full, and what its check sees", 6000);
     this.push();
   }
 
