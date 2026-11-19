@@ -1,8 +1,8 @@
 // Home's figure: the plan as a small neural network inside a spinning orb. Each step is a neuron; the steps go in
 // order through the layers, input to output, so progress moves through the network the way a signal does. Finished
-// steps are ink (--warm), the step you're on is the accent with a "You are here" tag, and steps still to come are grey
-// (--holo). Signals run along the connections that leave finished neurons. Around it: the orb's faint shell, on a
-// projector base. One canvas, redrawn 30 times a second while the window is in front.
+// steps are coral (--warm), the step you're on is the accent (blue) with a "You are here" tag, and steps still to come
+// are violet (--holo). Signals run along the connections. Around it, the orb: a latitude and longitude frame, broken
+// rings, dots, and three rings turning on their own axes with particles riding them, on a projector base. One canvas, redrawn 30 times a second while the window is in front.
 import { useEffect, useRef } from "react";
 
 export type CoreSeg = "done" | "skipped" | "now" | "todo";
@@ -51,11 +51,11 @@ const circle = (R: number, tilt: V3, N = 96): V3[] =>
 /** The fixed parts of the drawing: the broken shell rings, the dots on the shell, the specks in the beam. */
 function makeScene() {
   const r = makeRandom(41);
-  const shell = Array.from({ length: 5 }, () => ({
+  const shell = Array.from({ length: 9 }, () => ({
     tilt: [r() * Math.PI, r() * Math.PI, 0] as V3,
     seed: r(),
   }));
-  const dots = Array.from({ length: 140 }, () => {
+  const dots = Array.from({ length: 360 }, () => {
     const u = r() * 2 - 1;
     const th = r() * TAU;
     const s = Math.sqrt(1 - u * u);
@@ -71,7 +71,9 @@ function makeScene() {
     v: 0.3 + r() * 0.7,
     o: r(),
   }));
-  return { shell, dots, specks };
+  // Particles that ride the turning rings: which ring, where on it, how fast.
+  const riders = Array.from({ length: 18 }, (_, i) => ({ ring: i % 3, at: r(), v: 0.6 + r() * 0.8 }));
+  return { shell, dots, specks, riders };
 }
 
 /** How many neurons each layer has: 3 to 5 layers, fuller in the middle (like a network's hidden layers). */
@@ -123,6 +125,7 @@ export function CoreFigure({
     const HOLO = hex(css.getPropertyValue("--holo"), [127, 168, 255]);
     const WARM = hex(css.getPropertyValue("--warm"), [255, 158, 94]);
     const NOW = hex(css.getPropertyValue("--accent"), [197, 242, 54]);
+    const CORAL = hex(css.getPropertyValue("--coral"), [255, 107, 74]);
     // The highlights: the page's ink colour (white on the old dark page; ink on the white one).
     const WHITE = hex(css.getPropertyValue("--ink"), [29, 29, 31]);
     const scene = makeScene();
@@ -171,7 +174,7 @@ export function CoreFigure({
       const prx = S * 0.6;
       const pry = S * 0.13;
       for (let i = 0; i < 3; i++) {
-        g.strokeStyle = rgba(i === 0 ? WHITE : HOLO, 0.55 - i * 0.15);
+        g.strokeStyle = rgba(i === 0 ? HOLO : i === 1 ? NOW : CORAL, 0.6 - i * 0.15);
         g.lineWidth = i === 0 ? 1.2 : 1;
         g.setLineDash(i === 1 ? [10, 6] : []);
         g.lineDashOffset = -t * 0.02;
@@ -199,15 +202,55 @@ export function CoreFigure({
         }
       };
 
-      // The orb: a faint shell of broken rings and dots, and one ring that turns on its own axis.
-      for (const s of scene.shell) ring(circle(1, s.tilt), HOLO, 0.6, 0.18, 0.4, s.seed);
+      // A soft violet light behind the orb.
+      const halo = g.createRadialGradient(cx, cy, S * 0.2, cx, cy, S * 1.25);
+      halo.addColorStop(0, rgba(HOLO, 0.1));
+      halo.addColorStop(0.7, rgba(NOW, 0.03));
+      halo.addColorStop(1, rgba(HOLO, 0));
+      g.fillStyle = halo;
+      g.beginPath();
+      g.arc(cx, cy, S * 1.25, 0, TAU);
+      g.fill();
+
+      // The orb's frame: lines of latitude and longitude, turning with the shell.
+      for (let k = 1; k < 6; k++) {
+        const lat = -Math.PI / 2 + (k * Math.PI) / 6;
+        const rr = Math.cos(lat);
+        const yy = Math.sin(lat);
+        const pts: V3[] = Array.from({ length: 73 }, (_, i) => [Math.cos((i / 72) * TAU) * rr, yy, Math.sin((i / 72) * TAU) * rr]);
+        ring(pts, HOLO, 0.6, 0.16, 0, 0);
+      }
+      for (let k = 0; k < 6; k++) ring(circle(1, [Math.PI / 2, (k * Math.PI) / 6, 0], 72), HOLO, 0.6, 0.12, 0, 0);
+
+      // The broken shell rings and the dots on the shell.
+      for (const s of scene.shell) ring(circle(1.04, s.tilt), HOLO, 0.7, 0.22, 0.4, s.seed);
       for (const d of scene.dots) {
         const q = P(d.p);
         const k = depth(q[2]) * (0.55 + 0.45 * Math.sin(t * 0.003 + d.tw));
-        g.fillStyle = rgba(HOLO, k * 0.35);
+        g.fillStyle = rgba(d.tw > 5 ? CORAL : HOLO, k * 0.45);
         g.fillRect(q[0], q[1], d.size * q[3], d.size * q[3]);
       }
-      ring(circle(0.96, [1.2, t * 0.0004, 0]), HOLO, 0.9, 0.25, 0.12, 0.4);
+
+      // Three rings that turn on their own axes, each with particles riding it.
+      const gyros: [V3[], RGB][] = [
+        [circle(1.14, [1.2, t * 0.0004, 0]), NOW],
+        [circle(1.1, [0.35, 1.0, -t * 0.0005]), HOLO],
+        [circle(1.18, [-0.9, -t * 0.0003, 0.6]), CORAL],
+      ];
+      for (const [pts, c] of gyros) ring(pts, c, 1, 0.35, 0.1, 0.4);
+      for (const rd of scene.riders) {
+        const [pts, c] = gyros[rd.ring];
+        const q = P(pts[Math.floor(((rd.at + t * 0.00004 * rd.v) % 1) * (pts.length - 1))]);
+        const d = depth(q[2]);
+        g.fillStyle = rgba(c, 0.9 * d);
+        g.beginPath();
+        g.arc(q[0], q[1], 2 * q[3], 0, TAU);
+        g.fill();
+        g.fillStyle = rgba(c, 0.15 * d);
+        g.beginPath();
+        g.arc(q[0], q[1], 5 * q[3], 0, TAU);
+        g.fill();
+      }
 
       // The network: every neuron joined to every neuron of the next layer.
       const at = nodes.map((nd) => P(nd.p, sway));
@@ -219,7 +262,7 @@ export function CoreFigure({
           const b = at[j];
           const d = depth((a[2] + b[2]) / 2);
           const toNow = segs[j] === "now" && lit(i);
-          g.strokeStyle = toNow ? rgba(NOW, 0.55 * d) : lit(i) && lit(j) ? rgba(WARM, 0.42 * d) : lit(i) ? rgba(WARM, 0.2 * d) : rgba(HOLO, 0.3 * d);
+          g.strokeStyle = toNow ? rgba(NOW, 0.6 * d) : lit(i) && lit(j) ? rgba(WARM, 0.55 * d) : lit(i) ? rgba(WARM, 0.25 * d) : rgba(HOLO, 0.35 * d);
           g.lineWidth = toNow || (lit(i) && lit(j)) ? 1 : 0.7;
           g.beginPath();
           g.moveTo(a[0], a[1]);
@@ -228,7 +271,7 @@ export function CoreFigure({
           // Signals on some connections: ink from a finished neuron, faint grey from one still to come.
           if (moving && (i * 7 + j * 3) % 3 === 0) {
             const f = (t * 0.00035 + ((i * 13 + j * 29) % 17) / 17) % 1;
-            g.fillStyle = toNow ? rgba(NOW, 0.9 * d) : lit(i) ? rgba(WARM, 0.75 * d) : rgba(HOLO, 0.45 * d);
+            g.fillStyle = toNow ? rgba(NOW, 0.95 * d) : lit(i) ? rgba(WARM, 0.85 * d) : rgba(NOW, 0.55 * d);
             g.beginPath();
             g.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 1.5 * a[3], 0, TAU);
             g.fill();
@@ -264,7 +307,11 @@ export function CoreFigure({
           g.fill();
           g.stroke();
         } else {
-          g.fillStyle = rgba(WARM, (seg === "skipped" ? 0.4 : 0.92) * d);
+          g.fillStyle = rgba(WARM, 0.18 * d);
+          g.beginPath();
+          g.arc(x, y, r * 2, 0, TAU);
+          g.fill();
+          g.fillStyle = rgba(WARM, (seg === "skipped" ? 0.4 : 0.95) * d);
           g.beginPath();
           g.arc(x, y, r, 0, TAU);
           g.fill();
