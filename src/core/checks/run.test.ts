@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commandEnv, expand, leftEdge, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, shortPath, type CheckContext } from "./run.ts";
+import { commandEnv, expand, leftEdge, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, sectionOf, shortPath, wordCount, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths, pathFilesStamp } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
@@ -50,6 +50,24 @@ test("file checks: exists, must not exist, contains", async () => {
   assert.ok(!(await runCheck({ kind: "file", path: "{project}/missing" }, ctx({ project: p }))).ok);
   assert.ok((await runCheck({ kind: "file", path: "{project}/missing", exists: false }, ctx({ project: p }))).ok);
   assert.equal((await runCheck({ kind: "file", path: "{project}" }, ctx())).needs, "project");
+});
+
+test("file checks on one part of a Markdown file: its heading, its words, what it says (any case)", async () => {
+  const md = "# Digits\n\n## The data\n1,797 small pictures of digits.\n\n### Why test\n___\n## Last\nThe End";
+  assert.equal(sectionOf(md, "the  DATA"), "1,797 small pictures of digits.\n");
+  assert.equal(sectionOf(md, "Why test"), "___");
+  assert.equal(sectionOf(md, "Last"), "The End");
+  assert.equal(sectionOf(md, "Nope"), null);
+  assert.equal(wordCount("___"), 0);
+  assert.equal(wordCount("It's 96.4% right, on 360 new pictures."), 7);
+  const p = join(dir, "readme");
+  mkdirSync(p, { recursive: true });
+  writeFileSync(join(p, "README.md"), md);
+  const c = (o: object) => runCheck({ kind: "file", path: "{project}/README.md", ...o }, ctx({ project: p }));
+  assert.ok((await c({ section: "The data", minWords: 5, contains: "PICTURES" })).ok);
+  assert.match((await c({ section: "Why test", minWords: 1 })).detail, /fewer than 1 words/);
+  assert.match((await c({ section: "The data", contains: "pixels" })).detail, /doesn't say it yet/);
+  assert.match((await c({ section: "Gone" })).detail, /no part "Gone"/);
 });
 
 test("file checks: newerThan, so a run's output counts only after the code's last change", async () => {

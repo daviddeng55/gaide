@@ -11,7 +11,7 @@ import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, starterMilestones, TRAIN_SCORE } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -23,7 +23,7 @@ test("the starter: setup, then 4 milestones the learner types; every step valid,
   const ms = starterMilestones();
   assert.deepEqual(
     ms.map((m) => m.title),
-    ["Get your Mac ready", "Look at the data", "Train your first model", "Train a neural network", "Save your work"],
+    ["Get your Mac ready", "Look at the data", "Train your first model", "Train a neural network", "Explain it, then save it"],
   );
   assert.equal(ms[0].kind, "setup");
   assert.ok(ms.slice(1).every((m) => m.kind === "build"));
@@ -235,6 +235,47 @@ test("each code check passes on the exact lines, and before them says the first 
   put("net.py", `${NET_DATA}\n\n${NET_MODEL}\n\n${NET_LOOP.replace("range(100)", "range(10)")}\n\n${NET_SCORE}`);
   assert.ok((await runCheck(step("Experiment: fewer rounds").check, ctx())).ok);
   assert.match((await runCheck(step("Back to 100 rounds").check, ctx())).detail, /range\(10\) back to range\(100\)/);
+});
+
+/** A README as a beginner might write it after the starter: plain words, no jargon needed. */
+export const GOOD_README = `# Reading handwritten digits
+
+## The data
+There are 1797 pictures of handwritten digits from 0 to 9. Each one is only 8 by 8 pixels, and each comes with its right answer.
+
+## Why I kept test pictures aside
+I kept 20% of the pictures aside so the model never saw them while training. On its training pictures it got 98.7%, on the new ones 96.4%, so the test score is the honest one.
+
+## What my network learned, and how
+My network makes a guess for every picture and the loss measures how wrong it is. Then backward works out how to change each weight and the optimizer nudges them, 100 times.
+
+## What my experiments showed
+With a learning rate of 1.0 the loss jumped around and the score fell to 8%, because each step was too big. With only 10 rounds it got 82%, the loss was still falling.
+`;
+
+test("the README: the learner's own words pass; a part left blank, short or missing its idea gets a question", async () => {
+  const d = mkdtempSync(join(tmpdir(), "gaide-readme-"));
+  const c: CheckContext = { vars: { project: d }, path: "", home: d };
+  const check = step("Explain your project in README.md").check;
+  const say = async (text: string) => {
+    writeFileSync(join(d, "README.md"), text);
+    return runCheck(check, c);
+  };
+  try {
+    assert.match((await runCheck(check, c)).detail, /README\.md isn't in your project folder yet/);
+    assert.match((await say(README_MD)).detail, /Under "The data", write a few sentences of your own, in place of the ___/);
+    assert.ok((await say(GOOD_README)).ok, (await say(GOOD_README)).detail);
+    assert.ok((await say(GOOD_README.toUpperCase().replace(/^#+ .*$/gm, (h) => h))).ok, "any case");
+    const without = (from: string, to: string) => say(GOOD_README.replace(from, to));
+    assert.match((await say(GOOD_README.replace("1797 pictures", "many pictures").replace("8 by 8 pixels", "small"))).detail, /how many pictures, and how many pixels each/);
+    assert.match((await without("I kept 20% of the pictures aside so the model never saw them while training. On its training pictures it got 98.7%, on the new ones 96.4%, so the test score is the honest one.", "I kept 20% of the pictures aside for later. Then I scored it on them and it got 96.4%, which is a good score.")).detail, /Which score tells you how it does on handwriting it never saw/);
+    assert.match((await without("the loss measures how wrong it is", "then it checks itself")).detail, /how does the network know how wrong/);
+    assert.match((await without("jumped around and the score fell to 8%, because each step was too big", "did something")).detail, /why 1\.0 failed/);
+    assert.match((await without("With only 10 rounds it got 82%, the loss was still falling.", "That was fun to do and I learned a lot about this.")).detail, /only 10 rounds/);
+    assert.match((await say(GOOD_README.replace("## The data", "## Data"))).detail, /no "## The data" heading/);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 test("right code in another style passes: single quotes, no spaces, tabs, Windows line ends, a layer list over several lines", async () => {

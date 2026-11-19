@@ -124,6 +124,19 @@ export function shortPath(path: string, project: string | undefined, home: strin
   return path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
 }
 
+/** The text under a Markdown heading (any level, case and spaces ignored), up to the next heading; null: no such heading. */
+export function sectionOf(markdown: string, heading: string): string | null {
+  const want = heading.trim().replace(/\s+/g, " ").toLowerCase();
+  const lines = markdown.replace(/\r/g, "").split("\n");
+  const start = lines.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, "").trim().replace(/\s+/g, " ").toLowerCase() === want);
+  if (start < 0) return null;
+  const end = lines.findIndex((l, i) => i > start && /^#{1,6}\s/.test(l));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
+}
+
+/** Words: runs of letters, or a number (96.4 is one word). A blank left as ___ is none. */
+export const wordCount = (text: string) => (text.match(/\p{N}+(?:[.,]\p{N}+)*|\p{L}[\p{L}\p{N}'’-]*/gu) ?? []).length;
+
 /** A failing check with a hint for the learner says the hint instead of the plain reason. */
 async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
   const r = await checkOne(c, ctx);
@@ -171,7 +184,14 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
       const exists = existsSync(p.text);
       if (c.exists === false) return exists ? { ok: false, detail: `${name} still exists` } : { ok: true, detail: `${name} is gone` };
       if (!exists) return { ok: false, detail: `${name} doesn't exist yet` };
-      if (c.contains) {
+      if (c.section || c.minWords) {
+        if (!statSync(p.text).isFile()) return { ok: false, detail: `${name} isn't a file` };
+        const all = readFileSync(p.text, "utf8");
+        const text = c.section ? sectionOf(all, c.section) : all;
+        if (text === null) return { ok: false, detail: `${name} has no part "${c.section}"` };
+        if (c.minWords && wordCount(text) < c.minWords) return { ok: false, detail: `${name}${c.section ? `'s part "${c.section}"` : ""} has fewer than ${c.minWords} words` };
+        if (c.contains && !new RegExp(c.contains, "mi").test(text)) return { ok: false, detail: `${name}${c.section ? `'s part "${c.section}"` : ""} doesn't say it yet` };
+      } else if (c.contains) {
         if (!statSync(p.text).isFile()) return { ok: false, detail: `${name} isn't a file` };
         const text = readFileSync(p.text, "utf8");
         if (!new RegExp(c.contains, "m").test(text)) {

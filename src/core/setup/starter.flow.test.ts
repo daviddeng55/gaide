@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { runCheck } from "../checks/run.ts";
 import { GuideDb } from "../db.ts";
 import { StepRunner } from "../runner.ts";
-import { DIGIT_PY, LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, PLOT_PY, STARTER_IDEA, TRAIN_SCORE, STARTER_PROFILE, starterMilestones } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE, PLOT_PY, README_MD, STARTER_IDEA, TRAIN_SCORE, STARTER_PROFILE, starterMilestones } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -91,13 +91,23 @@ test("the starter, typed line by line: each step ticks off with its last line, w
       save("net.py", netPy());
       void runBoth();
     },
+    "Explain your project in README.md": () => {
+      const own = [
+        "There are 1797 pictures of handwritten digits, each 8 by 8 pixels, each with its right answer from 0 to 9.",
+        "The model never saw the test pictures while training, so their score is the honest one: 96.4% against 98.7% on what it learned from.",
+        "The network guesses each picture, the loss says how wrong it was, backward works out the corrections and step nudges every weight a little.",
+        "A learning rate of 1.0 made the loss jump around and the score fell to 8%. With only 10 rounds the loss was still falling.",
+      ];
+      let i = 0;
+      save("README.md", README_MD.replace(/___/g, () => own[i++]));
+    },
     "Save your project in Git": () => {
       execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "add", "."], { cwd: project });
       execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "My first ML project"], { cwd: project });
       runner.recheck();
     },
   };
-  const order = ["Write look.py", "Look at the data", "Write digit.py", "See one digit", "Write model.py", "Train your first model", "Experiment: score it on its training pictures", "Compare train and test", "Get the data ready for PyTorch", "Write your network", "Write the training loop", "Score your network", "Train your neural network", "Write plot.py", "See the loss curve", "Experiment: a much bigger learning rate", "Train with the big learning rate", "Experiment: fewer rounds", "Train for 10 rounds", "Back to 100 rounds", "Save your project in Git"];
+  const order = ["Write look.py", "Look at the data", "Write digit.py", "See one digit", "Write model.py", "Train your first model", "Experiment: score it on its training pictures", "Compare train and test", "Get the data ready for PyTorch", "Write your network", "Write the training loop", "Score your network", "Train your neural network", "Write plot.py", "See the loss curve", "Experiment: a much bigger learning rate", "Train with the big learning rate", "Experiment: fewer rounds", "Train for 10 rounds", "Back to 100 rounds", "Explain your project in README.md", "Save your project in Git"];
   for (const step of order) {
     assert.equal(current(), step);
     const t = typed.find(([s]) => s === step);

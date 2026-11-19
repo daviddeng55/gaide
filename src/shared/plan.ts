@@ -139,6 +139,13 @@ export const FileCheckSchema = z.object({
    * So a run counts only after the learner's last edit. Fine when the other file isn't there.
    */
   newerThan: Template.optional(),
+  /**
+   * Only the part of a Markdown file under this heading (any level, any case) counts, up to the next heading: a README
+   * the learner writes in their own words. `contains` then ignores case.
+   */
+  section: z.string().min(1).max(120).optional(),
+  /** At least this many words (in `section`, if given): a blank left as ___ has none. */
+  minWords: z.number().int().min(1).max(500).optional(),
   /** Said to the learner while this fails: what to look at in their own work (pre-written steps). */
   hint: z.string().max(200).optional(),
 });

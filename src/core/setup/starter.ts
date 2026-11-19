@@ -682,12 +682,84 @@ function netMilestone(): NewMilestone {
   };
 }
 
+/** The README the learner writes: a heading for each part, the words their own. */
+export const README_MD = `# Reading handwritten digits
+
+## The data
+___
+
+## Why I kept test pictures aside
+___
+
+## What my network learned, and how
+___
+
+## What my experiments showed
+___`;
+
+const README_PARTS = {
+  data: "The data",
+  test: "Why I kept test pictures aside",
+  net: "What my network learned, and how",
+  exp: "What my experiments showed",
+};
+
+/** One part of README.md: there, long enough, and (`says`) the key idea, in any words from a set. */
+function part(heading: string, minWords: number, says: [pattern: string, hint: string][]): Check[] {
+  const p = "{project}/README.md";
+  return [
+    { kind: "file", path: p, section: heading, hint: `README.md has no "## ${heading}" heading yet. Keep the headings as they are, and write under each.` },
+    { kind: "file", path: p, section: heading, minWords, hint: `Under "${heading}", write a few sentences of your own, in place of the ___ (${minWords} words or more).` },
+    ...says.map(([contains, hint]): Check => ({ kind: "file", path: p, section: heading, contains, hint })),
+  ];
+}
+
+/** Checks of what the learner wrote, in plain code: each part long enough, with its key idea. Hints ask; they don't tell. */
+function readmeCheck(): Check {
+  const checks: Check[] = [
+    { kind: "file", path: "{project}/README.md", hint: "README.md isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S." },
+    ...part(README_PARTS.data, 15, [["\\b(1,?797|8 ?(by|x|×) ?8|64)\\b", `Under "The data", say how big it is: how many pictures, and how many pixels each. Your look.py run printed (1797, 65).`]]),
+    ...part(README_PARTS.test, 15, [
+      [
+        "never (saw|seen)|not seen|unseen|(had|has|have)n'?t seen|didn'?t see|new (pictures|data|images|digits|handwriting)|by heart|memori[sz]|overfit|honest|cheat",
+        "Why keep pictures aside? Your experiment got 98.7% on the training pictures and 96.4% on the others. Which score tells you how it does on handwriting it never saw?",
+      ],
+    ]),
+    ...part(README_PARTS.net, 20, [
+      ["\\bloss\\b|how wrong|mistake|error", `Under "${README_PARTS.net}": how does the network know how wrong its guesses are? Name what training makes smaller.`],
+      ["weight|nudge|adjust|updat|backward|gradient|step|correct", "And what changes each round to make it less wrong? Think of the four lines in your loop."],
+    ]),
+    ...part(README_PARTS.exp, 20, [
+      ["learning rate|\\blr\\b", `Under "${README_PARTS.exp}", say what the big learning rate (lr=1.0) did.`],
+      ["overshoot|too big|too large|jump|bounc|unstable|diverg|spike|8(\\.1)? ?%|0\\.08", "You named the learning rate: now say why 1.0 failed. What did loss.png show, and what was the score?"],
+      ["\\b(rounds?|epochs?)\\b", "And what did training for only 10 rounds do? Was the loss done falling?"],
+    ]),
+  ];
+  const groups: Check[] = [];
+  for (let i = 0; i < checks.length; i += 6) groups.push({ kind: "all", checks: checks.slice(i, i + 6) });
+  return { kind: "all", checks: groups };
+}
+
 function saveMilestone(): NewMilestone {
   return {
-    title: "Save your work",
-    goal: "Last, you save your project in Git, so you can always get back to this working version.",
+    title: "Explain it, then save it",
+    goal: "Last, you explain your project in your own words, in README.md, the file every project on GitHub opens with. Then you save it all in Git.",
     kind: "build",
     steps: [
+      {
+        title: "Explain your project in README.md",
+        instructions: `${NEW_FILE("README.md")} Copy the headings from Gaide, then write a few sentences of your own under each, in place of the ___. Write it for a friend who knows no ML. Gaide checks that each part has its key idea, and asks a question when one is missing. ${SAVE}`,
+        whyItMatters: "If you can explain it, you understood it, and you'll remember it. A clear README is also what anyone looking at your project reads first.",
+        doneWhen: "Each part of README.md has a few sentences with its key idea, saved.",
+        expect: "Four parts, each with your own sentences under its heading, no ___ left. The tab of README.md shows no white dot.",
+        estimatedMinutes: 10,
+        searchTerms: ["how to write a README"],
+        check: readmeCheck(),
+        target: { name: "vscode.explorer" },
+        bubble: "Make README.md: hover your folder's name here, click New File, type README.md. Then write your own words under each heading",
+        copyText: README_MD,
+        think: "Write each part in your own words, as if to a friend who knows no ML. No need to be perfect: Gaide says when a part is missing its key idea.",
+      },
       {
         title: "Save your project in Git",
         instructions: `${TYPE_IN_VSCODE} \`git add .\` picks every file (not .venv: .gitignore leaves it out); \`git commit -m\` saves them, with a short message for later.`,
