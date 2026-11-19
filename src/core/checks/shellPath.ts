@@ -1,7 +1,7 @@
 // The PATH a user's own Terminal would have. An app opened from Finder gets a bare PATH (/usr/bin:/bin…), so
 // `node` installed by the Node installer, Homebrew, nvm or Claude Code's installer wouldn't be found by checks.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -50,6 +50,23 @@ export function loginShellPath(timeoutMs = 4000): Promise<string> {
       resolve(m ? m[1] : "");
     });
   });
+}
+
+/**
+ * When the files a login shell reads to set PATH last changed (the shell's start-up files, /etc/paths and
+ * /etc/paths.d): installers add their folder there. Plain file times, so it costs next to nothing to ask often.
+ */
+export function pathFilesStamp(home = homedir()): string {
+  const files = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile"].map((f) => join(home, f));
+  return [...files, "/etc/paths", "/etc/paths.d"]
+    .map((f) => {
+      try {
+        return statSync(f).mtimeMs;
+      } catch {
+        return 0;
+      }
+    })
+    .join(",");
 }
 
 /** Login shell PATH first, then the known folders, then whatever this process had. */

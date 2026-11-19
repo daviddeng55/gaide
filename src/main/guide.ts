@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
 import { runCheck, type CodingAiOpen } from "../core/checks/run.ts";
 import { ScreenReader } from "../core/checks/screen.ts";
-import { knownDirs, mergePaths, userPath } from "../core/checks/shellPath.ts";
+import { knownDirs, mergePaths, pathFilesStamp, userPath } from "../core/checks/shellPath.ts";
 import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
@@ -509,6 +509,21 @@ export class GuideService {
   }
 
   /** The user's shell PATH changes as they install things (Node, Claude Code): refresh it while guiding. */
+  private pathStamp = "";
+  private pathAt = 0;
+
+  /**
+   * Asks the login shell again only when its start-up files changed (an installer added its folder), or every 10
+   * minutes. Starting a shell that reads them can take a second with a big setup (oh-my-zsh, nvm). `force`: now.
+   */
+  private async refreshPathIfChanged(force = false) {
+    const stamp = pathFilesStamp();
+    if (!force && stamp === this.pathStamp && Date.now() - this.pathAt < 10 * 60_000) return;
+    this.pathStamp = stamp;
+    this.pathAt = Date.now();
+    await this.refreshPath();
+  }
+
   private async refreshPath() {
     this.path = mergePaths(await userPath(), this.path);
   }
@@ -665,10 +680,10 @@ export class GuideService {
     this.started = true;
     this.db.setState(GUIDING, "1");
     void this.learnGithub(this.db.getState(GITHUB_USER));
-    await Promise.all([this.refreshPath(), this.ensureAccessibility()]);
+    await Promise.all([this.refreshPathIfChanged(true), this.ensureAccessibility()]);
     clearInterval(this.pathTimer);
     this.pathTimer = setInterval(() => {
-      void this.refreshPath();
+      void this.refreshPathIfChanged();
       void this.runner?.sweep(); // things done while the guide was looking elsewhere
     }, 20_000);
     clearInterval(this.permissionTimer);

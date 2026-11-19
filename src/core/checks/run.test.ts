@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { commandEnv, expand, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, shortPath, type CheckContext } from "./run.ts";
-import { compareVersions, knownDirs, mergePaths } from "./shellPath.ts";
+import { compareVersions, knownDirs, mergePaths, pathFilesStamp } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
 const ctx = (vars: CheckContext["vars"] = {}): CheckContext => ({ vars, path: process.env.PATH ?? "", home: dir });
@@ -151,6 +151,17 @@ test("PATH helpers: merge without repeats, versions compare by number", () => {
   assert.equal(compareVersions("20.11.1", "20.9"), 1);
   assert.equal(compareVersions("20.9", "20.9.0"), 0);
   assert.equal(compareVersions("18.19.0", "20.9.0"), -1);
+});
+
+test("PATH: the shell's start-up files are watched by their times, so the shell is asked again only after one changes", () => {
+  const home = mkdtempSync(join(tmpdir(), "gaide-home-"));
+  const before = pathFilesStamp(home);
+  assert.equal(pathFilesStamp(home), before, "nothing changed");
+  writeFileSync(join(home, ".zshrc"), 'export PATH="$HOME/.local/bin:$PATH"\n'); // what an installer does
+  const made = pathFilesStamp(home);
+  assert.notEqual(made, before);
+  utimesSync(join(home, ".zshrc"), new Date(), new Date(Date.now() + 5000));
+  assert.notEqual(pathFilesStamp(home), made, "changed again");
 });
 
 test("paths in check details are short: relative inside the project, ~ for home", async () => {
