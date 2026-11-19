@@ -46,7 +46,8 @@ What it can't do on this Mac, so those steps are skipped:
    - The pulsing "live" dots (sidebar "Guiding", the project) cost about 1% CPU + 1.2% GPU for as long as the guide ran. Now they pulse 3 times, then stay lit. Waiting on a step now: main window 0.03%, GPU 0%.
    - Home's 3D figure kept moving behind VS Code: about 1.2% CPU + 0.8% GPU. Now it keeps still (and asks for no frames) while Gaide's window isn't in front, and moves again on focus. Unfocused: 0.02%, GPU 0%. Not checked with the window in front: the screen is locked tonight.
    - The character look's idle: overlay 0.37% + GPU 0.46%. Left as is (its idle motion looks meant).
-19. **Looked at, no change needed:**
+19. **PATH while guiding** (`shellPath.ts`, `guide.ts`): Gaide started an interactive login shell every 20 s to re-read PATH. That's 36 ms here, but it can take a second of CPU with a big shell setup (oh-my-zsh, nvm). Now the shell is asked only when its start-up files changed (installers add their folder there), or every 10 minutes. Install folders (~/.local/bin, Homebrew, /usr/local/bin) are on the known list anyway, and Gaide's own setup still refreshes at once. Test.
+20. **Looked at, no change needed:**
    - The whole ML project E2E (`GAIDE_MOCK_STACK=ml GAIDE_AI=mock`, with `PIP_NO_CACHE_DIR=1` so pip keeps nothing outside the project): finished, 33 of 33, all 5 guesses judged on the real training runs (92.6% → 95.6% → 96.5%). My earlier "NOT ASKED" came from running it without `GAIDE_MOCK_STACK=ml` (the build log says to set it); not a bug.
    - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
    - CPU while the guide waits on a step: main process 0.15%, overlay page about 1%.
