@@ -70,12 +70,12 @@ const SPEECH = { cursor: false, card: null, done: false } as const;
 /** Which step a card is for: a new step slides in, new words for the same step only change in place. */
 const stepKey = (card: StepCard | null, text: string) => (card ? `${card.n}:${card.title}` : `t:${text}`);
 
-const PART_TAG = { code: "code", key: "kbd" } as const;
-const PART_CLASS = { code: "guide-code", key: "guide-key" } as const;
+const PART_TAG = { code: "code", key: "kbd", strong: "strong" } as const;
+const PART_CLASS = { code: "guide-code", key: "guide-key", strong: "guide-strong" } as const;
 
 /** The bubble's words, with commands and keys set apart (src/shared/bubble.ts). */
 function BubbleWords({ text }: { text: string }) {
-  return bubbleParts(text).map((p, i) => {
+  return bubbleParts(text, { strong: true }).map((p, i) => {
     if (p.kind === "text") return p.text;
     const Tag = PART_TAG[p.kind];
     return (
@@ -161,7 +161,7 @@ function copyRowForMeasure(copy: BubbleCopy, note: string | null, copied: boolea
 function measureBubble(m: HTMLElement, text: string, copy: BubbleCopy | null): { w: number; h: number; copyBox: Rect | null } {
   const words = document.createElement("span");
   words.replaceChildren(
-    ...bubbleParts(text).map((p) => {
+    ...bubbleParts(text, { strong: true }).map((p) => {
       if (p.kind === "text") return p.text;
       const el = document.createElement(PART_TAG[p.kind]);
       el.className = PART_CLASS[p.kind];

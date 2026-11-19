@@ -3,7 +3,8 @@
 import type { TargetRef } from "./plan.ts";
 import { NAMES_CODING_AI } from "./codingAi.ts";
 
-export type BubblePart = { kind: "text" | "code" | "key"; text: string };
+/** `strong`: a word to skim for (what to do, and the button or app it's done on), drawn in bold. */
+export type BubblePart = { kind: "text" | "code" | "key" | "strong"; text: string };
 
 /** What the bubble's Copy button copies: a command or link, or (`prompt`) the words to give Claude Code. */
 export type Copyable = {
@@ -56,11 +57,37 @@ const KEY = new RegExp(
   "g",
 );
 
-/** Splits bubble text into words, `commands` (between backticks) and keys. */
-export function bubbleParts(text: string): BubblePart[] {
+const ACTIONS = "click|double-click|right-click|paste|type|press|drag|open|change|wait|select|choose|pick|save|run|accept|sign in|scroll";
+/** An action word where a sentence or a clause starts: "Click here", ", then paste", "and press". */
+const ACTION = new RegExp(`(?<=^\\s*|[.:!?;]\\s+|,\\s+|\\bthen\\s+|\\band\\s+)(?:${ACTIONS})\\b`, "gi");
+/** The button or app named right after click or drag, in capitals: "click Download & Install", "drag Visual Studio Code". */
+const NAMED_THING = /(?<=\b(?:[Cc]lick|[Dd]ouble-click|[Dd]rag) )(?:[A-Z][\w'-]*|&)(?: (?:[A-Z][\w'-]*|&))*/g;
+
+/** Splits words into plain text and the parts to set in bold (ACTION, NAMED_THING). */
+function strongParts(t: string): BubblePart[] {
+  const found = [...t.matchAll(ACTION), ...t.matchAll(NAMED_THING)].sort((a, b) => a.index - b.index);
+  const parts: BubblePart[] = [];
+  let from = 0;
+  for (const m of found) {
+    if (m.index < from) continue;
+    if (m.index > from) parts.push({ kind: "text", text: t.slice(from, m.index) });
+    parts.push({ kind: "strong", text: m[0] });
+    from = m.index + m[0].length;
+  }
+  if (from < t.length) parts.push({ kind: "text", text: t.slice(from) });
+  return parts;
+}
+
+/**
+ * Splits bubble text into words, `commands` (between backticks) and keys. With `strong`, the words to skim for (what
+ * to do, and the button it's done on) are parts of their own, drawn in bold.
+ */
+export function bubbleParts(text: string, opts?: { strong?: boolean }): BubblePart[] {
   const parts: BubblePart[] = [];
   const add = (kind: BubblePart["kind"], t: string) => {
-    if (t) parts.push({ kind, text: t });
+    if (!t) return;
+    if (kind === "text" && opts?.strong) parts.push(...strongParts(t));
+    else parts.push({ kind, text: t });
   };
   const words = (t: string) => {
     let from = 0;

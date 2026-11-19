@@ -289,6 +289,11 @@ select:focus {
     0 1px 3px rgb(0 0 0 / 0.14),
     0 10px 28px -8px rgb(0 0 0 / 0.4);
 }
+/* A word to skim for: what to do, and the button or app it's done on. */
+.guide-strong,
+.cc strong {
+  font-weight: 650;
+}
 /* A command: set apart in the code font, so it's clear what to type. */
 .guide-code {
   padding: 1.5px 5px;

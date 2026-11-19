@@ -92,3 +92,20 @@ test("a step whose bubble asks Claude Code offers no command, even if its instru
   const step = { title: "Create the app", instructions: "Run `npx create-next-app@latest x`.", bubble: "Ask Claude Code to create the app", target: { name: "terminal.input" } };
   assert.equal(commandToCopy(step), undefined);
 });
+
+test("bubbleParts with strong: the action words and the button they're done on are bold, nothing else", () => {
+  const bold = (text: string) => bubbleParts(text, { strong: true }).filter((p) => p.kind === "strong").map((p) => p.text);
+  assert.deepEqual(bold("Click here, paste this address and press Return. Then click the big blue Mac button on the page"), ["Click", "paste", "press", "click"]);
+  assert.deepEqual(bold("Paste this here and press Return. A window opens: click Install, then Agree. It takes about 10 minutes"), ["Paste", "press", "click", "Install"]);
+  assert.deepEqual(bold("Click Downloads. Double-click the VSCode zip if it's there, then drag Visual Studio Code onto Applications"), ["Click", "Downloads", "Double-click", "drag", "Visual Studio Code"]);
+  assert.deepEqual(bold("In Docker Desktop: click Download & Install"), ["click", "Download & Install"]);
+  assert.deepEqual(bold("Type `claude` and press Return"), ["Type", "press"]);
+  // Not an action where it isn't the start of one: "the Terminal type", "a typed line".
+  assert.deepEqual(bold("Pick the type of chart you want"), ["Pick"]);
+  assert.deepEqual(bold("It opens the file"), []);
+  // Without strong, nothing changes.
+  assert.deepEqual(kinds("Click Install"), ["text:Click Install"]);
+  // The words stay whole: joined, the parts give the text back.
+  const t = "Click here, paste `git init` and press Return. Then click Yes";
+  assert.equal(bubbleParts(t, { strong: true }).map((p) => (p.kind === "code" ? `\`${p.text}\`` : p.text)).join(""), t);
+});

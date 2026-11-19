@@ -16,9 +16,11 @@ export function cardWidth(card: StepCard | null): number {
 
 /** Words with commands and keys set apart, as in the speech bubble. */
 function Words({ text }: { text: string }) {
-  return bubbleParts(text).map((p, i) =>
+  return bubbleParts(text, { strong: true }).map((p, i) =>
     p.kind === "text" ? (
       p.text
+    ) : p.kind === "strong" ? (
+      <strong key={i}>{p.text}</strong>
     ) : p.kind === "code" ? (
       <code key={i} className="guide-code">
         {p.text}
