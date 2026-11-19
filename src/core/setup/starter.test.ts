@@ -79,6 +79,13 @@ test("each code check passes on the exact lines, and before them says the first 
     assert.match(no.detail, firstHint, title);
     put(file, after);
     assert.ok((await runCheck(s.check, ctx())).ok, title);
+    // Typed one line at a time and saved: it ticks off only with the last line (not while the learner still types).
+    const added = after.slice(before.length).split("\n");
+    for (let n = 1; n < added.length; n++) {
+      if (added.slice(n).every((l) => !l.trim())) break; // only empty lines left
+      put(file, before + added.slice(0, n).join("\n") + "\n");
+      assert.ok(!(await runCheck(s.check, ctx())).ok, `${title}: passed after ${n} of ${added.length} lines`);
+    }
   }
   // A typo is named: the last layer with 9 outputs.
   put("net.py", `${NET_DATA}\n\n${NET_MODEL.replace("nn.Linear(32, 10)", "nn.Linear(32, 9)")}`);
