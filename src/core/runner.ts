@@ -11,6 +11,7 @@ import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
 import { currentStep, fillText, nextStepAfter, ownValuesIn, ownValuesSentence, type Check, type FillVars, type Plan, type Step, type TargetRef } from "../shared/plan.ts";
 import { commandToCopy, markCode, type Copyable } from "../shared/bubble.ts";
+import { appOfTarget } from "../shared/strip.ts";
 
 /** The command (or link) a step asks for: its own, or the one its words name (commandToCopy). */
 const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
@@ -530,12 +531,13 @@ export class StepRunner {
    * The bubble's words. The step's command is marked where the words quote it, so the bubble sets it apart. While the
    * step waits for the learner's "Done", the words end by saying so.
    */
-  private text(step: Step, withWhy = true) {
+  private text(step: Step, withWhy = true, onCard = false) {
     const vars = this.o.vars();
     const command = stepCommand(step);
     const help = this.help(step);
     let words = help?.say ? fillText(help.say, vars) : markCode(fillText(step.bubble, vars), command && fillText(command, vars));
-    const change = ownValuesSentence(this.ownValues(step));
+    // The card marks them in its command box instead.
+    const change = onCard ? "" : ownValuesSentence(this.ownValues(step));
     if (change) words = `${words.replace(/[.\s]+$/, "")}. ${change}`;
     if (help?.why && withWhy) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
@@ -555,11 +557,13 @@ export class StepRunner {
     const runs = help?.button === "do" ? help.command : undefined;
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : step.copyText ? fillText(step.copyText, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
+    const app = say ? undefined : appOfTarget(step.target);
     return {
       title: step.title,
       n: all.findIndex((s) => s.id === step.id) + 1,
       of: all.length,
-      say: say ?? this.text(step, false),
+      say: say ?? this.text(step, false, true),
+      ...(app ? { app } : {}),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
       ...(own.length ? { own } : {}),
@@ -723,7 +727,7 @@ export class StepRunner {
     this.shown = { kind: "bubble", missing: located?.missing, say: first?.say };
     // The step's own words come with its Copy button; a hint about opening an app doesn't.
     const copy = first ? (first.copy ? { text: first.copy } : undefined) : this.copy(step);
-    const card = this.card(step, hint ?? (where || first ? `${where}${first?.say ?? this.text(step, false)}` : undefined));
+    const card = this.card(step, hint ?? (where || first ? `${where}${first?.say ?? this.text(step, false, true)}` : undefined));
     await this.o.pointer.point(null, hint ?? `${where}${first?.say ?? this.text(step)}`, hint ? { card } : { copy, card });
     // Keep looking: the user may open or switch to the app.
     if (located) this.track(step, epoch, this.seekMs());

@@ -1,20 +1,39 @@
-// The cursor guide's card (PRD §5.9), drawn like a figure in a manual: a FIG. label, the step, and numbered callouts:
-// (1) what to do here, (2) what to type, (3) why it matters. A thin leader line runs from the card to the exact spot
-// (Overlay.tsx). When the step's check passes, the card shows a green check; then the next card slides in.
-import { Check } from "lucide-react";
+// The cursor guide's card (PRD §5.9): a FIG. label, the step's title, and what to do as an action strip, a row of
+// small pictures (the app, then paste, then Return; shared/strip.ts), then the command to type. Words stay only for
+// what the strip can't show. A thin leader line runs from the card to the exact spot (Overlay.tsx). When the step's
+// check passes, the card shows a green check; then the next card slides in. Why a step matters is in Gaide's window.
+import {
+  AppWindow,
+  Check,
+  ChevronRight,
+  ClipboardPaste,
+  Clock,
+  Code,
+  CornerDownLeft,
+  Folder,
+  Globe,
+  Hand,
+  Keyboard,
+  MousePointer,
+  MousePointerClick,
+  PanelBottom,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { StepCard } from "../../../shared/ipc.ts";
+import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 6.7; // one character of the 11 px code font
 export function cardWidth(card: StepCard | null): number {
   if (!card?.type || card.gaideRuns) return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(480, Math.max(320, longest * CHAR_PX + 66)));
+  return Math.round(Math.min(480, Math.max(320, longest * CHAR_PX + 40)));
 }
 
-/** Words with commands and keys set apart, as in the speech bubble. */
+/** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
 function Words({ text }: { text: string }) {
   return bubbleParts(text, { strong: true }).map((p, i) =>
     p.kind === "text" ? (
@@ -34,7 +53,7 @@ function Words({ text }: { text: string }) {
 }
 
 /** The command, with each example the learner must change marked (orange, dashed edge). */
-function Code({ text, own }: { text: string; own: string[] }) {
+function Code_({ text, own }: { text: string; own: string[] }) {
   if (!own.length) return text;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.split(new RegExp(`(${own.map(esc).join("|")})`)).map((p, i) =>
@@ -48,6 +67,54 @@ function Code({ text, own }: { text: string; own: string[] }) {
   );
 }
 
+const APP_ICON: Record<string, LucideIcon> = { Terminal: SquareTerminal, "VS Code": Code, Chrome: Globe, Safari: Globe, Finder: Folder };
+
+/** One picture of the strip: an icon and a few words. `boxed`: the command in the card's box (not shown twice). */
+function ChipView({ chip, boxed }: { chip: Chip; boxed?: string }) {
+  const pill = (Icon: LucideIcon, body: ReactNode, kind: string) => (
+    <span className="cc-chip" data-kind={kind}>
+      <Icon size={13} strokeWidth={2} aria-hidden />
+      {body}
+    </span>
+  );
+  switch (chip.kind) {
+    case "app":
+      return pill(APP_ICON[chip.app] ?? AppWindow, chip.app, "app");
+    case "place":
+      return pill(PanelBottom, chip.text, "app");
+    case "paste":
+      return pill(ClipboardPaste, chip.code && chip.code !== boxed ? <code>{chip.code}</code> : <kbd className="guide-key">⌘V</kbd>, "do");
+    case "key":
+      return /^(return|enter)$/i.test(chip.key)
+        ? pill(CornerDownLeft, <kbd className="guide-key">Return</kbd>, "do")
+        : pill(Keyboard, <kbd className="guide-key">{chip.key}</kbd>, "do");
+    case "click":
+      return pill(
+        MousePointerClick,
+        <>
+          {chip.double && <span className="cc-chip-sub">2×</span>}
+          {chip.label ? <strong>{chip.label}</strong> : "Click"}
+          {chip.when && <span className="cc-chip-sub">{chip.when}</span>}
+        </>,
+        "do",
+      );
+    case "hover":
+      return pill(MousePointer, <span>{chip.label}</span>, "do");
+    case "type":
+      return pill(Keyboard, chip.text && chip.text !== boxed ? <code>{chip.text}</code> : "Type", "do");
+    case "drag":
+      return pill(
+        Hand,
+        <>
+          <strong>{chip.from}</strong> → <strong>{chip.to}</strong>
+        </>,
+        "do",
+      );
+    case "wait":
+      return pill(Clock, chip.text, "wait");
+  }
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -55,15 +122,42 @@ const two = (n: number) => String(n).padStart(2, "0");
  * a step (an explanation of a change): then only the words. `children`: the Copy row.
  */
 export function CursorCard({ card, text, done, children }: { card: StepCard | null; text: string; done: boolean; children?: ReactNode }) {
-  const parts: { label: string; body: ReactNode }[] = [{ label: card ? "Do" : "Note", body: <p><Words text={card?.say ?? text} /></p> }];
-  if (card?.type) {
-    const own = card.own ?? [];
-    parts.push({
-      label: card.gaideRuns ? "Gaide runs" : own.length ? "Type, then change the orange parts" : "Type",
-      body: (
-        <>
+  const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
+  const own = card?.own ?? [];
+  return (
+    <div className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
+      <header className="cc-bar">
+        <span className="cc-fig">{card ? `FIG. ${two(card.n)}` : "FIG. —"}</span>
+        <span className="cc-count">{done ? "Checked" : card ? `${card.n} / ${card.of}` : ""}</span>
+        <span className="cc-check" aria-hidden>
+          <Check size={11} strokeWidth={3} />
+        </span>
+      </header>
+      {card && <p className="cc-title">{card.title}</p>}
+      <div className="cc-do">
+        {blocks.map((b, i) =>
+          b.kind === "text" ? (
+            <p key={i} className="cc-say">
+              <Words text={b.text} />
+            </p>
+          ) : (
+            <div key={i} className="cc-strip">
+              {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
+              {b.chips.map((c, j) => (
+                <span key={j} className="cc-step">
+                  {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
+                  <ChipView chip={c} boxed={card?.type} />
+                </span>
+              ))}
+            </div>
+          ),
+        )}
+      </div>
+      {card?.type && (
+        <div className="cc-type">
+          {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
           <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
-            <Code text={card.type} own={own.map((o) => o.example)} />
+            {card.gaideRuns ? <span className="cc-runs">{card.type}</span> : <Code_ text={card.type} own={own.map((o) => o.example)} />}
           </div>
           {own.length > 0 && (
             <p className="cc-own-list">
@@ -74,32 +168,8 @@ export function CursorCard({ card, text, done, children }: { card: StepCard | nu
               ))}
             </p>
           )}
-        </>
-      ),
-    });
-  }
-  if (card?.why) parts.push({ label: "Why this matters", body: <p>{card.why}</p> });
-  return (
-    <div className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
-      <header className="cc-bar">
-        <span className="cc-fig">{card ? `FIG. ${two(card.n)}` : "FIG. —"}</span>
-        <span className="cc-count">{done ? "Checked" : card ? `Step ${card.n} of ${card.of}` : ""}</span>
-        <span className="cc-check" aria-hidden>
-          <Check size={11} strokeWidth={3} />
-        </span>
-      </header>
-      {card && <p className="cc-title">{card.title}</p>}
-      <ol className="cc-list">
-        {parts.map((p, i) => (
-          <li key={p.label}>
-            <span className="cc-n">{i + 1}</span>
-            <div className="cc-body">
-              <span className="cc-label">{p.label}</span>
-              {p.body}
-            </div>
-          </li>
-        ))}
-      </ol>
+        </div>
+      )}
       {card?.note && <p className="cc-note">{card.note}</p>}
       {children}
       <footer className="cc-foot">

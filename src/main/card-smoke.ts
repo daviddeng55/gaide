@@ -3,7 +3,10 @@
 // one-approval setup step (which it doesn't run: it would install Python). Saves pictures of the overlay alone.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BEFORE_AI, GIT_IDENTITY } from "../core/setup/milestone0.ts";
+import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
 import { LOOK_PY } from "../core/setup/starter.ts";
+import { fillText, ownValuesIn } from "../shared/plan.ts";
 import type { DevContext } from "./dev.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -35,12 +38,14 @@ export async function smokeCard(c: DevContext, dir: string) {
   c.overlay.celebrate();
   await wait(300);
   await shot("card-checked.png");
-  await c.overlay.point({ x: 1100, y: 700 }, "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return", {
+  const RUN_SAY = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
+  await c.overlay.point({ x: 1100, y: 700 }, RUN_SAY, {
     card: {
       title: "Look at the data",
       n: 13,
       of: 20,
-      say: "Look at the data: type `.venv/bin/python look.py` yourself, then press Return",
+      say: RUN_SAY,
+      app: "VS Code",
       type: ".venv/bin/python look.py",
       why: "Running it is how you find out what the data really is, before any model sees it.",
     },
@@ -50,7 +55,28 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(1100);
   await shot("card-next.png");
 
-  // 3. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
+  // 3. Real steps' words, as the action strip draws them: Terminal, Finder, and a command with a part to change.
+  const open = 'open -a "Visual Studio Code" ~/Gaide/digits';
+  await c.overlay.point({ x: 700, y: 520 }, OPEN_IN_EDITOR.bubble, {
+    copy: { text: open },
+    card: { title: OPEN_IN_EDITOR.title, n: 8, of: 19, say: OPEN_IN_EDITOR.bubble, app: "Terminal", type: open },
+  });
+  await wait(1600);
+  await shot("card-open.png");
+  const move = BEFORE_AI.find((s) => s.title === "Move VS Code to Applications")!;
+  await c.overlay.point({ x: 420, y: 300 }, move.bubble, { card: { title: move.title, n: 3, of: 19, say: move.bubble, app: "Finder" } });
+  await wait(1600);
+  await shot("card-finder.png");
+  const gitVars = { gitName: "Gaide Test" };
+  const gitCmd = fillText(GIT_IDENTITY.copyText!, gitVars);
+  await c.overlay.point({ x: 700, y: 520 }, GIT_IDENTITY.bubble, {
+    copy: { text: gitCmd },
+    card: { title: GIT_IDENTITY.title, n: 4, of: 19, say: GIT_IDENTITY.bubble, app: "Terminal", type: gitCmd, own: ownValuesIn(GIT_IDENTITY.copyText!, gitVars) },
+  });
+  await wait(1600);
+  await shot("card-git.png");
+
+  // 4. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
   const id = c.projects.startStarter();
   await c.guide.resume();
   for (let i = 0; i < 6; i++) {

@@ -525,31 +525,83 @@ select:focus {
   font-weight: 600;
   line-height: 18px;
 }
-.cc-list {
+/* What to do: rows of pictures (the action strip), and words only for what the pictures can't show. */
+.cc-do {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
-.cc-list > li {
+.cc-strip {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 3px;
 }
-/* A callout number: a small ring, as on a drawing. */
-.cc-n {
+.cc-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+.cc-then {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent);
-  font: 600 9.5px/1 var(--font-mono);
+  color: color-mix(in srgb, var(--bubble-ink) 35%, transparent);
 }
-.cc-body {
-  min-width: 0;
-  flex: 1;
+/* One picture: an icon and a few words, in a soft pill. Where (the app) is tinted with the accent. */
+.cc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--bubble-ink) 16%, transparent);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.cc-chip > svg {
+  flex: none;
+  color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
+}
+.cc-chip[data-kind="app"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 600;
+}
+.cc-chip[data-kind="app"] > svg {
+  color: var(--accent);
+}
+.cc-chip[data-kind="wait"] {
+  background: none;
+  color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
+}
+.cc-chip strong {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-chip code {
+  font: 400 11px/15px var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-chip .guide-key {
+  margin: 0;
+}
+.cc-chip-sub {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+}
+.cc-say {
+  font-size: 12px;
+  line-height: 16.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 78%, transparent);
+}
+.cc-type {
+  margin-top: 8px;
 }
 .cc-label {
   display: block;
@@ -574,10 +626,14 @@ select:focus {
 }
 /* What Gaide runs for you: shown, in three lines at most (the window has all of it). */
 .cc-code[data-runs] {
+  white-space: normal;
+}
+/* The lines are cut inside the box's padding, so no part of a 4th line shows under the 3rd. */
+.cc-runs {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  white-space: normal;
+  overflow: hidden;
 }
 /* A part of the command the learner must change to their own (an example Gaide filled in). */
 .cc-own {
