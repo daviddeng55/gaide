@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test as nodeTest } from "node:test";
 import type { StepCard } from "../shared/ipc.ts";
 import type { Check, TargetRef } from "../shared/plan.ts";
 import type { Point } from "../shared/pointing.ts";
@@ -10,9 +10,11 @@ import { step } from "./fixtures.ts";
 import { ASK_DONE, cheap, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
-/** `firstMs`: how long it takes to find out what must happen first (is the coding AI open?). */
-const slow = { locateMs: 0, firstMs: 0 };
+
+// The tests share nothing (each has its own runner and database) and mostly wait on timers: they run side by side,
+// all at once (one after the other took about 55 s). They are collected here and run at the end of the file.
+const tests: [name: string, fn: () => Promise<void> | void][] = [];
+const test = (name: string, fn: () => Promise<void> | void) => void tests.push([name, fn]);
 
 /** A plan whose checks are "file" checks on names we flip in `done`. */
 /** `copy`: a command for some steps (their copyText). */
@@ -25,6 +27,9 @@ function setup(
   frameOf?: Locator["frameOf"],
   help?: (s: { id: string }) => StepHelp | null,
 ) {
+  /** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
+  /** `firstMs`: how long it takes to find out what must happen first (is the coding AI open?). */
+  const slow = { locateMs: 0, firstMs: 0 };
   const db = new GuideDb(":memory:");
   const projectId = db.createPlan({
     idea: { title: "T", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 1, finishedLooksLike: "", stack: "web" },
@@ -93,7 +98,7 @@ function setup(
       return firsts.now;
     },
   });
-  return { db, projectId, runner, done, needs, calls, copies, cards, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
+  return { db, projectId, runner, slow, done, needs, calls, copies, cards, prompts, firsts, views, vars, hidden: () => hidden, locates: () => locates, cheers: () => cheers };
 }
 
 test("steps already done are ticked off at start; the arrow goes to the first one left", async () => {
@@ -124,7 +129,7 @@ test("before guiding starts, a recheck doesn't poll, tick off steps or point", a
 
 test("a slow arrow lookup doesn't hold up the check: the step passes while its arrow is still being found", async () => {
   const t = setup(["a", "bb", "ccc"]);
-  slow.locateMs = 1500;
+  t.slow.locateMs = 1500;
   try {
     const started = t.runner.start();
     await wait(50);
@@ -135,7 +140,6 @@ test("a slow arrow lookup doesn't hold up the check: the step passes while its a
     const starts = t.db.events({ projectId: t.projectId, kinds: ["step_started"] });
     assert.ok(starts.some((e) => e.text === "a"), "a still counts as started (the report times it)");
   } finally {
-    slow.locateMs = 0;
     t.runner.stop();
   }
 });
@@ -569,8 +573,8 @@ test("an app that isn't open is looked for several times a second: the arrow goe
 
 test("what must happen first is found out while the arrow is looked up, not after it", async () => {
   const t = setup(["a"]);
-  slow.locateMs = 150;
-  slow.firstMs = 150;
+  t.slow.locateMs = 150;
+  t.slow.firstMs = 150;
   try {
     const t0 = performance.now();
     await t.runner.start();
@@ -578,8 +582,6 @@ test("what must happen first is found out while the arrow is looked up, not afte
     assert.equal(t.calls.length, 1);
     assert.ok(ms < 260, `the arrow took ${Math.round(ms)} ms (one after the other would be 300)`);
   } finally {
-    slow.locateMs = 0;
-    slow.firstMs = 0;
     t.runner.stop();
   }
 });
@@ -589,7 +591,7 @@ test("the next step's spot is kept fresh while the guide follows this one: its a
   const same = setup(["a", "bb"], {}, undefined, {}, { bb: { target: { name: "a" } } });
   const other = setup(["a", "bb"]);
   await Promise.all([same.runner.start(), other.runner.start()]);
-  slow.locateMs = 200; // from here on each lookup is slow, so an arrow that needs one shows it
+  same.slow.locateMs = other.slow.locateMs = 200; // from here on each lookup is slow, so an arrow that needs one shows it
   try {
     await wait(5300); // longer than a spot found at the start stays good (5 s)
     const lookups = same.locates();
@@ -605,7 +607,6 @@ test("the next step's spot is kept fresh while the guide follows this one: its a
     assert.deepEqual(same.calls.at(-1)?.tip, { x: 10, y: 5 });
     assert.deepEqual(other.calls.at(-1)?.tip, { x: 20, y: 5 });
   } finally {
-    slow.locateMs = 0;
     same.runner.stop();
     other.runner.stop();
   }
@@ -940,4 +941,8 @@ test("a guess before the step goes on the card, with its choices, in place of th
   assert.equal(card.note, undefined, "the card asks the question itself");
   assert.match(t.calls.at(-1)!.text, /make a guess in Gaide's window/, "the character's bubble still points to the window");
   t.runner.stop();
+});
+
+describe("StepRunner", { concurrency: true }, () => {
+  for (const [name, fn] of tests) nodeTest(name, fn);
 });
