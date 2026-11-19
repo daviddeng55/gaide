@@ -955,14 +955,15 @@ test("typed by the learner: the bubble quotes what to type; the card keeps the s
   t.runner.stop();
 });
 
-test("how the guess went goes on the next step's card; the step's own words and Copy stay as they are", async () => {
+test("how the guess went goes on the next step's card, and in one sentence at the end of the character's bubble; Copy stays as it is", async () => {
   const result = { title: "Look at the data", right: true, text: 'You were right. You guessed "About 1,800".' };
   const t = setup(["a"], {}, undefined, { a: "ls" }, {}, undefined, () => ({ button: "copy", result }));
   await t.runner.start();
   assert.deepEqual(t.cards.at(-1)!.result, result);
   assert.equal(t.cards.at(-1)!.type, "ls");
   assert.equal(t.copies.at(-1), "ls");
-  assert.equal(t.calls.at(-1)!.text, "Do a in ~/p");
+  // The character's bubble ends with it, in one sentence.
+  assert.equal(t.calls.at(-1)!.text, 'Do a in ~/p. Your guess at "Look at the data" was right.');
   t.runner.stop();
 });
 

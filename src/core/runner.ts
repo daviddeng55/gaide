@@ -643,6 +643,10 @@ export class StepRunner {
     const change = onCard ? "" : ownValuesSentence(this.ownValues(step));
     if (change) words = `${words.replace(/[.\s]+$/, "")}. ${change}`;
     if (help?.why && withWhy) words = `${words.replace(/[.\s]+$/, "")}. Why: ${fillText(help.why, vars)}`;
+    // How the last guess went: the card has its own block; the character's bubble ends with it, in one sentence (the
+    // bubble starts with where to do the step, "In VS Code: …").
+    const r = help?.result;
+    if (r && !onCard) words = `${words.replace(/[.\s]+$/, "")}. Your guess at "${r.title}" ${r.right === false ? "wasn't right: Gaide's window shows why" : r.right ? "was right" : "is checked in Gaide's window"}.`;
     if (!(this.ask || step.check.kind === "confirm") || /\bDone in Gaide\b/.test(words)) return words;
     return `${words.replace(/[.\s]+$/, "")}. ${ASK_DONE}`;
   }
