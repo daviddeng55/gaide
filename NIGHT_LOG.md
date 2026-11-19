@@ -115,6 +115,7 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - **The real install** ran only with a throwaway `HOME` (see "Looked at"), not in your real home folder.
 - **Disk:** my throwaway folders (venvs with PyTorch, test projects, pictures) are in `/private/tmp/claude-501/-Users-david-Desktop-gaide/9d1bac86-dcbf-451a-be9c-67d9f5e828c9/scratchpad`, several GB. macOS clears /private/tmp on restart; delete it sooner if you want the space.
 - The screen is locked tonight (the front app is `loginwindow`), so nothing could be checked with a window in front.
+- `GAIDE_SMOKE_SPACE=1` (the overlay comes back when macOS hides it) fails tonight, exactly the same on the commit I started from, so not from my changes; most likely the locked screen. Worth a run with the screen unlocked.
 - The questions above.
 
 State (updated as I go): typecheck clean, 303 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
