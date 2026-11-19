@@ -123,8 +123,14 @@ export function predictPrompt(context: string): string {
 
 /** Worth a prediction: steps where something runs or appears (a command, a page), not "install an app". */
 export function worthPredicting(step: Step): boolean {
-  const kinds = JSON.stringify(step.check);
-  return /"kind":"(http|command)"/.test(kinds) || /`(npm|npx|git|node|python3?|\.venv\/bin\/python|pip3?|docker|streamlit|swift) /.test(step.instructions);
+  return runsSomething(step.check) || /`(npm|npx|git|node|python3?|\.venv\/bin\/python|pip3?|docker|streamlit|swift) /.test(step.instructions);
+}
+
+/** The check runs the learner's work (a command, a page): not `py_compile`, which only reads a file they typed. */
+function runsSomething(c: Step["check"]): boolean {
+  if (c.kind === "http") return true;
+  if (c.kind === "command") return !c.argv.includes("py_compile");
+  return "checks" in c && Array.isArray(c.checks) && c.checks.some(runsSomething);
 }
 
 // ---------- explain it back ----------

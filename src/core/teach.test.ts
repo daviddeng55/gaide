@@ -76,6 +76,8 @@ test("predictions only for steps where something runs or shows up", () => {
   assert.ok(!worthPredicting(t.step)); // a file check
   assert.ok(worthPredicting({ ...t.step, check: { kind: "http", url: "http://localhost:3000" } }));
   assert.ok(worthPredicting({ ...t.step, instructions: "Run `npm run dev` in Terminal" }));
+  // py_compile only reads a file the learner typed: nothing runs, nothing to predict.
+  assert.ok(!worthPredicting({ ...t.step, check: { kind: "all", checks: [{ kind: "file", path: "x", contains: "y" }, { kind: "any", checks: [{ kind: "command", argv: [".venv/bin/python", "-m", "py_compile", "look.py"], cwd: "project" }, { kind: "file", path: "z", exists: false }] }] } }));
 });
 
 test("stuck: 5 quiet minutes, once per step; progress resets the clock", () => {

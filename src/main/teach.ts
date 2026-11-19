@@ -6,6 +6,8 @@ import type { AiClient } from "../core/ai/client.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
+import { predictionFor } from "../core/predict.ts";
+import { isStarter } from "../core/setup/starter.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { Dial, TeachView } from "../shared/ipc.ts";
@@ -126,7 +128,10 @@ export class TeachService {
     const next = nextStepAfter(ps.plan, step.id);
     if (next && wantsPrompt(ps.plan, next) && !this.db.getCached("prompt", next.id) && this.aiReady()) void this.promptFor(ps.plan, next).catch(() => {});
     // Predict before you run (not when they just want to ship).
-    if (isBuild && this.dial() !== "ship" && worthPredicting(step) && this.aiReady()) void this.preparePredict(ps.plan, step);
+    // Not where a question is pre-written (predict.ts: the guess on the card), and not in the starter, which makes no AI
+    // calls but the ones the learner asks for (PRD §10).
+    if (isBuild && this.dial() !== "ship" && worthPredicting(step) && !predictionFor(ps.plan.idea.stack, step.title) && !isStarter(ps.plan) && this.aiReady())
+      void this.preparePredict(ps.plan, step);
     this.push();
   }
 
@@ -321,7 +326,8 @@ export class TeachService {
   private async milestoneDone(milestoneId: string) {
     const plan = this.guide.activePlan();
     const m = plan?.milestones.find((x) => x.id === milestoneId);
-    if (!plan || !m || m.kind !== "build" || this.dial() === "ship" || !this.aiReady()) return;
+    // Not in the starter: it makes no AI calls but the ones the learner asks for (PRD §10).
+    if (!plan || !m || m.kind !== "build" || this.dial() === "ship" || isStarter(plan) || !this.aiReady()) return;
     this.state.explainBack = { milestoneId, milestone: m.title, loading: true };
     this.push();
     try {
