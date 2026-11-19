@@ -84,6 +84,17 @@ export async function smokeStarter(o: {
       log(`Gaide does "${step}" (${offer.command}):`, await guide.doSetup(), `${Math.round(performance.now() - t1)} ms`);
       return true;
     }
+    // Gaide offers to run the one line (not said yes to here: it would get uv and PyTorch). What the line leaves, as
+    // the learner who pasted it would have: .venv's Python (a stand-in that only answers --version) and requirements.txt.
+    if (step === "Install Python and the ML tools") {
+      const offer = views.latest?.coach.setup;
+      log(`Gaide's offer at "${step}": ${offer?.state} | ${offer?.command.slice(0, 80)}…`);
+      mkdirSync(join(project, ".venv/bin"), { recursive: true });
+      writeFileSync(join(project, ".venv/bin/python"), "#!/bin/sh\necho Python 3.12.7\n", { mode: 0o755 });
+      await wait(400); // uv takes its time; the list comes last
+      write("requirements.txt", "jupyter==1.1.1\nmatplotlib==3.9.2\npandas==2.2.3\nscikit-learn==1.5.2\ntorch==2.5.1\n");
+      return true;
+    }
     if (step in GUESSES) {
       const q = views.latest?.coach.predict;
       if (!q) log(`BUG? no question before "${step}"`);
@@ -96,6 +107,7 @@ export async function smokeStarter(o: {
       const hints: string[] = [];
       for (let n = 1; n <= lines.length; n++) {
         write(typed.file, `${head}${lines.slice(0, n).join("\n")}\n`);
+        if (n === lines.length) break; // the last save: timed from here
         await wait(lineMs);
         if (n < lines.length && title() === step) {
           const d = current()?.detail ?? "";
