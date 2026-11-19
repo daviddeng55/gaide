@@ -23,8 +23,18 @@ What it can't do on this Mac, so those steps are skipped:
 
 1. **Starter smoke** (`src/main/starter-smoke.ts`, `src/main/dev.ts`): the run above. First run: every step that it plays passes within about 100 ms of the save; all 4 guesses are judged right (the network's 96.4% → 96.1% counts as "about the same").
 2. **Fix: "Write the training loop" ticked off 2 lines early** (`src/core/setup/starter.ts`). The check didn't want `if epoch % 20 == 0:` and the `print` under it. A learner saw the tick, stopped, and the next step then promised "Five loss lines" that never print. Now the check wants both lines. New test (`starter.test.ts`): for each typed step, no first part of the code (1 line, 2 lines, …) passes; only the whole code does.
-3. **Tests 6× faster: 55 s → 9 s** (`src/core/runner.test.ts`). Its 45 tests waited on real timers one after the other. Each one now has its own "slow lookup" setting (it was shared), so they run side by side. Ran the whole suite 5 times: 290 pass each time.
+3. **Tests 4× faster: 55 s → about 14 s.** runner.test.ts (45 tests that wait on real timers) took 54 of the 55 s.
+   - First try: all 45 at once in one process (9 s). It was flaky: 4 of 25 runs failed, and one run hung. When 45 tests share one event loop, a test's timing is off by up to 350 ms.
+   - Now: the tests live in `runner.cases.ts` and run in 5 parts (`runner.part1.test.ts` … `part5`), each its own process. Inside a part they run one after the other, as written. 0 of 25 runs failed.
+   - `npm test` now has `--test-force-exit` (a timer a failed test leaves can't hang the run) and `--test-timeout=60000`.
+   - One timing test now has a wider margin (400 ms lookups, under 600 ms; before: 150 ms, under 260 ms).
+4. **Quit and reopen in the middle of the starter** (`GAIDE_STARTER_STOP_AT`): checked. It goes on at the same step (start in about 115 ms) and judges a guess on the score saved before the quit.
+5. **Code checks accept other styles.** I tried right code typed differently: single quotes, no spaces around `=`, tabs, Windows line ends, a layer list over several lines, `Epoch` with a capital E. Only the last one failed (my own check from change 2); fixed. All are now in a test.
+6. **Looked at, no change needed:**
+   - The cursor card for a typed step and for a guess (card smoke pictures): they look right.
+   - First start of a new project took 4.1 s once, 1.2 s the next time. The slow part is `claude auth status` (about 1 s while 30 checks run at once). It runs only on a project's first start, so I left it.
 
 ## For David to decide
 
-- (none yet)
+- **pip's cache.** One E2E run (the mock ML project) made Gaide do "Install PyTorch" for real, into the throwaway project's `.venv`. pip also kept its download cache in `~/Library/Caches/pip`, which is outside the project. I didn't delete anything. If you want the space back: `pip cache purge` (or delete that folder). From now on I don't run that step.
+- **The mock ML plan has web steps** ("Try it: add three climbs and refresh" with no "Start your website" step), so the E2E smoke reports "NOT ASKED" there. That is the mock AI's plan, not the product. Fix the mock plan, or leave it?
