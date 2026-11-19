@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -40,6 +40,32 @@ test("Gaide writes nothing into an empty project folder: its hooks wait for the 
     writeFileSync(join(dir, "package.json"), "{}");
     await o.ensure(dir);
     assert.ok(existsSync(join(dir, ".claude", "settings.local.json")), "now the hooks go in");
+  } finally {
+    o.stop();
+  }
+});
+
+test("a quick turn (prompt, a file, edit, stop) is reported once, with its file", async () => {
+  const parent = mkdtempSync(join(tmpdir(), "gaide-obs-"));
+  const dir = join(parent, "my-app");
+  mkdirSync(dir);
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  writeFileSync(join(dir, "package.json"), "{}");
+  const events = join(parent, "events.jsonl");
+  const turns: string[][] = [];
+  const o = new ProjectObserver({ eventsFile: events, onActivity: () => {}, onTurn: (c) => turns.push(c.files.map((f) => f.path)) });
+  const line = (event: string) => appendFileSync(events, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+  try {
+    await o.ensure(dir);
+    await wait(100);
+    // A quick turn: "stop" comes while the snapshot taken at "prompt" may still be running.
+    line("prompt");
+    await wait(300); // the coding AI thinks before it writes
+    writeFileSync(join(dir, "page.tsx"), "export default function Home() {}\n");
+    line("edit");
+    line("stop");
+    for (let i = 0; i < 80 && !turns.length; i++) await wait(25);
+    assert.deepEqual(turns, [["page.tsx"]]);
   } finally {
     o.stop();
   }

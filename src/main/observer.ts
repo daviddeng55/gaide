@@ -119,17 +119,28 @@ export class ProjectObserver {
   }
 
   private draining = false;
+  /** Events came while the last ones were being read (a snapshot can take a while): read again when done. */
+  private drainAgain = false;
   private async drain() {
-    if (this.draining || !this.dir) return;
+    if (!this.dir) return;
+    if (this.draining) {
+      // Not dropped: a quick turn's "stop" often comes while the snapshot for its "prompt" still runs.
+      this.drainAgain = true;
+      return;
+    }
     this.draining = true;
     try {
-      const r = readEvents(this.eventsFile, this.offset);
-      this.offset = r.offset;
-      for (const e of r.events) {
-        if (e.event === "prompt") this.baseline = await snapshot(this.dir);
-        else if (e.event === "edit") this.onActivity();
-        else if (e.event === "stop") await this.turnEnded();
-      }
+      do {
+        this.drainAgain = false;
+        const r = readEvents(this.eventsFile, this.offset);
+        this.offset = r.offset;
+        for (const e of r.events) {
+          if (!this.dir) return;
+          if (e.event === "prompt") this.baseline = await snapshot(this.dir);
+          else if (e.event === "edit") this.onActivity();
+          else if (e.event === "stop") await this.turnEnded();
+        }
+      } while (this.drainAgain);
     } finally {
       this.draining = false;
     }
