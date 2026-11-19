@@ -674,9 +674,11 @@ export class GuideService {
   private push() {
     // Start watching as soon as the project folder (and then its Git repo) exists.
     if (this.started) {
-      const active = this.db.getState(ACTIVE);
-      const ai = (active && this.db.codingAi(active)) || DEFAULT_CODING_AI;
-      void this.observer.ensure(this.vars().project, CODING_AIS[ai].hooks).then(() => this.send(this.view()));
+      const plan = this.activePlan();
+      const ai = plan?.codingAi ?? DEFAULT_CODING_AI;
+      // No coding AI in the plan (the starter): no hooks written into the learner's project.
+      const hooks = plan ? plansCodingAi(plan) && CODING_AIS[ai].hooks : CODING_AIS[ai].hooks;
+      void this.observer.ensure(this.vars().project, hooks).then(() => this.send(this.view()));
     }
     const view = this.view();
     this.notify(view);
