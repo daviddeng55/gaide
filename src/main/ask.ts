@@ -76,6 +76,8 @@ export class AskService {
     db: GuideDb;
     plan: () => Plan | null;
     step: () => Step | null;
+    /** What Gaide's check of the current step says now (sent with the first question). */
+    checkNow?: () => string | undefined;
     dial: () => Dial;
     /** The AI started/finished an answer (the guide character thinks meanwhile). */
     thinking?: (on: boolean) => void;
@@ -164,6 +166,7 @@ export class AskService {
     const plan = this.o.plan();
     const step = this.o.step();
     const memory = plan ? memoryText(memoryFor(this.o.db, plan.id)) : "";
+    const checkNow = step ? this.o.checkNow?.() || undefined : undefined;
     const s = this.screenNow ?? { app: "unknown", bundleId: "" };
     const turn: Turn = { question: q, answer: "", done: false };
     this.turns.push(turn);
@@ -179,6 +182,7 @@ export class AskService {
         memory,
         screen: s,
         question: q,
+        checkNow,
         history: this.history,
         onText: (piece) => {
           turn.answer += piece;
@@ -191,7 +195,7 @@ export class AskService {
       });
       turn.firstMs = r.timing.firstPieceMs ?? undefined;
       // Follow-ups see the whole conversation (the first question with its screen text).
-      if (!this.history.length) this.history.push({ role: "user", content: firstAskMessage({ plan, step, memory, screen: s, question: q }) });
+      if (!this.history.length) this.history.push({ role: "user", content: firstAskMessage({ plan, step, memory, screen: s, question: q, checkNow }) });
       else this.history.push({ role: "user", content: q });
       this.history.push({ role: "assistant", content: r.text });
     } catch (e) {

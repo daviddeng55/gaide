@@ -191,12 +191,14 @@ export function askAboutScreen(
     memory?: string;
     screen: { app: string; window?: string; text?: string; selected?: string };
     question: string;
+    /** What Gaide's check of the current step says now. */
+    checkNow?: string;
     history: { role: "user" | "assistant"; content: string }[];
     onText: (piece: string) => void;
   },
 ): Promise<StreamResult> {
   const context = o.plan ? where(o.plan, o.step, o.memory) : "They haven't picked a project yet.";
-  const first = askPrompt({ context, ...o.screen, question: o.question });
+  const first = askPrompt({ context, ...o.screen, question: o.question, checkNow: o.checkNow });
   return ai.stream({
     label: "ask",
     system: askSystem(o.dial),
@@ -207,7 +209,7 @@ export function askAboutScreen(
 }
 
 /** The first question's full prompt (kept so follow-ups can repeat it as history). */
-export function firstAskMessage(o: { plan: Plan | null; step: Step | null; memory?: string; screen: { app: string; window?: string; text?: string; selected?: string }; question: string }) {
+export function firstAskMessage(o: { plan: Plan | null; step: Step | null; memory?: string; screen: { app: string; window?: string; text?: string; selected?: string }; question: string; checkNow?: string }) {
   const context = o.plan ? where(o.plan, o.step, o.memory) : "They haven't picked a project yet.";
-  return askPrompt({ context, ...o.screen, question: o.question });
+  return askPrompt({ context, ...o.screen, question: o.question, checkNow: o.checkNow });
 }

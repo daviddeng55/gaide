@@ -418,6 +418,7 @@ else {
         const id = guide.view().run?.current?.id;
         return guide.activePlan()?.milestones.flatMap((m) => m.steps).find((s) => s.id === id) ?? null;
       },
+      checkNow: () => guide.view().run?.current?.detail,
       dial: () => teach.dial(),
       thinking: (on) => overlay.think(on),
     });

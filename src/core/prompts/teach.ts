@@ -193,9 +193,11 @@ export function screenText(text: string | undefined, max = 3000): string {
   return t.length > max ? `…${t.slice(-max)}` : t;
 }
 
-export function askPrompt(o: { context: string; app: string; window?: string; text?: string; selected?: string; question: string }): string {
+export function askPrompt(o: { context: string; app: string; window?: string; text?: string; selected?: string; question: string; checkNow?: string }): string {
   return [
     o.context,
+    // What Gaide's own check of the step says now ("Python can't read look.py yet…"): why it hasn't ticked off.
+    o.checkNow ? `GAIDE'S CHECK OF THIS STEP NOW: ${o.checkNow.slice(0, 300)}` : "",
     `ON SCREEN: ${o.app}${o.window ? ` — ${o.window}` : ""}`,
     o.selected ? `SELECTED TEXT\n${screenText(o.selected, 1500)}` : "",
     o.text ? `TEXT IN THE FOCUSED PART\n${screenText(o.text)}` : "(No text could be read from this app.)",

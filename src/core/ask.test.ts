@@ -21,6 +21,9 @@ test("asking about the screen sends the app, the end of the terminal text and th
   assert.match(user.content, /ON SCREEN: Terminal — zsh/);
   assert.match(user.content, /EADDRINUSE: address already in use :::3000$/m);
   assert.match(user.content, /CURRENT STEP: Run dev server/);
+  assert.doesNotMatch(user.content, /GAIDE'S CHECK/, "none given: no line");
+  // What Gaide's check says now goes with the question: why the step hasn't ticked off.
+  assert.match(firstAskMessage({ plan, step, screen, question: "why isn't it done?", checkNow: "Python can't read look.py yet: look for a ( [ { or quote that isn't closed." }), /^GAIDE'S CHECK OF THIS STEP NOW: Python can't read look\.py yet/m);
   const first = firstAskMessage({ plan, step, screen, question: "what does this mean?" });
   await askAboutScreen(ai, {
     plan,
