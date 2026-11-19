@@ -70,10 +70,12 @@ test("the test report: judged guesses count as predictions; a plan with no codin
     { ...events[0], seq: 101, kind: "understanding" as const, stepId: s1.id, text: "You were right.", data: { kind: "guess_result", right: true } },
     { ...events[0], seq: 102, kind: "understanding" as const, stepId: s2.id, text: "Not this time.", data: { kind: "guess_result", right: false } },
     { ...events[0], seq: 103, kind: "understanding" as const, stepId: s2.id, text: "…", data: { kind: "guess_result", right: null } },
+    { ...events[0], seq: 104, kind: "gaide_did" as const, stepId: s2.id, text: "mkdir -p ~/Projects/x", data: {} },
   ];
   const r = testReport({ plan, events: [...events, ...more], version: "0.1.0", home: "/Users/sam", now: new Date(T0) });
   assert.match(r, /\*\*Understanding:\*\* predictions 1 of 2 right\n/, "no explain-back part when there was none");
   assert.match(r, /no coding AI \(the learner types every line\)/, "the sample plan has no coding AI steps");
+  assert.match(r, /\| 2 \| Edit page \| done \| done ahead \| \d+ min \| Gaide did it \|/);
 });
 
 test("report helpers", () => {

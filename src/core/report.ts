@@ -65,6 +65,8 @@ type StepStats = {
   questions: number;
   errors: number;
   stuck: number;
+  /** Gaide ran it for them (after their yes). */
+  gaide: boolean;
 };
 
 export function testReport(input: ReportInput): string {
@@ -94,6 +96,7 @@ export function testReport(input: ReportInput): string {
         questions: count("question_asked"),
         errors: count("error_seen"),
         stuck: count("stuck"),
+        gaide: count("gaide_did") > 0,
       };
     }),
   );
@@ -117,7 +120,7 @@ export function testReport(input: ReportInput): string {
   const stepTitle = (id: string | null) => steps.find((s) => s.step.id === id)?.step.title ?? "";
   const took = (s: StepStats) => (s.ahead ? "done ahead" : s.tookMs === null ? "" : duration(s.tookMs));
   const help = (s: StepStats) =>
-    [s.hints && n(s.hints, "hint"), s.questions && `${s.questions} ⌥G`, s.errors && n(s.errors, "error"), s.stuck && "stuck"].filter(Boolean).join(", ");
+    [s.gaide && "Gaide did it", s.hints && n(s.hints, "hint"), s.questions && `${s.questions} ⌥G`, s.errors && n(s.errors, "error"), s.stuck && "stuck"].filter(Boolean).join(", ");
 
   const out: string[] = [];
   out.push(`# Gaide test report: ${clean(plan.idea.title, home, 120)}`, "");
