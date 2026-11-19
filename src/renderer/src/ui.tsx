@@ -448,7 +448,8 @@ export function Dot({ state }: { state: "live" | "good" | "warn" | "off" }) {
       className={cx("inline-block h-[7px] w-[7px] shrink-0 rounded-full", c)}
       style={
         state === "live"
-          ? { animation: "pulse-dot 1.8s ease-in-out infinite" }
+          ? // A few pulses when it turns on, then it stays lit: pulsing for good kept the window drawing (about 1% CPU and 1% GPU while guiding).
+            { animation: "pulse-dot 1.8s ease-in-out 3" }
           : undefined
       }
     />
