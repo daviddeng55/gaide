@@ -123,4 +123,4 @@ Everything I can run on this Mac is now fast (every starter step passes 20–110
 - The questions above.
 
 State (updated as I go): typecheck clean, 305 tests pass (about 9 s), all on `feat/predict-check`, not pushed.
-Last full pass (05:05): starter with real Python and with the character look, both finished, slowest step 99 ms; card smoke OK; ML E2E finished, 33 of 33.
+Last full pass (06:05): every dev smoke on the latest build: starter (real Python), starter (character look), card, teach, setup, plan, ML E2E: no problems; the ML E2E finished 33 of 33.
