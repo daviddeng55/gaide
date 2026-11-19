@@ -61,6 +61,9 @@ test("the hint ladder: each level has its own rule; the app's view of the step g
   assert.match(user.content, /didn't answer/);
   assert.match(user.content, /6 minutes/);
   assert.match(hintSystem("show", "ship"), /Level SHOW[\s\S]*as short as possible/);
+  // The step's own lines or command go in, so a shown answer matches what Gaide checks for (placeholders in words).
+  await hint(t.ai, { plan: t.plan, step: { ...t.step, copyText: "cd {project} && npm run dev" }, level: "show", dial: "big", waiting: "", minutesOnStep: 1, lastChangeFiles: [], onText: () => {} });
+  assert.match(t.p.calls[1].messages[1].content, /WHAT THE STEP GIVES TO TYPE OR PASTE \(Gaide checks for this\)\ncd <their project folder> && npm run dev/);
 });
 
 test("explain it back: a question, then a verdict", async () => {

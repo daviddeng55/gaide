@@ -25,6 +25,8 @@ export function where(plan: Plan, step: Step | null, memory = ""): string {
     stackText(plan.idea.stack),
     milestone ? `MILESTONE: ${milestone.title}. ${milestone.goal}` : "",
     step ? `CURRENT STEP: ${step.title}\nWhat they're doing: ${step.instructions}\nDone when: ${step.doneWhen}` : "",
+    // The exact lines or command the step gives (Gaide's check looks for these): an answer that shows code must match.
+    step?.copyText ? `WHAT THE STEP GIVES TO TYPE OR PASTE (Gaide checks for this)\n${step.copyText.slice(0, 1200).replace(/\{project\}/g, "<their project folder>").replace(/\{(\w+)\}/g, "<$1>")}` : "",
     done.length ? `ALREADY DONE (latest last): ${done.slice(-8).join("; ")}` : "",
     memory,
   ]
