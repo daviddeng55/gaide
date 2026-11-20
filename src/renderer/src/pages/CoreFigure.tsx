@@ -202,16 +202,6 @@ export function CoreFigure({
         }
       };
 
-      // A soft violet light behind the orb.
-      const halo = g.createRadialGradient(cx, cy, S * 0.2, cx, cy, S * 1.25);
-      halo.addColorStop(0, rgba(HOLO, 0.1));
-      halo.addColorStop(0.7, rgba(NOW, 0.03));
-      halo.addColorStop(1, rgba(HOLO, 0));
-      g.fillStyle = halo;
-      g.beginPath();
-      g.arc(cx, cy, S * 1.25, 0, TAU);
-      g.fill();
-
       // The orb's frame: lines of latitude and longitude, turning with the shell.
       for (let k = 1; k < 6; k++) {
         const lat = -Math.PI / 2 + (k * Math.PI) / 6;
