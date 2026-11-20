@@ -1,6 +1,7 @@
 // Main process: the app window, the menus, and the services behind them.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
+import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AxHelper } from "../core/ax.ts";
@@ -147,6 +148,30 @@ function axHelper(): AxHelper | null {
     console.error((e as Error).message);
   }
   return ax;
+}
+
+const ACCESSIBILITY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+/** The packaged app's id (scripts/package.ts): the name macOS keeps its Accessibility switch under. */
+const BUNDLE_ID = "com.daviddeng.gaide";
+
+/** Opens System Settings at Privacy & Security → Accessibility, with Gaide in the list (macOS adds it when asked). */
+async function openAccessibilityPane() {
+  await axHelper()?.requestPermission().catch(() => false);
+  await shell.openExternal(ACCESSIBILITY_PANE);
+}
+
+/**
+ * "Fix It": after an update the app's signature changes, and macOS keeps the old switch, on, but no longer for this
+ * Gaide. tccutil takes away Gaide's own entry (only Gaide's: no password needed); then Gaide asks again, which adds
+ * a fresh one, and System Settings opens on it. The learner turns the new switch on. In a development run the
+ * permission belongs to the app that started it (Terminal), so nothing is reset.
+ */
+async function fixAccessibility(): Promise<boolean> {
+  if (app.isPackaged) {
+    await new Promise<void>((resolve) => execFile("/usr/bin/tccutil", ["reset", "Accessibility", BUNDLE_ID], () => resolve()));
+  }
+  await openAccessibilityPane();
+  return app.isPackaged;
 }
 
 let demoTimer: NodeJS.Timeout | undefined;
@@ -300,9 +325,8 @@ function registerIpc() {
   ipcMain.handle("guide:stop-auto-setup", () => guide.stopAutoSetup());
   ipcMain.handle("guide:set-look", (_e, look: unknown) => guide.setLook(look));
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
-  ipcMain.handle("guide:accessibility-settings", () =>
-    shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
-  );
+  ipcMain.handle("guide:accessibility-settings", () => openAccessibilityPane());
+  ipcMain.handle("guide:fix-accessibility", () => fixAccessibility());
 
   ipcMain.handle("plan:view", () => projects.view());
   ipcMain.handle("plan:ideas", (_e, profile, tweak: unknown) => projects.ideasFor(profile, typeof tweak === "string" ? tweak.slice(0, 300) : undefined));

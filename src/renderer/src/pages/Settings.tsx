@@ -1,6 +1,7 @@
 // Settings, laid out like System Settings: the AI (Gemini or a model on this Mac), how much Gaide explains,
 // the shortcut, permissions.
 import { useEffect, useState } from "react";
+import AccessibilityHelp from "../AccessibilityHelp.tsx";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
 import { Button, cx, Dot, FormRow, Group, Input, Kbd, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
@@ -225,13 +226,11 @@ export default function Settings() {
                   <span id={id} className="min-w-0 flex-1 text-[13px]">
                     {guide?.accessibility ? "Allowed" : "Not allowed yet"}
                   </span>
-                  <Button size="small" onClick={() => void window.api.guide.openAccessibilitySettings()}>
-                    Open System Settings
-                  </Button>
                 </div>
               )}
             </FormRow>
           </Group>
+          {guide && <AccessibilityHelp allowed={guide.accessibility} />}
 
           <Group
             title="Testing Gaide"

@@ -1,5 +1,6 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
 import { useEffect, useState, type ReactNode } from "react";
+import AccessibilityHelp from "../../AccessibilityHelp.tsx";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
@@ -22,18 +23,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
 
   const main = (
     <div className="flex min-w-0 flex-col gap-7">
-      {guide.started && !guide.accessibility && (
-        <Notice
-          tone="warn"
-          action={
-            <Button size="small" onClick={() => void window.api.guide.openAccessibilitySettings()}>
-              Open System Settings
-            </Button>
-          }
-        >
-          Gaide can’t point at things until it’s allowed in Privacy &amp; Security → Accessibility. Until then, the bubble shows without the arrow.
-        </Notice>
-      )}
+      {guide.started && <AccessibilityHelp allowed={guide.accessibility} />}
       {run.finished ? (
         run.hasBuild ? (
           (() => {

@@ -410,6 +410,8 @@ export type Api = {
     openAccessibilitySettings: () => Promise<void>;
     /** Asks macOS whether Accessibility is allowed (no prompt). */
     checkAccessibility: () => Promise<boolean>;
+    /** Removes Gaide's old Accessibility entry (packaged app only), adds a fresh one and opens System Settings on it. */
+    fixAccessibility: () => Promise<boolean>;
     onView: (callback: (view: GuideView) => void) => () => void;
   };
   plan: {
