@@ -2,6 +2,7 @@
 // the guide character and its speech bubble (src/renderer/src/Overlay.tsx). It never takes focus. It takes a click
 // only on its buttons (the Copy button, and the card's guess choices), while the cursor is on one. Clicks everywhere
 // else go to the apps below.
+import { BUTTON_NEAR, peekNow, type PeekState } from "../shared/peek.ts";
 import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
 import type { Copyable } from "../shared/bubble.ts";
 import { DEFAULT_GUIDE_LOOK, TUTOR_ACTIONS, type GuideLook, type OverlayEvent, type OverlayZones, type StepCard, type TutorAction } from "../shared/ipc.ts";
@@ -14,8 +15,6 @@ const PEEK_MS = 100;
 /** The cursor counts as "on" a part from this close, and as "off" it only this far away (so the edge doesn't flicker). */
 const PEEK_IN = 2;
 const PEEK_OUT = 12;
-/** This close to the Copy button, the bubble stays solid (it doesn't turn see-through as the cursor goes to the button). */
-const COPY_NEAR = 14;
 /** This close to the Copy button, the cursor is read every PEEK_FAST_MS instead (still one cheap call). */
 const COPY_APPROACH = 80;
 const PEEK_FAST_MS = 25;
@@ -197,6 +196,8 @@ export class Overlay {
 
   /** How often the cursor is read now: faster on the way to the Copy button. */
   private peekEvery = PEEK_MS;
+  /** Where the cursor was at the last look, and since when it has rested on the card (shared/peek.ts). */
+  private resting: PeekState = { restingSince: null, last: null };
 
   private checkCursor() {
     if (!this.display) return;
@@ -211,8 +212,15 @@ export class Overlay {
       this.peekTimer = setInterval(() => this.checkCursor(), every);
     }
     const onCopy = within(p, this.zones.copy);
+    // The card fades only when the cursor rests on it on purpose, never on the way to one of its buttons.
+    const card = peekNow(this.resting, p, Date.now(), {
+      onCard: within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
+      nearButton: near(BUTTON_NEAR),
+      faded: this.peek.bubble,
+    });
+    this.resting = card.state;
     this.setPeek(
-      !near(COPY_NEAR) && within(p, this.zones.bubble, this.peek.bubble ? PEEK_OUT : PEEK_IN),
+      card.fade,
       within(p, this.zones.guy, this.peek.guy ? PEEK_OUT : PEEK_IN),
       onCopy,
       this.zones.choices.findIndex((b) => within(p, b)),
