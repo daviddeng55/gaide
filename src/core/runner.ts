@@ -150,6 +150,8 @@ const CLICK_MARGIN = 16;
  * (a line not typed yet isn't a mistake), but soon after they save and look up.
  */
 export const HINT_QUIET_MS = 2500;
+/** Said after a Done that found the step not done yet. */
+export const GO_ON = "Sure it's right? Click Done again to go on anyway.";
 
 const usesNetwork = (c: Check) => JSON.stringify(c).includes('"kind":"http"');
 
@@ -233,6 +235,8 @@ export class StepRunner {
   private workedAt = 0;
   /** When the learner last clicked Done on the card: the next look says what is missing at once. */
   private askedAt = -Infinity;
+  /** Done was clicked on this step and its check still failed: a second Done moves on anyway (no dead ends). */
+  private askedFailed = false;
   private cardHint: string | undefined;
   private hintTimer: NodeJS.Timeout | undefined;
   /**
@@ -440,6 +444,14 @@ export class StepRunner {
 
   /** The learner clicked Done: check now. Done moves on; not done says what is missing now, not after a pause. */
   checkNow() {
+    const step = this.step;
+    if (!step || this.paused || !this.running) return;
+    // Told what's missing, and still sure it's done: the learner's word goes. The step counts as skipped (the record
+    // stays honest), and the guide goes on.
+    if (this.askedFailed) {
+      void this.skip();
+      return;
+    }
     this.askedAt = this.activeAt = performance.now();
     this.pollNow();
   }
@@ -511,6 +523,8 @@ export class StepRunner {
       this.revealed = false;
       this.workedAt = 0;
       this.cardHint = undefined;
+      this.askedFailed = false;
+      this.askedAt = -Infinity; // a Done on the step before doesn't count for this one
       clearTimeout(this.hintTimer);
     }
     this.step = cur?.step ?? null;
@@ -996,8 +1010,12 @@ export class StepRunner {
     // fits (they fixed that line) goes; the next one waits for the next pause.
     const quiet = this.workedAt > 0 && performance.now() - this.workedAt >= HINT_QUIET_MS;
     // Just asked (Done): whatever the check says, said now. Otherwise only a hint, and only after a pause.
-    const asked = performance.now() - this.askedAt < 1500 || (this.cardHint !== undefined && this.cardHint === r.detail && !r.hinted);
-    const hint = asked ? r.detail : quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
+    const justAsked = performance.now() - this.askedAt < 1500;
+    if (justAsked) this.askedFailed = true;
+    const asked = justAsked || (this.askedFailed && this.cardHint?.startsWith(r.detail));
+    const hint = asked
+      ? `${r.detail.replace(/[.\s]+$/, "")}. ${GO_ON}`
+      : quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
     if (hint !== this.cardHint) {
       this.cardHint = hint;
       void this.reshow();

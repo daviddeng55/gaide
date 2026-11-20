@@ -7,7 +7,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { ASK_DONE, cheap, HINT_QUIET_MS, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
+import { ASK_DONE, cheap, GO_ON, HINT_QUIET_MS, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -892,11 +892,18 @@ test("Done on the card: a step not done yet says what is missing at once (no pau
   assert.equal(cards.at(-1)?.hint, undefined);
   runner.checkNow();
   await wait(60);
-  assert.equal(cards.at(-1)?.hint, "digit.py doesn't have it yet", "said now, though it isn't a hint and there was no pause");
+  assert.equal(cards.at(-1)?.hint, `digit.py doesn't have it yet. ${GO_ON}`, "said now, though it isn't a hint and there was no pause");
+  // Sure it's right: a second Done goes on anyway. The step counts as skipped, not done.
+  runner.checkNow();
+  await wait(60);
+  assert.equal(runner.view().steps[0].status, "skipped");
+  assert.equal(runner.view().current?.title, "b");
+  assert.equal(cards.at(-1)?.hint, undefined, "the next step starts fresh");
+  // On a step that is done, one Done moves on.
   ok = true;
   runner.checkNow();
   await wait(60);
-  assert.equal(runner.view().steps[0].status, "done", "it moved on");
+  assert.equal(runner.view().steps[1].status, "done");
   runner.stop();
 });
 
