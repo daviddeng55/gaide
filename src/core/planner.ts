@@ -236,6 +236,11 @@ const PLAN_MAX_TOKENS = 24_000;
  * loses the rules, and writes on until the time is up). Gemini's own view is far larger and ignores this.
  */
 const PLAN_CTX = 16_384;
+/**
+ * A tutor plan holds all the code the learner types, with a large answer shape: Gemini took over 20 s (the usual
+ * limit) before its first words. Wait up to 2 minutes for them; the whole plan still has PLAN_TIMEOUT_MS.
+ */
+const PLAN_FIRST_PIECE_MS = 120_000;
 
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
@@ -245,10 +250,10 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 /** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
   if (isTutorStack(idea.stack)) {
-    const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+    const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS, numCtx: PLAN_CTX });
     return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM);
   }
-  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+  const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, idea.stack);
 }
 
@@ -257,9 +262,9 @@ export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note:
   const stack = plan.idea.stack;
   if (isTutorStack(stack)) {
     const files = filesSoFar(plan, afterIndex);
-    const out = await ai.json({ label: "replan", system: TUTOR_PLAN_SYSTEM, prompt: tutorReplanPrompt(plan, afterIndex, note, files), schema: TutorReplanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+    const out = await ai.json({ label: "replan", system: TUTOR_PLAN_SYSTEM, prompt: tutorReplanPrompt(plan, afterIndex, note, files), schema: TutorReplanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS, numCtx: PLAN_CTX });
     return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, files);
   }
-  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+  const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, stack);
 }

@@ -17,6 +17,8 @@ export type ChatRequest = {
   maxTokens?: number;
   stop?: string[];
   timeoutMs?: number;
+  /** Gemini: how long to wait for the first words (a long JSON answer, like a whole plan, can take a while to start). */
+  firstPieceMs?: number;
 };
 
 /** Why a call failed, in words a person can act on. */
@@ -266,7 +268,7 @@ export class GeminiProvider implements ModelProvider {
     const giveUp = (why: string) => abort.abort(new DOMException(why, "TimeoutError"));
     // Gives up if nothing arrives for a while: first while waiting for the answer to start, then (shorter)
     // between pieces, so a connection that stalls or never closes falls back to the local model quickly.
-    let quiet = setTimeout(() => giveUp("Gemini didn't start answering in time."), FIRST_PIECE_MS);
+    let quiet = setTimeout(() => giveUp("Gemini didn't start answering in time."), req.firstPieceMs ?? FIRST_PIECE_MS);
     const heardFrom = () => {
       clearTimeout(quiet);
       quiet = setTimeout(() => giveUp("Gemini stopped sending its answer."), this.stallMs);

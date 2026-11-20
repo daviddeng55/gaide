@@ -306,6 +306,7 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
           .map((b) => `id ${b.id}: ${JSON.stringify(steps[b.id])}\n  problem: ${b.p}`)
           .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "step": {…the whole step…}}]}.`,
         schema: RepairSchema,
+        firstPieceMs: 60_000, // whole steps again, code and all: slow to start, like the plan
       });
       for (const f of out.fixes) if (bad.some((b) => b.id === f.id) && steps[f.id]) Object.assign(steps[f.id]!, f.step);
     } catch {
