@@ -124,6 +124,19 @@ export function shortPath(path: string, project: string | undefined, home: strin
   return path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
 }
 
+/**
+ * Python as a check reads it: the same code, written the one way the checks' patterns expect. A learner's right code
+ * in another style must pass (`print (x)`, `nn.Linear(in_features=64, out_features=32)`, `range(0, 100)`,
+ * `import torch.nn as nn`). It only ever makes more code match, never less.
+ */
+export function samePython(text: string): string {
+  return text
+    .replace(/([\w\])]) +\(/g, "$1(") // print (x) → print(x)
+    .replace(/\b(?:in_features|out_features|params)\s*=\s*/g, "") // keyword names the patterns don't name
+    .replace(/\brange\(\s*0\s*,\s*/g, "range(") // range(0, 100) → range(100)
+    .replace(/^import torch\.nn as nn\s*(#.*)?$/gm, "from torch import nn");
+}
+
 /** The text under a Markdown heading (any level, case and spaces ignored), up to the next heading; null: no such heading. */
 export function sectionOf(markdown: string, heading: string): string | null {
   const want = heading.trim().replace(/\s+/g, " ").toLowerCase();
@@ -193,7 +206,8 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
         if (c.contains && !new RegExp(c.contains, "mi").test(text)) return { ok: false, detail: `${name}${c.section ? `'s part "${c.section}"` : ""} doesn't say it yet` };
       } else if (c.contains) {
         if (!statSync(p.text).isFile()) return { ok: false, detail: `${name} isn't a file` };
-        const text = readFileSync(p.text, "utf8");
+        const raw = readFileSync(p.text, "utf8");
+        const text = p.text.endsWith(".py") ? samePython(raw) : raw;
         if (!new RegExp(c.contains, "m").test(text)) {
           // A line that must start at the left edge, there but with spaces before it (Python stops on it): say so.
           const indented = /^\^[^\\\s]/.test(c.contains) && new RegExp(`^[ \t]+${c.contains.slice(1)}`, "m").test(text);
