@@ -199,6 +199,19 @@ export type AiView = {
 /** The new-project picker, and the active project's plan editor and finish line. */
 export type IdeaPreview = { state: "loading" } | { state: "ready"; html: string } | { state: "none" };
 
+/** A picture the learner's code drew, kept when its step was done (src/core/pictures.ts). */
+export type Picture = {
+  stepId: string;
+  /** The step that drew it ("Train for 10 rounds"). */
+  title: string;
+  /** The file's name in the project ("loss.png"). Pictures of the same file are runs to compare. */
+  file: string;
+  /** What to look for in it: the step's `look`, else what the step said to expect. */
+  look: string;
+  /** The kept copy, as a data: URL the page can show. */
+  src: string;
+};
+
 export type PlanView = {
   profile: Profile | null;
   ideas: ProjectIdea[];
@@ -223,6 +236,8 @@ export type PlanView = {
   };
   /** What the guide remembers about the learner (src/core/memory.ts). */
   memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
+  /** The pictures the learner's code drew, kept when each step was done, in plan order (src/core/pictures.ts). */
+  pictures: Picture[];
 };
 
 export type StepPatch = Partial<{

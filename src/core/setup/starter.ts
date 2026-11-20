@@ -275,7 +275,8 @@ const RUN_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty li
 const RUN_ERROR = 'If it stopped with an error, read its last lines: the line number points into your file. "No module named"? Start the command with .venv/bin/python.';
 
 /** Running one of the learner's files. Done when the file it writes is there (it is written last, so the run got to the end). */
-function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string; command?: string; instructions?: string; bubble?: string }): NewStep {
+/** `look`: on a step that draws a picture, what to look for in it (Gaide shows the picture with this under it). */
+function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string; command?: string; instructions?: string; bubble?: string; look?: string }): NewStep {
   return {
     title: o.title,
     instructions: o.instructions ?? `${TYPE_IN_VSCODE} \`.venv/bin/python\` is your project's own Python, with the ML tools in it.`,
@@ -288,6 +289,7 @@ function run(o: { title: string; file: string; why: string; expect: string; done
     target: { name: "vscode.panel.terminal" },
     bubble: o.bubble ?? RUN_BUBBLE,
     copyText: o.command ?? `.venv/bin/python ${o.file}`,
+    ...(o.look ? { look: o.look } : {}),
   };
 }
 
@@ -369,6 +371,7 @@ function lookMilestone(): NewMilestone {
         expect: "No words, just a moment. Then digit.png in the file list: 8 by 8 grey squares that make a blurry digit, with its label above. Try another n and run it again, if you like.",
         done: { kind: "file", path: "{project}/digit.png", newerThan: "{project}/digit.py", hint: `No new digit.png yet. ${RUN_ERROR}` },
         doneWhen: "digit.png shows the picture you picked.",
+        look: "Each square is one pixel: a number from 0 (white) to 16 (black). Could you read the digit without its label? The model gets only these 64 numbers.",
       }),
     ],
   };
@@ -625,6 +628,7 @@ function netMilestone(): NewMilestone {
         expect: "No words, just a moment. Then loss.png in the file list: a line that drops steeply over the first 30 rounds, then flattens out near 0. That shape is what learning looks like.",
         done: { ...RAN_PLOT, hint: `loss.png isn't there yet. ${RUN_ERROR}` },
         doneWhen: "loss.png shows your network's loss.",
+        look: "Left to right is training, top to bottom is how wrong the network is. A steep drop at first: it learns the easy part fast. Then flat near 0: more rounds help less and less.",
       }),
       change({
         title: "Experiment: a much bigger learning rate",
@@ -647,6 +651,7 @@ function netMilestone(): NewMilestone {
         expect: "The printed losses stay near 2.3, no better than at the start, and Test accuracy is about 0.08. Open loss.png: it shows what the printout hid, a spike above 100 early on.",
         done: { kind: "all", checks: [RAN_NET, RAN_PLOT] },
         doneWhen: "net.py and plot.py ran after your change.",
+        look: "Look at the numbers on the left edge: a spike far above where the first curve started. Each step was too big, so the weights jumped past the answer and the loss never came back down.",
       }),
       change({
         title: "Experiment: fewer rounds",
@@ -672,6 +677,7 @@ function netMilestone(): NewMilestone {
         expect: "One loss line, \"epoch 0: loss 2.325\", then Test accuracy about 0.825. loss.png: a short line, still going down at its end.",
         done: { kind: "all", checks: [RAN_NET, RAN_PLOT] },
         doneWhen: "net.py and plot.py ran after your change.",
+        look: "Short, and still going down at its right end: the network was still learning when training stopped. That's why it scores lower than with 100 rounds.",
       }),
       {
         ...run({
@@ -687,6 +693,7 @@ function netMilestone(): NewMilestone {
             checks: [{ kind: "file", path: "{project}/net.py", contains: `^for epoch in range\\(${S}100${S}\\)${S}:`, hint: "In net.py, change range(10) back to range(100), and press ⌘S." }, RAN_NET, RAN_PLOT],
           },
           doneWhen: "net.py trains for 100 rounds again, and ran after the change.",
+          look: "The same curve as your first run: the same steep drop, then flat. Put it next to the other runs: one setting changed each time, and you can see what it did.",
         }),
         estimatedMinutes: 2,
       },
@@ -725,6 +732,7 @@ function netMilestone(): NewMilestone {
         expect: "The loss lines and Test accuracy 0.961 as before, then \"Wrong: 14 of 360 test pictures\". mistakes.png: six digits, each titled with the network's guess, then the right answer. Some are hard to read even for you.",
         done: { kind: "file", path: "{project}/mistakes.png", newerThan: "{project}/net.py", hint: `No new mistakes.png yet. ${RUN_ERROR}` },
         doneWhen: "mistakes.png shows the network's mistakes.",
+        look: "Each title is the network's guess, then the right answer. Would you have got each one right? A mistake that looks like the wrong digit is a hard picture. One that's easy for you shows something the network hasn't learned.",
       }),
     ],
   };

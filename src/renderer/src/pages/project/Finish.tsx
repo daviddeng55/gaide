@@ -5,6 +5,7 @@ import type { PlanView } from "../../../../shared/ipc.ts";
 import { SHARE } from "../../../../shared/stacks.ts";
 import { Button, Confirm, CopyButton, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
 import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
+import Pictures from "./Pictures.tsx";
 
 export default function Finish({ view }: { view: PlanView }) {
   const w = view.wrapup;
@@ -124,6 +125,7 @@ export default function Finish({ view }: { view: PlanView }) {
         )}
       </Group>
 
+      <Pictures pictures={view.pictures} />
       {view.memory && <Remembered m={view.memory} />}
 
       <Confirm

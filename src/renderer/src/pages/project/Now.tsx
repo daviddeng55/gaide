@@ -4,8 +4,9 @@ import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts
 import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
-import { useGuide, useTeach } from "../../hooks.ts";
+import { useGuide, usePlan, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
+import Pictures from "./Pictures.tsx";
 import { ExplainBack, Explanation, Guess, Help, Predict, PromptBox } from "./Teach.tsx";
 
 type Tab = "now" | "plan" | "finish";
@@ -13,6 +14,7 @@ type Tab = "now" | "plan" | "finish";
 export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => void }) {
   const guide = useGuide();
   const teach = useTeach();
+  const pictures = usePlan()?.pictures ?? [];
   const run = guide?.run;
   if (!guide || !run || run.projectId !== plan.id) return null;
   const guiding = guide.started && !run.paused;
@@ -109,6 +111,8 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
       {teach?.explanation && <Explanation v={teach.explanation} ai={ai.name} />}
+      {/* The last picture the learner's code drew, with its earlier runs to compare. All of them are on Finish. */}
+      <Pictures pictures={pictures} latest />
     </div>
   );
 

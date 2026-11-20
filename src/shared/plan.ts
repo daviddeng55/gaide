@@ -286,6 +286,8 @@ export const StepSchema = z.object({
   solution: z.string().min(1).max(2000).optional(),
   /** With blanks: what to work out to fill them in, on the card above the code (until "Show me"). */
   think: z.string().min(1).max(600).optional(),
+  /** On a step that makes a picture (a check on a .png file): what to look for in it, under the picture in Gaide. */
+  look: z.string().min(1).max(400).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

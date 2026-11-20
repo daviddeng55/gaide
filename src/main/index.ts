@@ -406,6 +406,7 @@ else {
       changed: (projectId) => void guide.planChanged(projectId),
       removed: () => guide.reset(),
       setLiveUrl: (url) => guide.setLiveUrl(url),
+      picturesDir: join(dataDir, "pictures"),
     });
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on) });
     asker = new AskService({

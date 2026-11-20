@@ -125,6 +125,8 @@ const MIGRATIONS = [
   `ALTER TABLE steps ADD COLUMN solution TEXT;`,
   // 8: what to work out to fill in a step's blanks (on the card). Older steps have none.
   `ALTER TABLE steps ADD COLUMN think TEXT;`,
+  // 9: what to look for in the picture a step makes (shown under it in Gaide). Older steps have none.
+  `ALTER TABLE steps ADD COLUMN look TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -220,8 +222,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, look, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -241,6 +243,7 @@ export class GuideDb {
         v.expect ?? null,
         v.solution ?? null,
         v.think ?? null,
+        v.look ?? null,
         v.status,
         v.completedAt ?? null,
       );
@@ -393,7 +396,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ?, look = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -409,6 +412,7 @@ export class GuideDb {
         merged.expect ?? null,
         merged.solution ?? null,
         merged.think ?? null,
+        merged.look ?? null,
         stepId,
       );
     this.clearCached(stepId); // its prompt and question were written for the old text
@@ -591,6 +595,7 @@ function rowToStep(s: Row): Step {
     expect: s.expect ?? undefined,
     solution: s.solution ?? undefined,
     think: s.think ?? undefined,
+    look: s.look ?? undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });

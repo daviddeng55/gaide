@@ -8,6 +8,7 @@ import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
 import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
+import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
 import { drawsPreviews, generatePreview } from "../core/preview.ts";
@@ -60,6 +61,8 @@ export class ProjectService {
   private error = "";
   private finish = new Map<string, Finish>();
   private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
+  /** Copies of the pictures the learner's code drew. None without a folder for them (tests). */
+  private pictures: Pictures | null;
 
   constructor(o: {
     db: GuideDb;
@@ -70,6 +73,7 @@ export class ProjectService {
     changed: (projectId: string) => void;
     removed: (projectId: string) => void;
     setLiveUrl: (url: string) => void;
+    picturesDir?: string;
   }) {
     this.db = o.db;
     this.ai = o.ai;
@@ -79,6 +83,7 @@ export class ProjectService {
     this.changed = o.changed;
     this.removed = o.removed;
     this.setGuideLiveUrl = o.setLiveUrl;
+    this.pictures = o.picturesDir ? new Pictures(o.picturesDir) : null;
   }
 
   /** The test report of the open project (src/core/report.ts), or null if none is open. */
@@ -139,6 +144,7 @@ export class ProjectService {
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
       memory: plan ? memoryFor(this.db, plan.id) : null,
+      pictures: plan && this.pictures ? this.pictures.forPlan(plan) : [],
       wrapup: {
         liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
         liveOk: f.liveOk,
@@ -195,6 +201,7 @@ export class ProjectService {
     }
     this.db.deleteProject(id);
     this.finish.delete(id);
+    this.pictures?.remove(id);
     this.push();
   }
 
