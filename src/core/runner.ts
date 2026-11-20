@@ -708,6 +708,9 @@ export class StepRunner {
     // bubble starts with where to do the step, "In VS Code: …").
     const r = help?.result;
     if (r && !onCard) words = `${words.replace(/[.\s]+$/, "")}. Your guess at "${r.title}" ${r.right === false ? "wasn't right: Gaide's window shows why" : r.right ? "was right" : "is checked in Gaide's window"}.`;
+    // What's wrong now (the card has its own block): the character says it first, after the step's own words.
+    const sees = onCard ? undefined : (help?.hint ?? this.cardHint);
+    if (sees) words = `${words.replace(/[.\s]+$/, "")}. Gaide sees: ${sees}`;
     // The card has its own block for what this part is for; the character's bubble ends with it.
     const intro = onCard ? null : this.intro(step);
     if (intro) words = `${words.replace(/[.\s]+$/, "")}. ${intro.project ? `${intro.project.replace(/[.\s]+$/, "")}. ` : ""}${intro.goal}`;
@@ -1013,8 +1016,10 @@ export class StepRunner {
     const justAsked = performance.now() - this.askedAt < 1500;
     if (justAsked) this.askedFailed = true;
     const asked = justAsked || (this.askedFailed && this.cardHint?.startsWith(r.detail));
+    // A check with no words for the learner ("xcode-select -p failed (exit 2)") says what the step needs instead.
+    const plain = r.hinted ? r.detail : `Gaide doesn't see this yet: ${fillText(step.doneWhen, this.o.vars()).replace(/^./, (c) => c.toLowerCase())}`;
     const hint = asked
-      ? `${r.detail.replace(/[.\s]+$/, "")}. ${GO_ON}`
+      ? `${plain.replace(/[.\s]+$/, "")}. ${GO_ON}`
       : quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
     if (hint !== this.cardHint) {
       this.cardHint = hint;

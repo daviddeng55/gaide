@@ -892,7 +892,7 @@ test("Done on the card: a step not done yet says what is missing at once (no pau
   assert.equal(cards.at(-1)?.hint, undefined);
   runner.checkNow();
   await wait(60);
-  assert.equal(cards.at(-1)?.hint, `digit.py doesn't have it yet. ${GO_ON}`, "said now, though it isn't a hint and there was no pause");
+  assert.match(cards.at(-1)?.hint ?? "", new RegExp(`^Gaide doesn't see this yet: .+\\. ${GO_ON.replace(/[?.]/g, "\\$&")}$`), "said now, in the step's own words (the check had none), with no pause");
   // Sure it's right: a second Done goes on anyway. The step counts as skipped, not done.
   runner.checkNow();
   await wait(60);
