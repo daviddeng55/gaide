@@ -654,6 +654,7 @@ select:focus {
   margin-top: 7px;
 }
 .cc-choice {
+  pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1713,6 +1714,7 @@ select:focus {
 
 /* The card's Done button, at the right of its footer: checks the step now. */
 .cc-done-btn {
+  pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
   display: inline-flex;
   align-items: center;
   gap: 2px;

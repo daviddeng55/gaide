@@ -39,6 +39,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_RESUME ||
   env.GAIDE_SMOKE_ASK ||
   env.GAIDE_SMOKE_COPY ||
+  env.GAIDE_SMOKE_CARDCLICK ||
   env.GAIDE_SMOKE_SPACE ||
   env.GAIDE_SMOKE_CARD ||
   env.GAIDE_SMOKE_STARTER
@@ -79,6 +80,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE) done("SMOKE", smoke(c, env.GAIDE_SMOKE));
   if (env.GAIDE_SMOKE_COPY) done("COPY", smokeCopy(c, env.GAIDE_SMOKE_COPY));
   if (env.GAIDE_SMOKE_SPACE) done("SPACE", smokeSpace(c));
+  if (env.GAIDE_SMOKE_CARDCLICK) setTimeout(() => done("CARDCLICK", smokeCardClick(c, env.GAIDE_SMOKE_CARDCLICK!)), 1500);
   if (env.GAIDE_BENCH_POINTING) done("BENCH", bench(c, env.GAIDE_BENCH_POINTING));
   if (env.GAIDE_SMOKE_RESUME) setTimeout(() => {
     const v = c.guide.view();
@@ -412,4 +414,90 @@ async function bench(c: DevContext, dir: string) {
   }
   const rows = await runPointingBench(helper, c.overlay, dir, env.GAIDE_BENCH_ONLY?.split(","));
   console.log(`BENCH done: ${rows.filter((r) => r.hit?.onTarget).length}/${rows.length} on target, ${rows.filter((r) => r.found).length} found`);
+}
+
+/**
+ * GAIDE_SMOKE_CARDCLICK=<dir>: the cursor card's guess choice and Done button, clicked with the real mouse (it moves
+ * for a moment; keep your hand off it). Says whether each click reached the guide, and where the cursor was against
+ * where the overlay thinks the button is. Needs Accessibility for the app that runs it.
+ */
+async function smokeCardClick(c: DevContext, dir: string) {
+  mkdirSync(dir, { recursive: true });
+  const tool = join(dir, "click");
+  execFileSync("/usr/bin/swiftc", ["-O", join(app.getAppPath(), "scripts/click.swift"), "-o", tool]);
+  const mouse = (what: "move" | "click", p: { x: number; y: number }) =>
+    new Promise<string>((resolve) => execFile(tool, [what, String(Math.round(p.x)), String(Math.round(p.y))], { encoding: "utf8" }, (_e, out) => resolve(String(out).trim())));
+  const home = screen.getCursorScreenPoint();
+  const guesses: number[] = [];
+  let dones = 0;
+  c.overlay.onGuess = (i) => (guesses.push(i), true);
+  c.overlay.onDone = () => void dones++;
+  const area = screen.getPrimaryDisplay().bounds;
+  const tip = { x: area.x + 300, y: area.y + 300 };
+  try {
+    await c.overlay.point(tip, "Run look.py", {
+      card: {
+        title: "Look at the data",
+        n: 11,
+        of: 37,
+        say: "In VS Code's terminal, type this and press Return.",
+        app: "VS Code",
+        type: ".venv/bin/python look.py",
+        guess: { about: "It counts each digit.", question: "What will the count show?", options: ["About the same", "Many more 1s", "Only some"], picked: null },
+      },
+    });
+    await wait(2500);
+    const page = webContents.getAllWebContents().find((w) => w.getURL().includes("#/overlay"));
+    const z = c.overlay.peeking.zones;
+    const d = screen.getDisplayNearestPoint(tip).bounds;
+    // Where the page really drew the buttons (its own coordinates) against the zones the main process got.
+    const real = await page?.executeJavaScript(`JSON.stringify({
+      choices: [...document.querySelectorAll(".cc-pop .cc-choice")].map((b) => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
+      done: (() => { const b = document.querySelector(".cc-pop .cc-done-btn"); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })(),
+    })`);
+    console.log("CARDCLICK zones:", JSON.stringify({ choices: z.choices, done: z.done }));
+    console.log("CARDCLICK drawn:", real);
+    if (!z.choices.length || !z.done) throw new Error("no choice or Done zones");
+    const mid = (r: { x: number; y: number; w: number; h: number }) => ({ x: d.x + r.x + r.w / 2, y: d.y + r.y + r.h / 2 });
+    const drawn = JSON.parse(real ?? "{}") as { choices: number[][]; done: number[] | null };
+    const drawnMid = (r: number[]) => ({ x: d.x + r[0] + r[2] / 2, y: d.y + r[1] + r[3] / 2 });
+    // Without control of the real mouse (no Accessibility for this shell): a stand-in cursor, and the press sent to the
+    // page itself. Tests all of Gaide's side; only macOS delivering the click is left out.
+    if (env.GAIDE_CARDCLICK_FAKE) {
+      const real = screen.getCursorScreenPoint.bind(screen);
+      let fake: { x: number; y: number } | null = null;
+      (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = () => fake ?? real();
+      await page?.executeJavaScript(`window.__downs = []; addEventListener("mousedown", (e) => window.__downs.push(e.target.className + "@" + e.clientX + "," + e.clientY), true)`);
+      for (const [name, r] of [["choice 0", drawn.choices[0]], ["done", drawn.done!]] as const) {
+        fake = drawnMid(r);
+        await wait(300);
+        console.log(`CARDCLICK (stand-in cursor) on ${name}: overlay takes clicks: ${c.overlay.peeking.clickable} | peek: choice ${c.overlay.peeking.choice}, done ${c.overlay.peeking.done}`);
+        const local = { x: Math.round(r[0] + r[2] / 2), y: Math.round(r[1] + r[3] / 2) };
+        page?.sendInputEvent({ type: "mouseDown", x: local.x, y: local.y, button: "left", clickCount: 1 });
+        page?.sendInputEvent({ type: "mouseUp", x: local.x, y: local.y, button: "left", clickCount: 1 });
+        await wait(600);
+      }
+      console.log("CARDCLICK presses the page got:", await page?.executeJavaScript("JSON.stringify(window.__downs)"));
+      fake = null;
+      console.log(`CARDCLICK guesses reached the guide: ${JSON.stringify(guesses)} | Done clicks: ${dones}`);
+      console.log(`CARDCLICK ${guesses.length === 1 && dones === 1 ? "PASS" : "FAIL"} (stand-in cursor)`);
+      return;
+    }
+    // Click where the button is drawn: that's where a learner clicks.
+    for (const [name, at] of [["choice 0", drawn.choices[0] ? drawnMid(drawn.choices[0]) : mid(z.choices[0])], ["done", drawn.done ? drawnMid(drawn.done) : mid(z.done)]] as const) {
+      await mouse("move", at);
+      await wait(400);
+      console.log(`CARDCLICK cursor now ${JSON.stringify(screen.getCursorScreenPoint())}, aimed at ${JSON.stringify(at)}; display ${JSON.stringify(d)}; bubble zone ${JSON.stringify(c.overlay.peeking.zones.bubble)}; read every ${c.overlay.peeking.every} ms`);
+      console.log(`CARDCLICK on ${name}: overlay takes clicks: ${c.overlay.peeking.clickable} | peek: choice ${c.overlay.peeking.choice}, done ${c.overlay.peeking.done}`);
+      await mouse("click", at);
+      await wait(600);
+    }
+    console.log(`CARDCLICK guesses reached the guide: ${JSON.stringify(guesses)} | Done clicks: ${dones}`);
+    console.log(`CARDCLICK ${guesses.length === 1 && dones === 1 ? "PASS" : "FAIL"}`);
+    execFileSync("/usr/sbin/screencapture", ["-x", join(dir, "card.png")]);
+  } finally {
+    c.overlay.hide();
+    await mouse("move", home);
+    await wait(300);
+  }
 }
