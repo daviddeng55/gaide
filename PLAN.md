@@ -908,3 +908,12 @@ The AI planner still wrote "Ask Claude Code to …" plans, even for ML. The main
 - Plain-code rules, step by step in order: a file is written before it is run or changed; a run's script really saves its `makes` file; a change's old line is in the file at that point and the new one isn't yet; only installed packages; no `input()`, `plt.show()`, web fetching or commands. What fails goes back to the AI once; what is still wrong is left out, with the steps that needed it.
 - Setup is the starter's (no coding AI). After a setup done first, only "Get Python and the ML tools" is added. torchvision is now installed too.
 - Not checked yet: plans from real Gemini, and whether the AI's code really runs (only `py_compile` and the line checks run).
+
+## The learner check (2026-11-20, `feat/learner-check`)
+
+Polish item 1: one check that does a whole AI-made plan the way a learner does, and fails on any step that doesn't tick off.
+
+- `GAIDE_SMOKE_LEARNER=<dir> GAIDE_PROJECTS_DIR=<throwaway>` (`src/main/learner-smoke.ts`). With `GAIDE_AI=mock`: the pretend AI's plan. Without it: the AI set in Settings, so a real plan, and the AI's own code really runs.
+- It really installs Python and the ML tools in the project. Each write step goes in twice: first with the ___ left in (Gaide must not pass it), then the answer typed the way a learner might (no spaces around `=`, single quotes). Each run step really runs (its output goes to `runs.txt`). A guess on the card is clicked through the overlay's own click path. Each step must tick off by itself, in order.
+- Not covered: typing through VS Code's keys (the file is written directly), and the setup steps before the ML tools (counted as done).
+- Found on its first runs: the starter's pre-written guess questions were matched by step title, so an AI plan's "Look at the data" (about flowers) asked about "the scanned digits". Now they are only used in the starter; AI plans get their own question from the AI.

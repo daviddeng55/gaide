@@ -26,6 +26,7 @@ import { smokePictures } from "./pictures-smoke.ts";
 import { smokeStarter } from "./starter-smoke.ts";
 import { smokeTeach } from "./teach-smoke.ts";
 import { smokeTutor } from "./tutor-smoke.ts";
+import { smokeLearner } from "./learner-smoke.ts";
 
 const env = process.env;
 
@@ -46,6 +47,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_CARD ||
   env.GAIDE_SMOKE_PICTURES ||
   env.GAIDE_SMOKE_TUTOR ||
+  env.GAIDE_SMOKE_LEARNER ||
   env.GAIDE_SMOKE_STARTER
 );
 
@@ -136,6 +138,10 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_PICTURES && needs("PICTURES", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_PICTURES;
     setTimeout(() => done("PICTURES", smokePictures({ dir, db: c.db, projects: c.projects, navigate: c.navigate })), 1500);
+  }
+  if (env.GAIDE_SMOKE_LEARNER && needs("LEARNER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
+    const dir = env.GAIDE_SMOKE_LEARNER;
+    setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews })), 1500);
   }
   if (env.GAIDE_SMOKE_TUTOR && needs("TUTOR", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_TUTOR;

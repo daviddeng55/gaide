@@ -257,8 +257,10 @@ export class GuideService {
   /** How many steps have come up since `lastGuess` was set (its own count: a step done later mustn't keep it up). */
   private guessAge = 0;
 
+  /** The pre-written questions are about the starter's own steps: an AI plan's step with the same title is another step. */
   private prediction(step: Step): Prediction | null {
-    return predictionFor(this.activePlan()?.idea.stack, step.title);
+    const plan = this.activePlan();
+    return plan && isStarter(plan) ? predictionFor(plan.idea.stack, step.title) : null;
   }
 
   /** The test accuracy in the project's metrics.json now (the ML project writes it on every run). */

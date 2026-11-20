@@ -1,0 +1,177 @@
+// GAIDE_SMOKE_LEARNER=<dir> (with GAIDE_PROJECTS_DIR): a whole AI-made tutor plan, done the way a learner does it.
+// It picks an ML idea (GAIDE_AI=mock: the pretend AI's plan; without it: the AI set in Settings, so a real plan), then
+// goes through every step of the plan in order:
+//   - setup: really installs Python and the ML tools in the project (the setup step's own line; fast after the first
+//     time, uv keeps its downloads); the other setup steps (VS Code, Git…) count as done;
+//   - write: first the lines with the ___ still in them (Gaide must not pass that), then the answer, typed the way a
+//     learner might (no spaces around =, single quotes): Gaide's line checks must take it;
+//   - run: really runs the command (the AI's code must run, and save the file its step waits for);
+//   - change: changes the line.
+// A guess on the card is answered through the overlay's own click path. Each step must tick off by itself, in order:
+// a step that never ticks, is skipped, or a run that fails is a FAIL. Typing goes straight to the file (not through
+// VS Code's keys). Prints PASS or FAIL and saves a picture of the card at each step.
+import { screen, webContents } from "electron";
+import { execFile } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { GuideDb } from "../core/db.ts";
+import { ML_TOOLS_LINE } from "../core/setup/starter.ts";
+import { linePattern } from "../core/tutorPlan.ts";
+import type { GuideView } from "../shared/ipc.ts";
+import type { Step } from "../shared/plan.ts";
+import type { GuideService } from "./guide.ts";
+import type { Overlay } from "./overlay.ts";
+import type { ProjectService } from "./projects.ts";
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The answer as a learner might type it: no spaces around a plain `=`, single quotes where that's the same string. */
+export function learnerStyle(code: string): string {
+  return code
+    .split("\n")
+    .map((l) => l.replace(/^(\s*[A-Za-z_][\w.]*)\s=\s(?!=)/, "$1=").replace(/"([^"'\\{}]*)"/g, "'$1'"))
+    .join("\n");
+}
+
+const sh = (cmd: string, cwd: string, ms: number) =>
+  new Promise<{ ok: boolean; out: string }>((resolve) =>
+    execFile("/bin/bash", ["-c", cmd], { cwd, timeout: ms, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" }, (e, stdout, stderr) =>
+      resolve({ ok: !e, out: `${stdout}${stderr}`.trim() }),
+    ),
+  );
+
+export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null } }) {
+  const log = (...a: unknown[]) => console.log("LEARNER", ...a);
+  mkdirSync(o.dir, { recursive: true });
+  const fails: string[] = [];
+  const fail = (why: string) => (fails.push(why), log(`FAIL: ${why}`));
+  const until = async (ok: () => boolean | Promise<boolean>, ms: number) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await ok()) return true;
+      await wait(150);
+    }
+    return false;
+  };
+  const current = () => o.views.latest?.run?.current ?? null;
+  const shot = async (name: string) => {
+    const png = await o.overlay.picture();
+    if (png) writeFileSync(join(o.dir, `${name}.png`), png);
+  };
+  // The overlay's own click path (as in tutor-smoke.ts): a stand-in cursor on the choice, then the press.
+  const real = screen.getCursorScreenPoint.bind(screen);
+  let fake: { x: number; y: number } | null = null;
+  (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = () => fake ?? real();
+  const page = () => webContents.getAllWebContents().find((w) => w.getURL().includes("#/overlay"));
+  const answerGuess = async (title: string) => {
+    const z = o.overlay.peeking.zones.choices[0];
+    if (!z) return;
+    const d = screen.getPrimaryDisplay().bounds;
+    const local = { x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) };
+    fake = { x: d.x + local.x, y: d.y + local.y };
+    await wait(300);
+    if (!o.overlay.peeking.clickable) fail(`"${title}": the card's guess didn't take clicks`);
+    page()?.sendInputEvent({ type: "mouseDown", x: local.x, y: local.y, button: "left", clickCount: 1 });
+    page()?.sendInputEvent({ type: "mouseUp", x: local.x, y: local.y, button: "left", clickCount: 1 });
+    await wait(400);
+    fake = null;
+    log(`  answered the guess on the card`);
+  };
+
+  let planId = "";
+  try {
+    // 1. Pick an ML idea: the plan comes from the AI.
+    const t0 = Date.now();
+    await o.projects.ideasFor({ interests: ["machine learning"], dailyApps: [], skills: ["Machine learning"], hoursPerWeek: 3 });
+    const ideas = o.projects.view().ideas;
+    if (!ideas.length) return fail(`no ideas: ${o.projects.view().error}`);
+    const id = await o.projects.pick(0);
+    if (!id) return fail(`no plan: ${o.projects.view().error}`);
+    planId = id;
+    const plan = o.db.getPlan(id)!;
+    const project = plan.projectDir!;
+    const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    log(`plan for "${plan.idea.title}" in ${Math.round((Date.now() - t0) / 1000)} s: ${plan.milestones.filter((m) => m.kind === "build").map((m) => `${m.title} (${m.steps.length})`).join(", ")}`);
+    if (o.projects.view().error) log(`  note: ${o.projects.view().error}`);
+
+    // 2. Setup: Python and the ML tools for real; the rest of the Mac's setup counts as done.
+    mkdirSync(project, { recursive: true });
+    const setup = plan.milestones.filter((m) => m.kind === "setup").flatMap((m) => m.steps);
+    for (const s of setup) if (s.title !== "Install Python and the ML tools") o.db.setStepStatus(s.id, "done");
+    log("installing Python and the ML tools (1 to 3 minutes the first time)…");
+    const tools = await sh(ML_TOOLS_LINE, project, 15 * 60_000);
+    if (!tools.ok) return fail(`the ML tools didn't install:\n${tools.out.split("\n").slice(-8).join("\n")}`);
+    o.projects.push();
+    await o.guide.resume();
+
+    // 3. Every build step, in order, as a learner.
+    for (const [i, step] of build.entries()) {
+      const tag = `${i + 1}/${build.length} "${step.title}"`;
+      if (!(await until(() => current()?.id === step.id, 20_000))) {
+        fail(`${tag}: Gaide never got to it (it shows "${current()?.title ?? "nothing"}")`);
+        break;
+      }
+      log(tag);
+      await wait(1500); // the card has slid in (and a guess, if the step has one)
+      await answerGuess(step.title);
+      await shot(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`);
+      const ok = await act(step, project, tag);
+      if (!ok) break;
+      if (!(await until(() => o.db.getPlan(id)!.milestones.flatMap((m) => m.steps).find((s) => s.id === step.id)?.status === "done", 20_000))) {
+        fail(`${tag}: didn't tick off. Gaide says: ${current()?.detail ?? "(nothing)"}`);
+        break;
+      }
+    }
+
+    // 4. Everything done, nothing skipped.
+    const after = o.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    const notDone = after.filter((s) => s.status !== "done");
+    if (notDone.length && !fails.length) fail(`not done: ${notDone.map((s) => `${s.title} (${s.status})`).join(", ")}`);
+    log(`done ${after.length - notDone.length} of ${after.length} build steps; project in ${project}`);
+  } finally {
+    (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = real;
+    o.guide.pause();
+  }
+  log(fails.length ? `FAIL: ${fails.length} problem(s)` : "PASS", `pictures in ${o.dir}`);
+
+  /** Does the step like a learner. False: stop here (the rest can't work). */
+  async function act(step: Step, project: string, tag: string): Promise<boolean> {
+    const fileOf = /\{project\}\/([\w.-]+\.py)$/;
+    if (step.target && "name" in step.target && step.target.name === "vscode.explorer" && / has the lines, saved\.$/.test(step.doneWhen)) {
+      const file = join(project, fileOf.exec(JSON.stringify(step.check).match(/\{project\}\/[\w.-]+\.py/)?.[0] ?? "")?.[1] ?? "");
+      const before = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const sep = before ? "\n\n" : "";
+      if (step.solution) {
+        // The ___ still in: Gaide must not count it as done.
+        writeFileSync(file, `${before}${sep}${step.copyText}\n`);
+        await wait(2500);
+        const s = o.db.getPlan(planId)!.milestones.flatMap((m) => m.steps).find((x) => x.id === step.id);
+        if (s?.status === "done") fail(`${tag}: passed with the ___ still in it`);
+        else log(`  with the ___ left in, Gaide says: ${current()?.detail}`);
+      }
+      writeFileSync(file, `${before}${sep}${learnerStyle(step.solution ?? step.copyText!)}\n`);
+      return true;
+    }
+    if (/ has the change, saved\.$/.test(step.doneWhen)) {
+      const m = /Find the line `(.+?)` and change it to `(.+?)`\./.exec(step.instructions);
+      const file = join(project, fileOf.exec(JSON.stringify(step.check).match(/\{project\}\/[\w.-]+\.py/)?.[0] ?? "")?.[1] ?? "");
+      if (!m || !existsSync(file)) return fail(`${tag}: can't tell what to change`), false;
+      // Found the way Gaide's checks find a line: the learner may have typed it with other spacing or quotes.
+      const text = readFileSync(file, "utf8");
+      const changed = text.replace(new RegExp(linePattern(m[1]!), "m"), (old) => old.replace(old.trim(), m[2]!));
+      if (changed === text) return fail(`${tag}: the line \`${m[1]}\` isn't in ${file}`), false;
+      writeFileSync(file, changed);
+      return true;
+    }
+    if (step.copyText?.startsWith(".venv/bin/python ")) {
+      const t = Date.now();
+      const r = await sh(step.copyText, project, 10 * 60_000);
+      appendFileSync(join(o.dir, "runs.txt"), `$ ${step.copyText}\n${r.out}\n\n`);
+      if (!r.ok) return fail(`${tag}: the code doesn't run:\n${r.out.split("\n").slice(-6).join("\n")}`), false;
+      log(`  ran in ${((Date.now() - t) / 1000).toFixed(1)} s: ${r.out.split("\n").slice(-2).join(" | ").slice(0, 160)}`);
+      return true;
+    }
+    fail(`${tag}: a step the learner check doesn't know how to do`);
+    return false;
+  }
+}
