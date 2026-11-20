@@ -229,3 +229,16 @@ test("a change counts as the coding AI's turn only with a coding AI, and without
   assert.equal(isCodingAiTurn(withAi("codex") as never, typed), false);
   assert.equal(isCodingAiTurn(withAi("codex") as never, asks), true);
 });
+
+test("files typed but not saved: empty on disk, or marked changed in VS Code's title; plain code says to save first", async () => {
+  const { unsavedFiles, saveFirst } = await import("./teach.ts");
+  const code = [
+    { file: "look.py", text: "" },
+    { file: "tree.py", text: "import json\n" },
+  ];
+  assert.deepEqual(unsavedFiles(code), ["look.py"]);
+  assert.deepEqual(unsavedFiles(code, "● tree.py — digits"), ["look.py", "tree.py"]);
+  assert.deepEqual(unsavedFiles([code[1]!], "tree.py — digits"), [], "saved: no dot");
+  assert.deepEqual(unsavedFiles([code[1]!], "● other.py — digits"), [], "another file changed");
+  assert.match(saveFirst(["look.py"]), /look\.py isn't saved yet\. In VS Code, press ⌘S/);
+});

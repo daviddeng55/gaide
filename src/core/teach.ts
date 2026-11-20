@@ -160,6 +160,22 @@ export function stepFiles(check: Check, command?: string): string[] {
 // ---------- stuck detection (PRD §5.5: no progress for 5 minutes, or the same error twice) ----------
 
 /** A check result that means "something is broken" rather than "not done yet". */
+/**
+ * The learner's files the tutor would read but can't see as they are: Gaide reads files from the disk, and lines typed
+ * but not saved aren't there yet. A file that is empty on disk (a new file before ⌘S), or one VS Code's window title
+ * marks as changed ("● look.py — digits"). Plain code: asking an AI about an empty file only gets "your file is empty".
+ */
+export function unsavedFiles(code: { file: string; text: string }[], windowTitle?: string): string[] {
+  const dirty = /^\s*●\s*(.+?)(?:\s+[—-]\s+|$)/.exec(windowTitle ?? "")?.[1]?.trim();
+  return code.filter((c) => c.text.trim() === "" || c.file === dirty || c.file.endsWith(`/${dirty}`)).map((c) => c.file);
+}
+
+/** Said on the card in place of an AI answer when the files aren't saved (see unsavedFiles). */
+export function saveFirst(files: string[]): string {
+  const names = files.join(" and ");
+  return `Gaide reads your files after you save them, and ${names} ${files.length > 1 ? "aren't" : "isn't"} saved yet. In VS Code, press ⌘S: the white dot on the file's tab goes away. Then ask again.`;
+}
+
 export function looksLikeError(detail: string): boolean {
   return /answered [45]\d\d|failed \(exit|didn't answer|isn't installed/.test(detail);
 }

@@ -8,7 +8,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, saveFirst, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import type { GuideService } from "./guide.ts";
@@ -307,8 +307,16 @@ export class TeachService {
     this.thinking(true);
     try {
       // What the tutor looks at: their files for this step, and the window in front (often the terminal's error).
-      const looks = await this.guide.tutorLooks(ps.step);
+      const { unsaved, ...looks } = await this.guide.tutorLooks(ps.step);
       if (this.state.hint !== current) return;
+      // Lines typed but not saved: the AI would see an empty or old file. Plain code says to save first.
+      if (unsaved.length) {
+        current.text = saveFirst(unsaved);
+        current.done = true;
+        this.log("hint_shown", current.text, { level, question: current.question ?? null, auto: !!auto, unsaved: true });
+        this.push();
+        return;
+      }
       await hint(this.ai, {
         ...looks,
         plan: ps.plan,

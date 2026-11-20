@@ -25,7 +25,7 @@ import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
 import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CardTutor, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
-import { isCodingAiTurn, stepFiles, wantsPrompt } from "../core/teach.ts";
+import { isCodingAiTurn, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
 import { READABLE_APPS } from "./ask.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
@@ -406,7 +406,7 @@ export class GuideService {
    * What the tutor looks at for a step: the learner's files it is about (as they are now, up to 3, each cut at 6000
    * characters) and the text of the window in front (often the terminal with an error). Redacted later, before sending.
    */
-  async tutorLooks(step: Step): Promise<{ code: { file: string; text: string }[]; screen?: string }> {
+  async tutorLooks(step: Step): Promise<{ code: { file: string; text: string }[]; screen?: string; unsaved: string[] }> {
     const dir = this.vars().project;
     const code: { file: string; text: string }[] = [];
     for (const file of dir ? stepFiles(step.check, step.copyText).slice(0, 3) : []) {
@@ -423,7 +423,9 @@ export class GuideService {
       ?.focused({ textFrom: READABLE_APPS, maxChars: 2500 })
       .catch(() => null);
     const screen = seen?.text?.trim() ? `${seen.app}${seen.window ? ` (${seen.window})` : ""}:\n${seen.text.trim()}` : undefined;
-    return { code, ...(screen ? { screen } : {}) };
+    // A file that's missing is said as such ("isn't there yet"); one that's there but not saved, by plain code.
+    const unsaved = unsavedFiles(code.filter((c) => c.text !== "(this file isn't there yet)"), seen?.bundleId === "com.microsoft.VSCode" ? seen.window : undefined);
+    return { code, ...(screen ? { screen } : {}), unsaved };
   }
 
   // ---------- a review when the learner comes back: one or two questions about what they did before ----------
