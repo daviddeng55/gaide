@@ -93,6 +93,7 @@ export class AiService {
     const last = this.db.getState(LAST_SPEED);
     return {
       provider: this.choice(),
+      ready: this.ready(),
       model: this.modelName(),
       hasKey: !!this.key,
       keyNote: this.keyNote,

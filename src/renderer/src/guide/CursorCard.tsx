@@ -181,7 +181,6 @@ function IntroBlock({ i }: { i: CardIntro }) {
 /** The name of a review question's block, and of its answer's (shared/ipc.ts CardGuess.label). */
 const REVIEW_LABEL = "From last time";
 
-const two = (n: number) => String(n).padStart(2, "0");
 
 /**
  * `text`: the words of the moment (the step's own, or the way into its app first). `card`: null for words that aren't
@@ -196,6 +195,7 @@ export function CursorCard({
   onGuess,
   hotDone,
   onDone,
+  askable = true,
 }: {
   card: StepCard | null;
   text: string;
@@ -207,14 +207,16 @@ export function CursorCard({
   /** The Done button: the cursor is on it, and what a click does (it checks the step now). None: no button. */
   hotDone?: boolean;
   onDone?: () => void;
+  /** ⌥G can answer (an AI is set up). Without one the card doesn't offer it: the panel would only say to add one. */
+  askable?: boolean;
 }) {
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
   return (
     <div className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
       <header className="cc-bar">
-        <span className="cc-fig">{card ? `FIG. ${two(card.n)}` : "FIG. —"}</span>
-        <span className="cc-count">{done ? "Checked" : card ? `${card.n} / ${card.of}` : ""}</span>
+        <span className="cc-fig">{card ? `Step ${card.n}` : "Gaide"}</span>
+        <span className="cc-count">{done ? "Checked" : card ? `of ${card.of}` : ""}</span>
         <span className="cc-check" aria-hidden>
           <Check size={11} strokeWidth={3} />
         </span>
@@ -286,8 +288,12 @@ export function CursorCard({
       {card?.note && <p className="cc-note">{card.note}</p>}
       {children}
       <footer className="cc-foot">
-        <kbd className="guide-key">⌥G</kbd>
-        <span>Ask about this step</span>
+        {askable && (
+          <>
+            <kbd className="guide-key">⌥G</kbd>
+            <span>Ask about this step</span>
+          </>
+        )}
         {card && !done && onDone && (
           <button
             type="button"

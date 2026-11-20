@@ -52,7 +52,11 @@ export default function Settings() {
                 <>
                   {ai.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
                   {ai.modelNote && <span className="mb-1 block text-label">{ai.modelNote}</span>}
-                  Keys come from Google AI Studio. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
+                  Get a free key at{" "}
+                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                    Google AI Studio
+                  </a>{" "}
+                  (sign in, then Create API key), and paste it here. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
                   Gemini’s free tier Google may use what’s sent to improve its products. Passwords and card numbers on screen are blanked out
                   before anything is sent.
                 </>

@@ -179,6 +179,8 @@ export type SpeedSummary = {
 /** Settings → AI. Never contains the key itself. */
 export type AiView = {
   provider: "gemini" | "ollama";
+  /** An AI can answer now (a key, or Ollama picked): ⌥G and the hint buttons work. */
+  ready: boolean;
   model: string;
   hasKey: boolean;
   keyNote: string;
@@ -250,6 +252,8 @@ export type PlanEdit =
   | { op: "updateStep"; stepId: string; patch: StepPatch }
   | { op: "addStep"; milestoneId: string; step: NewStepInput; position?: number }
   | { op: "deleteStep"; stepId: string }
+  /** A skipped step back on the list: it becomes the step to do if it's the first open one. */
+  | { op: "reopenStep"; stepId: string }
   | { op: "moveStep"; stepId: string; milestoneId: string; position: number }
   | { op: "updateMilestone"; milestoneId: string; patch: { title?: string; goal?: string } }
   | { op: "addMilestone"; title: string; position?: number }
@@ -289,7 +293,10 @@ export type ProjectSummary = {
   id: string;
   title: string;
   pitch: string;
+  /** Steps behind the learner: done or skipped. */
   done: number;
+  /** Of those, the ones skipped (not done: the Plan can bring each one back). */
+  skipped: number;
   total: number;
   /** The step they're on (null when every step is done). */
   currentStep: string | null;

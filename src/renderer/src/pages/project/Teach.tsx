@@ -167,16 +167,25 @@ export function Help({ v }: { v: TeachView }) {
   return (
     <Group
       title="Stuck?"
-      footer={
-        v.aiReady
-          ? "Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move."
-          : "These need an AI: add one in Settings → AI. Until then, the step’s own words and “Gaide checked” say what to do."
-      }
+      footer={v.aiReady ? "Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move." : undefined}
     >
       {v.stuck && (
         <Row className="items-start bg-accent-soft text-[12.5px] leading-snug">
           <p className="min-w-0 flex-1">{v.stuck}</p>
           {dismiss("stuck")}
+        </Row>
+      )}
+      {/* Without an AI, buttons that can't work would only confuse: say where help is now, and how to get more. */}
+      {!v.aiReady && (
+        <Row className="flex-col items-start gap-1.5 py-2.5 text-[12.5px] leading-snug">
+          <p>Read “Gaide checked” under the step: it says what is still missing. When a step has blanks, Show me on the card gives the answer.</p>
+          <p className="text-label-2">
+            For answers to your own questions,{" "}
+            <button type="button" className="underline" onClick={() => (location.hash = "#/settings")}>
+              add an AI in Settings
+            </button>
+            .
+          </p>
         </Row>
       )}
       {h && (
@@ -190,6 +199,7 @@ export function Help({ v }: { v: TeachView }) {
           {h.error && <p className="text-[12.5px] text-red">{h.error}</p>}
         </div>
       )}
+      {v.aiReady && (
       <form
         className="flex flex-col gap-2 px-3 py-2.5"
         onSubmit={(e) => {
@@ -197,7 +207,7 @@ export function Help({ v }: { v: TeachView }) {
           ask(LEVELS[nextIdx].level);
         }}
       >
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this step (optional)" aria-label="Your question" disabled={!v.aiReady} />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this step (optional)" aria-label="Your question" />
         <div className="grid grid-cols-3 gap-1.5">
           {LEVELS.map((l, i) => (
             <Button
@@ -205,7 +215,7 @@ export function Help({ v }: { v: TeachView }) {
               type="button"
               size="small"
               variant={h?.done && i === nextIdx ? "primary" : "secondary"}
-              disabled={!v.aiReady || (!!h && !h.done)}
+              disabled={!!h && !h.done}
               title={l.about}
               onClick={() => ask(l.level)}
             >
@@ -214,6 +224,7 @@ export function Help({ v }: { v: TeachView }) {
           ))}
         </div>
       </form>
+      )}
     </Group>
   );
 }

@@ -10,7 +10,9 @@ export default function Finish({ view }: { view: PlanView }) {
   const w = view.wrapup;
   const plan = view.plan!;
   const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
-  const done = build.filter((s) => s.status !== "todo").length;
+  // Skipped steps aren't done: a README or resume line is written only from what was done.
+  const done = build.filter((s) => s.status === "done").length;
+  const skipped = build.filter((s) => s.status === "skipped").length;
   const [url, setUrl] = useState(w.liveUrl ?? "");
   const share = SHARE[plan.idea.stack];
   const usesAi = plansCodingAi(plan);
@@ -36,6 +38,8 @@ export default function Finish({ view }: { view: PlanView }) {
     <div className="flex flex-col gap-7">
       {view.error && <Notice tone="bad">{view.error}</Notice>}
 
+      {/* A typed-by-hand project (the starter) is kept on this Mac: there's no link to check. */}
+      {(share.host || usesAi) && (
       <Group
         title={share.host ? "Live Link" : "Project Link"}
         footer={
@@ -71,6 +75,7 @@ export default function Finish({ view }: { view: PlanView }) {
           </Button>
         </form>
       </Group>
+      )}
 
       <Group
         title="README and Resume Line"
@@ -82,7 +87,7 @@ export default function Finish({ view }: { view: PlanView }) {
       >
         <Row>
           <p className="min-w-0 flex-1 text-[12.5px] text-label-2 tabular-nums">
-            {done === 0 ? "Finish a build step first." : `${done} of ${build.length} build steps done.`}
+            {done === 0 ? "Finish a build step first." : `${done} of ${build.length} build steps done${skipped ? `, ${skipped} skipped` : ""}.`}
           </p>
           <Button
             variant={w.draft ? "secondary" : "primary"}
@@ -147,7 +152,7 @@ function Remembered({ m }: { m: NonNullable<PlanView["memory"]> }) {
         <p className="px-3 py-2.5 text-[12.5px] leading-snug text-label-2">Nothing yet. As you answer Gaide’s questions and ask for help, it notes what clicks for you.</p>
       ) : (
         <>
-          {m.understood.length > 0 && <Fact label="You’ve got" items={m.understood} />}
+          {m.understood.length > 0 && <Fact label="You answered right" items={m.understood} />}
           {hard.length > 0 && <Fact label="Worth another look" items={hard} />}
           {m.predictions.total > 0 && <Fact label="Predictions" items={[`${m.predictions.right} of ${m.predictions.total} right`]} />}
         </>

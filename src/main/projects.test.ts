@@ -186,3 +186,22 @@ test("previews that arrive after the ideas were cleared are dropped", async () =
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(t.plan().previews, []);
 });
+
+test("a skipped step isn't counted as done, and Do This Step brings it back as the step to do", async () => {
+  const t = setup();
+  const id = t.svc.startStarter();
+  const plan = t.db.getPlan(id)!;
+  const [first, second] = plan.milestones.flatMap((m) => m.steps);
+  t.db.setStepStatus(first.id, "skipped");
+  t.db.setStepStatus(second.id, "done");
+  t.svc.push();
+  const p = t.home().projects[0];
+  assert.equal(p.done, 2, "behind the learner: done or skipped");
+  assert.equal(p.skipped, 1, "Home shows done and skipped apart");
+  assert.equal(p.currentStep, plan.milestones.flatMap((m) => m.steps)[2].title);
+  t.svc.edit({ op: "reopenStep", stepId: first.id });
+  assert.equal(t.db.getPlan(id)!.milestones[0].steps[0].status, "todo");
+  assert.equal(t.home().projects[0].currentStep, first.title, "the first open step again");
+  assert.equal(t.home().projects[0].skipped, 0);
+  assert.ok(t.changed.includes(id), "the guide hears of it");
+});

@@ -111,6 +111,7 @@ export class ProjectService {
         title: p.title,
         pitch: plan?.idea.pitch ?? "",
         done: p.done,
+        skipped: plan ? plan.milestones.reduce((n, m) => n + m.steps.filter((s) => s.status === "skipped").length, 0) : 0,
         total: p.total,
         currentStep: cur?.step.title ?? null,
         currentMilestone: cur?.milestone.title ?? null,
@@ -405,6 +406,9 @@ export class ProjectService {
           break;
         case "deleteStep":
           this.db.deleteStep(e.stepId);
+          break;
+        case "reopenStep":
+          this.db.setStepStatus(e.stepId, "todo");
           break;
         case "moveStep":
           this.db.moveStep(e.stepId, e.milestoneId, e.position);

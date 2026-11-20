@@ -4,6 +4,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../shared/ipc.ts";
 import { currentStep, type Check, type Milestone, type Step } from "../../../../shared/plan.ts";
+import { plansCodingAi } from "../../../../shared/codingAi.ts";
 import { Button, Confirm, cx, inline, Input, MoreMenu, Notice, Spinner, StepMark, Textarea } from "../../ui.tsx";
 
 const edit = (e: PlanEdit) => void window.api.plan.edit(e);
@@ -17,6 +18,9 @@ export default function PlanEditor({ view }: { view: PlanView }) {
   const minutes = left.reduce((t, s) => t + s.estimatedMinutes, 0);
   const time = minutes < 60 ? `about ${Math.max(5, Math.round(minutes / 5) * 5)} minutes` : `about ${Math.round(minutes / 60)} ${Math.round(minutes / 60) === 1 ? "hour" : "hours"}`;
   const hasBuild = plan.milestones.some((m) => m.kind === "build");
+  // The starter is written out step by step, with checks made for each line: it isn't edited, only followed.
+  const scripted = !plansCodingAi(plan);
+  const skipped = steps.filter((s) => s.status === "skipped").length;
   return (
     <div className="flex flex-col gap-7">
       <div>
@@ -24,7 +28,8 @@ export default function PlanEditor({ view }: { view: PlanView }) {
         <p className="mt-1 flex items-center gap-2 text-[12px] text-label-2">
           {hasBuild && (
             <span>
-              {plan.milestones.length} milestones · {steps.length} steps · {left.length ? `${time} to go` : "all done"}
+              {plan.milestones.length} milestones · {steps.length} steps · {left.length ? `${time} to go` : skipped ? "at the end" : "all done"}
+              {skipped > 0 && ` · ${skipped} skipped: click one, then Do This Step`}
             </span>
           )}
           {view.busy === "replan" && (
@@ -36,9 +41,9 @@ export default function PlanEditor({ view }: { view: PlanView }) {
       </div>
       {view.error && <Notice tone="bad">{view.error}</Notice>}
       {plan.milestones.map((m, i) => (
-        <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} />
+        <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} scripted={scripted} />
       ))}
-      <AddMilestone />
+      {!scripted && <AddMilestone />}
     </div>
   );
 }
@@ -46,12 +51,13 @@ export default function PlanEditor({ view }: { view: PlanView }) {
 /** A grouped list's box (the same look as Group, for lists with their own header). */
 const BOX = "glass overflow-hidden rounded-[9px] [&>*+*]:border-t [&>*+*]:border-sep";
 
-function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null }) {
-  const setup = m.kind === "setup";
-  const done = m.steps.filter((s) => s.status !== "todo").length;
-  const finished = m.steps.length > 0 && done === m.steps.length;
+function MilestoneGroup({ m, index, count, busy, nowId, scripted }: { m: Milestone; index: number; count: number; busy: boolean; nowId: string | null; scripted: boolean }) {
+  const setup = m.kind === "setup" || scripted;
+  const done = m.steps.filter((s) => s.status === "done").length;
+  const skipped = m.steps.filter((s) => s.status === "skipped").length;
+  const finished = m.steps.length > 0 && done + skipped === m.steps.length;
   const hasNow = m.steps.some((s) => s.id === nowId);
-  const [open, setOpen] = useState(hasNow || !finished);
+  const [open, setOpen] = useState(hasNow || !finished || skipped > 0);
   const [replanning, setReplanning] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const last = index >= count - 1;
@@ -71,8 +77,9 @@ function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index:
         ) : (
           <InlineText className="min-w-0 flex-1 text-[13px] font-semibold" value={m.title} onSave={(title) => edit({ op: "updateMilestone", milestoneId: m.id, patch: { title } })} />
         )}
-        <span className={cx("shrink-0 text-[12px] tabular-nums", finished ? "text-green" : "text-label-2")}>
+        <span className={cx("shrink-0 text-[12px] tabular-nums", finished && !skipped ? "text-green" : "text-label-2")}>
           {done} of {m.steps.length}
+          {skipped > 0 && <span className="text-label-2"> · {skipped} skipped</span>}
         </span>
         {setup ? (
           <span className="w-6 shrink-0" />
@@ -100,7 +107,7 @@ function MilestoneGroup({ m, index, count, busy, nowId }: { m: Milestone; index:
         </div>
       ) : (
         <button className="flex h-[34px] w-full items-center rounded-[9px] bg-fill px-3 text-left text-[12.5px] text-label-2 hover:bg-fill-2" onClick={() => setOpen(true)}>
-          {m.steps.length === 1 ? (finished ? "The step is done" : "1 step") : finished ? `All ${m.steps.length} steps done` : `${m.steps.length} steps`}
+          {m.steps.length === 1 ? (skipped ? "The step was skipped" : finished ? "The step is done" : "1 step") : finished && !skipped ? `All ${m.steps.length} steps done` : skipped ? `${done} done, ${skipped} skipped` : `${m.steps.length} steps`}
         </button>
       )}
 
@@ -135,6 +142,16 @@ function StepRow({ s, m, index, readOnly, isNow }: { s: Step; m: Milestone; inde
           {s.title}
         </button>
         {isNow && <span className="shrink-0 text-[11.5px] font-semibold text-accent">Now</span>}
+        {s.status === "skipped" && (
+          <button
+            type="button"
+            className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[12px] font-medium text-accent hover:bg-fill-2"
+            title="Takes this step off the skipped list. Gaide guides it next if it's the first step still to do."
+            onClick={() => edit({ op: "reopenStep", stepId: s.id })}
+          >
+            Do This Step
+          </button>
+        )}
         <span className="w-[52px] shrink-0 text-right text-[12px] text-label-3 tabular-nums">{s.estimatedMinutes} min</span>
         {readOnly ? (
           <span className="w-6 shrink-0" />

@@ -51,6 +51,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
   const run = guide?.run;
   const guiding = !!guide?.started && !!run && !run.paused && !run.finished;
   const active = home?.projects.find((p) => p.active);
+  const skipped = run?.steps.filter((s) => s.status === "skipped").length ?? 0;
   return (
     <aside className="flex w-[216px] shrink-0 flex-col bg-sidebar">
       {/* Room for the window buttons, and somewhere to drag the window from. */}
@@ -91,8 +92,14 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
             <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
             <div className="min-w-0 flex-1">
               <p className="text-[12px] font-medium">
-                {guiding ? "Guiding" : run.finished ? (run.hasBuild ? "All steps done" : "Your Mac is ready") : guide?.started ? "Paused" : "Not guiding"}
+                {guiding ? "Guiding" : run.finished ? (run.hasBuild ? (skipped ? "At the end of the plan" : "All steps done") : "Your Mac is ready") : guide?.started ? "Paused" : "Not guiding"}
               </p>
+              {/* A skipped step isn't a done one: say so, and where to go back to it. */}
+              {run.finished && skipped > 0 && (
+                <p className="truncate text-[11px] text-label-2">
+                  {skipped} skipped: see the Plan
+                </p>
+              )}
               {run.current && <p className="truncate text-[11px] text-label-2">{run.current.title}</p>}
             </div>
             {!run.finished && (

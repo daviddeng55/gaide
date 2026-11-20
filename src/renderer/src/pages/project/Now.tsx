@@ -5,7 +5,7 @@ import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../..
 import type { Plan } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, useTeach } from "../../hooks.ts";
-import { Button, CopyBox, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
+import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
 import { ExplainBack, Explanation, Guess, Help, Predict, PromptBox } from "./Teach.tsx";
 
 type Tab = "now" | "plan" | "finish";
@@ -34,16 +34,36 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       )}
       {run.finished ? (
         run.hasBuild ? (
-          <Finished
-            title="Every step is done"
-            action={
-              <Button variant="primary" onClick={() => goTab("finish")}>
-                Go to Finish
-              </Button>
-            }
-          >
-            {`${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`}
-          </Finished>
+          (() => {
+            // A skipped step isn't done: say how many, and where to go back to one.
+            const skipped = run.steps.filter((x) => x.status === "skipped").length;
+            const next = !plansCodingAi(plan)
+              ? "See what Gaide remembers about how you learned on Finish."
+              : `${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`;
+            return skipped ? (
+              <Finished
+                title="You reached the end of the plan"
+                action={
+                  <Button variant="primary" onClick={() => goTab("plan")}>
+                    See Skipped Steps
+                  </Button>
+                }
+              >
+                {`You skipped ${skipped} ${skipped === 1 ? "step" : "steps"}. In the Plan, click a skipped step and choose Do This Step to go back to it. Or go on: ${next}`}
+              </Finished>
+            ) : (
+              <Finished
+                title="Every step is done"
+                action={
+                  <Button variant="primary" onClick={() => goTab("finish")}>
+                    Go to Finish
+                  </Button>
+                }
+              >
+                {next}
+              </Finished>
+            );
+          })()
         ) : (
           <Finished
             title="Your Mac is ready"
@@ -217,7 +237,7 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
       {guiding && coach.setup && (
         <SetupOffer setup={coach.setup} auto={coach.autoSetup} minutes={minutes} />
       )}
-      {cur.copyText && !hidden && (
+      {cur.copyText && !hidden && !(guiding && coach.setup && coach.setup.state !== "failed") && (
         <div className="mt-4 max-w-[640px]">
           <CopyBox text={cur.copyText} label="the command" />
         </div>
@@ -311,14 +331,17 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
       </button>
     </>
   ) : (
-    "One-time setup has nothing to practise, so Gaide can do it. You can also do it yourself with the command below."
+    "One-time setup has nothing to practise, so Gaide can do it. To do it yourself instead, copy the command and run it in Terminal."
   );
   return (
     <div className="mt-4 max-w-[640px]">
       <Group title={setup.state === "failed" ? "Gaide couldn’t do this step" : "Gaide can do this step for you"} footer={footer}>
         {/* What went wrong first: the command can be long (the ML tools line), and pushed it below the fold. */}
         {setup.state === "failed" && failed}
-        <Row className="items-start py-2.5">{command}</Row>
+        <Row className="items-start gap-2 py-2.5">
+          {command}
+          <CopyButton text={setup.command} label="the command" />
+        </Row>
         {setup.state === "offer" && (
           <Row className="gap-2">
             <p className="min-w-0 flex-1 text-[12.5px] text-label-2">It runs exactly this, and nothing else.</p>
@@ -326,7 +349,7 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
               Do It for Me
             </Button>
             <Button size="small" onClick={() => void window.api.guide.doSetup(true)} title="Gaide then does every one-time setup step by itself, and shows what it runs">
-              Always for Setup
+              Always Do Setup for Me
             </Button>
           </Row>
         )}

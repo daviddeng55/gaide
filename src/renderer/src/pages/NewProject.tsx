@@ -109,7 +109,7 @@ export default function NewProject({
                 </Button>
               }
             >
-              Connect an AI in Settings to get project suggestions.
+              Suggestions need an AI: connect one in Settings. New to ML? Do the starter project from Home first: it needs no AI.
             </Notice>
           )}
           {filling && (

@@ -41,9 +41,10 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       meta={
         summary && (
           <>
-            <Pie value={summary.done} max={summary.total} size={10} />
+            <Pie value={summary.done - summary.skipped} max={summary.total} size={10} />
             <span className="tabular-nums">
-              {summary.done} of {summary.total} steps
+              {summary.done - summary.skipped} of {summary.total} done
+              {summary.skipped > 0 && ` · ${summary.skipped} skipped`}
             </span>
             {summary.folder && (
               <>

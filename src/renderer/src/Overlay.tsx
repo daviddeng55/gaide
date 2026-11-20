@@ -13,7 +13,7 @@ import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { leader, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
-import { useSystemAccent } from "./hooks.ts";
+import { useAi, useSystemAccent } from "./hooks.ts";
 
 /** Arrow glide time. Short enough to feel instant, long enough that the eye follows it. */
 const GLIDE_MS = 380;
@@ -265,6 +265,8 @@ export default function Overlay() {
   }, []);
   const measure = useRef<HTMLDivElement>(null);
   // The cursor guide's card, drawn hidden first to know its height (and where its Copy button is).
+  // ⌥G answers only with an AI: without one, the card doesn't offer it (the starter needs none).
+  const askable = !!useAi()?.ready;
   const [measuring, setMeasuring] = useState<{ card: StepCard | null; text: string; copy: BubbleCopy | null } | null>(null);
   const cardMeasure = useRef<HTMLDivElement>(null);
   const cardShown = useRef(false); // the cursor guide's card is the one on screen
@@ -597,6 +599,7 @@ export default function Overlay() {
               card={bubble.card}
               text={bubble.text}
               done={bubble.done}
+              askable={askable}
               hotChoice={peek.choice}
               onGuess={(i) => void window.api.overlayGuess(i)}
               hotDone={peek.done}
@@ -638,7 +641,7 @@ export default function Overlay() {
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />
       <div ref={cardMeasure} className="absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden>
         {measuring && (
-          <CursorCard card={measuring.card} text={measuring.text} done={false} onDone={() => {}}>
+          <CursorCard card={measuring.card} text={measuring.text} done={false} askable={askable} onDone={() => {}}>
             {measuring.copy && <CopyRow copy={measuring.copy} note={measuring.card?.type ? null : copyNote(measuring.text, measuring.copy.text)} copied={false} hot={false} onCopy={() => {}} />}
           </CursorCard>
         )}

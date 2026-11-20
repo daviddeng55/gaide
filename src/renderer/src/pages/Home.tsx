@@ -69,7 +69,7 @@ export default function Home({ go }: { go: Go }) {
           role="status"
           className="flex flex-wrap items-center justify-center gap-x-1.5 border-b border-sep px-6 py-2.5 text-center text-[12.5px] text-label-2"
         >
-          Connect an AI to get project ideas and explanations of your code.
+          The starter project needs no AI. Later, an AI gives project ideas and answers your questions.
           <button className="sheet-link" onClick={() => go("settings")}>
             Open Settings
           </button>
@@ -158,6 +158,8 @@ function Sheet({
   onRemove: (p: ProjectSummary) => void;
 }) {
   const finished = !project.currentStep;
+  // Skipped steps aren't done: the meter counts done ones only, and says how many were skipped.
+  const doneOnly = Math.max(0, project.done - project.skipped);
   const total = parts.reduce((n, m) => n + m.steps.length, 0);
   const at = parts.findIndex(isCurrent);
   const before =
@@ -168,7 +170,7 @@ function Sheet({
   const pct =
     project.total > 0
       ? Math.round(
-          (Math.min(project.done, project.total) / project.total) * 100,
+          (Math.min(doneOnly, project.total) / project.total) * 100,
         )
       : 0;
   const shownPct = useCountUp(pct);
@@ -215,7 +217,8 @@ function Sheet({
         <div className="holo-meter">
           <b>{shownPct}%</b>
           <span className="sheet-num">
-            {project.done} of {project.total} steps
+            {doneOnly} of {project.total} done
+            {project.skipped > 0 && <> · {project.skipped} skipped</>}
           </span>
         </div>
         {project.total > 0 && (
@@ -234,13 +237,18 @@ function Sheet({
         <div className="holo-next">
           <p className="caps">
             {finished
-              ? "Done"
+              ? project.skipped
+                ? "Skipped steps"
+                : "Done"
               : at >= 0 && total > 0
                 ? `Next · step ${before + 1} of ${total}`
                 : "Next"}
           </p>
           <p className="sheet-step">
-            {project.currentStep ?? "Every step is done."}
+            {project.currentStep ??
+              (project.skipped
+                ? `${project.skipped} ${project.skipped === 1 ? "step was" : "steps were"} skipped. Open the plan to go back to one.`
+                : "Every step is done.")}
           </p>
           {at >= 0 && parts.length > 1 && (
             <p className="sheet-where">
@@ -271,7 +279,7 @@ function Sheet({
       <div className="holo-stage">
         <Figure
           parts={parts}
-          label={`${project.title}: ${project.done} of ${project.total} steps done`}
+          label={`${project.title}: ${doneOnly} of ${project.total} steps done`}
         />
       </div>
 
@@ -428,7 +436,9 @@ function PartsList({ parts }: { parts: Part[] }) {
                 <td>{m.title}</td>
                 <td>
                   {isBuilt(m)
-                    ? "done"
+                    ? m.steps.some((s) => s.seg === "skipped")
+                      ? `${m.steps.filter((s) => s.seg === "skipped").length} skipped`
+                      : "done"
                     : done
                       ? `${done} of ${m.steps.length}`
                       : plural(m.steps.length, "step")}
