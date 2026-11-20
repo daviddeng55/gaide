@@ -288,6 +288,8 @@ export const StepSchema = z.object({
   think: z.string().min(1).max(600).optional(),
   /** On a step that makes a picture (a check on a .png file): what to look for in it, under the picture in Gaide. */
   look: z.string().min(1).max(400).optional(),
+  /** On a step where the learner types code: what the lines do, in a sentence or two (on the card, with the code). */
+  explain: z.string().min(1).max(800).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

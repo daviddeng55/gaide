@@ -275,6 +275,7 @@ export function write(o: { title: string; file: string; fresh: boolean; where?: 
     target: { name: "vscode.explorer" },
     bubble: o.bubble,
     copyText: o.blanks ?? o.code,
+    explain: o.explain,
     ...(o.blanks ? { solution: o.code, ...(o.think ? { think: o.think } : {}) } : {}),
   };
 }

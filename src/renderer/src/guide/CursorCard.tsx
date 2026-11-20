@@ -389,6 +389,14 @@ export function CursorCard({
               )}
             </div>
           )}
+          {last && card?.explain && (
+            <div className="cc-explain">
+              <span className="cc-label">What these lines do</span>
+              <p>
+                <Words text={card.explain} />
+              </p>
+            </div>
+          )}
           {last && children}
         </>
       ),
@@ -460,6 +468,8 @@ export function CursorCard({
         </span>
       </header>
       {card && <p className="cc-title">{card.title}</p>}
+      {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
+      {card?.why && (all || shown === 0) && <p className="cc-why">{card.why}</p>}
       {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
       {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
       {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (

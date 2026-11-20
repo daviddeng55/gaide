@@ -202,6 +202,17 @@ export function ordered(c: Check): boolean {
   return c.kind === "file" && !!c.newerThan;
 }
 
+/**
+ * What the lines a step has the learner type do. Steps made before it was kept apart have it inside their
+ * instructions (starter.ts write(): where, what to type, this, then "Then press ⌘S"): taken from there.
+ */
+export function explainOf(step: Pick<Step, "explain" | "instructions" | "doneWhen">): string | undefined {
+  if (step.explain) return step.explain;
+  if (!/ has the lines, saved\.$/.test(step.doneWhen)) return undefined;
+  const m = /(?:Type the lines yourself\.|shows the answer\.)\s+(.+?)\s+Then press ⌘S\./.exec(step.instructions);
+  return m?.[1]?.trim() || undefined;
+}
+
 /** Said in the bubble while the learner has to say that a step is done. */
 export const ASK_DONE = "When that's done, click Done in Gaide.";
 
@@ -736,6 +747,7 @@ export class StepRunner {
    */
   /** `at`: the spot the arrow points at (a named button), marked on the card's strip. */
   private card(step: Step, say?: string, at?: string): StepCard {
+    const explain = explainOf(step);
     const vars = this.o.vars();
     const all = this.plan.milestones.flatMap((m) => m.steps);
     const help = this.help(step);
@@ -758,6 +770,7 @@ export class StepRunner {
       ...(runs ? { gaideRuns: true } : {}),
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
+      ...(explain && type && !runs ? { explain: fillText(explain, vars) } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
       ...(help?.ran ? { ran: help.ran } : {}),

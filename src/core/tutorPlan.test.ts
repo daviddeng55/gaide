@@ -126,3 +126,19 @@ test("empty lines at the start or end of a step's code are left out, from the __
   assert.equal(s.blanks, "x = ___\ny = 2");
   assert.equal(tidy(write("a.py", "x = 1\n\ny = 2")).code, "x = 1\n\ny = 2", "an empty line inside stays");
 });
+
+test("what a step's lines do: kept with the step, and read from the instructions of a step made before that", async () => {
+  const { explainOf } = await import("./runner.ts");
+  const ai = new AiClient({ provider: () => new MockProvider(() => "{}"), model: () => "m" });
+  const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
+  const look = r.milestones[0]!.steps[0]!;
+  assert.equal(look.explain, TUTOR_PLAN.milestones[0]!.steps[0]!.explain);
+  // A learner's step from before (2026-11-20): the explanation only inside the instructions.
+  const old = {
+    doneWhen: "train_rf.py has the lines, saved.",
+    instructions:
+      "In VS Code's file list on the left, move the pointer over your folder's name and click the **New File** icon (a page with a +). Type `train_rf.py` and press Return: the empty file opens. Type the lines yourself, and put your own answer where it says ___. What decimal value sets aside 20% of the dataset for testing? Stuck? **Show me** shows the answer. `train_test_split` splits data into training inputs/labels and test inputs/labels using the specified split ratio. Then press ⌘S. A white dot on the file's tab means it isn't saved yet.",
+  };
+  assert.equal(explainOf(old), "`train_test_split` splits data into training inputs/labels and test inputs/labels using the specified split ratio.");
+  assert.equal(explainOf({ doneWhen: "x.csv is in your project.", instructions: "Run it." }), undefined);
+});

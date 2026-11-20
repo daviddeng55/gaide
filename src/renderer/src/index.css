@@ -1845,3 +1845,19 @@ select:focus {
   font-weight: 600;
   line-height: 16px;
 }
+
+/* Why the step, under its title (first part), and what the typed lines do (with the code). */
+.cc-why {
+  margin: -2px 0 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
+}
+.cc-explain {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.cc-explain p {
+  margin: 2px 0 0;
+}

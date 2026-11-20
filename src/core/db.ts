@@ -127,6 +127,8 @@ const MIGRATIONS = [
   `ALTER TABLE steps ADD COLUMN think TEXT;`,
   // 9: what to look for in the picture a step makes (shown under it in Gaide). Older steps have none.
   `ALTER TABLE steps ADD COLUMN look TEXT;`,
+  // 10: what the lines a step has the learner type do (on the card, with the code). Older steps have none.
+  `ALTER TABLE steps ADD COLUMN explain TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -222,8 +224,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, look, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, look, explain, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -244,6 +246,7 @@ export class GuideDb {
         v.solution ?? null,
         v.think ?? null,
         v.look ?? null,
+        v.explain ?? null,
         v.status,
         v.completedAt ?? null,
       );
@@ -396,7 +399,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ?, look = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ?, look = ?, explain = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -413,6 +416,7 @@ export class GuideDb {
         merged.solution ?? null,
         merged.think ?? null,
         merged.look ?? null,
+        merged.explain ?? null,
         stepId,
       );
     this.clearCached(stepId); // its prompt and question were written for the old text
@@ -596,6 +600,7 @@ function rowToStep(s: Row): Step {
     solution: s.solution ?? undefined,
     think: s.think ?? undefined,
     look: s.look ?? undefined,
+    explain: s.explain ?? undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });

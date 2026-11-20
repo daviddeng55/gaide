@@ -37,6 +37,8 @@ export type StepCard = {
   /** Examples in `type` that the learner must change to their own (an email Gaide doesn't know): marked on the card. */
   own?: OwnValue[];
   why?: string;
+  /** What the lines to type do (with the code, on its last part). */
+  explain?: string;
   /** (1): what to do now, in the step's place. */
   say: string;
   /** The app the step happens in (Terminal, VS Code), for the card's action strip. Not while it says how to get there. */
