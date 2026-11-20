@@ -7,6 +7,7 @@ import { AiClient } from "../core/ai/client.ts";
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 import { GuideDb } from "../core/db.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
+import { TUTOR_PLAN } from "./mock-ai.ts";
 import { ProjectService } from "./projects.ts";
 
 const idea = (title: string) => ({
@@ -42,6 +43,8 @@ function setup(preview: (title: string) => string = () => "no page") {
       ? preview(/Title: (.*)/.exec(r.messages.at(-1)!.content)![1])
       : /suggest beginner machine learning projects/.test(r.messages[0].content)
       ? JSON.stringify({ ideas: [idea("Send Log"), idea("Roll Counter"), idea("Crag Weather")] })
+      : /tutors a beginner through a machine learning project/.test(r.messages[0].content)
+      ? JSON.stringify(TUTOR_PLAN)
       : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });
   const ai = new AiClient({ provider: () => new MockProvider(reply), model: () => "m" });
   const changed: string[] = [];
@@ -78,10 +81,11 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   const id = await t.svc.pick(0);
   assert.ok(id);
   const plan = t.db.getPlan(id!)!;
-  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "setup", "setup", "build", "build", "build"]);
-  assert.equal(plan.milestones[1].title, "Get the tools for this project"); // the data kind: Python
-  assert.equal(plan.milestones[2].title, "Start your project"); // pre-written: .venv, pandas, a first chart, a first commit
-  assert.equal(plan.milestones[2].steps[0].title, "Make your project's own Python");
+  // An ML idea is a tutor plan: the starter's setup (Python and the ML tools in it), then the AI's milestones.
+  assert.deepEqual(plan.milestones.map((m) => m.kind), ["setup", "build", "build"]);
+  assert.ok(plan.milestones[0].steps.some((s) => s.title === "Install Python and the ML tools"));
+  assert.equal(plan.milestones[1].steps[0].title, "Write look.py");
+  assert.match(plan.milestones[1].steps[0].instructions, /New File/, "the learner types the code");
   assert.equal(plan.projectDir, join(t.projectsDir, "send-log"));
   assert.deepEqual(t.changed, [id]);
   assert.equal(t.plan().ideas.length, 0, "the picker is cleared");
@@ -154,7 +158,8 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
   assert.equal(picked, id, "same project");
   const after = t.db.getPlan(id)!;
   assert.equal(after.idea.title, "Send Log");
-  assert.deepEqual(after.milestones.map((m) => m.kind), ["setup", "setup", "setup", "build", "build", "build"]);
+  assert.deepEqual(after.milestones.map((m) => m.kind), ["setup", "setup", "build", "build"]);
+  assert.equal(after.milestones[1].title, "Get Python and the ML tools");
   assert.equal(after.milestones[0].steps[0].status, "done", "setup progress kept");
   assert.equal(t.home().projects.length, 1);
   // The next pick is a new project as usual.

@@ -1,6 +1,7 @@
 // A pretend AI for development runs (GAIDE_AI=mock): canned ideas and a canned plan, so the picker and editor can be
 // tried and screenshotted without a key or a network. Never used otherwise.
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
+import type { TutorMilestone } from "../core/tutorPlan.ts";
 
 const step = (title: string, check: object, target: string, bubble: string, minutes = 20) => ({
   title,
@@ -113,12 +114,50 @@ const ML_PLAN = {
   ],
 };
 
+/** A tutor plan (ML ideas): the learner types the code. Real, working code: a dev run can type and run it. */
+const IRIS_LOOK = `import pandas as pd
+from sklearn.datasets import load_iris
+
+iris = load_iris(as_frame=True)
+df = iris.frame
+print(df.shape)
+print(df["target"].value_counts())
+df.to_csv("iris.csv", index=False)`;
+const IRIS_TREE = `import json
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+model = DecisionTreeClassifier(max_depth=1)
+model.fit(X_train, y_train)
+accuracy = model.score(X_test, y_test)
+print("Test accuracy:", accuracy)
+with open("tree.json", "w") as f:
+    json.dump({"accuracy": accuracy}, f)`;
+export const TUTOR_PLAN: { milestones: TutorMilestone[] } = {
+  milestones: [
+    { title: "Look at the flowers", goal: "By the end of this milestone you'll have a table of 150 flowers and a count of each kind.", steps: [
+      { type: "write", title: "Write look.py", file: "look.py", code: IRIS_LOOK, blanks: IRIS_LOOK.replace("print(df.shape)", "print(df.___)"), think: "Which property of a table gives its rows and columns?", explain: "`load_iris(as_frame=True)` gives the flowers as a pandas table; `value_counts()` counts each kind; `to_csv` saves the table.", why: "You look at the data before any model sees it.", expect: "Eight lines in colour. The tab of look.py shows no white dot.", search: "pandas shape" },
+      { type: "run", title: "Look at the data", file: "look.py", makes: "iris.csv", why: "Running it shows what the data really is.", expect: "(150, 5), then three kinds with 50 flowers each. iris.csv shows in the file list." },
+    ] },
+    { title: "Train a tree", goal: "By the end of this milestone you'll have a test score for a decision tree.", steps: [
+      { type: "write", title: "Write tree.py", file: "tree.py", code: IRIS_TREE, explain: "`train_test_split` keeps 30% of the flowers for the test; `DecisionTreeClassifier` learns yes/no questions; `score` is the share it gets right.", why: "A model is scored on flowers it never saw.", expect: "Thirteen lines in colour, saved.", search: "decision tree sklearn" },
+      { type: "run", title: "Train the tree", file: "tree.py", makes: "tree.json", why: "Now you see how good one question is.", expect: "Test accuracy: about 0.6. tree.json shows in the file list." },
+      { type: "change", title: "Let the tree ask more questions", file: "tree.py", replaces: "model = DecisionTreeClassifier(max_depth=1)", line: "model = DecisionTreeClassifier(max_depth=3)", why: "A deeper tree can ask more questions before it answers.", expect: "tree.py shows max_depth=3, saved.", search: "max_depth" },
+      { type: "run", title: "Train the deeper tree", file: "tree.py", makes: "tree.json", why: "Compare: did more questions help?", expect: "Test accuracy: about 0.98." },
+    ] },
+  ],
+};
+
 export function mockAi(): MockProvider {
   return new MockProvider((req: ChatRequest) => {
     const system = req.messages[0]?.content ?? "";
     const ml = process.env.GAIDE_MOCK_STACK === "ml";
     // Ideas are ML projects only now (PRD v2), whatever the stand-in plan is.
     if (/suggest beginner machine learning projects/.test(system)) return JSON.stringify(ML_IDEAS);
+    if (/tutors a beginner through a machine learning project/.test(system)) return JSON.stringify(TUTOR_PLAN);
     if (/write build plans/.test(system)) return JSON.stringify(ml ? ML_PLAN : PLAN);
     if (/preview of a finished beginner project/.test(system)) {
       const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";

@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AiClient } from "./ai/client.ts";
+import { toGeminiSchema } from "./ai/gemini-schema.ts";
+import { MockProvider } from "./ai/provider.ts";
+import { samePython } from "./checks/run.ts";
+import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
+import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
+import { linePattern, linesWanted, planProblems, settleTutorPlan, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { TUTOR_PLAN } from "../main/mock-ai.ts";
+import { CheckSchema } from "../shared/plan.ts";
+
+const matches = (line: string, typed: string) => new RegExp(linePattern(line), "m").test(samePython(typed));
+
+test("a line's pattern takes other spacing, other quotes and a comment, not other code", () => {
+  assert.ok(matches('df.to_csv("digits.csv", index=False)', "df.to_csv( 'digits.csv',index = False )  # save it"));
+  assert.ok(matches("model = nn.Linear(64, 10)", "model=nn.Linear(64,10)"));
+  assert.ok(!matches("model = nn.Linear(64, 10)", "model = nn.Linear(64, 11)"));
+  assert.ok(!matches("import pandas as pd", "importpandas as pd"), "words need a space between them");
+  assert.ok(!matches("x = 1", "    x = 1"), "a left-edge line indented is not the line");
+  assert.ok(matches("    optimizer.step()", "        optimizer.step()"));
+  assert.ok(matches("print(f\"loss {x:.3f}\")", "print(f'loss {x:.3f}')"));
+  assert.equal(withoutComment('s = "a # b"  # note'), 's = "a # b"');
+});
+
+test("every line of the starter's code passes its own pattern, and the patterns are valid checks", () => {
+  for (const code of [LOOK_PY, NET_LOOP, DIGIT_PY]) {
+    for (const [p, hint] of linesWanted(code)) {
+      assert.ok(new RegExp(p, "m").test(samePython(code)), `${p} on its own code`);
+      assert.ok(CheckSchema.safeParse({ kind: "file", path: "{project}/a.py", contains: p, hint }).success, p);
+    }
+  }
+  const long = `x = some_function(${"argument_name, ".repeat(20)}last)`;
+  assert.ok(linePattern(long).length <= 200);
+  assert.ok(matches(long, long));
+});
+
+test("a line with ___ is checked twice: there at all, then the right answer", () => {
+  const want = linesWanted(DIGIT_PY, DIGIT_PY_BLANKS);
+  const n = want.filter(([, hint]) => /n = ___/.test(hint));
+  assert.equal(n.length, 2);
+  assert.ok(new RegExp(n[0]![0], "m").test("n = 999"), "the skeleton takes any answer");
+  assert.ok(new RegExp(n[1]![0], "m").test("n = 0"));
+  assert.ok(!new RegExp(n[1]![0], "m").test("n = 999"));
+});
+
+const write = (file: string, code: string, extra: Partial<TutorStep> = {}): TutorStep => ({ type: "write", title: `Write ${file}`, file, code, explain: "What it does.", why: "Why.", expect: "Saved.", ...extra });
+const run = (file: string, makes: string): TutorStep => ({ type: "run", title: `Run ${file}`, file, makes, why: "Why.", expect: "It prints." });
+const ms = (...steps: TutorStep[]): TutorMilestone[] => [{ title: "M", goal: "By the end…", steps }];
+
+test("plain-code rules: files in order, what is installed, runs that save a file, changes to real lines", () => {
+  const ok = 'import json\nx = 1\nwith open("out.json", "w") as f:\n    json.dump(x, f)';
+  assert.deepEqual(planProblems(ms(write("a.py", ok), run("a.py", "out.json"))), [null, null]);
+  assert.match(planProblems(ms(run("a.py", "out.json")))[0]!, /isn't written by an earlier step/);
+  assert.match(planProblems(ms(write("a.py", ok), run("a.py", "other.json")))[1]!, /never writes other\.json/);
+  assert.match(planProblems(ms(write("a.py", "import requests")))[0]!, /isn't installed/);
+  assert.match(planProblems(ms(write("a.py", "x = input()")))[0]!, /input/);
+  assert.match(planProblems(ms(write("a.py", "plt.show()")))[0]!, /savefig/);
+  assert.match(planProblems(ms(write("A file.py", "x = 1")))[0]!, /file name/);
+  assert.match(planProblems(ms(write("a.py", "x = 1", { blanks: "x = ___" })))[0]!, /think/);
+  assert.match(planProblems(ms(write("a.py", "x = 1", { blanks: "y = ___", think: "?" })))[0]!, /isn't line 1/);
+  const change = (replaces: string, line: string): TutorStep => ({ type: "change", title: "Change", file: "a.py", replaces, line, why: "W", expect: "E" });
+  assert.deepEqual(planProblems(ms(write("a.py", ok), change("x = 1", "x = 2"))), [null, null]);
+  assert.match(planProblems(ms(write("a.py", ok), change("x = 5", "x = 2")))[1]!, /no line "x = 5"/);
+  assert.match(planProblems(ms(write("a.py", ok), change("x = 1", "x = 1")))[1]!, /already has/);
+  // A step after a change sees the changed file.
+  assert.match(planProblems(ms(write("a.py", ok), change("x = 1", "x = 2"), change("x = 1", "x = 3")))[2]!, /no line "x = 1"/);
+});
+
+test("the pretend AI's tutor plan passes every rule and becomes steps with checks", async () => {
+  assert.deepEqual(
+    planProblems(TUTOR_PLAN.milestones),
+    TUTOR_PLAN.milestones.flatMap((m) => m.steps).map(() => null),
+  );
+  const ai = new AiClient({ provider: () => new MockProvider(() => "{}"), model: () => "m" });
+  const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  const steps = r.milestones.flatMap((m) => m.steps);
+  assert.equal(steps.length, 6);
+  for (const s of steps) assert.ok(CheckSchema.safeParse(s.check).success, s.title);
+  const look = steps[0]!;
+  assert.match(look.instructions, /New File/);
+  assert.equal(look.copyText, TUTOR_PLAN.milestones[0]!.steps[0]!.blanks);
+  assert.ok(look.solution && look.think);
+  assert.equal(steps[1]!.copyText, ".venv/bin/python look.py");
+  assert.match(steps[4]!.instructions, /max_depth=1.*max_depth=3/);
+  for (const s of steps) assert.ok(s.bubble.length <= 140, s.bubble);
+});
+
+test("a step still wrong after the repair is left out, and so are the steps that needed it", async () => {
+  const bad = ms(write("a.py", "import requests\nwith open('o.txt', 'w') as f:\n    f.write('x')"), run("a.py", "o.txt"), write("b.py", 'with open("b.txt", "w") as f:\n    f.write("b")'), run("b.py", "b.txt"));
+  const ai = new AiClient({ provider: () => new MockProvider(() => '{"fixes": []}'), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, ["Write a.py", "Run a.py"]);
+  assert.deepEqual(r.milestones[0]!.steps.map((s) => s.title), ["Write b.py", "Run b.py"]);
+});
+
+test("the repair's fixed step is used", async () => {
+  const bad = ms(write("a.py", "x = input()\nopen('o.txt', 'w').write('x')"), run("a.py", "o.txt"));
+  const fixed = write("a.py", "x = 1\nopen('o.txt', 'w').write('x')");
+  const ai = new AiClient({ provider: () => new MockProvider(() => JSON.stringify({ fixes: [{ id: 0, step: fixed }] })), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.equal(r.milestones[0]!.steps[0]!.copyText, fixed.code);
+});
+
+test("the tutor plan's schema can be sent to Gemini", () => {
+  assert.doesNotThrow(() => toGeminiSchema(TutorPlanSchema));
+});

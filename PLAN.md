@@ -898,3 +898,13 @@ David's goal: someone beside you on screen while you build an ML project. A revi
 - The answer shows on the card (its tutor block), with Tell Me More and Got It. A check's hint on the card gets "Why? Ask Gaide". Two minutes without progress: the card offers "Look at My Code". With an answer showing, the check's hint is hidden (one explanation, not two).
 - New card buttons go through the same click path as Done (zones with an action each, `pointer-events: auto`).
 - Dev check: `GAIDE_SMOKE_TUTOR=<dir>` with `GAIDE_PROJECTS_DIR` and `GAIDE_AI=mock`: a slip in look.py, then Why? Ask Gaide, Tell Me More and Got It, clicked through the overlay. Real Gemini answers are not checked by it.
+
+## AI-made ML plans are tutor plans (2026-11-20, `feat/learner-check`)
+
+The AI planner still wrote "Ask Claude Code to …" plans, even for ML. The main path is a tutor: the learner types the code. So ML ideas (`ml`, `data`) now get a tutor plan.
+
+- The AI writes only the teaching, in three step types: `write` (file, code, optional ___ blanks with a "think" question, what each part does), `run` (file, and `makes`: the file the script saves last), `change` (one line: the line as it is, and as it should be). Prompt: `src/core/prompts/tutorPlan.ts`.
+- Plain code does the rest (`src/core/tutorPlan.ts`): each line's check comes from the code itself (spaces, quote kind and a trailing comment don't matter; a ___ line is checked twice: there, then right), and the instructions, bubbles and arrows come from the starter's own `write`/`run`/`change`.
+- Plain-code rules, step by step in order: a file is written before it is run or changed; a run's script really saves its `makes` file; a change's old line is in the file at that point and the new one isn't yet; only installed packages; no `input()`, `plt.show()`, web fetching or commands. What fails goes back to the AI once; what is still wrong is left out, with the steps that needed it.
+- Setup is the starter's (no coding AI). After a setup done first, only "Get Python and the ML tools" is added. torchvision is now installed too.
+- Not checked yet: plans from real Gemini, and whether the AI's code really runs (only `py_compile` and the line checks run).

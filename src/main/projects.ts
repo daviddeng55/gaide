@@ -10,11 +10,11 @@ import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
-import { generateIdeas, generatePlan, replan } from "../core/planner.ts";
+import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
 import { drawsPreviews, generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
-import { isStarter, STARTER_IDEA, STARTER_PROFILE, starterMilestones } from "../core/setup/starter.ts";
+import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -337,6 +337,24 @@ export class ProjectService {
       const plan = await generatePlan(this.ai, idea, profile);
       dropped = plan.dropped;
       const waiting = this.activeSetupOnly();
+      if (isTutorStack(idea.stack)) {
+        // A tutor plan: the learner types the code. Setup is the starter's (no coding AI; steps already done on this
+        // Mac tick off). After a setup done first, only Python and the ML tools are still to come.
+        if (waiting) {
+          const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
+          this.db.setIdea(waiting, idea, profile);
+          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(), ...plan.milestones]);
+          id = waiting;
+        } else {
+          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: this.lastCodingAi(), milestones: [starterSetup(), ...plan.milestones] });
+          this.db.setState(ACTIVE, id);
+        }
+        this.ideas = [];
+        this.dropPreviews();
+        this.previousTitles = [];
+        this.changed(id);
+        return;
+      }
       // The plan was written while another project was open, maybe for another coding AI: name this one's.
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.

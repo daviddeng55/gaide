@@ -1,0 +1,346 @@
+// AI-made ML plans in the tutor style (the main path): the learner types the code, plain code checks it. The AI writes
+// only the teaching: which file, the code, the ___ to work out, why, what shows after. Plain code does the rest, the
+// same way as the starter (src/core/setup/starter.ts): the line checks come from the code itself, the instructions and
+// arrows come from the step's type, and every step is checked against the steps before it (a file is written before
+// it is run or changed; a run writes the file its check waits for). What is still wrong after one repair is left out.
+import { z } from "zod";
+import type { Plan } from "../shared/plan.ts";
+import type { AiClient } from "./ai/client.ts";
+import { samePython } from "./checks/run.ts";
+import type { NewMilestone, NewStep } from "./db.ts";
+import { BLANK, change, type Line, RUN_ERROR, run, TYPE_IN_VSCODE, write } from "./setup/starter.ts";
+
+// ---------- what the AI must return ----------
+
+/** One flat shape for all three types (a simple schema for Gemini); plain code checks each type's fields. */
+export const TutorStepSchema = z.object({
+  type: z.enum(["write", "run", "change"]),
+  title: z.string().min(1).max(120),
+  /** The Python file the step is about. */
+  file: z.string().min(1).max(40),
+  why: z.string().min(1).max(600),
+  /** What shows right after, when it worked. */
+  expect: z.string().min(1).max(400),
+  /** write: the lines to type (the full answer). */
+  code: z.string().max(2000).optional(),
+  /** write: the same lines, with ___ where the learner works the answer out. */
+  blanks: z.string().max(2000).optional(),
+  /** write with blanks: what to work out, said before the lines. */
+  think: z.string().max(600).optional(),
+  /** write: what each part does. */
+  explain: z.string().max(800).optional(),
+  /** run: the file the script writes last (csv, json, png or txt): the step is done when it is newer than the script. */
+  makes: z.string().max(40).optional(),
+  /** run, when it makes a .png: what to look for in the picture. */
+  look: z.string().max(400).optional(),
+  /** change: the line as it is now, word for word. */
+  replaces: z.string().max(300).optional(),
+  /** change: the line as it should be. */
+  line: z.string().max(300).optional(),
+  /** 1 to 3 words to search for. */
+  search: z.string().max(80).optional(),
+});
+export type TutorStep = z.infer<typeof TutorStepSchema>;
+
+const TutorMilestoneSchema = z.object({
+  title: z.string().min(1).max(120),
+  goal: z.string().max(500),
+  steps: z.array(TutorStepSchema).min(1).max(14),
+});
+export type TutorMilestone = z.infer<typeof TutorMilestoneSchema>;
+
+export const TutorPlanSchema = z.object({ milestones: z.array(TutorMilestoneSchema).min(2).max(6) });
+export const TutorReplanSchema = z.object({ milestones: z.array(TutorMilestoneSchema).min(1).max(6) });
+
+// ---------- the line checks, from the code ----------
+
+/** Where the learner may put spaces: between two names or numbers there must be at least one. */
+const TOKEN = /\s+|[A-Za-z_]\w*|\d+(?:\.\d+)?(?:e-?\d+)?|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|./g;
+const WORD = /^[A-Za-z_\d]/;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** A check's "contains" is at most this long (FileCheckSchema). */
+const MAX_PATTERN = 200;
+const END = "\\s*(#.*)?$";
+
+/** The line without a comment at its end (a # inside quotes stays). */
+export function withoutComment(line: string): string {
+  let quote: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "#") return line.slice(0, i).trimEnd();
+  }
+  return line.trimEnd();
+}
+
+/**
+ * A pattern for one line of code, as the starter's hand-written ones are: spaces optional around signs, either kind of
+ * quote, a comment of the learner's own allowed at the end. A line at the left edge starts with ^ (so "indented by
+ * mistake" can be said); an indented one with ^\s+. A long line is checked up to where the pattern fits.
+ */
+export function linePattern(line: string): string {
+  const indented = /^\s/.test(line);
+  const code = samePython(withoutComment(line)).trim();
+  const parts: string[] = [];
+  let prev: string | null = null;
+  let spaced = false;
+  for (const t of code.match(TOKEN) ?? []) {
+    if (/^\s+$/.test(t)) {
+      spaced = true;
+      continue;
+    }
+    const piece = /^["']/.test(t) ? `["']${esc(t.slice(1, -1))}["']` : esc(t);
+    if (prev !== null) parts.push(spaced && WORD.test(prev) && WORD.test(t) ? "\\s+" : "\\s*");
+    parts.push(piece);
+    prev = t;
+    spaced = false;
+  }
+  const start = indented ? "^\\s+" : "^";
+  let body = parts.join("");
+  if ((start + body + END).length <= MAX_PATTERN) return start + body + END;
+  // Too long: as many whole pieces as fit (a separator never ends it).
+  while (parts.length > 1 && (start + parts.join("")).length > MAX_PATTERN) parts.splice(-2, 2);
+  body = parts.join("");
+  return start + body;
+}
+
+const shown = (line: string) => {
+  const t = withoutComment(line).trim();
+  return t.length > 120 ? `${t.slice(0, 117)}…` : t;
+};
+
+/** The lines a learner types, as checks: one per line of code (comments and empty lines aren't checked). */
+export function linesWanted(code: string, blanks?: string): Line[] {
+  const full = code.split("\n");
+  const holes = blanks?.split("\n");
+  const want: Line[] = [];
+  full.forEach((l, i) => {
+    if (!withoutComment(l).trim()) return;
+    const hole = holes?.[i];
+    if (hole?.includes(BLANK)) {
+      // First that the line is there at all, then that the ___ holds the right thing.
+      const skeleton = linePattern(hole.split(BLANK).join("\u0000")).split(esc("\u0000")).join(".+?");
+      want.push([skeleton, `The line ${shown(hole)} isn't there yet.`]);
+      want.push([linePattern(l), `Look again at what you put in place of the ___ in: ${shown(hole)}`]);
+    } else want.push([linePattern(l), `The line ${shown(l)} isn't there yet.`]);
+  });
+  return want;
+}
+
+// ---------- plain-code rules ----------
+
+/** What .venv has (src/core/setup/starter.ts, ML_PACKAGES), and Python's own modules a beginner project needs. */
+const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "matplotlib", "json", "math", "random", "csv", "statistics", "collections", "pathlib", "time"];
+/** Things a script must not do: ask for typing (the run never ends), open a window, run commands, fetch from the web. */
+const FORBIDDEN: [RegExp, string][] = [
+  [/\binput\s*\(/, "input() waits for typing: the run never ends"],
+  [/\bplt\.show\s*\(/, "plt.show() opens a window: save the picture with plt.savefig instead"],
+  [/\b(?:subprocess|os\.system|os\.remove|shutil|eval|exec)\b/, "no commands, deleting or eval in the learner's code"],
+  [/\b(?:requests|urllib|http\.client)\b/, "no fetching from the web"],
+  [/\bfetch_\w+\s*\(/, "sklearn's fetch_ functions download data: use a load_ dataset or a torchvision one"],
+];
+const PY_FILE = /^[a-z][a-z0-9_]{0,30}\.py$/;
+const MADE_FILE = /^[a-z][a-z0-9_]{0,30}\.(csv|json|png|txt)$/;
+const MAX_CODE_LINES = 25;
+/** `lines()` groups checks by 6, and a group of groups also holds 6: 36, less the file and compile checks. */
+const MAX_WANT = 34;
+
+/** What the files hold so far, step by step (the AI's code, as the learner will type it). */
+type Files = Map<string, string>;
+
+/** Why a step can't be used as it is, or null. `files` is what the steps before it wrote. */
+export function stepProblem(s: TutorStep, files: Files): string | null {
+  if (!PY_FILE.test(s.file)) return `"file" must be a short Python file name like train.py (small letters, no folders), not "${s.file}"`;
+  if (s.type === "write") {
+    if (!s.code?.trim()) return `a write step needs "code"`;
+    if (!s.explain?.trim()) return `a write step needs "explain"`;
+    if (s.code.includes(BLANK)) return `"code" is the full answer, with no ${BLANK}: the blanks go in "blanks"`;
+    const lines = s.code.split("\n");
+    if (lines.length > MAX_CODE_LINES) return `"code" has ${lines.length} lines: at most ${MAX_CODE_LINES}. Split it into two write steps`;
+    for (const m of s.code.matchAll(/^\s*(?:from|import)\s+([\w.]+)/gm)) {
+      const top = m[1]!.split(".")[0]!;
+      if (!ALLOWED_IMPORTS.includes(top)) return `"${top}" isn't installed: only ${ALLOWED_IMPORTS.join(", ")}`;
+    }
+    for (const [re, why] of FORBIDDEN) if (re.test(s.code)) return why;
+    if (/\bopen\s*\(\s*["'][^"']*[/\\]/.test(s.code)) return "files are opened by name in the project folder, with no folders in the path";
+    if (s.blanks) {
+      const holes = s.blanks.split("\n");
+      if (holes.length !== lines.length) return `"blanks" must have the same lines as "code" (${lines.length}), with ${BLANK} in place of some parts`;
+      if (!s.blanks.includes(BLANK)) return `"blanks" has no ${BLANK}`;
+      for (let i = 0; i < lines.length; i++) {
+        if (!holes[i]!.includes(BLANK)) {
+          if (holes[i] !== lines[i]) return `line ${i + 1} of "blanks" differs from "code" but has no ${BLANK}`;
+          continue;
+        }
+        const fits = new RegExp(`^${holes[i]!.split(BLANK).map(esc).join(".+?")}$`).test(lines[i]!);
+        if (!fits) return `line ${i + 1} of "blanks" isn't line ${i + 1} of "code" with ${BLANK} in place of a part`;
+      }
+      if (!s.think?.trim()) return `with "blanks", "think" says what to work out`;
+    }
+    const want = linesWanted(s.code, s.blanks);
+    if (want.length === 0) return `"code" has no lines to type`;
+    if (want.length > MAX_WANT) return `too many lines to check in one step: split it into two write steps`;
+    // The lines checked must be in the file once it's typed (written after what's there).
+    const after = samePython([files.get(s.file) ?? "", s.code].join("\n"));
+    const missed = want.find(([p]) => !new RegExp(p, "m").test(after));
+    if (missed) return `Gaide can't check one of the lines of "code": ${missed[1]}`;
+    return null;
+  }
+  const text = files.get(s.file);
+  if (text === undefined) return `${s.file} isn't written by an earlier step: a write step makes it first`;
+  if (s.type === "run") {
+    if (!s.makes || !MADE_FILE.test(s.makes)) return `a run step needs "makes": the file the script writes last, like results.json or loss.png`;
+    if (!text.includes(s.makes)) return `${s.file} never writes ${s.makes}: its code must save it (to_csv, json.dump, plt.savefig, open)`;
+    if (s.look && !s.makes.endsWith(".png")) return `"look" is only for a run that makes a .png`;
+    return null;
+  }
+  // change
+  if (!s.replaces?.trim() || !s.line?.trim()) return `a change step needs "replaces" (the line as it is) and "line" (as it should be)`;
+  if (s.line.includes("\n")) return `"line" is one line`;
+  if (!text.split("\n").some((l) => l.trim() === s.replaces!.trim())) return `${s.file} has no line "${s.replaces.trim()}" at this point: "replaces" must be a line of it, word for word`;
+  const p = linePattern(s.line);
+  if (new RegExp(p, "m").test(samePython(text))) return `${s.file} already has "${s.line.trim()}": the change would be done before it starts`;
+  return null;
+}
+
+/** The file's text after the step (for the steps after it). */
+function apply(s: TutorStep, files: Files) {
+  if (s.type === "write") files.set(s.file, [files.get(s.file), s.code!].filter((t) => t !== undefined && t !== "").join("\n"));
+  if (s.type === "change") {
+    const text = files.get(s.file)!;
+    files.set(s.file, text.split("\n").map((l) => (l.trim() === s.replaces!.trim() ? l.replace(l.trim(), s.line!.trim()) : l)).join("\n"));
+  }
+}
+
+/** Every step's problem, in order, given what the earlier ones wrote (a step with a problem writes nothing). */
+export function planProblems(ms: TutorMilestone[], start: Files = new Map()): (string | null)[] {
+  const files: Files = new Map(start);
+  return ms.flatMap((m) => m.steps).map((s) => {
+    const p = stepProblem(s, files);
+    if (!p) apply(s, files);
+    return p;
+  });
+}
+
+// ---------- to steps ----------
+
+const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? options.at(-1)!.slice(0, 140);
+
+export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()): NewMilestone[] {
+  const files: Files = new Map(start);
+  return ms.map((m) => ({
+    title: m.title,
+    goal: m.goal,
+    kind: "build" as const,
+    steps: m.steps.map((s): NewStep => {
+      const search = s.search?.trim() || `python ${s.file}`;
+      let step: NewStep;
+      if (s.type === "write") {
+        const fresh = !files.has(s.file);
+        const fill = s.blanks ? ", fill in the ___," : "";
+        step = write({
+          title: s.title,
+          file: s.file,
+          fresh,
+          code: s.code!,
+          ...(s.blanks ? { blanks: s.blanks, think: s.think } : {}),
+          explain: s.explain!,
+          why: s.why,
+          expect: s.expect,
+          want: linesWanted(s.code!, s.blanks),
+          bubble: fresh
+            ? fit(`Make ${s.file}: hover your folder's name here, click New File, type ${s.file}. Then type the lines${fill} and press ⌘S`, `Make ${s.file} here with New File. Type the lines${fill} and press ⌘S`)
+            : fit(`In ${s.file}, at the end: type the lines${s.blanks ? " and fill in the ___" : ""}. Then press ⌘S`, `In ${s.file}: type the lines, then press ⌘S`),
+          minutes: Math.min(15, 2 + Math.ceil(s.code!.split("\n").length / 3)),
+          search,
+        });
+      } else if (s.type === "run") {
+        const png = s.makes!.endsWith(".png");
+        step = run({
+          title: s.title,
+          file: s.file,
+          why: s.why,
+          expect: s.expect,
+          done: { kind: "file", path: `{project}/${s.makes}`, newerThan: `{project}/${s.file}`, hint: `No new ${s.makes} yet. ${RUN_ERROR}` },
+          doneWhen: `${s.makes} is in your project, from your last run of ${s.file}.`,
+          ...(png ? { instructions: `${TYPE_IN_VSCODE} Then click **${s.makes}** in the file list: VS Code shows the picture.`, ...(s.look ? { look: s.look } : {}) } : {}),
+        });
+      } else {
+        step = change({
+          title: s.title,
+          file: s.file,
+          line: s.line!.trim(),
+          instructions: `Find the line \`${s.replaces!.trim()}\` and change it to \`${s.line!.trim()}\`.`,
+          why: s.why,
+          expect: s.expect,
+          want: [[linePattern(s.line!), `Change the line ${shown(s.replaces!)} to: ${shown(s.line!)}`]],
+          bubble: fit(`In ${s.file}: change the line to what Gaide shows. Then press ⌘S`),
+          search,
+        });
+      }
+      apply(s, files);
+      return step;
+    }),
+  }));
+}
+
+// ---------- settling: one repair, then what's still wrong is left out ----------
+
+const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), step: TutorStepSchema })).max(60) });
+
+export type TutorPlanResult = { milestones: NewMilestone[]; dropped: string[] };
+
+export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map()): Promise<TutorPlanResult> {
+  const steps = ms.flatMap((m) => m.steps);
+  const problems = planProblems(ms, start);
+  const bad = problems.map((p, id) => ({ id, p })).filter((b): b is { id: number; p: string } => b.p !== null);
+  if (bad.length) {
+    try {
+      const out = await ai.json({
+        label: "plan-repair",
+        system,
+        prompt: `These steps of the plan have problems. Give each one again, fixed, and change nothing else about it.\n\n${bad
+          .map((b) => `id ${b.id}: ${JSON.stringify(steps[b.id])}\n  problem: ${b.p}`)
+          .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "step": {…the whole step…}}]}.`,
+        schema: RepairSchema,
+      });
+      for (const f of out.fixes) if (bad.some((b) => b.id === f.id) && steps[f.id]) Object.assign(steps[f.id]!, f.step);
+    } catch {
+      /* fall through: what's still wrong is left out below */
+    }
+  }
+  // Leave out what's still wrong; that can take away a file a later step needs, so look again until nothing changes.
+  const dropped: string[] = [];
+  let kept = ms;
+  for (;;) {
+    const ps = planProblems(kept, start);
+    if (ps.every((p) => p === null)) break;
+    let i = 0;
+    kept = kept
+      .map((m) => ({ ...m, steps: m.steps.filter((s) => (ps[i++] === null ? true : (dropped.push(s.title), false))) }))
+      .filter((m) => m.steps.length > 0);
+  }
+  return { milestones: toTutorMilestones(kept, start), dropped };
+}
+
+/** What a plan's earlier steps had the learner write, as far as their steps say (for a re-plan of the rest). */
+export function filesSoFar(plan: Plan, upTo: number): Files {
+  const files: Files = new Map();
+  for (const m of plan.milestones.slice(0, upTo + 1))
+    for (const s of m.steps) {
+      const file = /^\{project\}\/([a-z][a-z0-9_]*\.py)$/.exec(firstFilePath(s.check) ?? "")?.[1];
+      if (!file || !s.copyText || !/ has the lines, saved\.$/.test(s.doneWhen)) continue; // write steps only (a change's old line isn't kept)
+      const code = s.solution ?? s.copyText;
+      files.set(file, [files.get(file), code].filter(Boolean).join("\n"));
+    }
+  return files;
+}
+
+function firstFilePath(c: Plan["milestones"][number]["steps"][number]["check"]): string | null {
+  if (c.kind === "file") return c.path;
+  if (c.kind === "all" || c.kind === "any") return c.checks.map(firstFilePath).find((p) => p) ?? null;
+  return null;
+}

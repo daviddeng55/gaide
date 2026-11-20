@@ -30,7 +30,7 @@ export const isStarter = (p: { idea: Pick<ProjectIdea, "pitch"> }) => p.idea.pit
 // ---------- setup: one line, one approval ----------
 
 /** The packages the starter and the next projects use. */
-export const ML_PACKAGES = ["jupyter", "pandas", "scikit-learn", "torch", "matplotlib"];
+export const ML_PACKAGES = ["jupyter", "pandas", "scikit-learn", "torch", "torchvision", "matplotlib"];
 
 /**
  * Python and the ML tools in one line, run in the project folder. uv comes as a plain archive from its own GitHub
@@ -85,13 +85,23 @@ export const ML_TOOLS: NewStep = {
 };
 
 /** Milestone 0 for the starter: no coding AI and no GitHub account. Steps whose tool is there already tick off by themselves. */
-function starterSetup(): NewMilestone {
+export function starterSetup(): NewMilestone {
   const before = BEFORE_AI.filter((s) => !(s.check.kind === "http" && s.check.url.includes("api.github.com")));
   return {
     title: "Get your Mac ready",
     goal: "First, your Mac gets its tools: VS Code to write code in, Git to save it, and Python with the ML tools. Then your project folder opens in VS Code.",
     kind: "setup",
     steps: [...before, ...AFTER_AI, ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION].map((s) => ({ ...s })),
+  };
+}
+
+/** After a setup made for a coding AI (setup first, idea later): what a tutor plan still needs. */
+export function mlToolsMilestone(): NewMilestone {
+  return {
+    title: "Get Python and the ML tools",
+    goal: "Python with the ML tools in your project's own .venv, then your project folder opens in VS Code.",
+    kind: "setup",
+    steps: [ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION].map((s) => ({ ...s })),
   };
 }
 
@@ -164,7 +174,7 @@ with open("metrics.json", "w") as f:
  * What the card shows for the parts the learner works out (PRD v2, the tutor): the same code with blanks (___) where
  * the thinking is. "Show me" shows the full code. The checks take any right answer and say why a wrong one is wrong.
  */
-const BLANK = "___";
+export const BLANK = "___";
 export const NET_DATA_BLANKS = NET_DATA.replace("digits.data / 16", `digits.data / ${BLANK}`).replace("test_size=0.2", `test_size=${BLANK}`);
 export const NET_MODEL_BLANKS = NET_MODEL.replace("nn.Linear(64, 32)", `nn.Linear(${BLANK}, 32)`).replace("nn.Linear(32, 10)", `nn.Linear(32, ${BLANK})`);
 /** The loop with its four lines left out: the comments say what each one does, the learner puts each in its place. */
@@ -222,7 +232,7 @@ export const ROUNDS_LINES = `optimizer = torch.optim.Adam(model.parameters(), lr
 for epoch in range(10):`;
 
 /** One line that must be in the file: a pattern (spaces may differ), and what to say while it isn't. */
-type Line = [pattern: string, hint: string];
+export type Line = [pattern: string, hint: string];
 
 /**
  * A check that the file has every line, one hint per line (the first missing one is said). First, that the file is in
@@ -250,7 +260,7 @@ const NEW_FILE = (name: string) =>
  * `blanks`: the code as the card shows it, with ___ where the learner works the answer out (`code` is then the full
  * answer, shown after "Show me"). `think`: what to work out, said before the rest.
  */
-function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
+export function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
   const where = o.where ?? (o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`);
   const blanks = o.where ? "" : o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
   return {
@@ -269,14 +279,14 @@ function write(o: { title: string; file: string; fresh: boolean; where?: string;
   };
 }
 
-const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, type the command and press Return.";
+export const TYPE_IN_VSCODE = "In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, type the command and press Return.";
 const RUN_BUBBLE = "In VS Code's terminal (the bottom panel): click its empty line, type this and press Return";
 /** Said before the run too (nothing printed yet), so it starts with "If". Plain python has no pandas: the usual slip. */
-const RUN_ERROR = 'If it stopped with an error, read its last lines: the line number points into your file. "No module named"? Start the command with .venv/bin/python.';
+export const RUN_ERROR = 'If it stopped with an error, read its last lines: the line number points into your file. "No module named"? Start the command with .venv/bin/python.';
 
 /** Running one of the learner's files. Done when the file it writes is there (it is written last, so the run got to the end). */
 /** `look`: on a step that draws a picture, what to look for in it (Gaide shows the picture with this under it). */
-function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string; command?: string; instructions?: string; bubble?: string; look?: string }): NewStep {
+export function run(o: { title: string; file: string; why: string; expect: string; done: Check; doneWhen: string; command?: string; instructions?: string; bubble?: string; look?: string }): NewStep {
   return {
     title: o.title,
     instructions: o.instructions ?? `${TYPE_IN_VSCODE} \`.venv/bin/python\` is your project's own Python, with the ML tools in it.`,
@@ -453,7 +463,7 @@ function modelMilestone(): NewMilestone {
 }
 
 /** A step where the learner changes one setting in a file they wrote (an experiment). */
-function change(o: { title: string; file: string; line: string; instructions: string; why: string; expect: string; want: Line[]; bubble: string; search: string }): NewStep {
+export function change(o: { title: string; file: string; line: string; instructions: string; why: string; expect: string; want: Line[]; bubble: string; search: string }): NewStep {
   return {
     title: o.title,
     instructions: `In VS Code, click **${o.file}** in the file list. ${o.instructions} ${SAVE}`,

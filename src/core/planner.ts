@@ -21,6 +21,11 @@ import { planPrompt, planSystem, replanPrompt } from "./prompts/plan.ts";
 import { parseTarget } from "./prompts/shared.ts";
 import { completeWording, whereTyped, wordingProblem } from "./stepRules.ts";
 import { ML_STACKS, type StackId } from "../shared/stacks.ts";
+import { TUTOR_PLAN_SYSTEM, tutorPlanPrompt, tutorReplanPrompt } from "./prompts/tutorPlan.ts";
+import { filesSoFar, settleTutorPlan, TutorPlanSchema, TutorReplanSchema } from "./tutorPlan.ts";
+
+/** ML projects are tutor plans: the learner types the code (src/core/tutorPlan.ts). */
+export const isTutorStack = (stack: StackId) => (ML_STACKS as readonly StackId[]).includes(stack);
 
 // ---------- what the AI must return ----------
 
@@ -239,6 +244,10 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 
 /** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<PlanResult> {
+  if (isTutorStack(idea.stack)) {
+    const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+    return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM);
+  }
   const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, idea.stack);
 }
@@ -246,6 +255,11 @@ export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Pro
 /** New milestones to replace everything after milestone `afterIndex` (0-based). */
 export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note: string): Promise<PlanResult> {
   const stack = plan.idea.stack;
+  if (isTutorStack(stack)) {
+    const files = filesSoFar(plan, afterIndex);
+    const out = await ai.json({ label: "replan", system: TUTOR_PLAN_SYSTEM, prompt: tutorReplanPrompt(plan, afterIndex, note, files), schema: TutorReplanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
+    return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, files);
+  }
   const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, numCtx: PLAN_CTX });
   return settleChecks(ai, out.milestones, stack);
 }

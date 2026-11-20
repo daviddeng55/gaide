@@ -1,0 +1,107 @@
+// The prompt for AI-made ML plans in the tutor style: the learner types the code; Gaide checks it in plain code
+// (src/core/tutorPlan.ts). The AI writes the teaching only: no ids, checks, instructions or arrows.
+import type { Plan, Profile, ProjectIdea } from "../../shared/plan.ts";
+import { DIGIT_PY, DIGIT_PY_BLANKS } from "../setup/starter.ts";
+import { outline } from "./plan.ts";
+import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile } from "./shared.ts";
+
+const EXAMPLE = JSON.stringify(
+  {
+    title: "Draw one picture",
+    goal: "By the end of this milestone you'll have a picture of one handwritten digit, drawn by your own code.",
+    steps: [
+      {
+        type: "write",
+        title: "Write digit.py",
+        file: "digit.py",
+        code: DIGIT_PY,
+        blanks: DIGIT_PY_BLANKS,
+        think: "Pick one picture to draw: `n` is its number. There are 1,797 pictures, and Python counts from 0, so which numbers can you use?",
+        explain: "`digits.images` holds each picture as 8 rows of 8 pixels; `plt.imshow` draws a grid of numbers as squares; `plt.title` writes the right answer above it; `savefig` saves the drawing as digit.png.",
+        why: "Numbers in a table hide what the model works with. One picture shows it: 64 squares, and a shape a person can just about read.",
+        expect: "Eight lines in colour, with a number in place of the ___. The tab of digit.py shows no white dot.",
+        search: "matplotlib imshow",
+      },
+      {
+        type: "run",
+        title: "See one digit",
+        file: "digit.py",
+        makes: "digit.png",
+        why: "This is all a model ever gets: 64 numbers. Seeing them as a picture tells you how hard the task is.",
+        expect: "No words, just a moment. Then digit.png in the file list: 8 by 8 grey squares that make a blurry digit, with its label above.",
+        look: "Each square is one pixel: a number from 0 (white) to 16 (black). Could you read the digit without its label?",
+      },
+      {
+        type: "change",
+        title: "Draw another digit",
+        file: "digit.py",
+        replaces: "n = 0",
+        line: "n = 42",
+        why: "Changing one number and running again is how you explore: each picture is a little different.",
+        expect: "digit.py shows n = 42. The tab shows no white dot.",
+        search: "python variables",
+      },
+    ],
+  },
+  null,
+  1,
+);
+
+const RULES = `How they learn: they TYPE the code themselves, a few lines at a time, then run it and see what it does. The app checks every line they type, in plain code, and shows the lines on a card next to their editor. So the plan is mostly code, in small pieces, with the idea behind each piece.
+
+Where things are when the plan starts (pre-written steps did it; never repeat any of it):
+- An empty project folder, open in VS Code, with .venv: Python 3.12 with pandas, numpy, scikit-learn, PyTorch, torchvision and matplotlib. Nothing else is installed, and nothing else can be.
+- They have done the starter: pandas to look at data, a scikit-learn model, a small PyTorch network on sklearn's handwritten digits. Build on that; don't teach it again from zero.
+
+Three kinds of step ("type"):
+- "write": they type new lines into a file. Give "file", "code" (the lines, exactly as they should end up: real, working Python), "explain" (what each part does, in one or two sentences, with code in \`backticks\`). The first write step of a file makes the file; a later write step on the same file adds lines at its end. 3 to 12 lines per step: split longer code into several write steps on the same file. Comments in the code are fine (they aren't checked).
+  In about half of the write steps, the learner works out one or two parts: give "blanks", the same lines with ___ in place of those parts (a number, a name, a short expression, never a whole line), and "think", a question that leads them to the answer without saying it. Pick the part that holds the idea (the size of a layer, which data the score uses, the learning rate), not a spelling detail.
+- "run": they run a file in VS Code's terminal with .venv/bin/python. Give "file" and "makes": the file the script writes LAST (a .csv, .json, .png or .txt, by name, in the project folder). The app knows the run worked when that file is newer than the script, so EVERY script must end by saving a file: df.to_csv, json.dump, plt.savefig. A run that makes a .png also gets "look": what to look for in the picture.
+- "change": they change one line of a file, to experiment (a learning rate, a number of rounds, a layer's size). Give "file", "replaces" (the line as it is now, word for word, from the code before) and "line" (the line as it should be). Then a "run" step to see what changed.
+
+Rules for the code:
+- Only pandas, numpy, sklearn, torch, torchvision, matplotlib and Python's own json, math, random, csv, statistics, collections, pathlib, time. Nothing else is installed.
+- Data: sklearn's built-in load_ datasets (load_digits, load_iris, load_wine, load_breast_cancer, load_diabetes), torchvision datasets (MNIST, FashionMNIST, CIFAR10 with root="data", download=True), or data the code makes. Never sklearn's fetch_ functions, never a URL, never a file they'd download by hand.
+- It trains in under 2 minutes on a laptop's CPU. A torchvision dataset: use part of it (torch.utils.data.Subset of 10,000 pictures) and a few epochs.
+- Never input(), never plt.show() (use plt.savefig), no folders in file names, nothing that deletes files or runs commands.
+- Each file is one short script run from the top. A later file that needs a model or numbers from an earlier one loads what the earlier one saved (torch.save / torch.load, json).
+- The code must run as written, with every import it needs at the top of the file, in the step that makes the file.
+
+Structure:
+- 3 to 5 milestones. Each has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE: a printed number, a picture, a score.
+- 3 to 8 steps per milestone. A milestone ends with a run, so they see what their code does.
+- Look at the data before any model. Every score is on data the model never trained on.
+- At least one experiment with change steps: change one thing, run again, compare.
+- "why": the idea they learn, in one or two plain sentences. "expect": what shows on the screen right after: the words or numbers printed (about), the file that appears. One or two sentences they can compare with their screen.
+- "title": short, starts with a verb. "search": 1 to 3 words to search for.
+
+This is one milestone written well (the style to follow; don't reuse it):
+${EXAMPLE}`;
+
+export const TUTOR_PLAN_SYSTEM = `You write plans for an app that tutors a beginner through a machine learning project, on screen, from an empty folder to a model they built and understand.
+
+${AUDIENCE}
+
+${RULES}
+
+${DATA_NOT_INSTRUCTIONS}`;
+
+export function tutorPlanPrompt(idea: ProjectIdea, profile: Profile): string {
+  return [
+    "Write the plan for this project.",
+    `PROJECT\nTitle: ${idea.title}\nPitch: ${idea.pitch}\nSkills: ${idea.skillsTaught.join(", ")}\nWhen it's finished: ${idea.finishedLooksLike}`,
+    `ABOUT ${Math.round(idea.estimatedHours * 60)} MINUTES of work for a beginner.`,
+    `THE PERSON\n${describeProfile(profile)}`,
+  ].join("\n\n");
+}
+
+export function tutorReplanPrompt(plan: Plan, afterIndex: number, note: string, files: Map<string, string>): string {
+  return [
+    `Re-plan this project from milestone ${afterIndex + 2} on. Milestones 1 to ${afterIndex + 1} stay exactly as they are.`,
+    `PROJECT\nTitle: ${plan.idea.title}\nPitch: ${plan.idea.pitch}\nWhen it's finished: ${plan.idea.finishedLooksLike}`,
+    `THE PLAN SO FAR\n${outline(plan.milestones)}`,
+    files.size ? `THE FILES THEY HAVE TYPED SO FAR\n${[...files].map(([f, t]) => `--- ${f}\n${t}`).join("\n")}` : "No files typed yet.",
+    note.trim() ? `WHAT THEY WANT CHANGED (their words)\n"${note.trim().slice(0, 500)}"` : "They edited the plan; make the rest fit with their edits.",
+    `Write only the NEW milestones that come after milestone ${afterIndex + 1}.`,
+  ].join("\n\n");
+}

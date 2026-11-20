@@ -14,14 +14,15 @@ import { currentStep, ProfileSchema, type ProjectIdea } from "../shared/plan.ts"
 
 const profile = { interests: ["climbing", "photography"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 };
 
-const idea = (title: string): ProjectIdea => ({
+const idea = (title: string, stack: ProjectIdea["stack"] = "web"): ProjectIdea => ({
   title,
   pitch: "Track every route you send.",
   whyItFits: "You climb and use Strava.",
   skillsTaught: ["React state", "localStorage"],
   estimatedHours: 10,
   finishedLooksLike: "A page with your climbs and a chart.",
-  stack: "data",
+  // The old planner (not a tutor plan): only non-ML kinds use it now. Ideas are ML only.
+  stack,
   mock: { blocks: [{ kind: "header", label: "Climbing log" }, { kind: "chart", label: "Sends per week" }] },
 });
 
@@ -46,7 +47,7 @@ const client = (answers: string[]) => {
 };
 
 test("ideas: three cards with a wireframe; previous titles and tweaks go into the prompt", async () => {
-  const { p, ai } = client([JSON.stringify({ ideas: [idea("A"), idea("B"), idea("C")] })]);
+  const { p, ai } = client([JSON.stringify({ ideas: [idea("A", "data"), idea("B", "data"), idea("C", "data")] })]);
   const ideas = await generateIdeas(ai, profile, { previousTitles: ["Old idea"], tweak: "more about photos" });
   assert.deepEqual(ideas.map((i) => i.title), ["A", "B", "C"]);
   assert.equal(ideas[0].mock?.blocks[1].kind, "chart");
@@ -58,7 +59,7 @@ test("ideas: three cards with a wireframe; previous titles and tweaks go into th
 });
 
 test("ideas: two cards (or a missing mock) is rejected and retried with the reason", async () => {
-  const { p, ai } = client([JSON.stringify({ ideas: [idea("A"), idea("B")] }), JSON.stringify({ ideas: [idea("A"), idea("B"), idea("C")] })]);
+  const { p, ai } = client([JSON.stringify({ ideas: [idea("A", "data"), idea("B", "data")] }), JSON.stringify({ ideas: [idea("A", "data"), idea("B", "data"), idea("C", "data")] })]);
   assert.equal((await generateIdeas(ai, profile)).length, 3);
   assert.match(p.calls[1].messages[1].content, /rejected because ideas/);
 });

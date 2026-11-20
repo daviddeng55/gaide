@@ -7,7 +7,7 @@ import { STACK_IDS, type StackId } from "../shared/stacks.ts";
 import { AiClient } from "./ai/client.ts";
 import { MockProvider } from "./ai/provider.ts";
 import { GuideDb } from "./db.ts";
-import { generatePlan } from "./planner.ts";
+import { generatePlan, isTutorStack } from "./planner.ts";
 import { planSystem } from "./prompts/plan.ts";
 import { setupMilestone } from "./setup/milestone0.ts";
 import { toolsMilestone } from "./setup/tools.ts";
@@ -183,7 +183,8 @@ export const PLANS: Record<Exclude<StackId, "web">, ReturnType<typeof ms>[]> = {
 };
 
 const profile = { interests: ["climbing"], dailyApps: [], skills: [], hoursPerWeek: 5 };
-const KINDS = STACK_IDS.filter((k): k is Exclude<StackId, "web"> => k !== "web");
+// ML kinds are tutor plans (src/core/tutorPlan.test.ts): the rest still go through the old planner.
+const KINDS = STACK_IDS.filter((k): k is Exclude<StackId, "web"> => k !== "web" && !isTutorStack(k));
 
 for (const kind of KINDS) {
   test(`a ${kind} plan goes through as written: valid checks, known targets, the right ending, saved and read back`, async () => {
