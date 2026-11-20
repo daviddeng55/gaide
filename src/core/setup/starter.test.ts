@@ -320,6 +320,12 @@ test("the README: the learner's own words pass; a part left blank, short or miss
     assert.match((await without("jumped around and the score fell to 8%, because each step was too big", "did something")).detail, /why 1\.0 failed/);
     assert.match((await without("With only 10 rounds it got 82%, the loss was still falling.", "That was fun to do and I learned a lot about this.")).detail, /only 10 rounds/);
     assert.match((await say(GOOD_README.replace("## The data", "## Data"))).detail, /no "## The data" heading/);
+    // Other words for the same ideas pass too.
+    const other = GOOD_README.replace("1797 pictures", "about 1800 pictures")
+      .replace("8 by 8 pixels", "tiny")
+      .replace("so the model never saw them while training", "to check it on fair data")
+      .replace("jumped around and the score fell to 8%, because each step was too big", "was too high and it didn't learn");
+    assert.ok((await say(other)).ok, (await say(other)).detail);
   } finally {
     rmSync(d, { recursive: true, force: true });
   }

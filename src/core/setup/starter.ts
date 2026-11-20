@@ -858,10 +858,10 @@ function part(heading: string, minWords: number, says: [pattern: string, hint: s
 function readmeCheck(): Check {
   const checks: Check[] = [
     { kind: "file", path: "{project}/README.md", hint: "README.md isn't in your project folder yet. In VS Code's file list, make it under your folder's name; if it's open, press ⌘S." },
-    ...part(README_PARTS.data, 15, [["\\b(1,?797|8 ?(by|x|×) ?8|64)\\b", `Under "The data", say how big it is: how many pictures, and how many pixels each. Your look.py run printed (1797, 65).`]]),
+    ...part(README_PARTS.data, 15, [["\\b(1[,.]?[78]\\d\\d|8 ?(by|x|×) ?8|64|eight by eight|thousand)\\b", `Under "The data", say how big it is: how many pictures, and how many pixels each. Your look.py run printed (1797, 65).`]]),
     ...part(README_PARTS.test, 15, [
       [
-        "never (saw|seen)|not seen|unseen|(had|has|have)n'?t seen|didn'?t see|new (pictures|data|images|digits|handwriting)|by heart|memori[sz]|overfit|honest|cheat",
+        "never (saw|seen)|not seen|unseen|(had|has|have)n'?t seen|didn'?t see|new (pictures|data|images|digits|handwriting|ones)|by heart|memori[sz]|overfit|honest|cheat|fair|generali[sz]|real world",
         "Why keep pictures aside? Your experiment got 98.7% on the training pictures and 96.4% on the others. Which score tells you how it does on handwriting it never saw?",
       ],
     ]),
@@ -871,7 +871,7 @@ function readmeCheck(): Check {
     ]),
     ...part(README_PARTS.exp, 20, [
       ["learning rate|\\blr\\b", `Under "${README_PARTS.exp}", say what the big learning rate (lr=1.0) did.`],
-      ["overshoot|too big|too large|jump|bounc|unstable|diverg|spike|8(\\.1)? ?%|0\\.08", "You named the learning rate: now say why 1.0 failed. What did loss.png show, and what was the score?"],
+      ["overs?hoot|too (big|large|high|fast)|jump|bounc|unstable|diverg|spike|worse|fail|(didn'?t|did not|never) learn|random|8(\\.1)? ?%|0\\.08", "You named the learning rate: now say why 1.0 failed. What did loss.png show, and what was the score?"],
       ["\\b(rounds?|epochs?)\\b", "And what did training for only 10 rounds do? Was the loss done falling?"],
     ]),
   ];
