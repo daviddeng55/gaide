@@ -2,7 +2,7 @@
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
@@ -406,7 +406,8 @@ else {
       changed: (projectId) => void guide.planChanged(projectId),
       removed: () => guide.reset(),
       setLiveUrl: (url) => guide.setLiveUrl(url),
-      picturesDir: join(dataDir, "pictures"),
+      // A development run keeps its pictures next to its throwaway database, never with the real ones.
+      picturesDir: join(throwawayDb ? dirname(throwawayDb) : dataDir, "pictures"),
     });
     teach = new TeachService({ db, ai: ai.client, aiReady: () => ai.ready(), guide, send: (v) => broadcast("teach:view", v), thinking: (on) => overlay.think(on) });
     asker = new AskService({

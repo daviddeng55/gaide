@@ -879,3 +879,12 @@ confuse, not the lessons:
 - **The AI reads as optional**: Home says the starter needs none; New Project points to the starter; Settings links to
   Google AI Studio for a key.
 - **Checked:** typecheck, 327 tests (new: skipped counts and Do This Step), starter smoke screenshots before and after.
+
+## Pictures: the learner's own plots in Gaide (2026-11-20, `feat/learner-plots`)
+
+- The starter already had the learner draw digit.png, loss.png and mistakes.png, but Gaide never showed them, and each experiment overwrote loss.png.
+- Now a step whose check waits for a `.png` in the project is a picture step (`src/core/pictures.ts`). When it is done, Gaide keeps a copy in its own data folder, named for that step. A file changed more than a minute after its step was done is not kept for that step: it came from a later run.
+- New step field `look`: what to look for in the picture. The starter's six picture steps have one. Other steps fall back to `expect`.
+- Now shows the last file drawn; Finish shows all of them. Runs of the same file sit side by side: the learning-rate and rounds experiments can be compared.
+- Only real PNGs (checked by their first 8 bytes) under 4 MB are shown. Removing a project removes its kept pictures.
+- Dev check: `GAIDE_SMOKE_PICTURES=<dir>` with `GAIDE_PROJECTS_DIR` draws stand-in plots, marks each picture step done in turn, checks that each loss run kept its own picture, and saves screenshots of Now and Finish.

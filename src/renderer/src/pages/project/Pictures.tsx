@@ -33,11 +33,11 @@ function FilePictures({ runs }: { runs: Picture[] }) {
   const many = runs.length > 1;
   return (
     <Group
-      title={`Your picture: ${file}`}
+      title={many ? "Your Runs, Side by Side" : "What Your Code Drew"}
       footer={
         many
           ? `Gaide kept a copy each time your code drew ${file}, so a new run doesn’t lose the old one. Click a run to see it big.`
-          : `Gaide kept a copy of the ${file} your code drew. It's also in your project folder.`
+          : `Gaide kept a copy of ${file}. It’s also in your project folder.`
       }
     >
       <figure className="m-0 flex flex-col gap-2.5 p-3">
@@ -46,7 +46,7 @@ function FilePictures({ runs }: { runs: Picture[] }) {
           <img src={cur.src} alt={`${file}, drawn by the step “${cur.title}”`} className="max-h-[340px] max-w-full object-contain" />
         </div>
         <figcaption className="selectable text-[13px] leading-relaxed">
-          <span className="font-semibold">{cur.title}.</span> {inline(cur.look)}
+          <span className="font-semibold">{cur.title}</span> <span className="text-label-2">({file})</span>. {inline(cur.look)}
         </figcaption>
       </figure>
       {many && (
