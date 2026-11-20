@@ -191,6 +191,17 @@ export function momentary(c: Check): boolean {
   return c.kind === "window" || c.kind === "codingAi" || c.kind === "confirm";
 }
 
+/**
+ * Checks that depend on the order of things: "the output is newer than the script". A run before this step's own
+ * (the first run of a file, before an experiment changes it) makes it true too, so it says nothing about a step that
+ * isn't the current one: never ticked off ahead of time. (Found by the learner check: every "change, then run again"
+ * step was ticked off before the change.)
+ */
+export function ordered(c: Check): boolean {
+  if (c.kind === "all" || c.kind === "any") return c.checks.some(ordered);
+  return c.kind === "file" && !!c.newerThan;
+}
+
 /** Said in the bubble while the learner has to say that a step is done. */
 export const ASK_DONE = "When that's done, click Done in Gaide.";
 
@@ -332,7 +343,7 @@ export class StepRunner {
     this.reload();
     const open = this.plan.milestones
       .flatMap((m) => m.steps)
-      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check));
+      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check) && !ordered(s.check));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {

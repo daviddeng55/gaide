@@ -107,3 +107,14 @@ test("the repair's fixed step is used", async () => {
 test("the tutor plan's schema can be sent to Gemini", () => {
   assert.doesNotThrow(() => toGeminiSchema(TutorPlanSchema));
 });
+
+test("a run step's check (output newer than the script) is never ticked off ahead of time", async () => {
+  const { ordered } = await import("./runner.ts");
+  const ai = new AiClient({ provider: () => new MockProvider(() => "{}"), model: () => "m" });
+  const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
+  const steps = r.milestones.flatMap((m) => m.steps);
+  const runs = steps.filter((s) => s.copyText?.startsWith(".venv/bin/python"));
+  assert.ok(runs.length >= 2);
+  for (const s of runs) assert.ok(ordered(s.check), s.title);
+  for (const s of steps.filter((x) => !runs.includes(x))) assert.ok(!ordered(s.check), s.title);
+});
