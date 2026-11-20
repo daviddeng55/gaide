@@ -99,7 +99,7 @@ export default function NewProject({
   return (
     <>
       {toolbar}
-      <Page className="max-w-[880px]">
+      <Page className="new-project max-w-[880px]">
         <div className="mb-6 flex flex-col gap-2 empty:hidden">
           {!view.aiReady && (
             <Notice

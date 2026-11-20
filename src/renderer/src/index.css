@@ -1045,6 +1045,12 @@ select:focus {
   text-transform: uppercase;
   color: var(--holo);
 }
+/* New Project: bigger headings over its groups (About you, What you want to learn, Your time). */
+.new-project .glass-title {
+  font-size: 14px;
+  letter-spacing: 0.12em;
+}
+
 /* ---------- the home page (Home.tsx) ----------
  * Home is a dark blue workshop lit by a cyan hologram: the project, taken apart, between two glass screens. Cyan is
  * the hologram; the app's green is still the one thing to do next (Continue, the step you're on).
