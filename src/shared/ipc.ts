@@ -57,9 +57,28 @@ export type StepCard = {
   ran?: { title: string; text: string };
   /** On a milestone's first step: what this part is for. `project`: on the first build part, what the whole project is. */
   intro?: CardIntro;
+  /** Gaide's AI tutor, on the card (see CardTutor). */
+  tutor?: CardTutor;
+  /** With an AI and no tutor block yet: a check's hint (`hint`) gets a button to have Gaide look at the cause. */
+  canAsk?: boolean;
 };
 
 export type CardIntro = { part: string; goal: string; project?: string };
+
+/** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
+export const TUTOR_ACTIONS = ["help", "more", "close"] as const;
+export type TutorAction = (typeof TUTOR_ACTIONS)[number];
+
+/**
+ * The tutor on the card: Gaide's AI looks at the learner's file and screen and answers there, where they look.
+ * `offer`: Gaide thinks they're stuck and offers to look (`text` says why). `thinking`: it's looking. `answer`: what it
+ * found (`more`: a deeper level is there). `error`: the AI didn't answer (`text` says why).
+ */
+export type CardTutor =
+  | { state: "offer"; text: string }
+  | { state: "thinking"; text: string }
+  | { state: "answer"; text: string; more: boolean }
+  | { state: "error"; text: string };
 
 export type OverlayEvent =
   /**
@@ -87,7 +106,7 @@ export type OverlayEvent =
  */
 /** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
 /** `done`: the card's Done button, which takes clicks like the Copy button. */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null };
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[] };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -345,6 +364,8 @@ export type Api = {
   overlayGuess: (choice: number) => Promise<boolean>;
   /** The card's "Done" button was clicked. */
   overlayDone: () => Promise<void>;
+  /** A button in the card's tutor block was clicked. */
+  overlayTutor: (action: TutorAction) => Promise<void>;
   /** The cursor left the Copy button: clicks go through the overlay again at once. */
   overlayRelease: () => void;
   /** The overlay's page went out of sight (macOS left its window on another Space): show it here again. */

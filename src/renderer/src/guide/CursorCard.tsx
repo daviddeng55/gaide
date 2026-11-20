@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
-import type { CardGuess, CardIntro, GuessResult, StepCard } from "../../../shared/ipc.ts";
+import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -182,6 +182,63 @@ function IntroBlock({ i }: { i: CardIntro }) {
 const REVIEW_LABEL = "From last time";
 
 
+/** A button in the tutor block. Its click goes to the main process, like Done (the overlay takes clicks only on buttons). */
+function TutorButton({ action, primary, children }: { action: TutorAction; primary?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="cc-tutor-btn"
+      data-action={action}
+      data-primary={primary ? "" : undefined}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        void window.api.overlayTutor(action);
+      }}
+      onMouseLeave={() => window.api.overlayRelease()}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Gaide's AI tutor on the card: an offer to look, the answer as it's written, or what went wrong. */
+function TutorBlock({ t }: { t: CardTutor }) {
+  return (
+    <div className="cc-tutor" data-state={t.state} role="status" aria-live="polite">
+      <span className="cc-label">{t.state === "offer" ? "Stuck?" : t.state === "error" ? "Gaide's tutor" : "Gaide looked"}</span>
+      <p>
+        <Words text={t.text} />
+        {t.state === "thinking" && <span className="cc-tutor-dots" aria-hidden />}
+      </p>
+      {t.state === "offer" && (
+        <div className="cc-tutor-row">
+          <TutorButton action="help" primary>
+            Look at My Code
+          </TutorButton>
+          <TutorButton action="close">Not Now</TutorButton>
+        </div>
+      )}
+      {t.state === "answer" && (
+        <div className="cc-tutor-row">
+          {t.more && <TutorButton action="more">Tell Me More</TutorButton>}
+          <TutorButton action="close" primary>
+            Got It
+          </TutorButton>
+        </div>
+      )}
+      {t.state === "error" && (
+        <div className="cc-tutor-row">
+          <TutorButton action="help" primary>
+            Try Again
+          </TutorButton>
+          <TutorButton action="close">Close</TutorButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * `text`: the words of the moment (the step's own, or the way into its app first). `card`: null for words that aren't
  * a step (an explanation of a change): then only the words. `children`: the Copy row.
@@ -276,14 +333,23 @@ export function CursorCard({
           )}
         </div>
       )}
-      {card?.hint && (
+      {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
+      {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (
         <div className="cc-hint" role="status">
           <span className="cc-label">Gaide sees</span>
           <p>
             <Words text={card.hint} />
           </p>
+          {card.canAsk && !card.tutor && (
+            <div className="cc-tutor-row">
+              <TutorButton action="help" primary>
+                Why? Ask Gaide
+              </TutorButton>
+            </div>
+          )}
         </div>
       )}
+      {card?.tutor && <TutorBlock t={card.tutor} />}
       {card?.guess && !card.guess.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
       {card?.note && <p className="cc-note">{card.note}</p>}
       {children}

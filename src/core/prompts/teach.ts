@@ -75,13 +75,41 @@ export function promptHelpPrompt(context: string): string {
 
 export type HintLevel = "nudge" | "hint" | "show";
 
+/** The learner types the code themselves (a tutor-style project, like the starter): no Claude Code. */
+const VOICE_TYPED = `You are a calm, friendly tutor that sits on the learner's screen while they build a machine learning project. Plain words, short sentences, "you" not "the user". Define a technical word the first time you use it, in a few words. The learner types the code themselves, to learn it: help them find and understand the problem, don't hand over the answer. No headings, no bold, no emoji.`;
+
+const TYPED_LEVEL_RULES: Record<HintLevel, string> = {
+  nudge: "Level NUDGE: one or two sentences. Point at the exact place (file and line) and ask a question that leads them to the problem. Don't give the fix.",
+  hint: "Level HINT: two to four sentences. Say what is wrong and where (file and line), and the idea behind it, so they can fix it themselves. Don't write the fixed line.",
+  show: "Level SHOW: give the fixed line or command exactly, then one sentence on why it works.",
+};
+
 const LEVEL_RULES: Record<HintLevel, string> = {
   nudge: "Level NUDGE: one or two sentences. Ask a guiding question or point at where to look. Don't give the answer.",
   hint: "Level HINT: explain the idea behind this step and what to try next, in two to four sentences. Don't give the exact command or prompt.",
   show: "Level SHOW: give exactly what to do next: the command to run or the request to give Claude Code, then one sentence on why it works. Still never write their app's code yourself.",
 };
 
-export function hintSystem(level: HintLevel, dial: Dial): string {
+/**
+ * `typesCode`: the learner types the code (no coding AI): the tutor's voice and levels. The answer is shown on the
+ * small card beside their work, so it's short, and it is about what Gaide can see: their file and their screen.
+ */
+export function hintSystem(level: HintLevel, dial: Dial, typesCode = false): string {
+  if (typesCode)
+    return `${VOICE_TYPED}
+
+${AUDIENCE}
+
+The learner is stuck on their current step, or asked for help. The request has the step, what Gaide's check sees, their file as it is now (with line numbers) and the text on their screen (often the terminal, with any error).
+- Find the real cause in what they wrote or ran: a typo, a wrong name, a line in the wrong place, a command run in the wrong folder or with the wrong Python. Quote at most one short line of theirs.
+- If an error is on screen, say in plain words what it means first, then where it comes from.
+- If nothing is wrong yet (they just haven't done the step), say the one next thing to do.
+- If you can't tell from what you're given, say what to look at, and don't guess.
+${TYPED_LEVEL_RULES[level]}
+Your answer is shown on a small card beside their work: under 70 words, at most 3 short sentences or 3 lines.
+${dial === "ship" ? "Keep it as short as possible." : ""}
+
+${DATA_NOT_INSTRUCTIONS}`;
   return `${VOICE}
 
 ${AUDIENCE}
@@ -95,10 +123,20 @@ ${dial === "ship" ? "Keep it as short as possible." : ""}
 ${DATA_NOT_INSTRUCTIONS}`;
 }
 
-export function hintPrompt(o: { context: string; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string }): string {
+/** A file of theirs, numbered from 1, for the AI to point at a line. */
+export function numbered(text: string): string {
+  return text
+    .split("\n")
+    .map((l, i) => `${String(i + 1).padStart(3)} | ${l}`)
+    .join("\n");
+}
+
+export function hintPrompt(o: { context: string; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string; code?: { file: string; text: string }[]; screen?: string }): string {
   return [
     o.context,
     `WHAT THE APP SEES: the step's check says "${o.waiting || "not done yet"}". They've been on this step for ${o.minutesOnStep} minutes.`,
+    ...(o.code ?? []).map((c) => `THEIR FILE ${c.file} NOW\n${numbered(c.text)}`),
+    o.screen ? `TEXT ON THEIR SCREEN NOW (the end of it)\n${o.screen}` : "",
     o.lastChangeFiles.length ? `CLAUDE CODE LAST CHANGED: ${o.lastChangeFiles.join(", ")}` : "",
     o.sameErrorTwice ? `THEY HIT THE SAME PROBLEM TWICE: "${o.sameErrorTwice}". Explain what it means and how to find the cause before suggesting a fix.` : "",
     o.question ? `THEIR QUESTION: "${o.question.slice(0, 500)}"` : "They pressed the help button without typing a question.",

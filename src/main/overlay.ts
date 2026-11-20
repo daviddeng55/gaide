@@ -4,7 +4,7 @@
 // else go to the apps below.
 import { BrowserWindow, clipboard, screen, type WebContents } from "electron";
 import type { Copyable } from "../shared/bubble.ts";
-import { DEFAULT_GUIDE_LOOK, type GuideLook, type OverlayEvent, type OverlayZones, type StepCard } from "../shared/ipc.ts";
+import { DEFAULT_GUIDE_LOOK, TUTOR_ACTIONS, type GuideLook, type OverlayEvent, type OverlayZones, type StepCard, type TutorAction } from "../shared/ipc.ts";
 import { within, type Point, type Rect } from "../shared/pointing.ts";
 
 /** How long a cheer plays when nothing comes next (matches CHEER_MS in Overlay.tsx). */
@@ -143,7 +143,7 @@ export class Overlay {
 
   // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [] };
   private peek = { bubble: false, guy: false, copy: false, choice: -1, done: false };
   private peekTimer: NodeJS.Timeout | undefined;
   /** The step's command for the bubble's Copy button (null = no button). */
@@ -155,6 +155,8 @@ export class Overlay {
   onGuess: ((choice: number) => boolean) | null = null;
   /** The card's Done button was clicked: check the step now. */
   onDone: (() => void) | null = null;
+  /** A button in the card's tutor block was clicked. */
+  onTutor: ((action: TutorAction) => void) | null = null;
   /** The overlay takes clicks (only while the cursor is on the Copy button). */
   private clickable = false;
 
@@ -163,7 +165,14 @@ export class Overlay {
     if (from !== this.live?.webContents) return;
     const z = (zones ?? {}) as Record<string, unknown>;
     const choices = Array.isArray(z.choices) ? z.choices.slice(0, 6).map(rect).filter((r): r is Rect => !!r) : [];
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done) };
+    const tutor = Array.isArray(z.tutor)
+      ? z.tutor.slice(0, 3).flatMap((t) => {
+          const r = rect(t);
+          const action = (t as { action?: unknown })?.action;
+          return r && TUTOR_ACTIONS.includes(action as TutorAction) ? [{ ...r, action: action as TutorAction }] : [];
+        })
+      : [];
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor };
     this.watchCursor();
   }
 
@@ -193,7 +202,7 @@ export class Overlay {
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
     // Near a button, read the cursor often: a quick click must find the button ready, not go to the app below.
-    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices].some((b) => within(p, b, margin));
+    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor].some((b) => within(p, b, margin));
     const every = near(COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
     if (every !== this.peekEvery) {
       this.peekEvery = every;
@@ -207,11 +216,13 @@ export class Overlay {
       onCopy,
       this.zones.choices.findIndex((b) => within(p, b)),
       within(p, this.zones.done),
+      this.zones.tutor.some((b) => within(p, b)),
     );
   }
 
-  private setPeek(bubble: boolean, guy: boolean, copy: boolean, choice = -1, done = false) {
-    this.setClickable(copy || choice >= 0 || done);
+  /** `tutor`: the cursor is on a button in the card's tutor block (it takes clicks; no highlight of its own). */
+  private setPeek(bubble: boolean, guy: boolean, copy: boolean, choice = -1, done = false, tutor = false) {
+    this.setClickable(copy || choice >= 0 || done || tutor);
     if (bubble === this.peek.bubble && guy === this.peek.guy && copy === this.peek.copy && choice === this.peek.choice && done === this.peek.done) return;
     this.peek = { bubble, guy, copy, choice, done };
     this.send({ type: "peek", bubble, guy, copy, choice, done });
@@ -256,6 +267,13 @@ export class Overlay {
     if (from !== this.live?.webContents || !this.zones.done) return;
     this.setClickable(false);
     this.onDone?.();
+  }
+
+  /** A button in the card's tutor block was clicked. Only the overlay window may say so, and only for a button it shows. */
+  tutor(from: WebContents, action: unknown) {
+    if (from !== this.live?.webContents || !this.zones.tutor.some((t) => t.action === action)) return;
+    this.setClickable(false);
+    this.onTutor?.(action as TutorAction);
   }
 
   /** The overlay saw the cursor leave the Copy button: clicks go through again now, not at the next look. */

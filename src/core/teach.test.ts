@@ -9,7 +9,8 @@ import { MockProvider, type ChatRequest } from "./ai/provider.ts";
 import { GuideDb, SCHEMA_VERSION } from "./db.ts";
 import { samplePlan, step } from "./fixtures.ts";
 import { explainSystem, firstSentence, hintSystem, worthPredicting } from "./prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, isCodingAiTurn, looksLikeError, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt } from "./teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, isCodingAiTurn, looksLikeError, plainExplanation, predictQuestion, promptHelp, stepFiles, StuckDetector, wantsPrompt } from "./teach.ts";
+import { starterMilestones } from "./setup/starter.ts";
 
 const setup = (reply: (r: ChatRequest) => string) => {
   const db = new GuideDb(":memory:");
@@ -64,6 +65,49 @@ test("the hint ladder: each level has its own rule; the app's view of the step g
   // The step's own lines or command go in, so a shown answer matches what Gaide checks for (placeholders in words).
   await hint(t.ai, { plan: t.plan, step: { ...t.step, copyText: "cd {project} && npm run dev" }, level: "show", dial: "big", waiting: "", minutesOnStep: 1, lastChangeFiles: [], onText: () => {} });
   assert.match(t.p.calls[1].messages[1].content, /WHAT THE STEP GIVES TO TYPE OR PASTE \(Gaide checks for this\)\ncd <their project folder> && npm run dev/);
+});
+
+test("the tutor: where the learner types the code, the hint sees their file (numbered) and screen, and won't hand over the fix", async () => {
+  const t = setup(() => "Line 5 puts digits.data in the label column.");
+  // No coding AI steps: the learner types the code (like the starter).
+  const typed = { ...t.plan, milestones: t.plan.milestones.map((m) => ({ ...m, steps: m.steps.filter((s) => s.check.kind !== "codingAi") })) };
+  await hint(t.ai, {
+    plan: typed,
+    step: t.step,
+    level: "hint",
+    dial: "big",
+    waiting: "The label column holds the right answer",
+    minutesOnStep: 2,
+    lastChangeFiles: [],
+    code: [{ file: "look.py", text: 'import pandas as pd\ndf["label"] = digits.data' }],
+    screen: "Visual Studio Code:\nTraceback (most recent call last):\nValueError: Length of values",
+    onText: () => {},
+  });
+  const [sys, user] = t.p.calls[0].messages;
+  assert.match(sys.content, /types the code themselves/);
+  assert.match(sys.content, /Don't write the fixed line/);
+  assert.match(sys.content, /under 70 words/);
+  assert.doesNotMatch(sys.content, /Claude Code writes the code/);
+  assert.match(user.content, /THEIR FILE look\.py NOW\n {2}1 \| import pandas as pd\n {2}2 \| df\["label"\] = digits\.data/);
+  assert.match(user.content, /TEXT ON THEIR SCREEN NOW[\s\S]*ValueError/);
+  // With a coding AI, the voice is the one for projects Claude Code writes.
+  assert.match(hintSystem("hint", "big", false), /Claude Code writes the code/);
+});
+
+test("the tutor reads the learner's text files the step's check looks at, never data, pictures or paths outside the project", () => {
+  assert.deepEqual(stepFiles({ kind: "file", path: "{project}/look.py", contains: "x" }), ["look.py"]);
+  assert.deepEqual(stepFiles({ kind: "file", path: "{project}/digit.png", newerThan: "{project}/digit.py" }), ["digit.py"]);
+  assert.deepEqual(stepFiles({ kind: "all", checks: [{ kind: "file", path: "{project}/metrics.json", newerThan: "{project}/net.py" }, { kind: "file", path: "{project}/loss.png", newerThan: "{project}/metrics.json" }] }), ["metrics.json", "net.py"]);
+  assert.deepEqual(stepFiles({ kind: "file", path: "{project}/digits.csv" }), []);
+  assert.deepEqual(stepFiles({ kind: "file", path: "{project}/../secret.py" }), []);
+  assert.deepEqual(stepFiles({ kind: "file", path: "{home}/.zshrc" }), []);
+  assert.deepEqual(stepFiles({ kind: "file", path: "{project}/loss.png", newerThan: "{project}/metrics.json" }, ".venv/bin/python net.py && .venv/bin/python plot.py"), ["net.py", "plot.py", "metrics.json"]);
+  // Every step of the starter where the learner writes or runs a file gives the tutor that file.
+  const steps = starterMilestones().flatMap((m) => m.steps);
+  for (const title of ["Write look.py", "Write the training loop", "Train your neural network", "See the loss curve"]) {
+    const s = steps.find((x) => x.title === title)!;
+    assert.ok(stepFiles(s.check, s.copyText).some((f) => f.endsWith(".py")), `${title}: ${JSON.stringify(stepFiles(s.check, s.copyText))}`);
+  }
 });
 
 test("explain it back: a question, then a verdict", async () => {

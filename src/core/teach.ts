@@ -1,7 +1,7 @@
 // The teaching layer (PRD §5.5): AI calls with their output checked, and the rule-based stuck detector.
 import { z } from "zod";
 import { CODING_AIS, NAMES_CODING_AI, plansCodingAi } from "../shared/codingAi.ts";
-import type { Milestone, Plan, Step } from "../shared/plan.ts";
+import type { Check, Milestone, Plan, Step } from "../shared/plan.ts";
 import type { AiClient, StreamResult } from "./ai/client.ts";
 import { diffPriority, type FileChange } from "./observe/snapshot.ts";
 import {
@@ -90,11 +90,27 @@ export function promptHelp(ai: AiClient, plan: Plan, step: Step): Promise<Prompt
 
 export function hint(
   ai: AiClient,
-  o: { plan: Plan; step: Step; level: HintLevel; dial: Dial; waiting: string; minutesOnStep: number; lastChangeFiles: string[]; question?: string; sameErrorTwice?: string; memory?: string; onText: (p: string) => void },
+  o: {
+    plan: Plan;
+    step: Step;
+    level: HintLevel;
+    dial: Dial;
+    waiting: string;
+    minutesOnStep: number;
+    lastChangeFiles: string[];
+    question?: string;
+    sameErrorTwice?: string;
+    memory?: string;
+    /** Their files the step is about, as they are now. */
+    code?: { file: string; text: string }[];
+    /** The text on their screen (the focused window: often the terminal with an error). */
+    screen?: string;
+    onText: (p: string) => void;
+  },
 ): Promise<StreamResult> {
   return ai.stream({
     label: `hint-${o.level}`,
-    system: hintSystem(o.level, o.dial),
+    system: hintSystem(o.level, o.dial, !plansCodingAi(o.plan)),
     messages: [{ role: "user", content: hintPrompt({ ...o, context: where(o.plan, o.step, o.memory) }) }],
     onText: o.onText,
     maxTokens: o.level === "show" ? 350 : 220,
@@ -111,6 +127,34 @@ export async function explainBackQuestion(ai: AiClient, plan: Plan, m: Milestone
 
 export function checkExplainBack(ai: AiClient, plan: Plan, question: string, answer: string): Promise<ExplainBackVerdict> {
   return ai.json({ label: "explain-back-check", system: EXPLAIN_BACK_CHECK_SYSTEM, prompt: explainBackCheck(plan, question, answer), schema: ExplainBackVerdictSchema, temperature: 0.1 });
+}
+
+// ---------- what the tutor looks at ----------
+
+/** Files a learner writes and reads (code, notes, settings), not data or pictures. */
+const TEXT_FILE = /\.(py|md|txt|json|toml|cfg|ini|ya?ml|js|ts|tsx|jsx|html|css|sh|swift|r|sql)$/i;
+
+/**
+ * The learner's files a step is about: the text files under the project its check looks at ("{project}/net.py" →
+ * "net.py"), first seen first. A step's own output (metrics.json from a run) counts too: it shows what the run did.
+ */
+/** `command`: the step's command (".venv/bin/python plot.py"): the files it runs come first. */
+export function stepFiles(check: Check, command?: string): string[] {
+  const out: string[] = [];
+  for (const m of (command ?? "").matchAll(/(?:^|[\s/])([\w-]+\.py)\b/g)) if (!out.includes(m[1]!)) out.push(m[1]!);
+  const add = (path: string) => {
+    const m = /^\{project\}\/([\w./-]+)$/.exec(path);
+    if (m && !m[1]!.includes("..") && TEXT_FILE.test(m[1]!) && !out.includes(m[1]!)) out.push(m[1]!);
+  };
+  const walk = (c: Check) => {
+    if (c.kind === "all" || c.kind === "any") c.checks.forEach(walk);
+    else if (c.kind === "file") {
+      add(c.path);
+      if (c.newerThan) add(c.newerThan);
+    } else if (c.kind === "command") c.argv.forEach(add);
+  };
+  walk(check);
+  return out;
 }
 
 // ---------- stuck detection (PRD §5.5: no progress for 5 minutes, or the same error twice) ----------

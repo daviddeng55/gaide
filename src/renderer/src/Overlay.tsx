@@ -8,7 +8,7 @@
 import { Check, Copy, Eye, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import type { OverlayEvent, StepCard } from "../../shared/ipc.ts";
+import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { leader, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard } from "./guide/CursorCard.tsx";
@@ -51,6 +51,8 @@ type BubbleState = {
   choiceBoxes?: Rect[];
   /** The card's Done button (null: none). */
   doneBox?: Rect | null;
+  /** The buttons of the card's tutor block, and what each does. */
+  tutorBoxes?: (Rect & { action: TutorAction })[];
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -482,7 +484,13 @@ export default function Overlay() {
       const doneBtn = m.querySelector<HTMLElement>(".cc-done-btn");
       const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
       const p = place(ev.tip, ev.display, size, ev.area);
-      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, doneBox, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
+      // The tutor's buttons sit inside a block: add up the offsets to the card's own corner.
+      const tutorBoxes = [...m.querySelectorAll<HTMLElement>(".cc-tutor-btn")].map((b) => {
+        let [x, y] = [0, 0];
+        for (let e: HTMLElement | null = b; e && !e.classList.contains("cc"); e = e.offsetParent as HTMLElement | null) [x, y] = [x + e.offsetLeft, y + e.offsetTop];
+        return { x, y, w: b.offsetWidth, h: b.offsetHeight, action: b.dataset.action as TutorAction };
+      });
+      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, doneBox, tutorBoxes, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
       pointing.current = ev.arrow;
       const key = stepKey(card, ev.text);
       if (cardShown.current && said.current === key) {
@@ -532,6 +540,7 @@ export default function Overlay() {
         ? (bubble.choiceBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h }))
         : [],
     done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
+    tutor: bubble.shown && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 

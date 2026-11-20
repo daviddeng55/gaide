@@ -10,7 +10,7 @@ import { predictionFor } from "../core/predict.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
-import type { Dial, TeachView } from "../shared/ipc.ts";
+import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
@@ -24,7 +24,8 @@ export class TeachService {
   private aiReady: () => boolean;
   private guide: GuideService;
   private send: (v: TeachView) => void;
-  private stuck = new StuckDetector();
+  /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
+  private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
   private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
@@ -76,8 +77,9 @@ export class TeachService {
     return { dial: this.dial(), aiReady: this.aiReady(), ...this.state };
   }
 
-  /** Sends now, or at most every 50 ms while text streams in. */
+  /** Sends now, or at most every 50 ms while text streams in. The card's tutor block follows at once. */
   private push(now = true) {
+    this.syncTutor();
     if (now) {
       clearTimeout(this.pushTimer);
       this.pushTimer = undefined;
@@ -88,6 +90,38 @@ export class TeachService {
         this.send(this.view());
       }, 50);
     }
+  }
+
+  // ---------- the tutor on the card ----------
+
+  /** The hint and the stuck offer, as the card's tutor block (the window shows them too). */
+  private tutorCard(): CardTutor | null {
+    const h = this.state.hint;
+    if (h?.error) return { state: "error", text: `Gaide couldn’t answer: ${h.error}` };
+    if (h && !h.done) return { state: "thinking", text: h.text.trim() ? h.text : "Gaide is looking at your code and your screen" };
+    if (h) return { state: "answer", text: h.text.trim(), more: h.level !== "show" };
+    if (this.state.stuck && this.aiReady()) return { state: "offer", text: this.state.stuck };
+    return null;
+  }
+
+  private syncTutor() {
+    this.guide.setTutor(this.stepId, this.tutorCard(), this.aiReady());
+  }
+
+  /** A button in the card's tutor block: look now, one level deeper, or close it. */
+  tutorAction(action: TutorAction) {
+    if (action === "close") {
+      this.state.hint = null;
+      this.state.stuck = null;
+      return this.push();
+    }
+    if (!this.aiReady()) return;
+    const h = this.state.hint;
+    if (h && !h.done) return; // still answering
+    // First the cause and the idea behind it; "more" gives the fix itself.
+    const level: HintLevel = action === "more" && h ? (h.level === "nudge" ? "hint" : "show") : "hint";
+    this.state.stuck = null;
+    void this.askHint(level);
   }
 
   private planAndStep(): { plan: Plan; step: Step | null } | null {
@@ -268,12 +302,16 @@ export class TeachService {
   async askHint(level: HintLevel, question?: string, auto?: { sameError: string }) {
     const ps = this.planAndStep();
     if (!ps?.step || !this.aiReady()) return;
-    const current = { level, question: question?.trim() || undefined, text: "", done: false, auto: !!auto };
+    const current: NonNullable<TeachView["hint"]> = { level, question: question?.trim() || undefined, text: "", done: false, auto: !!auto };
     this.state.hint = current;
     this.push();
     this.thinking(true);
     try {
+      // What the tutor looks at: their files for this step, and the window in front (often the terminal's error).
+      const looks = await this.guide.tutorLooks(ps.step);
+      if (this.state.hint !== current) return;
       await hint(this.ai, {
+        ...looks,
         plan: ps.plan,
         step: ps.step,
         level,
@@ -308,7 +346,8 @@ export class TeachService {
     // PRD: "the same error twice triggers an explanation first".
     this.state.stuck = `The same problem came back: ${detail}`;
     this.log("error_seen", detail, { twice: true });
-    void this.guide.lendArrow(null, "Same problem twice: Gaide explains it in its window", 5000);
+    // With an AI, the card itself shows the explanation (its tutor block): nothing else to say first.
+    if (!this.aiReady()) return void this.guide.lendArrow(null, "Same problem twice: Gaide's window shows what its check sees", 5000);
     void this.askHint("hint", undefined, { sameError: detail });
   }
 
@@ -319,10 +358,11 @@ export class TeachService {
     // what Gaide's check sees.
     const ai = this.aiReady();
     this.state.stuck = ai
-      ? `No progress for ${r.minutes} minutes. Want a nudge?`
+      ? `Stuck for ${r.minutes} minutes? Gaide can look at your code and your screen and tell you what it sees.`
       : `No progress for ${r.minutes} minutes. Read the step again in full, and what "Gaide checked" says under it.`;
     this.log("stuck", "", { minutes: r.minutes });
-    void this.guide.lendArrow(null, ai ? "Stuck? Open Gaide for a nudge" : "Stuck? Gaide's window has the step in full, and what its check sees", 6000);
+    // With an AI, the offer is on the card (its tutor block), where they're looking.
+    if (!ai) void this.guide.lendArrow(null, "Stuck? Gaide's window has the step in full, and what its check sees", 6000);
     this.push();
   }
 

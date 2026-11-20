@@ -146,6 +146,9 @@ export function mockAi(): MockProvider {
         prompt: "Create a new Next.js app in this folder (the current directory, not a new one) using the App Router and TypeScript. Keep the starter page simple. Then tell me in two sentences what you created.",
         tip: "Saying 'this folder' stops Claude from making a second folder inside your project.",
       });
+    // The tutor, where the learner types the code: an answer about their own file, as a real one would give.
+    if (/types the code themselves/.test(system) && /Level SHOW/.test(system)) return 'Change line 6 to: `df["label"] = digits.target`. `target` holds the right answer for each picture, and that is what the label column is for.';
+    if (/types the code themselves/.test(system)) return "Line 6 puts `digits.data` in the label column. `data` is the 64 pixels of each picture, so the label column gets pixels, not answers. Which one of the two holds the right answer for each picture?";
     if (/Level NUDGE/.test(system)) return "What does the terminal say after you ran the command? Look for a line with localhost in it.";
     if (/Level HINT/.test(system)) return "Your page only exists while the dev server runs. Start it in the terminal, then open the address it prints.";
     if (/Level SHOW/.test(system)) return "Run npm run dev in the terminal, then open http://localhost:3000. The dev server rebuilds your page every time you save.";

@@ -23,9 +23,10 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
-import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
+import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CardTutor, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
-import { isCodingAiTurn, wantsPrompt } from "../core/teach.ts";
+import { isCodingAiTurn, stepFiles, wantsPrompt } from "../core/teach.ts";
+import { READABLE_APPS } from "./ask.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
@@ -379,7 +380,48 @@ export class GuideService {
     if (ran && ranText && ran.title !== step.title) h = { ...(h ?? { button: "copy" }), ran: { title: ran.title, text: ranText } };
     const hint = this.runHint(step);
     if (hint) h = { ...(h ?? { button: "copy" }), hint };
+    // The AI tutor's block, or (with an AI) a way to ask it about the hint on the card.
+    const t = this.tutor?.stepId === step.id ? this.tutor : null;
+    if (t?.card) h = { ...(h ?? { button: "copy" }), tutor: t.card };
+    else if (t?.ai) h = { ...(h ?? { button: "copy" }), canAsk: true };
     return h;
+  }
+
+  // ---------- the AI tutor on the card (its answers come from the teaching layer) ----------
+
+  /** The tutor block for a step, and whether an AI is there to ask. */
+  private tutor: { stepId: string; card: CardTutor | null; ai: boolean } | null = null;
+
+  /** The teaching layer's tutor state for the step on screen: the card shows it (shown again only when it changed). */
+  setTutor(stepId: string | null, card: CardTutor | null, ai: boolean) {
+    const next = stepId ? { stepId, card, ai } : null;
+    if (JSON.stringify(next) === JSON.stringify(this.tutor)) return;
+    this.tutor = next;
+    if (stepId && this.runner?.view().current?.id === stepId) void this.runner.reshow();
+  }
+
+  /**
+   * What the tutor looks at for a step: the learner's files it is about (as they are now, up to 3, each cut at 6000
+   * characters) and the text of the window in front (often the terminal with an error). Redacted later, before sending.
+   */
+  async tutorLooks(step: Step): Promise<{ code: { file: string; text: string }[]; screen?: string }> {
+    const dir = this.vars().project;
+    const code: { file: string; text: string }[] = [];
+    for (const file of dir ? stepFiles(step.check, step.copyText).slice(0, 3) : []) {
+      try {
+        const path = join(dir!, file);
+        if (statSync(path).size > 200_000) continue;
+        const text = readFileSync(path, "utf8");
+        code.push({ file, text: text.length > 6000 ? `${text.slice(0, 6000)}\n… (cut short)` : text });
+      } catch {
+        code.push({ file, text: "(this file isn't there yet)" });
+      }
+    }
+    const seen = await this.ax()
+      ?.focused({ textFrom: READABLE_APPS, maxChars: 2500 })
+      .catch(() => null);
+    const screen = seen?.text?.trim() ? `${seen.app}${seen.window ? ` (${seen.window})` : ""}:\n${seen.text.trim()}` : undefined;
+    return { code, ...(screen ? { screen } : {}) };
   }
 
   // ---------- a review when the learner comes back: one or two questions about what they did before ----------

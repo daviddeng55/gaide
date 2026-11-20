@@ -888,3 +888,13 @@ confuse, not the lessons:
 - Now shows the last file drawn; Finish shows all of them. Runs of the same file sit side by side: the learning-rate and rounds experiments can be compared.
 - Only real PNGs (checked by their first 8 bytes) under 4 MB are shown. Removing a project removes its kept pictures.
 - Dev check: `GAIDE_SMOKE_PICTURES=<dir>` with `GAIDE_PROJECTS_DIR` draws stand-in plots, marks each picture step done in turn, checks that each loss run kept its own picture, and saves screenshots of Now and Finish.
+
+## The tutor on the card (2026-11-20, `feat/card-tutor`)
+
+David's goal: someone beside you on screen while you build an ML project. A review of the guide found its AI help blind (it got only the check's one line, not the learner's file or screen), in the wrong place (Gaide's window, behind VS Code), and late (5 minutes, or the same error twice).
+
+- The AI hint now gets the learner's files for the step (from its check and its command, numbered, up to 3) and the text of the window in front (⌥G's screen reading). Redacted before sending, as before.
+- Where the learner types the code (no coding AI), the hint has a tutor's voice: find the cause in their file, name the line, explain the idea, don't write the fix until "Tell Me More". Under 70 words, for the card.
+- The answer shows on the card (its tutor block), with Tell Me More and Got It. A check's hint on the card gets "Why? Ask Gaide". Two minutes without progress: the card offers "Look at My Code". With an answer showing, the check's hint is hidden (one explanation, not two).
+- New card buttons go through the same click path as Done (zones with an action each, `pointer-events: auto`).
+- Dev check: `GAIDE_SMOKE_TUTOR=<dir>` with `GAIDE_PROJECTS_DIR` and `GAIDE_AI=mock`: a slip in look.py, then Why? Ask Gaide, Tell Me More and Got It, clicked through the overlay. Real Gemini answers are not checked by it.

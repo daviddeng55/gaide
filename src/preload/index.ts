@@ -22,6 +22,7 @@ const api: Api = {
   overlayCopy: () => ipcRenderer.invoke("overlay:copy"),
   overlayGuess: (choice) => ipcRenderer.invoke("overlay:guess", choice),
   overlayDone: () => ipcRenderer.invoke("overlay:done"),
+  overlayTutor: (action) => ipcRenderer.invoke("overlay:tutor", action),
   overlayRelease: () => ipcRenderer.send("overlay:release"),
   overlayHidden: () => ipcRenderer.send("overlay:hidden"),
   guideAssets: () => ipcRenderer.invoke("guide:assets"),

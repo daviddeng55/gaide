@@ -262,6 +262,7 @@ function registerIpc() {
   ipcMain.handle("overlay:copy", (e) => overlay.copy(e.sender));
   ipcMain.handle("overlay:guess", (e, choice: unknown) => overlay.guess(e.sender, choice));
   ipcMain.handle("overlay:done", (e) => overlay.done(e.sender));
+  ipcMain.handle("overlay:tutor", (e, action) => overlay.tutor(e.sender, action));
   ipcMain.on("overlay:release", (e) => overlay.release(e.sender));
   ipcMain.on("overlay:hidden", (e) => overlay.showAgain(e.sender));
 
@@ -392,6 +393,7 @@ else {
     overlay.onAction = (action) => void (action === "show" ? guide.reveal() : guide.doSetup());
     overlay.onGuess = (choice) => guide.guess(choice);
     overlay.onDone = () => void guide.doneClicked();
+    overlay.onTutor = (action) => teach?.tutorAction(action);
     ai = new AiService(db, !!throwawayDb, (v) => {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker
