@@ -5,6 +5,7 @@
 import {
   AppWindow,
   Check,
+  ChevronLeft,
   ChevronRight,
   ClipboardPaste,
   Clock,
@@ -20,9 +21,10 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
+import { codePieces } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -239,9 +241,33 @@ function TutorBlock({ t }: { t: CardTutor }) {
   );
 }
 
+/** Where the card's buttons are, inside the card (its top left corner), and how tall it is now. */
+export type CardLayout = {
+  h: number;
+  copy: Box | null;
+  choices: Box[];
+  done: Box | null;
+  tutor: (Box & { action: TutorAction })[];
+  pages: Box[];
+};
+type Box = { x: number; y: number; w: number; h: number };
+
+/** Where a button is inside the card (its offsets added up to the card's own corner). */
+function boxIn(card: HTMLElement, b: HTMLElement): Box {
+  let [x, y] = [0, 0];
+  for (let e: HTMLElement | null = b; e && e !== card; e = e.offsetParent as HTMLElement | null) [x, y] = [x + e.offsetLeft, y + e.offsetTop];
+  return { x, y, w: b.offsetWidth, h: b.offsetHeight };
+}
+
 /**
  * `text`: the words of the moment (the step's own, or the way into its app first). `card`: null for words that aren't
  * a step (an explanation of a change): then only the words. `children`: the Copy row.
+ *
+ * A step is shown in small parts, one at a time, so the card covers little of the screen: what happened before (the
+ * last run, the guess's answer, what this part of the project is for), the guess (before the learner acts), then what
+ * to do, with long code a few lines at a time. Next and Back move between them; Done is on the last. A hint or the
+ * tutor's answer shows on whichever part is open: it's what matters now. `all`: every part at once (to measure the
+ * biggest the card can be, for placing it).
  */
 export function CursorCard({
   card,
@@ -253,6 +279,8 @@ export function CursorCard({
   hotDone,
   onDone,
   askable = true,
+  all = false,
+  onLayout,
 }: {
   card: StepCard | null;
   text: string;
@@ -266,73 +294,175 @@ export function CursorCard({
   onDone?: () => void;
   /** ⌥G can answer (an AI is set up). Without one the card doesn't offer it: the panel would only say to add one. */
   askable?: boolean;
+  all?: boolean;
+  /** Told where the buttons are after each change (the overlay takes clicks only there). */
+  onLayout?: (l: CardLayout) => void;
 }) {
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
+  const root = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+
+  // ---------- the parts ----------
+  const parts: { key: string; node: ReactNode }[] = [];
+  const before = card && (card.ran || card.result || card.intro || card.guess?.label || card.note);
+  if (before)
+    parts.push({
+      key: "before",
+      node: (
+        <>
+          {card.ran && (
+            <div className="cc-ran">
+              <span className="cc-label">Your run · {card.ran.title}</span>
+              <p>{card.ran.text}</p>
+            </div>
+          )}
+          {card.result && <ResultBlock r={card.result} />}
+          {card.intro && <IntroBlock i={card.intro} />}
+          {card.guess?.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
+          {card.note && <p className="cc-note">{card.note}</p>}
+        </>
+      ),
+    });
+  // A guess about the step comes before doing it: guess, then do, then see.
+  if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
+
+  const pieces = card?.type && !card.gaideRuns ? codePieces(card.type) : null;
+  const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
+  const total = card?.type ? card.type.split("\n").length : 0;
+  const doCount = pieces?.length ?? 1;
+  for (let i = 0; i < doCount; i++) {
+    const piece = pieces?.[i];
+    const last = i === doCount - 1;
+    parts.push({
+      key: `do-${i}`,
+      node: (
+        <>
+          {i === 0 ? (
+            <div className="cc-do">
+              {blocks.map((b, k) =>
+                b.kind === "text" ? (
+                  <p key={k} className="cc-say">
+                    <Words text={b.text} />
+                  </p>
+                ) : (
+                  <div key={k} className="cc-strip">
+                    {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
+                    {b.chips.map((c, j) => (
+                      <span key={j} className="cc-step">
+                        {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
+                        <ChipView chip={c} boxed={card?.type} at={card?.at} />
+                      </span>
+                    ))}
+                  </div>
+                ),
+              )}
+            </div>
+          ) : (
+            <p className="cc-say">Then type these lines under the ones before.</p>
+          )}
+          {card?.think && i === thinkAt && (
+            <div className="cc-think">
+              <span className="cc-label">Work it out</span>
+              <p>
+                <Words text={card.think} />
+              </p>
+            </div>
+          )}
+          {card?.type && (
+            <div className="cc-type">
+              {pieces && pieces.length > 1 && (
+                <span className="cc-label">
+                  Lines {piece!.from}–{piece!.from + piece!.lines.length - 1} of {total}
+                </span>
+              )}
+              {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
+              <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
+                {card.gaideRuns ? <span className="cc-runs">{card.type}</span> : <Code_ text={piece ? piece.lines.join("\n") : card.type} own={own.map((o) => o.example)} />}
+              </div>
+              {own.length > 0 && (
+                <p className="cc-own-list">
+                  {own.map((o) => (
+                    <span key={o.example}>
+                      <mark className="cc-own">{o.example}</mark> → {o.what}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          )}
+          {last && children}
+        </>
+      ),
+    });
+  }
+
+  const shown = all ? -1 : Math.min(page, parts.length - 1);
+  const onLast = all || shown === parts.length - 1;
+  // A guess picked: on to doing the step.
+  const picked = card?.guess && !card.guess.label ? card.guess.picked : null;
+  const guessPart = parts.findIndex((p) => p.key === "guess");
+  useEffect(() => {
+    if (picked !== null && picked !== undefined && guessPart >= 0) setPage((p) => (p === guessPart ? p + 1 : p));
+  }, [picked, guessPart]);
+
+  // Where the buttons are now, for the overlay (it takes clicks only on them). Said after every render: the overlay
+  // may have put its own (measured) boxes back for the same step, and keeps ours only if they differ.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || !onLayout) return;
+    const q = (sel: string) => [...el.querySelectorAll<HTMLElement>(sel)];
+    const copy = q(".guide-copy")[0];
+    const doneBtn = q(".cc-done-btn")[0];
+    const l: CardLayout = {
+      h: el.offsetHeight,
+      copy: copy ? boxIn(el, copy) : null,
+      choices: q(".cc-choice").map((b) => boxIn(el, b)),
+      done: doneBtn ? boxIn(el, doneBtn) : null,
+      tutor: q(".cc-tutor-btn").map((b) => ({ ...boxIn(el, b), action: b.dataset.action as TutorAction })),
+      pages: q(".cc-page-btn").map((b) => boxIn(el, b)),
+    };
+    onLayout(l);
+  });
+
+  const go = (to: number) => {
+    setPage(Math.max(0, Math.min(parts.length - 1, to)));
+    window.api.overlayRelease();
+  };
+  const pageButton = (to: number, label: ReactNode, primary?: boolean) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="cc-page-btn"
+      data-primary={primary ? "" : undefined}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        go(to);
+      }}
+      onMouseLeave={() => window.api.overlayRelease()}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
+    <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
       <header className="cc-bar">
         <span className="cc-fig">{card ? `Step ${card.n}` : "Gaide"}</span>
         <span className="cc-count">{done ? "Checked" : card ? `of ${card.of}` : ""}</span>
+        {!all && parts.length > 1 && (
+          <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
+            {parts.map((p, i) => (
+              <i key={p.key} data-on={i === shown ? "" : undefined} />
+            ))}
+          </span>
+        )}
         <span className="cc-check" aria-hidden>
           <Check size={11} strokeWidth={3} />
         </span>
       </header>
-      {card?.ran && (
-        <div className="cc-ran">
-          <span className="cc-label">Your run · {card.ran.title}</span>
-          <p>{card.ran.text}</p>
-        </div>
-      )}
-      {card?.result && <ResultBlock r={card.result} />}
-      {card?.intro && <IntroBlock i={card.intro} />}
-      {/* A review question from last time comes before the step; a guess about the step comes after it. */}
-      {card?.guess?.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
       {card && <p className="cc-title">{card.title}</p>}
-      <div className="cc-do">
-        {blocks.map((b, i) =>
-          b.kind === "text" ? (
-            <p key={i} className="cc-say">
-              <Words text={b.text} />
-            </p>
-          ) : (
-            <div key={i} className="cc-strip">
-              {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
-              {b.chips.map((c, j) => (
-                <span key={j} className="cc-step">
-                  {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
-                  <ChipView chip={c} boxed={card?.type} at={card?.at} />
-                </span>
-              ))}
-            </div>
-          ),
-        )}
-      </div>
-      {card?.think && (
-        <div className="cc-think">
-          <span className="cc-label">Work it out</span>
-          <p>
-            <Words text={card.think} />
-          </p>
-        </div>
-      )}
-      {card?.type && (
-        <div className="cc-type">
-          {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
-          <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
-            {card.gaideRuns ? <span className="cc-runs">{card.type}</span> : <Code_ text={card.type} own={own.map((o) => o.example)} />}
-          </div>
-          {own.length > 0 && (
-            <p className="cc-own-list">
-              {own.map((o) => (
-                <span key={o.example}>
-                  <mark className="cc-own">{o.example}</mark> → {o.what}
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
-      )}
+      {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
       {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
       {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (
         <div className="cc-hint" role="status">
@@ -350,32 +480,41 @@ export function CursorCard({
         </div>
       )}
       {card?.tutor && <TutorBlock t={card.tutor} />}
-      {card?.guess && !card.guess.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
-      {card?.note && <p className="cc-note">{card.note}</p>}
-      {children}
       <footer className="cc-foot">
         {askable && (
           <>
             <kbd className="guide-key">⌥G</kbd>
-            <span>Ask about this step</span>
+            <span>Ask</span>
           </>
         )}
-        {card && !done && onDone && (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="cc-done-btn"
-            data-hot={hotDone ? "" : undefined}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onDone();
-            }}
-            onMouseLeave={() => window.api.overlayRelease()}
-          >
-            Done
-            <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
-          </button>
-        )}
+        <span className="cc-foot-end">
+          {!all && shown > 0 && pageButton(shown - 1, <ChevronLeft size={12} strokeWidth={2.4} aria-label="Back" />)}
+          {!onLast &&
+            pageButton(
+              shown + 1,
+              <>
+                Next
+                <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+              </>,
+              true,
+            )}
+          {card && !done && onDone && onLast && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="cc-done-btn"
+              data-hot={hotDone ? "" : undefined}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onDone();
+              }}
+              onMouseLeave={() => window.api.overlayRelease()}
+            >
+              Done
+              <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+            </button>
+          )}
+        </span>
       </footer>
     </div>
   );

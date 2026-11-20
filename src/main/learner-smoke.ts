@@ -79,6 +79,30 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   };
 
   let planId = "";
+  /** Clicks Next (through the overlay's own click path) until the card's last part, with a picture of each part. */
+  const pageThrough = async (name: string, tag: string) => {
+    for (let part = 1; part <= 8; part++) {
+      await shot(`${name}-${part}`);
+      const hasNext = await page()?.executeJavaScript(`!!document.querySelector(".cc-pop .cc-page-btn[data-primary]")`);
+      if (!hasNext) return part;
+      const z = o.overlay.peeking.zones.pages.at(-1);
+      if (!z) return fail(`${tag}: the card has Next, but Gaide doesn't know where it is`), part;
+      const d = screen.getPrimaryDisplay().bounds;
+      const local = { x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) };
+      fake = { x: d.x + local.x, y: d.y + local.y };
+      await wait(300);
+      if (!o.overlay.peeking.clickable) fail(`${tag}: Next didn't take clicks`);
+      const before = await page()?.executeJavaScript(`document.querySelector(".cc-pop .cc-dots i[data-on]") ? [...document.querySelectorAll(".cc-pop .cc-dots i")].findIndex((i) => i.hasAttribute("data-on")) : -1`);
+      page()?.sendInputEvent({ type: "mouseDown", x: local.x, y: local.y, button: "left", clickCount: 1 });
+      page()?.sendInputEvent({ type: "mouseUp", x: local.x, y: local.y, button: "left", clickCount: 1 });
+      await wait(400);
+      fake = null;
+      const after = await page()?.executeJavaScript(`[...document.querySelectorAll(".cc-pop .cc-dots i")].findIndex((i) => i.hasAttribute("data-on"))`);
+      if (after !== before + 1) return fail(`${tag}: a click on Next didn't move to the next part (${before} → ${after})`), part;
+    }
+    return 8;
+  };
+
   try {
     // 1. Pick an ML idea: the plan comes from the AI.
     const t0 = Date.now();
@@ -108,13 +132,15 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     for (const [i, step] of build.entries()) {
       const tag = `${i + 1}/${build.length} "${step.title}"`;
       if (!(await until(() => current()?.id === step.id, 20_000))) {
-        fail(`${tag}: Gaide never got to it (it shows "${current()?.title ?? "nothing"}")`);
+        const st = o.db.getPlan(planId)!.milestones.flatMap((m) => m.steps).find((x) => x.id === step.id);
+        fail(`${tag}: Gaide never got to it (it shows "${current()?.title ?? "nothing"}"; the step is ${st?.status}${st?.completedAt ? ` since ${st.completedAt}` : ""}; finished: ${o.views.latest?.run?.finished})`);
         break;
       }
       log(tag);
       await wait(1500); // the card has slid in (and a guess, if the step has one)
       await answerGuess(step.title);
-      await shot(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`);
+      const parts = await pageThrough(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`, tag);
+      log(`  the card in ${parts} part(s)`);
       const ok = await act(step, project, tag);
       if (!ok) break;
       if (!(await until(() => o.db.getPlan(id)!.milestones.flatMap((m) => m.steps).find((s) => s.id === step.id)?.status === "done", 20_000))) {

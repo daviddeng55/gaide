@@ -106,7 +106,8 @@ export type OverlayEvent =
  */
 /** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
 /** `done`: the card's Done button, which takes clicks like the Copy button. */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[] };
+/** `pages`: the card's Back and Next buttons (a step in parts), which take clicks like Done. */
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[]; pages: Rect[] };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {

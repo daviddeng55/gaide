@@ -143,7 +143,7 @@ export class Overlay {
 
   // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [] };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [], pages: [] };
   private peek = { bubble: false, guy: false, copy: false, choice: -1, done: false };
   private peekTimer: NodeJS.Timeout | undefined;
   /** The step's command for the bubble's Copy button (null = no button). */
@@ -172,7 +172,8 @@ export class Overlay {
           return r && TUTOR_ACTIONS.includes(action as TutorAction) ? [{ ...r, action: action as TutorAction }] : [];
         })
       : [];
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor };
+    const pages = Array.isArray(z.pages) ? z.pages.slice(0, 2).map(rect).filter((r): r is Rect => !!r) : [];
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages };
     this.watchCursor();
   }
 
@@ -202,7 +203,7 @@ export class Overlay {
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
     // Near a button, read the cursor often: a quick click must find the button ready, not go to the app below.
-    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor].some((b) => within(p, b, margin));
+    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor, ...this.zones.pages].some((b) => within(p, b, margin));
     const every = near(COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
     if (every !== this.peekEvery) {
       this.peekEvery = every;
@@ -216,7 +217,8 @@ export class Overlay {
       onCopy,
       this.zones.choices.findIndex((b) => within(p, b)),
       within(p, this.zones.done),
-      this.zones.tutor.some((b) => within(p, b)),
+      // Back and Next take clicks like the tutor's buttons (the page itself moves between the parts).
+      [...this.zones.tutor, ...this.zones.pages].some((b) => within(p, b)),
     );
   }
 

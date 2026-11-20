@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { leader, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
-import { cardWidth, CursorCard } from "./guide/CursorCard.tsx";
+import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
 
@@ -53,6 +53,8 @@ type BubbleState = {
   doneBox?: Rect | null;
   /** The buttons of the card's tutor block, and what each does. */
   tutorBoxes?: (Rect & { action: TutorAction })[];
+  /** The card's Back and Next buttons (its parts). */
+  pageBoxes?: Rect[];
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -541,6 +543,7 @@ export default function Overlay() {
         : [],
     done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
     tutor: bubble.shown && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
+    pages: bubble.shown && bubble.cursor && !bubble.done ? (bubble.pageBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
@@ -554,6 +557,14 @@ export default function Overlay() {
     const text = bubbleText.current;
     void window.api.overlayCopy().then((ok) => ok && setCopied({ text, at: performance.now() }));
   };
+
+  // The card shown is measured where it is (its parts change its buttons and size): the overlay takes clicks there.
+  const onCardLayout = (l: CardLayout) =>
+    setBubble((b) => {
+      const next = { h: l.h, copyBox: l.copy, choiceBoxes: l.choices, doneBox: l.done, tutorBoxes: l.tutor, pageBoxes: l.pages };
+      const now = { h: b.h, copyBox: b.copyBox, choiceBoxes: b.choiceBoxes, doneBox: b.doneBox, tutorBoxes: b.tutorBoxes, pageBoxes: b.pageBoxes };
+      return JSON.stringify(next) === JSON.stringify(now) ? b : { ...b, ...next }; // the same: no new render (no loop)
+    });
 
   const shown = arrow.visible || guy.visible || (bubble.cursor && bubble.shown);
   // The cursor guide's leader line, from the card's edge to the spot (drawn once the arrow is there).
@@ -613,6 +624,7 @@ export default function Overlay() {
               onGuess={(i) => void window.api.overlayGuess(i)}
               hotDone={peek.done}
               onDone={() => void window.api.overlayDone()}
+              onLayout={onCardLayout}
             >
               {bubble.copy && (
                 <CopyRow
@@ -650,7 +662,7 @@ export default function Overlay() {
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />
       <div ref={cardMeasure} className="absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden>
         {measuring && (
-          <CursorCard card={measuring.card} text={measuring.text} done={false} askable={askable} onDone={() => {}}>
+          <CursorCard card={measuring.card} text={measuring.text} done={false} askable={askable} onDone={() => {}} all>
             {measuring.copy && <CopyRow copy={measuring.copy} note={measuring.card?.type ? null : copyNote(measuring.text, measuring.copy.text)} copied={false} hot={false} onCopy={() => {}} />}
           </CursorCard>
         )}

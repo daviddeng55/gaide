@@ -1796,3 +1796,44 @@ select:focus {
     animation: none;
   }
 }
+
+/* The card in parts: dots for where you are, Back and Next to move (they take clicks like Done). */
+.cc-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 6px;
+}
+.cc-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bubble-ink) 22%, transparent);
+}
+.cc-dots i[data-on] {
+  background: var(--accent);
+}
+.cc-foot-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.cc-page-btn {
+  pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--bubble-ink) 16%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 600 11.5px/1.2 var(--font-sans);
+  cursor: default;
+}
+.cc-page-btn[data-primary] {
+  border-color: transparent;
+  background: var(--accent);
+  color: #ffffff;
+}

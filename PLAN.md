@@ -917,3 +917,9 @@ Polish item 1: one check that does a whole AI-made plan the way a learner does, 
 - It really installs Python and the ML tools in the project. Each write step goes in twice: first with the ___ left in (Gaide must not pass it), then the answer typed the way a learner might (no spaces around `=`, single quotes). Each run step really runs (its output goes to `runs.txt`). A guess on the card is clicked through the overlay's own click path. Each step must tick off by itself, in order.
 - Not covered: typing through VS Code's keys (the file is written directly), and the setup steps before the ML tools (counted as done).
 - Found on its first runs: the starter's pre-written guess questions were matched by step title, so an AI plan's "Look at the data" (about flowers) asked about "the scanned digits". Now they are only used in the starter; AI plans get their own question from the AI.
+
+## The card in small parts (2026-11-20, `feat/learner-check`)
+
+David: the card covered too much of the screen. A step is now shown in small parts, one at a time, with dots, Back and Next: what happened before (the last run, the guess's answer, this part's goal), the guess (before acting), then what to do, with code longer than 5 lines 4 lines at a time ("Lines 5–8 of 13"). Done is on the last part; a hint or the tutor shows on whichever part is open. The live card now reports where its buttons are after every change (the hidden copy that places the card shows all parts, so it's never placed too low). The learner check clicks Next through every part.
+
+Found by the learner check while doing this: the runner's sweep (later steps done early) ticked off every "change, then run again" step before the change, since its check ("output newer than the script") was true after the first run. Such checks (`ordered`) are never ticked off ahead of time now.
