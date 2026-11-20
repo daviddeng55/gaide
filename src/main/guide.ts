@@ -1,5 +1,6 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
+import { isTutorStack } from "../core/planner.ts";
 import { screen } from "electron";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -25,7 +26,7 @@ import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
 import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CardTutor, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
-import { isCodingAiTurn, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
+import { isCodingAiTurn, missedStep, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
 import { READABLE_APPS } from "./ask.ts";
 import type { Overlay } from "./overlay.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
@@ -483,6 +484,10 @@ export class GuideService {
 
   private doctor = new RunDoctor({
     tryRun: (file) => tryRun({ projectDir: this.vars().project!, file }),
+    general: () => {
+      const plan = this.activePlan();
+      return !!plan && !isStarter(plan);
+    },
     stamp: (files) => {
       const dir = this.vars().project ?? "";
       return [...files, "metrics.json"].map((f) => {
@@ -496,11 +501,14 @@ export class GuideService {
     changed: () => void this.runner?.reshow(),
   });
 
-  /** The files a starter step runs with the project's Python (none: it isn't such a step, or there's no .venv yet). */
+  /**
+   * The files a step runs with the project's Python, in the starter or a tutor plan (an AI-made ML project, where the
+   * learner types the code). None: it isn't such a step, or there's no .venv yet.
+   */
   private runsOf(step: Step): string[] {
     const plan = this.activePlan();
     const dir = this.vars().project;
-    if (!plan || !isStarter(plan) || !dir || !existsSync(join(dir, ".venv", "bin", "python"))) return [];
+    if (!plan || !(isStarter(plan) || isTutorStack(plan.idea.stack)) || !dir || !existsSync(join(dir, ".venv", "bin", "python"))) return [];
     return fileRun(step.copyText);
   }
 
@@ -510,6 +518,21 @@ export class GuideService {
     if (!files.length || step.status !== "todo") {
       this.doctor.reset();
       return undefined;
+    }
+    // The script runs, but a skipped step left out the lines that save what this step waits for: say that first
+    // (a try would only say "it works").
+    const plan = this.activePlan();
+    const dir = this.vars().project;
+    if (plan && dir) {
+      const code = files.flatMap((file) => {
+        try {
+          return [{ file, text: readFileSync(join(dir, file), "utf8") }];
+        } catch {
+          return [];
+        }
+      });
+      const missed = missedStep(plan, step, code);
+      if (missed) return missed;
     }
     return this.doctor.hintFor(step.id, files);
   }

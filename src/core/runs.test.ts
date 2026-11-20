@@ -136,3 +136,17 @@ test("the doctor: a failing try is said after a wait, or at once while the learn
   assert.match(d.hintFor("s2", ["net.py"])!, /asks for `linear`/, "they changed the file on this step: said at once");
   d.reset();
 });
+
+test("in an AI-made project, Python's errors are explained in general words (no digits, no 64 pixels)", () => {
+  const out = `Traceback (most recent call last):
+  File "/x/data_builder.py", line 10, in <module>
+    df = pd.Dataframe({
+AttributeError: module 'pandas' has no attribute 'Dataframe'. Did you mean: 'DataFrame'?`;
+  const general = diagnose({ code: 1, output: out }, "data_builder.py", true)!.text;
+  assert.match(general, /Line 10 of data_builder\.py .*`pd\.DataFrame`, not `pd\.Dataframe`.*Python thinks you meant `DataFrame`/);
+  const shapes = `Traceback (most recent call last):
+  File "/x/net.py", line 5, in <module>
+RuntimeError: mat1 and mat2 shapes cannot be multiplied (8x13 and 64x32)`;
+  assert.doesNotMatch(diagnose({ code: 1, output: shapes }, "net.py", true)!.text, /64 pixels/);
+  assert.match(diagnose({ code: 1, output: shapes }, "net.py")!.text, /64 pixels/, "the starter keeps its own words");
+});

@@ -102,7 +102,8 @@ export function readTraceback(output: string, file: string): { line?: number; co
 const q = (s: string) => `\`${s}\``;
 
 /** What Python's error means, in plain words, with what to look at. */
-export function explainError(e: NonNullable<ReturnType<typeof readTraceback>>, file: string): string {
+/** `general`: for a project that isn't the digits starter (no talk of 64 pixels or 10 digits). */
+export function explainError(e: NonNullable<ReturnType<typeof readTraceback>>, file: string, general = false): string {
   const where = e.line ? `Line ${e.line} of ${file}${e.code ? ` (${q(e.code)})` : ""}` : file;
   const m = e.message;
   let what: string;
@@ -114,13 +115,17 @@ export function explainError(e: NonNullable<ReturnType<typeof readTraceback>>, f
   else if (e.kind === "ImportError" && (r = /cannot import name '(\w+)'/.exec(m)))
     what = `imports ${q(r[1])}, but that module has no such name. Check its spelling and its capitals: Python reads ${q("load_digits")} and ${q("Load_digits")} as different names.`;
   else if (e.kind === "AttributeError" && (r = /has no attribute '(\w+)'/.exec(m)))
-    what = `asks for ${q(r[1])}, which isn't there (${m.replace(/\. Did you mean.*$/, "")}). Check the spelling and the capitals: ${q("nn.Linear")}, not ${q("nn.linear")}.${/Did you mean: '(\w+)'/.test(m) ? ` Python thinks you meant ${q(/Did you mean: '(\w+)'/.exec(m)![1])}.` : ""}`;
+    what = `asks for ${q(r[1])}, which isn't there (${m.replace(/\. Did you mean.*$/, "")}). Check the spelling and the capitals: ${general ? `${q("pd.DataFrame")}, not ${q("pd.Dataframe")}` : `${q("nn.Linear")}, not ${q("nn.linear")}`}.${/Did you mean: '(\w+)'/.test(m) ? ` Python thinks you meant ${q(/Did you mean: '(\w+)'/.exec(m)![1])}.` : ""}`;
   else if (e.kind === "RuntimeError" && (r = /mat1 and mat2 shapes cannot be multiplied \((\d+)x(\d+) and (\d+)x(\d+)\)/.exec(m)))
-    what = `feeds ${r[2]} numbers into a layer that takes ${r[3]}. The shapes must fit: each picture has 64 pixels, so the first layer takes 64 in, and each layer takes in what the one before it gives out.`;
+    what = general
+      ? `feeds ${r[2]} numbers into a layer that takes ${r[3]}. The shapes must fit: the first layer takes as many numbers as each example has, and each layer takes in what the one before it gives out.`
+      : `feeds ${r[2]} numbers into a layer that takes ${r[3]}. The shapes must fit: each picture has 64 pixels, so the first layer takes 64 in, and each layer takes in what the one before it gives out.`;
   else if (e.kind === "IndexError" && /Target -?\d+ is out of bounds/.test(m))
-    what = `gives fewer scores than there are answers. The answers are the digits 0 to 9, so the last layer must give 10 scores, one for each.`;
+    what = general
+      ? `gives fewer scores than there are answers. The last layer must give one score for each possible answer.`
+      : `gives fewer scores than there are answers. The answers are the digits 0 to 9, so the last layer must give 10 scores, one for each.`;
   else if (e.kind === "RuntimeError" && /expected scalar type (\w+) but found (\w+)|found dtype (\w+)/.test(m))
-    what = `gives PyTorch the wrong kind of number. The pictures must be ${q("float32")} (${q("dtype=torch.float32")}); the answers stay whole numbers.`;
+    what = `gives PyTorch the wrong kind of number. The ${general ? "inputs" : "pictures"} must be ${q("float32")} (${q("dtype=torch.float32")}); the answers stay whole numbers.`;
   else if (e.kind === "RuntimeError" && /does not require grad/.test(m))
     what = `calls ${q("backward()")} on something that isn't the loss from the model. ${q("loss")} must come from ${q("loss_fn(model(X_train), y_train)")}.`;
   else if (e.kind === "FileNotFoundError" && (r = /No such file or directory: '([^']+)'/.exec(m)))
@@ -137,11 +142,11 @@ export function explainError(e: NonNullable<ReturnType<typeof readTraceback>>, f
 }
 
 /** What to tell the learner about a run Gaide tried (null: nothing useful to say). */
-export function diagnose(r: RunOutput, file: string): { ok: boolean; text: string } | null {
+export function diagnose(r: RunOutput, file: string, general = false): { ok: boolean; text: string } | null {
   if (r.timedOut) return { ok: false, text: `Gaide ran ${file} to see, and it ran for over a minute without ending. Look for a loop that never stops.` };
   if (r.code === 0) return { ok: true, text: `Gaide ran your ${file}, and it works. Now run it yourself, in VS Code's terminal. If it says "No module named", start the line with ${q(".venv/bin/python")}.` };
   const e = readTraceback(r.output, file);
-  return e ? { ok: false, text: explainError(e, file) } : null;
+  return e ? { ok: false, text: explainError(e, file, general) } : null;
 }
 
 /**
@@ -209,6 +214,8 @@ export class RunDoctor {
     stamp: (files: string[]) => string;
     changed: () => void;
     now?: () => number;
+    /** The project isn't the digits starter: explanations in general words (explainError). */
+    general?: () => boolean;
   };
 
   constructor(o: RunDoctor["o"]) {
@@ -252,7 +259,7 @@ export class RunDoctor {
     let said: { ok: boolean; text: string } | null = null;
     try {
       for (const f of files) {
-        said = diagnose(await this.o.tryRun(f), f);
+        said = diagnose(await this.o.tryRun(f), f, this.o.general?.() ?? false);
         if (!said?.ok) break;
       }
     } catch {
