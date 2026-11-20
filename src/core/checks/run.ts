@@ -1,6 +1,7 @@
 // Runs a step's check: plain code, no AI (PRD §4). Each kind answers "did it happen?" in milliseconds.
 // Output of commands is only tested against a pattern; it's never returned, stored or logged (it can hold
 // personal details, e.g. `claude auth status` prints the account's email).
+import { hintedLine, nearLine } from "./near.ts";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -47,6 +48,8 @@ export type CheckResult = {
   hinted?: boolean;
   /** A file check: the line is there, but indented where it must start at the left edge. */
   indented?: boolean;
+  /** A file check: a line of the learner's is almost the one wanted, and what differs (checks/near.ts). */
+  near?: string;
   /** Plain code can't tell here (a `confirm` check, or the screen can't be read): the learner says when it's done. */
   ask?: boolean;
   ms: number;
@@ -154,7 +157,7 @@ export const wordCount = (text: string) => (text.match(/\p{N}+(?:[.,]\p{N}+)*|\p
 async function check(c: Check, ctx: CheckContext): Promise<Outcome> {
   const r = await checkOne(c, ctx);
   if (r.ok || r.needs || !("hint" in c) || !c.hint) return r;
-  return { ...r, detail: r.indented ? leftEdge(c.hint) : c.hint, hinted: true };
+  return { ...r, detail: r.indented ? leftEdge(c.hint) : (r.near ?? c.hint), hinted: true };
 }
 
 /** The hint for a line that is there, but indented: "The line x isn't there yet." → "The line x should start at the left edge…". */
@@ -211,7 +214,10 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
         if (!new RegExp(c.contains, "m").test(text)) {
           // A line that must start at the left edge, there but with spaces before it (Python stops on it): say so.
           const indented = /^\^[^\\\s]/.test(c.contains) && new RegExp(`^[ \t]+${c.contains.slice(1)}`, "m").test(text);
-          return { ok: false, detail: indented ? `${name} has it, but indented` : `${name} doesn't have it yet`, ...(indented ? { indented } : {}) };
+          // Typed with a slip ("possesion"): the line they meant, and the word that differs.
+          const wanted = !indented && "hint" in c && c.hint ? hintedLine(c.hint) : null;
+          const near = wanted && p.text.endsWith(".py") ? nearLine(raw, wanted) : null;
+          return { ok: false, detail: indented ? `${name} has it, but indented` : `${name} doesn't have it yet`, ...(indented ? { indented } : {}), ...(near ? { near } : {}) };
         }
       }
       if (c.newerThan) {
