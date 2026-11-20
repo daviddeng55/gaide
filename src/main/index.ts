@@ -174,6 +174,25 @@ async function fixAccessibility(): Promise<boolean> {
   return app.isPackaged;
 }
 
+/** The apps a development run is usually started from, by the id macOS gives the launching app. */
+const LAUNCHERS: Record<string, string> = {
+  "com.microsoft.VSCode": "Visual Studio Code",
+  "com.apple.Terminal": "Terminal",
+  "com.googlecode.iterm2": "iTerm",
+  "com.anthropic.claudefordesktop": "Claude",
+  "com.todesktop.230313mzl4w4u92": "Cursor",
+};
+
+/**
+ * Whose switch it is in System Settings: Gaide's, or in a development run the app that started it (macOS gives the
+ * permission to that app, not to Electron).
+ */
+function accessibilityOwner(): string {
+  if (app.isPackaged) return APP_NAME;
+  const id = process.env.__CFBundleIdentifier ?? "";
+  return LAUNCHERS[id] ?? (id || "the app that started Gaide");
+}
+
 let demoTimer: NodeJS.Timeout | undefined;
 
 /** Guide → Test the Arrow: finds a named target and points at it for a few seconds. */
@@ -327,6 +346,7 @@ function registerIpc() {
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
   ipcMain.handle("guide:accessibility-settings", () => openAccessibilityPane());
   ipcMain.handle("guide:fix-accessibility", () => fixAccessibility());
+  ipcMain.handle("guide:accessibility-owner", () => accessibilityOwner());
 
   ipcMain.handle("plan:view", () => projects.view());
   ipcMain.handle("plan:ideas", (_e, profile, tweak: unknown) => projects.ideasFor(profile, typeof tweak === "string" ? tweak.slice(0, 300) : undefined));

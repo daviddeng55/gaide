@@ -52,6 +52,7 @@ const api: Api = {
     openAccessibilitySettings: () => ipcRenderer.invoke("guide:accessibility-settings"),
     checkAccessibility: () => ipcRenderer.invoke("guide:check-accessibility"),
     fixAccessibility: () => ipcRenderer.invoke("guide:fix-accessibility"),
+    accessibilityOwner: () => ipcRenderer.invoke("guide:accessibility-owner"),
     onView: (callback) => on<GuideView>("guide:view", callback),
   },
   plan: {

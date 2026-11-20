@@ -412,6 +412,8 @@ export type Api = {
     checkAccessibility: () => Promise<boolean>;
     /** Removes Gaide's old Accessibility entry (packaged app only), adds a fresh one and opens System Settings on it. */
     fixAccessibility: () => Promise<boolean>;
+    /** The name on the switch to turn on: Gaide, or in a development run the app that started it. */
+    accessibilityOwner: () => Promise<string>;
     onView: (callback: (view: GuideView) => void) => () => void;
   };
   plan: {

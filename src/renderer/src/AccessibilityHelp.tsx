@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui.tsx";
 
 export default function AccessibilityHelp({ allowed }: { allowed: boolean }) {
-  const [fixed, setFixed] = useState<null | "reset" | "dev">(null);
+  const [fixed, setFixed] = useState<null | "reset">(null);
+  // Whose switch: "Gaide", or in a development run the app that started it (like Visual Studio Code).
+  const [owner, setOwner] = useState("Gaide");
+  useEffect(() => void window.api.guide.accessibilityOwner().then(setOwner), []);
+  const dev = owner !== "Gaide";
   // "Done" only when it went from not allowed to allowed while this was open (not on a page that just loaded).
   const wasMissing = useRef(!allowed);
   if (!allowed) wasMissing.current = true;
@@ -31,7 +35,8 @@ export default function AccessibilityHelp({ allowed }: { allowed: boolean }) {
           Click <b>Open System Settings</b>. It opens at Privacy &amp; Security → Accessibility.
         </li>
         <li>
-          Find <b>Gaide</b> in the list and turn its switch on. Your Mac asks for your password or Touch ID.
+          Find <b>{owner}</b> in the list and turn its switch on. Your Mac asks for your password or Touch ID.
+          {dev && " (This is a development run: your Mac gives the permission to the app that started Gaide. The Gaide switch is for the installed app.)"}
         </li>
         <li>Come back here. Gaide sees the change by itself.</li>
       </ol>
@@ -40,14 +45,13 @@ export default function AccessibilityHelp({ allowed }: { allowed: boolean }) {
           Open System Settings
         </Button>
       </div>
-      <p className="text-label-2">
+      {!dev && <p className="text-label-2">
         Gaide isn’t in the list, or its switch is on and this still shows? After an update, your Mac can keep an old switch that doesn’t work any more.{" "}
-        <Button size="small" onClick={() => void window.api.guide.fixAccessibility().then((reset) => setFixed(reset ? "reset" : "dev"))}>
+        <Button size="small" onClick={() => void window.api.guide.fixAccessibility().then((reset) => reset && setFixed("reset"))}>
           Fix It
         </Button>
-      </p>
+      </p>}
       {fixed === "reset" && <p>Gaide took away its old switch and added a new one. In System Settings, turn the new Gaide switch on.</p>}
-      {fixed === "dev" && <p>This is a development run: the switch to turn on is for the app that started Gaide (like Terminal), not Gaide.</p>}
     </div>
   );
 }
