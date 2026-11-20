@@ -251,6 +251,14 @@ export default function NewProject({
               ))}
             </div>
 
+            {/* A failed "Suggest Again" leaves the old cards: say so next to them (the page's notice is scrolled away). */}
+            {view.error && !view.busy && (
+              <div className="mt-4">
+                <Notice tone="bad">
+                  {view.error} These are still the suggestions from before.
+                </Notice>
+              </div>
+            )}
             <div className="mt-4 flex items-center gap-2">
               <form
                 className="flex min-w-0 flex-1 gap-2"

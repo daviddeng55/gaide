@@ -163,6 +163,11 @@ export class OllamaProvider implements ModelProvider {
 
 /** Gemini replies must start within this long, or we give up. */
 const FIRST_PIECE_MS = 20_000;
+/**
+ * A JSON answer (ideas, a plan) can be slow to start: the 20 s limit stopped idea suggestions that took a bit longer
+ * than usual (they take 10 to 15 s in all). The stall limit and the whole request's time limit still apply.
+ */
+const JSON_FIRST_PIECE_MS = 60_000;
 /** Once started, a reply that goes quiet this long has stalled (Gemini normally sends pieces every ~0.1 s). */
 const STALL_MS = 15_000;
 /** Longest reply we'll accept (a model stuck repeating itself shouldn't run until the timeout). */
@@ -268,7 +273,7 @@ export class GeminiProvider implements ModelProvider {
     const giveUp = (why: string) => abort.abort(new DOMException(why, "TimeoutError"));
     // Gives up if nothing arrives for a while: first while waiting for the answer to start, then (shorter)
     // between pieces, so a connection that stalls or never closes falls back to the local model quickly.
-    let quiet = setTimeout(() => giveUp("Gemini didn't start answering in time."), req.firstPieceMs ?? FIRST_PIECE_MS);
+    let quiet = setTimeout(() => giveUp("Gemini didn't start answering in time."), req.firstPieceMs ?? (req.schema ? JSON_FIRST_PIECE_MS : FIRST_PIECE_MS));
     const heardFrom = () => {
       clearTimeout(quiet);
       quiet = setTimeout(() => giveUp("Gemini stopped sending its answer."), this.stallMs);
