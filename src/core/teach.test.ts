@@ -242,3 +242,15 @@ test("files typed but not saved: empty on disk, or marked changed in VS Code's t
   assert.deepEqual(unsavedFiles([code[1]!], "● other.py — digits"), [], "another file changed");
   assert.match(saveFirst(["look.py"]), /look\.py isn't saved yet\. In VS Code, press ⌘S/);
 });
+
+test("a run step whose script was never given the lines that save its file: the skipped step that has them is named", async () => {
+  const { missedStep } = await import("./teach.ts");
+  const st = (id: string, title: string, status: "todo" | "done" | "skipped", check: object, copyText?: string) =>
+    ({ id, title, status, check, copyText, instructions: "", whyItMatters: "", doneWhen: "", estimatedMinutes: 1, searchTerms: [], bubble: "b" }) as never;
+  const write = st("w", "Compute match outcomes and save CSV", "skipped", { kind: "file", path: "{project}/data_builder.py", contains: "x" }, 'df.to_csv("matches.csv", index=False)');
+  const run = st("r", "Create matches.csv", "todo", { kind: "file", path: "{project}/matches.csv", newerThan: "{project}/data_builder.py" }, ".venv/bin/python data_builder.py");
+  const plan = { milestones: [{ steps: [st("s", "Setup", "done", { kind: "app", names: ["X"] }), write, run] }] } as never;
+  const said = missedStep(plan, run, [{ file: "data_builder.py", text: "import numpy as np\n" }]);
+  assert.match(said!, /^data_builder\.py doesn't save matches\.csv yet.*step 2, "Compute match outcomes and save CSV", which was skipped/);
+  assert.equal(missedStep(plan, run, [{ file: "data_builder.py", text: 'df.to_csv("matches.csv")' }]), null, "it saves it: the AI is asked");
+});

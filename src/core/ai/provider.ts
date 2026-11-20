@@ -161,8 +161,11 @@ export class OllamaProvider implements ModelProvider {
   }
 }
 
-/** Gemini replies must start within this long, or we give up. */
-const FIRST_PIECE_MS = 20_000;
+/**
+ * Gemini replies must start within this long, or we give up. 20 s stopped tutor answers (with the learner's files and
+ * screen) twice in one evening, and idea pictures took up to 10 s to start: 45 s.
+ */
+const FIRST_PIECE_MS = 45_000;
 /**
  * A JSON answer (ideas, a plan) can be slow to start: the 20 s limit stopped idea suggestions that took a bit longer
  * than usual (they take 10 to 15 s in all). The stall limit and the whole request's time limit still apply.

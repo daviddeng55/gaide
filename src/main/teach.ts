@@ -8,7 +8,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, promptHelp, saveFirst, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
+import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, missedStep, promptHelp, saveFirst, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
 import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import type { GuideService } from "./guide.ts";
@@ -310,10 +310,12 @@ export class TeachService {
       const { unsaved, ...looks } = await this.guide.tutorLooks(ps.step);
       if (this.state.hint !== current) return;
       // Lines typed but not saved: the AI would see an empty or old file. Plain code says to save first.
-      if (unsaved.length) {
-        current.text = saveFirst(unsaved);
+      // A step skipped earlier left out the lines this one needs: say which (plain code knows; an AI would guess).
+      const missed = unsaved.length ? null : missedStep(ps.plan, ps.step, looks.code);
+      if (unsaved.length || missed) {
+        current.text = missed ?? saveFirst(unsaved);
         current.done = true;
-        this.log("hint_shown", current.text, { level, question: current.question ?? null, auto: !!auto, unsaved: true });
+        this.log("hint_shown", current.text, { level, question: current.question ?? null, auto: !!auto, plain: missed ? "missed-step" : "unsaved" });
         this.push();
         return;
       }

@@ -170,6 +170,26 @@ export function unsavedFiles(code: { file: string; text: string }[], windowTitle
   return code.filter((c) => c.text.trim() === "" || c.file === dirty || c.file.endsWith(`/${dirty}`)).map((c) => c.file);
 }
 
+/**
+ * A run step that can't finish: its script doesn't save the file the step waits for. When an earlier step that writes
+ * that script was skipped, that is why: say which one, and how to go back. Plain code, before any AI (an AI saw only
+ * the file, and guessed). Null: nothing to say (the AI is asked as usual).
+ */
+export function missedStep(plan: Pick<Plan, "milestones">, step: Step, code: { file: string; text: string }[]): string | null {
+  const c = step.check;
+  if (c.kind !== "file" || !c.newerThan) return null;
+  const makes = /^\{project\}\/([\w.-]+)$/.exec(c.path)?.[1];
+  const script = /^\{project\}\/([\w.-]+\.py)$/.exec(c.newerThan)?.[1];
+  const text = code.find((f) => f.file === script)?.text;
+  if (!makes || !script || text === undefined || text.includes(makes)) return null;
+  const all = plan.milestones.flatMap((m) => m.steps);
+  const here = all.findIndex((s) => s.id === step.id);
+  const writesIt = (s: Step) => JSON.stringify(s.check).includes(`{project}/${script}`) && !!s.copyText && s.copyText.includes(makes);
+  const i = all.findIndex((s, k) => k < here && s.status === "skipped" && writesIt(s));
+  if (i < 0) return null;
+  return `${script} doesn't save ${makes} yet, so running it can't make it. The lines that save it are in step ${i + 1}, "${all[i]!.title}", which was skipped. In Gaide's window, open Plan, click that step and choose Do This Step.`;
+}
+
 /** Said on the card in place of an AI answer when the files aren't saved (see unsavedFiles). */
 export function saveFirst(files: string[]): string {
   const names = files.join(" and ");
