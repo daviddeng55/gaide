@@ -194,6 +194,8 @@ export function CursorCard({
   children,
   hotChoice,
   onGuess,
+  hotDone,
+  onDone,
 }: {
   card: StepCard | null;
   text: string;
@@ -202,6 +204,9 @@ export function CursorCard({
   /** The guess choice the cursor is on, and what a click on one does (see GuessBlock). */
   hotChoice?: number;
   onGuess?: (i: number) => void;
+  /** The Done button: the cursor is on it, and what a click does (it checks the step now). None: no button. */
+  hotDone?: boolean;
+  onDone?: () => void;
 }) {
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
@@ -283,6 +288,22 @@ export function CursorCard({
       <footer className="cc-foot">
         <kbd className="guide-key">⌥G</kbd>
         <span>Ask about this step</span>
+        {card && !done && onDone && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="cc-done-btn"
+            data-hot={hotDone ? "" : undefined}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onDone();
+            }}
+            onMouseLeave={() => window.api.overlayRelease()}
+          >
+            Done
+            <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+          </button>
+        )}
       </footer>
     </div>
   );

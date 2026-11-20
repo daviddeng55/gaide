@@ -231,6 +231,8 @@ export class StepRunner {
   private revealed = false;
   /** When the learner last changed something while on this step (0: not yet), and the check's hint on the card now. */
   private workedAt = 0;
+  /** When the learner last clicked Done on the card: the next look says what is missing at once. */
+  private askedAt = -Infinity;
   private cardHint: string | undefined;
   private hintTimer: NodeJS.Timeout | undefined;
   /**
@@ -434,6 +436,12 @@ export class StepRunner {
     // Once they stop, look again: a check that still fails then puts its hint on the card.
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => this.pollNow(), HINT_QUIET_MS + 50);
+  }
+
+  /** The learner clicked Done: check now. Done moves on; not done says what is missing now, not after a pause. */
+  checkNow() {
+    this.askedAt = this.activeAt = performance.now();
+    this.pollNow();
   }
 
   /** Checks the current step right now. The regular sweep uses this: it isn't a sign that anything happened. */
@@ -987,7 +995,9 @@ export class StepRunner {
     // The check's hint on the card, once the learner stopped for a moment. While they work, a hint that no longer
     // fits (they fixed that line) goes; the next one waits for the next pause.
     const quiet = this.workedAt > 0 && performance.now() - this.workedAt >= HINT_QUIET_MS;
-    const hint = quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
+    // Just asked (Done): whatever the check says, said now. Otherwise only a hint, and only after a pause.
+    const asked = performance.now() - this.askedAt < 1500 || (this.cardHint !== undefined && this.cardHint === r.detail && !r.hinted);
+    const hint = asked ? r.detail : quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
     if (hint !== this.cardHint) {
       this.cardHint = hint;
       void this.reshow();

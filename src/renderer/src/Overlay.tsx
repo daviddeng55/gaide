@@ -49,6 +49,8 @@ type BubbleState = {
   copyBox: Rect | null;
   /** Where the card's guess choices are, from its top-left corner. */
   choiceBoxes?: Rect[];
+  /** The card's Done button (null: none). */
+  doneBox?: Rect | null;
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -235,7 +237,7 @@ export default function Overlay() {
   });
   // The cursor is on the bubble or the character (the main process watches it): that part turns see-through. On the
   // Copy button, the button lights up instead.
-  const [peek, setPeek] = useState({ bubble: false, guy: false, copy: false, choice: -1 });
+  const [peek, setPeek] = useState({ bubble: false, guy: false, copy: false, choice: -1, done: false });
   // The words whose command was just copied (the button says "Copied" for a while; new words reset it).
   const [copied, setCopied] = useState<{ text: string; at: number } | null>(null);
   const bubbleText = useRef("");
@@ -329,7 +331,7 @@ export default function Overlay() {
     };
 
     const off = window.api.onOverlay((ev: OverlayEvent) => {
-      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy, copy: ev.copy, choice: ev.choice });
+      if (ev.type === "peek") return setPeek({ bubble: ev.bubble, guy: ev.guy, copy: ev.copy, choice: ev.choice, done: ev.done });
       if (ev.type === "think") {
         thinking.current = ev.on;
         if (guyAt.current && !busy.current) setGuy((g) => ({ ...g, pose: settled() }));
@@ -475,8 +477,10 @@ export default function Overlay() {
       const copyBox = btn ? { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight } : null;
       // The guess choices (their offset parent is the card, like the Copy button's).
       const choiceBoxes = [...m.querySelectorAll<HTMLElement>(".cc-choice")].map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
+      const doneBtn = m.querySelector<HTMLElement>(".cc-done-btn");
+      const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
       const p = place(ev.tip, ev.display, size, ev.area);
-      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
+      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, doneBox, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
       pointing.current = ev.arrow;
       const key = stepKey(card, ev.text);
       if (cardShown.current && said.current === key) {
@@ -525,6 +529,7 @@ export default function Overlay() {
       bubble.shown && bubble.cursor && bubble.card?.guess?.picked === null
         ? (bubble.choiceBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h }))
         : [],
+    done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
@@ -594,6 +599,8 @@ export default function Overlay() {
               done={bubble.done}
               hotChoice={peek.choice}
               onGuess={(i) => void window.api.overlayGuess(i)}
+              hotDone={peek.done}
+              onDone={() => void window.api.overlayDone()}
             >
               {bubble.copy && (
                 <CopyRow
@@ -631,7 +638,7 @@ export default function Overlay() {
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />
       <div ref={cardMeasure} className="absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden>
         {measuring && (
-          <CursorCard card={measuring.card} text={measuring.text} done={false}>
+          <CursorCard card={measuring.card} text={measuring.text} done={false} onDone={() => {}}>
             {measuring.copy && <CopyRow copy={measuring.copy} note={measuring.card?.type ? null : copyNote(measuring.text, measuring.copy.text)} copied={false} hot={false} onCopy={() => {}} />}
           </CursorCard>
         )}

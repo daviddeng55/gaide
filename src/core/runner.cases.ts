@@ -876,6 +876,30 @@ test("a check's hint goes on the card once the learner stops working, not while 
   runner.stop();
 });
 
+test("Done on the card: a step not done yet says what is missing at once (no pause, any detail); a done one moves on", async () => {
+  const t = setup(["a", "b"]);
+  const cards: (StepCard | undefined)[] = [];
+  let ok = false;
+  const runner = new StepRunner({
+    db: t.db,
+    projectId: t.projectId,
+    pointer: { point: async (_tip, _text, opts) => void cards.push(opts?.card), hide: () => {} },
+    locator: { locate: async () => ({ tip: { x: 0, y: 0 } }) },
+    checker: async () => ({ ok, detail: "digit.py doesn't have it yet", ms: 0 }),
+    vars: () => ({ project: "/Users/a/p", home: "/Users/a" }),
+  });
+  await runner.start();
+  assert.equal(cards.at(-1)?.hint, undefined);
+  runner.checkNow();
+  await wait(60);
+  assert.equal(cards.at(-1)?.hint, "digit.py doesn't have it yet", "said now, though it isn't a hint and there was no pause");
+  ok = true;
+  runner.checkNow();
+  await wait(60);
+  assert.equal(runner.view().steps[0].status, "done", "it moved on");
+  runner.stop();
+});
+
 test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaide's offer, no arrow to the closed app's Dock icon", async () => {
   const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
   const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Open ${app}: click its icon in the Dock` }), {}, {}, undefined, () => ({ say: "a. Gaide can do it for you", button: "do", command: "mkdir x", gaide: true }));

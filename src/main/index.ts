@@ -261,6 +261,7 @@ function registerIpc() {
   ipcMain.on("overlay:zones", (e, zones: unknown) => overlay.setZones(e.sender, zones));
   ipcMain.handle("overlay:copy", (e) => overlay.copy(e.sender));
   ipcMain.handle("overlay:guess", (e, choice: unknown) => overlay.guess(e.sender, choice));
+  ipcMain.handle("overlay:done", (e) => overlay.done(e.sender));
   ipcMain.on("overlay:release", (e) => overlay.release(e.sender));
   ipcMain.on("overlay:hidden", (e) => overlay.showAgain(e.sender));
 
@@ -390,6 +391,7 @@ else {
     // The bubble's own button, when it isn't Copy: "Show me" (the full help again) or "Do it for me" (the learner's yes to a setup step).
     overlay.onAction = (action) => void (action === "show" ? guide.reveal() : guide.doSetup());
     overlay.onGuess = (choice) => guide.guess(choice);
+    overlay.onDone = () => void guide.doneClicked();
     ai = new AiService(db, !!throwawayDb, (v) => {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker

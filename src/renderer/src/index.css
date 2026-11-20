@@ -1710,3 +1710,21 @@ select:focus {
   padding-top: 8px;
   border-top: 0.5px dashed var(--bubble-edge);
 }
+
+/* The card's Done button, at the right of its footer: checks the step now. */
+.cc-done-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px 8px 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font: 600 11.5px/1.2 var(--font-sans);
+  cursor: default;
+}
+.cc-done-btn[data-hot] {
+  background: color-mix(in srgb, var(--accent) 86%, black);
+}

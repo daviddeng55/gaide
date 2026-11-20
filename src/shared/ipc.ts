@@ -78,7 +78,7 @@ export type OverlayEvent =
    * Copy button (`copy`), the bubble stays as it is and the button takes the click.
    */
   /** `choice`: the guess choice on the card the cursor is on (-1: none). */
-  | { type: "peek"; bubble: boolean; guy: boolean; copy: boolean; choice: number };
+  | { type: "peek"; bubble: boolean; guy: boolean; copy: boolean; choice: number; done: boolean };
 
 /**
  * Overlay window → main: where the bubble, its Copy button and the character's body are (overlay coordinates;
@@ -86,7 +86,8 @@ export type OverlayEvent =
  * for it. Only while the cursor is on the Copy button does the overlay take clicks.
  */
 /** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[] };
+/** `done`: the card's Done button, which takes clicks like the Copy button. */
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -320,6 +321,8 @@ export type Api = {
   overlayCopy: () => Promise<boolean>;
   /** A guess choice on the card was clicked (its number). */
   overlayGuess: (choice: number) => Promise<boolean>;
+  /** The card's "Done" button was clicked. */
+  overlayDone: () => Promise<void>;
   /** The cursor left the Copy button: clicks go through the overlay again at once. */
   overlayRelease: () => void;
   /** The overlay's page went out of sight (macOS left its window on another Space): show it here again. */

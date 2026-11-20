@@ -871,6 +871,15 @@ export class GuideService {
     this.runner?.recheck();
   }
 
+  /**
+   * The card's Done button: a step Gaide can't check moves on (as Done in the window does); any other is checked
+   * now, and moves on if it's done, or says at once what is still missing.
+   */
+  async doneClicked() {
+    if (this.runner?.view().current?.ask) await this.confirm();
+    else this.runner?.checkNow();
+  }
+
   setGithubUser(name: string): boolean {
     const v = name.trim().replace(/^@/, "");
     if (!GITHUB_NAME.test(v)) return false;
