@@ -327,9 +327,13 @@ export function CursorCard({
   // A guess about the step comes before doing it: guess, then do, then see.
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
 
-  const pieces = card?.type && !card.gaideRuns ? codePieces(card.type) : null;
+  const pieces = card?.type && !card.gaideRuns ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
+  // Where the lines go, in words (never line numbers: they read like the file's own). "In x.py, at the end": the
+  // step adds to a file that has lines already.
+  const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
+  const pieceLabel = (i: number) =>
+    i > 0 ? "Then, right under those, type:" : appendTo ? `At the end of ${appendTo}, under what's there, type:` : pieces && pieces.length > 1 ? "Type these lines:" : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
-  const total = card?.type ? card.type.split("\n").length : 0;
   const doCount = pieces?.length ?? 1;
   for (let i = 0; i < doCount; i++) {
     const piece = pieces?.[i];
@@ -358,9 +362,7 @@ export function CursorCard({
                 ),
               )}
             </div>
-          ) : (
-            <p className="cc-say">Then type these lines under the ones before.</p>
-          )}
+          ) : null}
           {card?.think && i === thinkAt && (
             <div className="cc-think">
               <span className="cc-label">Work it out</span>
@@ -371,11 +373,7 @@ export function CursorCard({
           )}
           {card?.type && (
             <div className="cc-type">
-              {pieces && pieces.length > 1 && (
-                <span className="cc-label">
-                  Lines {piece!.from}–{piece!.from + piece!.lines.length - 1} of {total}
-                </span>
-              )}
+              {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
                 {card.gaideRuns ? <span className="cc-runs">{card.type}</span> : <Code_ text={piece ? piece.lines.join("\n") : card.type} own={own.map((o) => o.example)} />}

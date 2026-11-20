@@ -293,7 +293,26 @@ const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), 
 
 export type TutorPlanResult = { milestones: NewMilestone[]; dropped: string[] };
 
+/**
+ * Empty lines at the start or end of a step's code only confuse ("lines 2–4", a gap to type): left out, and the same
+ * lines from the ___ version, so the two still line up.
+ */
+export function tidy(s: TutorStep): TutorStep {
+  if (s.type !== "write" || !s.code) return s;
+  const lines = s.code.split("\n");
+  let [a, b] = [0, lines.length];
+  while (a < b && !lines[a]!.trim()) a++;
+  while (b > a && !lines[b - 1]!.trim()) b--;
+  const holes = s.blanks?.split("\n");
+  return {
+    ...s,
+    code: lines.slice(a, b).join("\n"),
+    ...(holes && holes.length === lines.length ? { blanks: holes.slice(a, b).join("\n") } : {}),
+  };
+}
+
 export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map()): Promise<TutorPlanResult> {
+  ms = ms.map((m) => ({ ...m, steps: m.steps.map(tidy) }));
   const steps = ms.flatMap((m) => m.steps);
   const problems = planProblems(ms, start);
   const bad = problems.map((p, id) => ({ id, p })).filter((b): b is { id: number; p: string } => b.p !== null);
@@ -308,7 +327,7 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
         schema: RepairSchema,
         firstPieceMs: 60_000, // whole steps again, code and all: slow to start, like the plan
       });
-      for (const f of out.fixes) if (bad.some((b) => b.id === f.id) && steps[f.id]) Object.assign(steps[f.id]!, f.step);
+      for (const f of out.fixes) if (bad.some((b) => b.id === f.id) && steps[f.id]) Object.assign(steps[f.id]!, tidy(f.step));
     } catch {
       /* fall through: what's still wrong is left out below */
     }

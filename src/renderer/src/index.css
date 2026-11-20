@@ -1837,3 +1837,11 @@ select:focus {
   background: var(--accent);
   color: #ffffff;
 }
+
+/* Where the lines on the card go, in words ("At the end of look.py, under what's there, type:"). */
+.cc-where {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}

@@ -118,3 +118,11 @@ test("a run step's check (output newer than the script) is never ticked off ahea
   for (const s of runs) assert.ok(ordered(s.check), s.title);
   for (const s of steps.filter((x) => !runs.includes(x))) assert.ok(!ordered(s.check), s.title);
 });
+
+test("empty lines at the start or end of a step's code are left out, from the ___ version too", async () => {
+  const { tidy } = await import("./tutorPlan.ts");
+  const s = tidy(write("a.py", "\n\nx = 1\ny = 2\n\n", { blanks: "\n\nx = ___\ny = 2\n\n", think: "?" }));
+  assert.equal(s.code, "x = 1\ny = 2");
+  assert.equal(s.blanks, "x = ___\ny = 2");
+  assert.equal(tidy(write("a.py", "x = 1\n\ny = 2")).code, "x = 1\n\ny = 2", "an empty line inside stays");
+});
