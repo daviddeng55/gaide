@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
-import { leader, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { leader, parked, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
@@ -485,7 +485,9 @@ export default function Overlay() {
       const choiceBoxes = [...m.querySelectorAll<HTMLElement>(".cc-choice")].map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
       const doneBtn = m.querySelector<HTMLElement>(".cc-done-btn");
       const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
-      const p = place(ev.tip, ev.display, size, ev.area);
+      // In VS Code the learner types in the editor or reads the terminal: the card waits at the screen's right edge.
+      const inVsCode = !!card && (card.app === "VS Code" || (!card.app && /^In VS Code\b/.test(card.say)));
+      const p = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
       // The tutor's buttons sit inside a block: add up the offsets to the card's own corner.
       const tutorBoxes = [...m.querySelectorAll<HTMLElement>(".cc-tutor-btn")].map((b) => {
         let [x, y] = [0, 0];

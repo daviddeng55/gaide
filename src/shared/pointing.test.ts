@@ -237,3 +237,23 @@ test("the cursor card's leader line starts at the card edge nearest the spot, an
   assert.equal(leader({ x: 200, y: 200 }, card), null, "on the card");
   assert.equal(leader({ x: 95, y: 150 }, card), null, "5 px off its edge");
 });
+
+test("in VS Code the card waits at the screen's right edge, unless that hides the arrow or its target", async () => {
+  const { parked } = await import("./pointing.ts");
+  const display = { x: 0, y: 0, w: 1470, h: 920 };
+  const card = { w: 360, h: 220 };
+  // The file list on the left: the card goes to the right edge, about level with the arrow.
+  const left = parked({ x: 120, y: 160 }, display, card, { x: 60, y: 150, w: 200, h: 22 });
+  assert.equal(left.bubble.x, 1470 - 360 - 12);
+  assert.ok(Math.abs(left.bubble.y - 136) <= 1);
+  // The terminal tab at the bottom: still the right edge, kept on screen.
+  const bottom = parked({ x: 400, y: 880 }, display, card);
+  assert.equal(bottom.bubble.x, 1098);
+  assert.ok(bottom.bubble.y + card.h <= 920 - 12);
+  // A button at the right edge: the usual place beside the arrow.
+  const right = parked({ x: 1400, y: 160 }, display, card, { x: 1380, y: 150, w: 60, h: 22 });
+  assert.notEqual(right.bubble.x, 1098);
+  // A small screen: the usual place too.
+  const small = parked({ x: 120, y: 160 }, { x: 0, y: 0, w: 800, h: 600 }, card);
+  assert.ok(small.bubble.x < 800 - 360 - 12);
+});

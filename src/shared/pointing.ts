@@ -114,6 +114,29 @@ export function place(tip: Point, display: Rect, bubble: { w: number; h: number 
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Room kept from the screen's edge, and above for the menu bar, when the card is parked. */
+const PARK_EDGE = 12;
+const MENU_BAR = 40;
+
+/**
+ * Where the card goes while the learner works in VS Code (typing in the editor, reading the terminal): at the right
+ * edge of the screen, about level with the arrow, not next to it. Code lines are short, so the right side of the
+ * editor is the emptiest part of the screen. The leader line still joins the card to the arrow. Not when that spot
+ * would cover the arrow or the target (a button on the right): then the usual place beside the arrow.
+ */
+export function parked(tip: Point, display: Rect, bubble: { w: number; h: number }, area?: Rect | null): Placement {
+  const usual = place(tip, display, bubble, area);
+  const local = { x: tip.x - display.x, y: tip.y - display.y };
+  const spot = {
+    x: display.w - bubble.w - PARK_EDGE,
+    y: clamp(local.y - 24, MENU_BAR, display.h - bubble.h - PARK_EDGE),
+  };
+  const box = { ...spot, ...bubble };
+  const hidesTarget = within(local, box, ARROW_SIZE + GAP) || (area ? overlap(box, grow(keepClear(area, local), CLEAR)) > 0 : false);
+  if (hidesTarget || display.w < bubble.w * 2.5) return usual;
+  return { tip: local, facing: local.y <= spot.y + 20 ? "se" : "ne", bubble: spot };
+}
+
 /** Whether `p` is on `r`, or within `margin` px of it. */
 export function within(p: Point, r: Rect | null, margin = 0): boolean {
   return !!r && p.x >= r.x - margin && p.x <= r.x + r.w + margin && p.y >= r.y - margin && p.y <= r.y + r.h + margin;
