@@ -131,7 +131,8 @@ export function CoreFigure({
     const scene = makeScene();
     const nodes = layout(segs.length);
     const total = segs.length;
-    const done = segs.filter((s) => s === "done" || s === "skipped").length;
+    // A skipped step isn't done: the count under the figure says only what was done.
+    const done = segs.filter((s) => s === "done").length;
     // Still while the window isn't in front (the learner is in VS Code): moving there cost about 1% CPU and 1% GPU.
     const motion = () =>
       !document.hidden &&

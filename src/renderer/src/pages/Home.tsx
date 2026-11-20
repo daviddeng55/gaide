@@ -195,7 +195,9 @@ function Sheet({
             {guiding
               ? "Guiding now"
               : finished
-                ? "Finished"
+                ? project.skipped
+                  ? "End of the plan"
+                  : "Finished"
                 : project.done
                   ? "Continue your project"
                   : "Ready to start"}
@@ -218,7 +220,6 @@ function Sheet({
           <b>{shownPct}%</b>
           <span className="sheet-num">
             {doneOnly} of {project.total} done
-            {project.skipped > 0 && <> · {project.skipped} skipped</>}
           </span>
         </div>
         {project.total > 0 && (

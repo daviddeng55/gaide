@@ -860,3 +860,22 @@ Details and open questions: NIGHT_LOG.md.
 - **The starter has no coding AI:** no `.claude` hooks in its folder, no Coding AI panel.
 - **Tests:** 55 s → 9 s (the runner's tests in 8 balanced processes); 305 pass. The dev smokes for teaching and
   setup work again (they predated PRD v2).
+
+## Clarity pass: the app as a beginner sees it (2026-11-19, `fix/beginner-clarity`)
+
+Walked through the starter as a new learner (screenshots of every card and page, fresh and finished). Fixed what could
+confuse, not the lessons:
+
+- **Skipped is not done.** Home, the project header, the sidebar, the Plan and Finish counted skipped steps as done
+  ("All steps done", "100%", "37/37"). Now they count done steps only and say how many were skipped. The Plan has
+  **Do This Step** on each skipped step (new edit `reopenStep`): it becomes the step to do, and the guide points at it.
+- **One setup command.** "Gaide can do this step for you" showed the command, and a second box showed it again. Now
+  one box, with Copy, Do It for Me and "Always Do Setup for Me".
+- **No dead buttons without an AI.** The card's "⌥G Ask about this step" and the Stuck panel's Nudge / Hint / Show Me
+  only show when an AI can answer (`AiView.ready`). Without one, the panel says where help is (Gaide checked, Show me).
+- **The card says "Step 5 of 37"**, not "FIG. 05 5 / 37".
+- **The starter's plan is read-only** (no Add Step, Add Milestone, Delete); its Finish page has no GitHub link (the
+  starter has no GitHub), and the end message doesn't ask for one.
+- **The AI reads as optional**: Home says the starter needs none; New Project points to the starter; Settings links to
+  Google AI Studio for a key.
+- **Checked:** typecheck, 327 tests (new: skipped counts and Do This Step), starter smoke screenshots before and after.
