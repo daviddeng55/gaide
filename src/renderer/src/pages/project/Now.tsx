@@ -1,5 +1,6 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
 import { useEffect, useState, type ReactNode } from "react";
+import { codeSplit, codeSplitSentence } from "../../../../shared/codeSplit.ts";
 import AccessibilityHelp from "../../AccessibilityHelp.tsx";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
@@ -29,9 +30,12 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
           (() => {
             // A skipped step isn't done: say how many, and where to go back to one.
             const skipped = run.steps.filter((x) => x.status === "skipped").length;
-            const next = !plansCodingAi(plan)
-              ? "See what Gaide remembers about how you learned on Finish."
-              : `${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`;
+            const split = codeSplitSentence(codeSplit(plan));
+            const next = `${split ? `${split} ` : ""}${
+              !plansCodingAi(plan)
+                ? "See what Gaide remembers about how you learned on Finish."
+                : `${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`
+            }`;
             return skipped ? (
               <Finished
                 title="You reached the end of the plan"
@@ -240,7 +244,7 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
       )}
       {cur.copyText && !hidden && !(guiding && coach.setup && coach.setup.state !== "failed") && (
         <div className="mt-4 max-w-[640px]">
-          <CopyBox text={cur.copyText} label="the command" />
+          <CopyBox text={cur.copyText} label={cur.owner === "ai" ? "the AI’s lines" : "the command"} />
         </div>
       )}
       {help?.typed && (

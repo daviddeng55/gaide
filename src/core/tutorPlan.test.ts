@@ -67,6 +67,18 @@ test("plain-code rules: files in order, what is installed, runs that save a file
   assert.match(planProblems(ms(write("a.py", ok), change("x = 1", "x = 2"), change("x = 1", "x = 3")))[2]!, /no line "x = 1"/);
 });
 
+test("given steps: the AI's lines may not hold the ML the learner is there to learn", () => {
+  const given = (code: string, extra: Partial<TutorStep> = {}): TutorStep => ({ ...write("data.py", code), type: "given", ...extra });
+  assert.deepEqual(planProblems(ms(given('import pandas as pd\ndf = pd.DataFrame({"a": [1]})\ndf.to_csv("d.csv")'))), [null]);
+  assert.match(planProblems(ms(given("import torch.nn as nn\nnet = nn.Linear(4, 3)")))[0]!, /the network.*write step/);
+  assert.match(planProblems(ms(given("model.fit(X, y)")))[0]!, /fitting the model/);
+  assert.match(planProblems(ms(given("loss.backward()")))[0]!, /the training step/);
+  assert.match(planProblems(ms(given("from sklearn.metrics import accuracy_score")))[0]!, /the score/);
+  assert.match(planProblems(ms(given("x = 1", { blanks: "x = ___", think: "?" })))[0]!, /no ___/);
+  assert.match(planProblems(ms(given(Array.from({ length: 41 }, (_, i) => `x${i} = ${i}`).join("\n"))))[0]!, /at most 40/);
+  assert.deepEqual(planProblems(ms(given(Array.from({ length: 30 }, (_, i) => `x${i} = ${i}`).join("\n")))), [null], "longer than a typed step");
+});
+
 test("the pretend AI's tutor plan passes every rule and becomes steps with checks", async () => {
   assert.deepEqual(
     planProblems(TUTOR_PLAN.milestones),
@@ -76,14 +88,20 @@ test("the pretend AI's tutor plan passes every rule and becomes steps with check
   const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
   assert.deepEqual(r.dropped, []);
   const steps = r.milestones.flatMap((m) => m.steps);
-  assert.equal(steps.length, 6);
+  assert.equal(steps.length, 8);
   for (const s of steps) assert.ok(CheckSchema.safeParse(s.check).success, s.title);
   const look = steps[0]!;
   assert.match(look.instructions, /New File/);
   assert.equal(look.copyText, TUTOR_PLAN.milestones[0]!.steps[0]!.blanks);
   assert.ok(look.solution && look.think);
   assert.equal(steps[1]!.copyText, ".venv/bin/python look.py");
-  assert.match(steps[4]!.instructions, /max_depth=1.*max_depth=3/);
+  assert.match(steps[6]!.instructions, /max_depth=1.*max_depth=3/);
+  // The AI's lines: pasted, marked as the AI's, with the same kind of check as typed lines.
+  const plot = steps[2]!;
+  assert.equal(plot.owner, "ai");
+  assert.match(plot.instructions, /The AI wrote these lines/);
+  assert.match(plot.doneWhen, /^plot\.py has the lines, saved\.$/);
+  assert.equal(steps.filter((s) => s.owner === "ai").length, 1, "the learner's own steps have no owner");
   for (const s of steps) assert.ok(s.bubble.length <= 140, s.bubble);
 });
 

@@ -136,11 +136,24 @@ accuracy = model.score(X_test, y_test)
 print("Test accuracy:", accuracy)
 with open("tree.json", "w") as f:
     json.dump({"accuracy": accuracy}, f)`;
+/** The AI's lines (a given step): a plot, the work around the ML. */
+const IRIS_PLOT = `import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("iris.csv")
+counts = df["target"].value_counts().sort_index()
+plt.bar(["setosa", "versicolor", "virginica"], counts)
+plt.title("Flowers of each kind")
+plt.savefig("counts.png")`;
 export const TUTOR_PLAN: { milestones: TutorMilestone[] } = {
   milestones: [
     { title: "Look at the flowers", goal: "By the end of this milestone you'll have a table of 150 flowers and a count of each kind.", steps: [
       { type: "write", title: "Write look.py", file: "look.py", code: IRIS_LOOK, blanks: IRIS_LOOK.replace("print(df.shape)", "print(df.___)"), think: "Which property of a table gives its rows and columns?", notes: ["tables of data", "the flower measurements that come with scikit-learn", "", "loads the 150 flowers", "puts them in a table", "how many rows and columns", "how many flowers of each kind", "saves the table as a file"], explain: "`load_iris(as_frame=True)` gives the flowers as a pandas table; `value_counts()` counts each kind; `to_csv` saves the table.", why: "You look at the data before any model sees it.", expect: "Eight lines in colour. The tab of look.py shows no white dot.", search: "pandas shape" },
       { type: "run", title: "Look at the data", file: "look.py", makes: "iris.csv", why: "Running it shows what the data really is.", expect: "(150, 5), then three kinds with 50 flowers each. iris.csv shows in the file list." },
+      { type: "given", title: "Add a chart of the kinds", file: "plot.py", code: IRIS_PLOT, explain: "It reads iris.csv, counts each kind and saves a bar chart as counts.png.", why: "A chart shows at a glance that the kinds are even.", expect: "Ten lines in plot.py, saved.", search: "matplotlib bar" },
+      { type: "run", title: "See the chart", file: "plot.py", makes: "counts.png", why: "Three bars of the same height: no kind is rare.", expect: "counts.png in the file list: three bars of the same height.", look: "Are the three bars the same height?" },
     ] },
     { title: "Train a tree", goal: "By the end of this milestone you'll have a test score for a decision tree.", steps: [
       { type: "write", title: "Write tree.py", file: "tree.py", code: IRIS_TREE, notes: ["saving numbers to a file", "the flowers", "a way to split data in two", "the model: a tree of yes/no questions", "", "inputs X and answers y", "keep 30% back for the test", "a tree that asks one question", "it learns from the training flowers", "the share it gets right on new flowers", "shows the score", "opens a file to write", "saves the score in it"], explain: "`train_test_split` keeps 30% of the flowers for the test; `DecisionTreeClassifier` learns yes/no questions; `score` is the share it gets right.", why: "A model is scored on flowers it never saw.", expect: "Thirteen lines in colour, saved.", search: "decision tree sklearn" },

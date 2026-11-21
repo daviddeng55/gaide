@@ -117,8 +117,9 @@ export function asksCodingAi(step: Pick<Step, "title" | "instructions" | "bubble
  * The skill a step practises, or null when there's nothing to get better at (a one-time visit to a website, an
  * installer's buttons). The same skill comes back in later steps: that's when the help fades.
  */
-export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText" | "target">): Skill | null {
+export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText" | "target" | "owner">): Skill | null {
   if (step.copyText === PLANT_BUG) return null; // Gaide's own job
+  if (step.owner === "ai") return null; // the AI's lines: pasted, nothing to learn by typing them
   const role = codingAiStepRole(step);
   if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
   if (role) return null;

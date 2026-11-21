@@ -347,15 +347,17 @@ export function CursorCard({
   // A guess about the step comes before doing it: guess, then do, then see.
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
 
-  const pieces = card?.type && !card.gaideRuns ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
+  // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
+  const pieces = card?.type && !card.gaideRuns && card.owner !== "ai" ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
   // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
   const lead = card?.type ? (/^(?:[ \t]*\n)*/.exec(card.type)![0].match(/\n/g)?.length ?? 0) : 0;
   const noteFor = (piece: { from: number }, k: number) => card?.notes?.[lead + piece.from - 1 + k]?.trim() || "";
   // Where the lines go, in words (never line numbers: they read like the file's own). "In x.py, at the end": the
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
+  const verb = card?.owner === "ai" ? "paste" : "type";
   const pieceLabel = (i: number) =>
-    i > 0 ? "Then, right under those, type:" : appendTo ? `At the end of ${appendTo}, under what's there, type:` : pieces && pieces.length > 1 ? "Type these lines:" : null;
+    i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
   const doCount = pieces?.length ?? 1;
   for (let i = 0; i < doCount; i++) {
@@ -410,7 +412,9 @@ export function CursorCard({
           {card?.type && (
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
-              {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
+              {(card.gaideRuns || own.length > 0 || card.owner) && (
+                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : "Change the orange parts"}</span>
+              )}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
                 {card.gaideRuns ? (
                   <span className="cc-runs">{card.type}</span>

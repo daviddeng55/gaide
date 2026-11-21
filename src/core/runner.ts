@@ -518,6 +518,7 @@ export class StepRunner {
             ...(this.hinted ? { hinted: true } : {}),
             needs: this.needs,
             targetFound: this.targetFound,
+            ...(this.step.owner === "ai" ? { owner: "ai" as const } : {}),
             ...(() => {
               const w = this.plan && neededLater(this.plan, this.step);
               return w ? { skipWarning: w } : {};
@@ -778,6 +779,7 @@ export class StepRunner {
       ...(at ? { at } : {}),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
+      ...(step.owner === "ai" && type && !runs ? { owner: "ai" as const } : {}),
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
       ...(explain && type && !runs ? { explain: fillText(explain, vars) } : {}),

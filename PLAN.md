@@ -927,3 +927,13 @@ Found by the learner check while doing this: the runner's sweep (later steps don
 ## A warning before a skip (2026-11-20, `feat/skip-warning`)
 
 Polish item 8, the rest: in David's Premier League test, skipped write steps broke later steps. Now Gaide says so before the skip (plain code, `neededLater` in `src/core/changeLine.ts`): the first later step, not done yet, that runs the file or changes a line the step adds. On the card it comes before "Click Done again to go on anyway". In Gaide's window, Skip Step first shows it and becomes Skip Anyway.
+
+## You and the AI: a clear line (2026-11-20, `feat/you-and-ai`)
+
+David: keep Claude Code and Codex (everyone will use AI), but draw a fine line between what the learner does and what the AI does, and weigh the learning against the result. The ratio is Claude's call.
+
+- AI-made ML plans get a fourth step type, `given`: lines the AI wrote (loading data, plots, saving), which the learner pastes. The step is `owner: "ai"` (new step column, migration 12). Its check is the same as a write step's, so skips, sweeps and missed-step words work alike.
+- The line in plain code (`coreIn`, `src/core/tutorPlan.ts`): a given step may not hold the ML core (a network, loss or optimizer, `.backward()`, `.fit()`, `.predict()`, a score, a sklearn model). Such a step goes back to the AI once, then is left out. The prompt asks for about a third of the lines typed, and every model, training loop and score typed.
+- The card says "The AI wrote these lines: copy them" and has a Copy button (no "type it yourself" coaching for them); "paste" in place of "type". Gaide's window says "Copy the AI's lines".
+- The end of the project: "You typed N lines yourself … The AI wrote M … X% of your project is your own code" (`src/shared/codeSplit.ts`).
+- Not yet: the coding AI (Claude Code, Codex) writing given steps itself. For now Gaide's planner writes them and the learner pastes, so it works without a paid coding AI. Not yet either: the AI's share growing as the learner masters an idea.

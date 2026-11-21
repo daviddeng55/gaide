@@ -192,6 +192,22 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       }
       const parts = await pageThrough(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`, tag);
       log(`  the card in ${parts} part(s)`);
+      // The AI's lines: the card says the AI wrote them and gives a Copy button. The learner's own: neither.
+      if (/ has the lines, saved\.$/.test(step.doneWhen)) {
+        // The Copy button comes once the app is in front (while the card says "Open VS Code", there is none): wait for it.
+        // (A card that shows the way to the app first, "Open VS Code", has no Copy yet, on purpose: not a failure.)
+        const look = async () => (await page()?.executeJavaScript(`(() => { const t = document.querySelector(".cc-pop")?.textContent ?? ""; return { ai: /The AI wrote these lines/.test(t), copy: !!document.querySelector(".cc-pop .guide-copy"), way: /^Open\\b|Open VS Code/.test(document.querySelector(".cc-pop .cc-say")?.textContent ?? "") }; })()`)) as { ai: boolean; copy: boolean; way: boolean } | undefined;
+        let seen = await look();
+        for (let t = 0; step.owner === "ai" && !seen?.copy && t < 16; t++) {
+          await wait(500);
+          seen = await look();
+        }
+        if (step.owner === "ai" && !seen?.ai) fail(`${tag}: the AI's lines, but the card doesn't say the AI wrote them`);
+        else if (step.owner === "ai" && !seen?.copy && !seen?.way) fail(`${tag}: the AI's lines, but the card has no Copy button`);
+        else if (step.owner === "ai" && !seen?.copy) log(`  the card says the AI wrote these lines; Copy not checked (it shows the way to VS Code first)`);
+        if (step.owner !== "ai" && seen?.ai) fail(`${tag}: the learner's own lines, but the card says the AI wrote them`);
+        if (step.owner === "ai" && seen?.ai && seen.copy) log(`  the card says the AI wrote these lines, with a Copy button`);
+      }
       const ok = await act(step, project, tag);
       if (!ok) break;
       if (!(await until(() => o.db.getPlan(id)!.milestones.flatMap((m) => m.steps).find((s) => s.id === step.id)?.status === "done", 20_000))) {
@@ -226,7 +242,8 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         if (s?.status === "done") fail(`${tag}: passed with the ___ still in it`);
         else log(`  with the ___ left in, Gaide says: ${current()?.detail}`);
       }
-      writeFileSync(file, `${before}${sep}${learnerStyle(step.solution ?? step.copyText!)}\n`);
+      // The AI's lines are pasted as they are; the learner's own are typed their way.
+      writeFileSync(file, `${before}${sep}${step.owner === "ai" ? step.copyText! : learnerStyle(step.solution ?? step.copyText!)}\n`);
       return true;
     }
     if (/ has the change, saved\.$/.test(step.doneWhen)) {

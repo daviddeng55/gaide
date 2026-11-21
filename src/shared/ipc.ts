@@ -34,6 +34,8 @@ export type StepCard = {
   type?: string;
   /** `type` is what Gaide runs for the learner, not what they type. */
   gaideRuns?: boolean;
+  /** `type` is lines the AI wrote: the learner pastes them (the card says so), and types only their own. */
+  owner?: "ai";
   /** Examples in `type` that the learner must change to their own (an email Gaide doesn't know): marked on the card. */
   own?: OwnValue[];
   why?: string;
@@ -142,6 +144,8 @@ export type RunnerView = {
     hinted?: boolean;
     needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
+    /** The step's lines are the AI's (the learner pastes them). */
+    owner?: "ai";
     /** Skipping this step breaks a later one: which, said before Skip Step skips it. */
     skipWarning?: string;
   };

@@ -14,14 +14,14 @@ import { BLANK, change, type Line, RUN_ERROR, run, TYPE_IN_VSCODE, write } from 
 
 /** One flat shape for all three types (a simple schema for Gemini); plain code checks each type's fields. */
 export const TutorStepSchema = z.object({
-  type: z.enum(["write", "run", "change"]),
+  type: z.enum(["write", "given", "run", "change"]),
   title: z.string().min(1).max(120),
   /** The Python file the step is about. */
   file: z.string().min(1).max(40),
   why: z.string().min(1).max(600),
   /** What shows right after, when it worked. */
   expect: z.string().min(1).max(400),
-  /** write: the lines to type (the full answer). */
+  /** write: the lines to type (the full answer). given: the lines the AI wrote, which the learner pastes. */
   code: z.string().max(2000).optional(),
   /** write: the same lines, with ___ where the learner works the answer out. */
   blanks: z.string().max(2000).optional(),
@@ -147,6 +147,28 @@ const FORBIDDEN: [RegExp, string][] = [
 const PY_FILE = /^[a-z][a-z0-9_]{0,30}\.py$/;
 const MADE_FILE = /^[a-z][a-z0-9_]{0,30}\.(csv|json|png|txt)$/;
 const MAX_CODE_LINES = 25;
+/** given steps hold more (data loading, a plot): pasted, not typed. */
+const MAX_GIVEN_LINES = 40;
+
+/**
+ * The ML lines a learner must type themselves, never in the AI's pasted code: the model, its loss and optimizer, the
+ * training loop, the fit and the score. The line between what they learn and what the AI does, in plain code.
+ */
+const CORE: [RegExp, string][] = [
+  [/\bnn\.(?:Module|Linear|Conv\d?d|Sequential|ReLU|CrossEntropyLoss|MSELoss)\b/, "the network"],
+  [/\boptim\.\w+\s*\(/, "the optimizer"],
+  [/\.backward\s*\(/, "the training step"],
+  [/\.fit\s*\(/, "fitting the model"],
+  [/\.predict\s*\(/, "the model's predictions"],
+  [/\b(?:accuracy_score|mean_squared_error|f1_score|r2_score)\b/, "the score"],
+  [/\b(?:RandomForest|LogisticRegression|LinearRegression|DecisionTree|KNeighbors|SVC|GradientBoosting)\w*\s*\(/, "the model"],
+];
+
+/** What of the ML core a given step's code holds (null: none): those lines are the learner's to type. */
+export function coreIn(code: string): string | null {
+  return CORE.find(([re]) => re.test(code))?.[1] ?? null;
+}
+
 /** `lines()` groups checks by 6, and a group of groups also holds 6: 36, less the file and compile checks. */
 const MAX_WANT = 34;
 
@@ -156,12 +178,20 @@ type Files = Map<string, string>;
 /** Why a step can't be used as it is, or null. `files` is what the steps before it wrote. */
 export function stepProblem(s: TutorStep, files: Files): string | null {
   if (!PY_FILE.test(s.file)) return `"file" must be a short Python file name like train.py (small letters, no folders), not "${s.file}"`;
-  if (s.type === "write") {
+  if (s.type === "given") {
+    if (!s.code?.trim()) return `a given step needs "code"`;
+    if (!s.explain?.trim()) return `a given step needs "explain"`;
+    if (s.blanks || s.code.includes(BLANK)) return `a given step has no ${BLANK}: the learner pastes it. Parts to work out go in a write step`;
+    const core = coreIn(s.code);
+    if (core) return `a given step's code has ${core}: that is what the learner learns, so it goes in a write step they type`;
+  }
+  if (s.type === "write" || s.type === "given") {
     if (!s.code?.trim()) return `a write step needs "code"`;
     if (!s.explain?.trim()) return `a write step needs "explain"`;
     if (s.code.includes(BLANK)) return `"code" is the full answer, with no ${BLANK}: the blanks go in "blanks"`;
     const lines = s.code.split("\n");
-    if (lines.length > MAX_CODE_LINES) return `"code" has ${lines.length} lines: at most ${MAX_CODE_LINES}. Split it into two write steps`;
+    const most = s.type === "given" ? MAX_GIVEN_LINES : MAX_CODE_LINES;
+    if (lines.length > most) return `"code" has ${lines.length} lines: at most ${most}. Split it into two ${s.type} steps`;
     for (const m of s.code.matchAll(/^\s*(?:from|import)\s+([\w.]+)/gm)) {
       const top = m[1]!.split(".")[0]!;
       if (!ALLOWED_IMPORTS.includes(top)) return `"${top}" isn't installed: only ${ALLOWED_IMPORTS.join(", ")}`;
@@ -210,7 +240,7 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
 
 /** The file's text after the step (for the steps after it). */
 function apply(s: TutorStep, files: Files) {
-  if (s.type === "write") files.set(s.file, [files.get(s.file), s.code!].filter((t) => t !== undefined && t !== "").join("\n"));
+  if (s.type === "write" || s.type === "given") files.set(s.file, [files.get(s.file), s.code!].filter((t) => t !== undefined && t !== "").join("\n"));
   if (s.type === "change") {
     const text = files.get(s.file)!;
     files.set(s.file, text.split("\n").map((l) => (l.trim() === s.replaces!.trim() ? l.replace(l.trim(), s.line!.trim()) : l)).join("\n"));
@@ -240,7 +270,8 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
     steps: m.steps.map((s): NewStep => {
       const search = s.search?.trim() || `python ${s.file}`;
       let step: NewStep;
-      if (s.type === "write") {
+      if (s.type === "given") step = given(s, !files.has(s.file), search);
+      else if (s.type === "write") {
         const fresh = !files.has(s.file);
         const fill = s.blanks ? ", fill in the ___," : "";
         step = write({
@@ -288,6 +319,34 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       return step;
     }),
   }));
+}
+
+/**
+ * The AI's lines, pasted: the same check as a write step (the lines are in the file, saved), so the steps after it
+ * work alike, with words that say the AI wrote them, and a Copy button (no "type it yourself").
+ */
+function given(s: TutorStep, fresh: boolean, search: string): NewStep {
+  const base = write({
+    title: s.title,
+    file: s.file,
+    fresh,
+    code: s.code!,
+    explain: s.explain!,
+    ...(s.notes ? { notes: s.notes } : {}),
+    why: s.why,
+    expect: s.expect,
+    want: linesWanted(s.code!),
+    bubble: "",
+    minutes: 2,
+    search,
+  });
+  const where = fresh ? `In VS Code's file list on the left, move the pointer over your folder's name and click the **New File** icon (a page with a +). Type \`${s.file}\` and press Return: the empty file opens.` : `In VS Code, click **${s.file}** in the file list and click at the end of its last line. Press Return twice.`;
+  return {
+    ...base,
+    instructions: `${where} The AI wrote these lines for you: they do the work around the ML (${s.explain!.replace(/[.\s]+$/, "")}). Copy them, paste them into the file and press ⌘S.`,
+    bubble: fresh ? fit(`Make ${s.file} here with New File. Paste the AI's lines and press ⌘S`) : fit(`In ${s.file}, at the end: paste the AI's lines. Then press ⌘S`),
+    owner: "ai",
+  };
 }
 
 // ---------- settling: one repair, then what's still wrong is left out ----------

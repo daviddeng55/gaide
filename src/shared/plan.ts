@@ -292,6 +292,11 @@ export const StepSchema = z.object({
   explain: z.string().min(1).max(800).optional(),
   /** On a step where the learner types code: a short note for each line ("" for none), shown under it on the card. */
   notes: z.array(z.string().max(160)).max(40).optional(),
+  /**
+   * "ai": the AI wrote these lines (plumbing: loading data, plots, saving), and the learner pastes them. Without it, a
+   * step's lines are the learner's own to type. The line between what they learn and what the AI does (PLAN.md).
+   */
+  owner: z.literal("ai").optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });
