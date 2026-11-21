@@ -38,7 +38,7 @@ const ML: Record<string, Prediction> = {
     explain: "Ten scores, one for each digit from 0 to 9. The highest score is the model's guess.",
   },
   "Write the training step": {
-    about: "The training step is four lines: zero_grad, the loss, backward and step. Each one has its own job.",
+    about: "The training step is four short lines. Together they measure how wrong the model was and correct its weights a little. Each line has its own job.",
     question: "What happens if you leave out optimizer.step()?",
     options: ["It learns more slowly", "It never learns: the weights never change", "Python stops with an error"],
     answer: { kind: "fixed", index: 1 },
@@ -98,7 +98,7 @@ const STARTER: Record<string, Prediction> = {
     explain: "98.7% on the training pictures, 96.4% on the test ones. A model always does a little better on what it has seen. That is why you test on pictures kept aside: the test score is the honest one. A big gap is called overfitting: the model learned the training pictures by heart.",
   },
   "Write the training loop": {
-    about: "The loop repeats four lines 100 times: zero_grad, the loss, backward and step. backward() works out the corrections; step() applies them to the weights.",
+    about: "The loop runs 100 rounds. In each round, four lines make the network guess, measure how wrong it was, and correct its weights.",
     question: "What would happen if you left out optimizer.step()?",
     options: ["It learns more slowly", "It never learns: the weights never change", "Python stops with an error"],
     answer: { kind: "fixed", index: 1 },

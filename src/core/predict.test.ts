@@ -60,3 +60,11 @@ test("each question says first what's about to happen, in one or two short sente
     assert.ok(!p.about.includes(p.options[rightOption(p, {}) ?? -1] ?? "\u0000"), `${t}: the line doesn't give the answer away`);
   }
 });
+
+test("the question before the four lines doesn't give their order or what step() does", () => {
+  for (const t of ["Write the training step", "Write the training loop"]) {
+    const p = predictionFor("ml", t);
+    assert.ok(p, t);
+    assert.doesNotMatch(p.about, /zero_grad|backward|step\(\)|\bstep\b.*appl/i, t);
+  }
+});
