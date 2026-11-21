@@ -30,6 +30,7 @@ import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/p
 import { isCodingAiTurn, missedStep, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
 import { READABLE_APPS } from "./ask.ts";
 import type { Overlay } from "./overlay.ts";
+import type { Changes } from "../core/observe/snapshot.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
 const ACTIVE = "activeProject";
@@ -41,6 +42,12 @@ export type GuideListener = {
   checked?: (detail: string) => void;
   activity?: () => void;
   turn?: (c: TurnChanges) => void;
+  /** A coding AI with hooks just made an edit, in a turn that is its own (not the learner's typing): the live cards. */
+  edit?: (c: Changes) => void;
+  /** The coding AI started a new turn. */
+  turnStart?: () => void;
+  /** The guide forgot the active project: nothing live stays on screen. */
+  reset?: () => void;
 };
 const GITHUB_USER = "githubUser";
 /** The learner's record, for every project: each skill, and how often they did it alone or with help (core/coach.ts). */
@@ -96,6 +103,8 @@ export class GuideService {
         this.listener.activity?.();
       },
       onTurn: (c) => this.aiTurn(c),
+      onEdit: (c) => this.aiEdit(c),
+      onTurnStart: () => this.listener.turnStart?.(),
     });
     // Pick up the active project (paused) so Home can offer "Continue".
     const active = db.getState(ACTIVE);
@@ -867,6 +876,13 @@ export class GuideService {
     this.listener.turn?.(c);
   }
 
+  /** One edit inside the coding AI's turn: only for a plan whose coding AI has hooks, and not the learner's own typing. */
+  private aiEdit(c: Changes) {
+    const plan = this.activePlan();
+    if (!plan || !CODING_AIS[plan.codingAi]?.hooks || !isCodingAiTurn(plan, this.currentStep())) return;
+    this.listener.edit?.(c);
+  }
+
   private started = false;
 
   setListener(l: GuideListener) {
@@ -1047,6 +1063,7 @@ export class GuideService {
     clearInterval(this.permissionTimer);
     this.db.setState(ACTIVE, null);
     this.db.setState(GUIDING, null);
+    this.listener.reset?.();
     this.push();
   }
 

@@ -7,7 +7,8 @@ import type { AiClient } from "../core/ai/client.ts";
 import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
-import { diffPriority } from "../core/observe/snapshot.ts";
+import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
+import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
@@ -51,7 +52,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, live: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -67,6 +68,8 @@ export class TeachService {
   private looking = false;
   /** Each error (and each new step) takes a new number: an answer for an older one is dropped. */
   private troubleSeq = 0;
+  /** While the coding AI writes: one card for each different ML part in its turn. */
+  private live: LiveCards;
 
   constructor(o: {
     db: GuideDb;
@@ -82,6 +85,8 @@ export class TeachService {
     editor?: { poll(): EndedCommand[] };
     /** How often the terminal is read (0 = never; a test calls look() itself). */
     lookMs?: number;
+    /** How long each live card stays before the next (a test makes it short). */
+    liveMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
     this.ax = o.ax ?? (() => null);
@@ -93,17 +98,25 @@ export class TeachService {
     this.aiReady = o.aiReady;
     this.guide = o.guide;
     this.send = o.send;
+    this.live = new LiveCards((c) => {
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file };
+      this.push();
+    }, o.liveMs);
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
       milestoneDone: (_p, milestoneId) => void this.milestoneDone(milestoneId),
       checked: (detail) => this.checked(detail),
       activity: () => this.stuck.attempted(),
       turn: (c) => void this.turn(c),
+      edit: (c) => this.edited(c),
+      turnStart: () => this.live.newTurn(),
+      reset: () => this.endLive(),
     });
     this.tickTimer = setInterval(() => this.tick(), 30_000);
   }
 
   stop() {
+    this.live.stop();
     clearInterval(this.tickTimer);
     clearInterval(this.lookTimer);
   }
@@ -278,8 +291,25 @@ export class TeachService {
 
   // ---------- Claude Code changed files: explain it, arrow on the file ----------
 
+  /** One of the coding AI's edits: plain code names the ML part it wrote (no AI call, so no cost per edit). */
+  private edited(c: Changes) {
+    this.stuck.attempted();
+    this.live.add(partsIn(c.diff));
+  }
+
+  /** No more live cards: the ones in line are dropped. The parts shown stay known (the guess after the turn needs them). */
+  private endLive() {
+    this.live.stop();
+    if (!this.state.live) return;
+    this.state.live = null;
+    this.push();
+  }
+
   private async turn(c: TurnChanges) {
     this.stuck.attempted();
+    // The turn is over: its explanation takes the live card's place.
+    this.live.stop();
+    this.state.live = null;
     const ps = this.planAndStep();
     if (!ps) return;
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));

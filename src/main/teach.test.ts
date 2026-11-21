@@ -9,6 +9,7 @@ import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
 import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
+import type { TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
 
 const PROMPT = "david@mac send-log %";
@@ -44,15 +45,17 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
       return screen;
     },
   } as unknown as AxHelper;
+  const sent: TeachView[] = [];
   const teach = new TeachService({
     db,
     ai: new AiClient({ provider: () => provider, model: () => "m" }),
     aiReady: () => o.aiReady ?? true,
     guide,
-    send: () => {},
+    send: (v) => void sent.push(v),
     ax: () => ax,
     editor: { poll: () => ended.splice(0) },
     lookMs: 0,
+    liveMs: 40,
   });
   listener.stepShown?.(plan.id, step.id);
   said.length = 0;
@@ -67,7 +70,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -173,6 +176,51 @@ test("a failed command in VS Code's terminal: same help, pasted in VS Code's ter
     await t.runsInEditor({ command: "npm run build", exitCode: 0, output: "", app: "Visual Studio Code" });
     assert.equal(t.said.at(-1), null);
     assert.equal(t.provider.calls.length, 1);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const edit = (file: string, ...lines: string[]) => ({
+  files: [{ path: file, status: "modified" as const, added: lines.length, removed: 0 }],
+  diff: `--- a/${file}\n+++ b/${file}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join("\n")}`,
+  truncated: false,
+});
+
+test("live cards: each of Claude's edits names its ML part on the card (no AI); one card per part in a turn, each up a while; the turn's explanation replaces it", async () => {
+  const t = setup(() => "{}", { aiReady: false });
+  try {
+    const l = t.listener();
+    const lives = () => t.sent.map((v) => v.live?.part ?? null).filter((p, i, a) => p !== a[i - 1]);
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "for epoch in range(5):", "    loss = criterion(model(x), y)", "    loss.backward()", "criterion = nn.CrossEntropyLoss()"));
+    let v = t.teach.view().live;
+    assert.equal(v?.part, "train");
+    assert.equal(v?.file, "train.py");
+    assert.equal(v?.text, "Right now Claude is writing the training loop. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data.");
+    // The loss waits in line until the training loop has been up a while.
+    await wait(10);
+    assert.equal(t.teach.view().live?.part, "train");
+    await wait(60);
+    assert.equal(t.teach.view().live?.part, "loss");
+    // The same part again in this turn: no new card. A line with no ML part: no card.
+    l.edit?.(edit("train.py", "    optimizer.zero_grad()", "print('hi')"));
+    await wait(60);
+    assert.deepEqual(lives(), [null, "train", "loss"]);
+    assert.equal(t.provider.calls.length, 0);
+    // The turn ends: the explanation takes the card's place.
+    l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    await wait(0);
+    v = t.teach.view().live;
+    assert.equal(v, null);
+    assert.ok(t.teach.view().explanation);
+    // A new turn: the training loop may have a card again. Forgetting the project clears it.
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "    loss.backward()"));
+    assert.equal(t.teach.view().live?.part, "train");
+    l.reset?.();
+    assert.equal(t.teach.view().live, null);
   } finally {
     t.teach.stop();
   }

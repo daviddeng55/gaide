@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import type { CoachView, HintLevel, TeachView } from "../../../../shared/ipc.ts";
-import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Typing } from "../../ui.tsx";
+import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Tag, Typing } from "../../ui.tsx";
 
 const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
   <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss(what)}>
@@ -33,6 +33,20 @@ export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]
       <div className="px-3 py-3">
         {v.text ? <Prose text={v.text} /> : !v.error && <Typing />}
         {v.error && <p className="text-[12.5px] text-red">{v.error}</p>}
+      </div>
+    </Group>
+  );
+}
+
+/** While Claude writes: the ML part it is writing now, and the file. The explanation after the turn replaces it. */
+export function LiveCard({ v }: { v: NonNullable<TeachView["live"]> }) {
+  return (
+    <Group title="Right Now" action={<Tag>Claude wrote this</Tag>}>
+      <div className="px-3 py-3">
+        <p className="text-[13px] leading-relaxed">{v.text}</p>
+        <p className="mt-1.5 truncate font-mono text-[12px] text-label-2" title={v.file}>
+          {v.file}
+        </p>
       </div>
     </Group>
   );

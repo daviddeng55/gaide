@@ -38,6 +38,8 @@ export class ProjectObserver {
   private readonly onTurn: (c: TurnChanges) => void;
   /** After each of Claude's edits (hooks only): what that edit changed. */
   private readonly onEdit?: (c: Changes) => void;
+  /** Claude's new turn started (hooks only): the live cards of the last turn are done. */
+  private readonly onTurnStart?: () => void;
   /** The project's contents after the last edit seen in this turn (each edit is diffed against it). */
   private lastEdit: string | null = null;
   private isConnected = false;
@@ -48,13 +50,14 @@ export class ProjectObserver {
   private quiet: ReturnType<typeof setTimeout> | null = null;
   private readonly quietMs: number;
 
-  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void; onEdit?: (c: Changes) => void; quietMs?: number }) {
+  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void; onEdit?: (c: Changes) => void; onTurnStart?: () => void; quietMs?: number }) {
     this.quietMs = o.quietMs ?? QUIET_TURN_MS;
     this.eventsFile = o.eventsFile;
     // Many changes in a burst (an install, Claude writing several files) → at most one check per 100 ms.
     this.onActivity = throttle(o.onActivity, 100);
     this.onTurn = o.onTurn;
     this.onEdit = o.onEdit;
+    this.onTurnStart = o.onTurnStart;
   }
 
   /** The guide sees each turn of the coding AI in this project. */
@@ -142,7 +145,10 @@ export class ProjectObserver {
         this.offset = r.offset;
         for (const [i, e] of r.events.entries()) {
           if (!this.dir) return;
-          if (e.event === "prompt") this.lastEdit = this.baseline = await snapshot(this.dir);
+          if (e.event === "prompt") {
+            this.onTurnStart?.();
+            this.lastEdit = this.baseline = await snapshot(this.dir);
+          }
           else if (e.event === "edit") {
             this.onActivity();
             // Edits that came together are diffed once.

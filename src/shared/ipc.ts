@@ -318,6 +318,8 @@ export type TeachView = {
   aiReady: boolean;
   /** What Claude Code just changed, explained (streams in). */
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
+  /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
+  live: { part: string; what: string; text: string; file: string } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */

@@ -79,7 +79,8 @@ test("each of Claude's edits is diffed against the one before it, for the live c
   writeFileSync(join(dir, "README.md"), "x\n");
   const events = join(parent, "events.jsonl");
   const edits: string[] = [];
-  const o = new ProjectObserver({ eventsFile: events, onActivity: () => {}, onTurn: () => {}, onEdit: (c) => edits.push(c.diff) });
+  let starts = 0;
+  const o = new ProjectObserver({ eventsFile: events, onActivity: () => {}, onTurn: () => {}, onEdit: (c) => edits.push(c.diff), onTurnStart: () => starts++ });
   const line = (event: string) => appendFileSync(events, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
   try {
     await o.ensure(dir);
@@ -96,6 +97,7 @@ test("each of Claude's edits is diffed against the one before it, for the live c
     assert.match(edits[0], /^\+optimizer\.zero_grad\(\)$/m);
     assert.match(edits[1], /^\+model\.eval\(\)$/m);
     assert.doesNotMatch(edits[1], /^\+optimizer/m, "only what the second edit added");
+    assert.equal(starts, 1, "the turn's start is told once");
   } finally {
     o.stop();
   }
