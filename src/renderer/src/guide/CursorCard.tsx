@@ -348,7 +348,7 @@ export function CursorCard({
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
 
   // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
-  const pieces = card?.type && !card.gaideRuns && card.owner !== "ai" ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
+  const pieces = card?.type && !card.gaideRuns && !card.owner ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
   // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
   const lead = card?.type ? (/^(?:[ \t]*\n)*/.exec(card.type)![0].match(/\n/g)?.length ?? 0) : 0;
   const noteFor = (piece: { from: number }, k: number) => card?.notes?.[lead + piece.from - 1 + k]?.trim() || "";
@@ -356,6 +356,7 @@ export function CursorCard({
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
   const verb = card?.owner === "ai" ? "paste" : "type";
+  const request = card?.owner === "codingAi";
   const pieceLabel = (i: number) =>
     i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
@@ -409,11 +410,20 @@ export function CursorCard({
               </p>
             </div>
           )}
+          {/* A request to the coding AI: first what it will write and why, then the request (teach, then do). */}
+          {request && card?.explain && (
+            <div className="cc-explain">
+              <span className="cc-label">What it will write</span>
+              <p>
+                <Words text={card.explain} />
+              </p>
+            </div>
+          )}
           {card?.type && (
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0 || card.owner) && (
-                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : "Change the orange parts"}</span>
+                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : request ? "Your request: copy it" : "Change the orange parts"}</span>
               )}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
                 {card.gaideRuns ? (
@@ -441,7 +451,7 @@ export function CursorCard({
               )}
             </div>
           )}
-          {last && card?.explain && (
+          {last && !request && card?.explain && (
             <div className="cc-explain">
               <span className="cc-label">What these lines do</span>
               <p>

@@ -247,7 +247,7 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
       )}
       {cur.copyText && !hidden && !(guiding && coach.setup && coach.setup.state !== "failed") && (
         <div className="mt-4 max-w-[640px]">
-          <CopyBox text={cur.copyText} label={cur.owner === "ai" ? "the AI’s lines" : "the command"} />
+          <CopyBox text={cur.copyText} label={cur.owner === "ai" ? "the AI’s lines" : cur.owner === "codingAi" ? "the request" : "the command"} />
         </div>
       )}
       {help?.typed && (

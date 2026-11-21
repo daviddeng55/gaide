@@ -5,9 +5,10 @@
 //
 // Setup is one approval: one line installs Python 3.12 and the ML tools in the project's .venv, with uv (no password,
 // no admin rights). The numbers in the steps come from real runs of this exact code (PLAN.md, "The starter project").
+import type { CodingAiId } from "../../shared/codingAi.ts";
 import type { Check, ProjectIdea, Profile } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
-import { AFTER_AI, BEFORE_AI, PASTE, withTools } from "./milestone0.ts";
+import { AFTER_AI, BEFORE_AI, codingAiSteps, PASTE, withTools } from "./milestone0.ts";
 import { compiles, OPEN_IN_EDITOR } from "./start.ts";
 import { PYTHON_EXTENSION } from "./tools.ts";
 
@@ -85,23 +86,33 @@ export const ML_TOOLS: NewStep = {
 };
 
 /** Milestone 0 for the starter: no coding AI and no GitHub account. Steps whose tool is there already tick off by themselves. */
-export function starterSetup(): NewMilestone {
+/**
+ * The setup of a tutor plan. `codingAi`: a "With Claude" plan (core/tutorPlan.ts Mode), whose coding AI is installed
+ * and signed in with the other tools, and started in the project last, ready for the first request.
+ */
+export function starterSetup(codingAi?: CodingAiId): NewMilestone {
   const before = BEFORE_AI.filter((s) => !(s.check.kind === "http" && s.check.url.includes("api.github.com")));
+  const ai = codingAi ? codingAiSteps(codingAi) : null;
   return {
     title: "Get your Mac ready",
-    goal: "First, your Mac gets its tools: VS Code to write code in, Git to save it, and Python with the ML tools. Then your project folder opens in VS Code.",
+    goal: ai
+      ? "First, your Mac gets its tools: VS Code to read code in, Git to save it, Python with the ML tools, and the coding AI that writes with you. Then your project opens in VS Code, and the coding AI starts in it."
+      : "First, your Mac gets its tools: VS Code to write code in, Git to save it, and Python with the ML tools. Then your project folder opens in VS Code.",
     kind: "setup",
-    steps: [...before, ...AFTER_AI, ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION].map((s) => ({ ...s })),
+    steps: [...before, ...(ai ? [ai.install, ai.signIn, ai.leave] : []), ...AFTER_AI, ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION, ...(ai ? [ai.start] : [])].map((s) => ({ ...s })),
   };
 }
 
-/** After a setup made for a coding AI (setup first, idea later): what a tutor plan still needs. */
-export function mlToolsMilestone(): NewMilestone {
+/**
+ * After a setup made for a coding AI (setup first, idea later): what a tutor plan still needs. `codingAi`: a "With
+ * Claude" plan, whose coding AI then starts in the project.
+ */
+export function mlToolsMilestone(codingAi?: CodingAiId): NewMilestone {
   return {
     title: "Get Python and the ML tools",
     goal: "Python with the ML tools in your project's own .venv, then your project folder opens in VS Code.",
     kind: "setup",
-    steps: [ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION].map((s) => ({ ...s })),
+    steps: [ML_TOOLS, OPEN_IN_EDITOR, PYTHON_EXTENSION, ...(codingAi ? [codingAiSteps(codingAi).start] : [])].map((s) => ({ ...s })),
   };
 }
 

@@ -4,10 +4,12 @@
 // arrows come from the step's type, and every step is checked against the steps before it (a file is written before
 // it is run or changed; a run writes the file its check waits for). What is still wrong after one repair is left out.
 import { z } from "zod";
-import type { Plan, Recall } from "../shared/plan.ts";
+import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
+import type { Check, Plan, Recall } from "../shared/plan.ts";
 import type { AiClient } from "./ai/client.ts";
 import { samePython } from "./checks/run.ts";
 import type { NewMilestone, NewStep } from "./db.ts";
+import { compiles } from "./setup/start.ts";
 import { BLANK, change, type Line, RUN_ERROR, run, TYPE_IN_VSCODE, write } from "./setup/starter.ts";
 
 // ---------- what the AI must return ----------
@@ -268,16 +270,26 @@ export function planProblems(ms: TutorMilestone[], start: Files = new Map()): (s
 
 const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? options.at(-1)!.slice(0, 140);
 
-export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()): NewMilestone[] {
+/**
+ * Who writes the code: the learner ("hand": they type it, Gaide checks each line) or Claude Code ("claude": the learner
+ * asks it for each piece, the card teaches what it writes; the learner still runs the code and makes the changes).
+ */
+export type Mode = "hand" | "claude";
+
+export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): NewMilestone[] {
   const files: Files = new Map(start);
+  const flat = ms.flatMap((m) => m.steps);
+  let at = -1;
   return ms.map((m) => ({
     title: m.title,
     goal: m.goal,
     kind: "build" as const,
     steps: m.steps.map((s): NewStep => {
+      at++;
       const search = s.search?.trim() || `python ${s.file}`;
       let step: NewStep;
-      if (s.type === "given") step = given(s, !files.has(s.file), search);
+      if (mode === "claude" && (s.type === "write" || s.type === "given")) step = claudeStep(s, files, flat.slice(at + 1), CODING_AIS[codingAi].name, search);
+      else if (s.type === "given") step = given(s, !files.has(s.file), search);
       else if (s.type === "write") {
         const fresh = !files.has(s.file);
         const fill = s.blanks ? ", fill in the ___," : "";
@@ -324,10 +336,97 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       }
       const recall = recallFrom(s);
       if (recall) step = { ...step, recall };
+      // In "claude" mode a change step's line is one Claude was asked to keep as it is (claudeStep).
+      if (mode === "claude" && s.type === "change") step = { ...step, instructions: `${CODING_AIS[codingAi].name} wrote ${s.file}; this change is yours. ${step.instructions}` };
       apply(s, files);
       return step;
     }),
   }));
+}
+
+// ---------- "claude" mode: Claude Code writes the piece, the card teaches it first ----------
+
+/** Called names that say nothing about the step (Python's own, and list and dict methods). */
+const PLAIN_CALLS = new Set(["print", "range", "len", "list", "dict", "open", "float", "round", "sorted", "enumerate", "zip", "str", "int", "sum", "max", "min", "abs", "format", "append", "items", "keys", "values", "dump", "load", "item", "tolist"]);
+
+/**
+ * The library calls a step's code makes that the file doesn't have yet (`imshow`, `train_test_split`): evidence that
+ * Claude wrote this piece, whatever its own spacing and names. Dotted calls, and names imported with `from … import`.
+ */
+export function newCalls(code: string, before: string): string[] {
+  const imported = new Set<string>();
+  for (const m of code.matchAll(/^\s*from\s+[\w.]+\s+import\s+([^\n#]+)/gm)) for (const n of m[1]!.split(",")) imported.add(n.trim().split(/\s+as\s+/)[0]!);
+  const out = new Set<string>();
+  for (const m of code.matchAll(/\b([A-Za-z_][\w.]*)\s*\(/g)) {
+    const name = m[1]!.split(".").pop()!;
+    if (!m[1]!.includes(".") && !imported.has(name)) continue;
+    if (name.length < 3 || PLAIN_CALLS.has(name) || new RegExp(`\\b${esc(name)}\\s*\\(`).test(before)) continue;
+    out.add(name);
+  }
+  return [...out].slice(0, 4);
+}
+
+/** `all` takes up to 6 checks: a longer list goes in groups of 6. */
+function allOf(checks: Check[]): Check {
+  if (checks.length <= 6) return { kind: "all", checks };
+  const groups: Check[] = [];
+  for (let i = 0; i < checks.length; i += 6) groups.push({ kind: "all", checks: checks.slice(i, i + 6) });
+  return allOf(groups);
+}
+
+/**
+ * A write or given step, for Claude Code to write. The learner pastes a request made in plain code from the step (what
+ * the piece does and why, what it must save, which lines a later change needs). The card teaches the same words first,
+ * so the live cards and the guess after the turn come after the idea was on screen. Done when Claude has stopped and
+ * the file has the piece: one of its library calls, every file a later run waits for, every line a later change
+ * changes, and Python can read it. `later`: the steps after this one.
+ */
+export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: string, search: string): NewStep {
+  const fresh = !files.has(s.file);
+  const path = `{project}/${s.file}`;
+  // The steps that use this piece: up to the next piece of the same file.
+  const next = later.findIndex((x) => (x.type === "write" || x.type === "given") && x.file === s.file);
+  const uses = (next < 0 ? later : later.slice(0, next)).filter((x) => x.file === s.file);
+  const before = files.get(s.file) ?? "";
+  const makes = [...new Set(uses.filter((x) => x.type === "run" && x.makes && !before.includes(x.makes)).map((x) => x.makes!))];
+  const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces && s.code!.split("\n").some((l) => l.trim() === x.replaces!.trim())).map((x) => x.replaces!.trim()))];
+  const calls = newCalls(s.code!, before);
+  const explain = s.explain!.replace(/\s+$/, "");
+  const prompt = [
+    `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
+    `What it is for: ${s.why.trim()}`,
+    keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l}\``).join(", ")}.` : "",
+    makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
+    `Use only ${ALLOWED_IMPORTS.join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const wait = `Wait until ${ai} stops; if it asks for permission, press Return.`;
+  const checks: Check[] = [
+    { kind: "codingAi", open: "idle" },
+    { kind: "file", path, hint: `No ${s.file} yet. ${wait}` },
+    ...(calls.length ? [{ kind: "file" as const, path, contains: `\\b(${calls.map(esc).join("|")})\\s*\\(`, hint: `${s.file} doesn't have the new piece yet. ${wait}` }] : []),
+    ...makes.map((m): Check => ({ kind: "file", path, contains: esc(m), hint: `${s.file} doesn't save ${m} yet. Ask ${ai}: "Make ${s.file} save ${m} at the end."` })),
+    ...keep.map((l): Check => ({ kind: "file", path, contains: linePattern(l), hint: `Ask ${ai}: "Put the line ${l} on its own line in ${s.file}." A later step changes it.`.slice(0, 200) })),
+    compiles(s.file),
+    // Nothing new to look for in a file that was there already: the learner says when Claude is done.
+    ...(!fresh && !calls.length && !makes.length && !keep.length ? [{ kind: "confirm" as const }] : []),
+  ];
+  return {
+    title: fit(`Ask ${ai}: ${s.title.charAt(0).toLowerCase()}${s.title.slice(1)}`, `Ask ${ai} for ${s.file}`),
+    instructions: `First read what ${ai} will write, below. Then, in Terminal, where ${ai} is open, click the line you type on, paste the request (press ⌘V) and press Return. When it asks for permission to make or change a file, press Return to say yes. While it writes, the card says which part it is on; **Show Me** opens the file there.`,
+    whyItMatters: s.why,
+    doneWhen: `${ai} wrote ${s.file} and stopped.`,
+    expect: `${ai} shows the lines it adds to ${s.file}, then stops and waits for you. ${s.file} is in VS Code's file list.`,
+    estimatedMinutes: 3,
+    searchTerms: [search],
+    check: allOf(checks),
+    target: { name: "terminal.input" },
+    bubble: fit(`Read what ${ai} will write first. Then paste the request here and press Return`, `Paste the request to ${ai} here and press Return`),
+    copyText: prompt.slice(0, 2000),
+    explain: explain.slice(0, 800),
+    owner: "codingAi",
+  };
 }
 
 /**
@@ -418,7 +517,7 @@ export function tidy(s: TutorStep): TutorStep {
   };
 }
 
-export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map()): Promise<TutorPlanResult> {
+export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<TutorPlanResult> {
   ms = ms.map((m) => ({ ...m, steps: m.steps.map(tidy) }));
   const steps = ms.flatMap((m) => m.steps);
   const problems = planProblems(ms, start);
@@ -450,7 +549,7 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
       .map((m) => ({ ...m, steps: m.steps.filter((s) => (ps[i++] === null ? true : (dropped.push(s.title), false))) }))
       .filter((m) => m.steps.length > 0);
   }
-  return { milestones: toTutorMilestones(kept, start), dropped };
+  return { milestones: toTutorMilestones(kept, start, mode, codingAi), dropped };
 }
 
 /** What a plan's earlier steps had the learner write, as far as their steps say (for a re-plan of the rest). */

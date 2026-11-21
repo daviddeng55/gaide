@@ -11,6 +11,7 @@ import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
+import type { Mode } from "../core/tutorPlan.ts";
 import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
@@ -323,27 +324,33 @@ export class ProjectService {
     this.previews = [];
   }
 
-  /** Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. */
-  async pick(index: number): Promise<string | null> {
+  /**
+   * Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. `mode`: who
+   * writes the code, the learner or the coding AI (core/tutorPlan.ts Mode).
+   */
+  async pick(index: number, mode: Mode = "hand"): Promise<string | null> {
     const idea = this.ideas[index];
     const profile = savedProfile(this.db.getState(PROFILE));
     if (!idea || !profile) return null;
     let id: string | null = null;
     let dropped: string[] = [];
     const ok = await this.job("plan", async () => {
-      const plan = await generatePlan(this.ai, idea, profile);
-      dropped = plan.dropped;
       const waiting = this.activeSetupOnly();
+      // The plan was written while another project was open, maybe for another coding AI: name this one's.
+      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
+      const plan = await generatePlan(this.ai, idea, profile, mode, ai);
+      dropped = plan.dropped;
+      const withAi = mode === "claude" ? ai : undefined;
       if (isTutorStack(idea.stack)) {
-        // A tutor plan: the learner types the code. Setup is the starter's (no coding AI; steps already done on this
-        // Mac tick off). After a setup done first, only Python and the ML tools are still to come.
+        // A tutor plan. Setup is the starter's (steps already done on this Mac tick off), with the coding AI in "claude"
+        // mode. After a setup done first, only Python and the ML tools are still to come.
         if (waiting) {
           const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
           this.db.setIdea(waiting, idea, profile);
-          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(), ...plan.milestones]);
+          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(withAi), ...plan.milestones]);
           id = waiting;
         } else {
-          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: this.lastCodingAi(), milestones: [starterSetup(), ...plan.milestones] });
+          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [starterSetup(withAi), ...plan.milestones] });
           this.db.setState(ACTIVE, id);
         }
         this.ideas = [];
@@ -352,8 +359,6 @@ export class ProjectService {
         this.changed(id);
         return;
       }
-      // The plan was written while another project was open, maybe for another coding AI: name this one's.
-      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.
       const practice = practiceMilestone(idea.stack);
       // No optional Docker milestone any more (PRD v2: no Docker).

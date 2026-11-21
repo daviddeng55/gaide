@@ -28,6 +28,7 @@ import {
   Input,
   Notice,
   Page,
+  Segmented,
   TagInput,
   Toolbar,
 } from "../ui.tsx";
@@ -42,6 +43,25 @@ const SKILL_PRESETS: ChipPreset[] = [
   { label: "Text", icon: MessageSquareText, hint: "Teach a model to sort sentences" },
 ];
 
+type Mode = "hand" | "claude";
+
+/** What each way of building means for the learner (core/tutorPlan.ts Mode). */
+const MODES: Record<Mode, string> = {
+  hand: "You type every line, a few at a time. Gaide checks each line and helps when you’re stuck. Slower, and you learn the most.",
+  claude:
+    "Claude Code writes the code in Terminal. Before each piece, Gaide’s card says what it will write and why; while it writes, the card shows which part and where. You run the code and make the changes yourself.",
+};
+
+/** The last choice, kept in this window only. */
+const MODE_KEY = "gaide.mode";
+function savedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "claude" ? "claude" : "hand";
+  } catch {
+    return "hand";
+  }
+}
+
 export default function NewProject({
   go,
 }: {
@@ -54,6 +74,7 @@ export default function NewProject({
   const [hours, setHours] = useState(5);
   const [tweak, setTweak] = useState("");
   const [chosen, setChosen] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>(savedMode);
 
   // Fill in last time's answers once they arrive.
   const saved = view?.profile;
@@ -82,7 +103,12 @@ export default function NewProject({
     canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
   const create = async (i: number) => {
     if (view.busy) return;
-    const id = await window.api.plan.pick(i);
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      /* not remembered: fine */
+    }
+    const id = await window.api.plan.pick(i, mode);
     if (id) go({ page: "project", id, tab: "now" });
   };
 
@@ -199,6 +225,21 @@ export default function NewProject({
                       {hours} {hours === 1 ? "hour" : "hours"}
                     </span>
                   </div>
+                )}
+              </FormRow>
+            </Group>
+            <Group title="Who writes the code" footer={MODES[mode]}>
+              <FormRow label="Code">
+                {() => (
+                  <Segmented
+                    label="Who writes the code"
+                    value={mode}
+                    onChange={setMode}
+                    options={[
+                      { value: "hand", label: "By Hand" },
+                      { value: "claude", label: "With Claude Code" },
+                    ]}
+                  />
                 )}
               </FormRow>
             </Group>

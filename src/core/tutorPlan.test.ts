@@ -200,3 +200,71 @@ test("the pretend plan's review question survives into the plan", () => {
   const steps = toTutorMilestones(TUTOR_PLAN.milestones).flatMap((m) => m.steps);
   assert.ok(steps.some((s) => s.title === "Train the tree" && s.recall));
 });
+
+// ---------- "claude" mode ----------
+
+const change = (file: string, replaces: string, line: string): TutorStep => ({ type: "change", title: "Change it", file, replaces, line, why: "Why.", expect: "Saved." });
+const PLOT = 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndigits = load_digits()\nn = 0\nplt.imshow(digits.images[n], cmap="gray_r")\nplt.savefig("digit.png")';
+
+test("claude mode: Claude writes the pieces, the learner still runs and changes them", () => {
+  const out = toTutorMilestones(ms(write("digit.py", PLOT), run("digit.py", "digit.png"), change("digit.py", "n = 0", "n = 42")), new Map(), "claude", "claude");
+  const [ask, ran, changed] = out[0]!.steps;
+  assert.equal(ask!.owner, "codingAi");
+  assert.deepEqual(ask!.target, { name: "terminal.input" });
+  assert.match(ask!.title, /^Ask Claude Code: write digit\.py$/);
+  // The request, made in plain code: what it does and why, the file the run waits for, the line the change needs.
+  assert.match(ask!.copyText!, /^Create digit\.py in this project: What it does\./);
+  assert.match(ask!.copyText!, /save digit\.png/);
+  assert.match(ask!.copyText!, /`n = 0`/);
+  assert.match(ask!.copyText!, /don't run it/);
+  // Taught before the turn: the card's words come from the step.
+  assert.equal(ask!.explain, "What it does.");
+  assert.equal(ask!.whyItMatters, "Why.");
+  assert.ok(CheckSchema.safeParse(ask!.check).success);
+  assert.equal(ran!.owner, undefined, "the learner runs it");
+  assert.equal(changed!.owner, undefined, "and makes the change");
+  assert.match(changed!.instructions, /^Claude Code wrote digit\.py; this change is yours\./);
+  // By hand, the same plan is typed.
+  assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
+});
+
+test("claude mode: done only when Claude has stopped and the file has the piece, in its own words", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { runCheck } = await import("./checks/run.ts");
+  const dir = mkdtempSync(join(tmpdir(), "gaide-claude-"));
+  const check = toTutorMilestones(ms(write("digit.py", PLOT), run("digit.py", "digit.png"), change("digit.py", "n = 0", "n = 42")), new Map(), "claude")[0]!.steps[0]!.check;
+  let turning = false;
+  const c = () => runCheck(check, { vars: { project: dir }, path: process.env.PATH ?? "", aiTurning: () => turning });
+  assert.match((await c()).detail, /No digit\.py yet/);
+  // Claude's own version: other names and spacing, comments, the same calls.
+  writeFileSync(join(dir, "digit.py"), '# Draw one digit\nimport matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nn = 0  # which picture\nplt.imshow(data.images[n], cmap="gray_r")\n');
+  assert.match((await c()).detail, /doesn't save digit\.png/);
+  writeFileSync(join(dir, "digit.py"), 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nidx = 0\nplt.imshow(data.images[idx])\nplt.savefig("digit.png")\n');
+  assert.match((await c()).detail, /on its own line/, "the line the later change needs");
+  writeFileSync(join(dir, "digit.py"), 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nn = 0\nplt.imshow(data.images[n])\nplt.savefig("digit.png")\n');
+  assert.ok((await c()).ok);
+  turning = true;
+  assert.match((await c()).detail, /still working/, "never while Claude is still writing");
+});
+
+test("claude mode: a piece added to a file looks for its own new calls", () => {
+  const before = new Map([["digit.py", PLOT]]);
+  const more = write("digit.py", 'plt.title(str(digits.target[n]))\nplt.savefig("digit2.png")');
+  const check = JSON.stringify(toTutorMilestones(ms(more), before, "claude")[0]!.steps[0]!.check);
+  assert.match(check, /title/);
+  assert.doesNotMatch(check, /imshow/, "a call the file had already proves nothing");
+  // Nothing new to look for: the learner says when it's done.
+  const same = write("digit.py", "n = 1");
+  assert.match(JSON.stringify(toTutorMilestones(ms(same), before, "claude")[0]!.steps[0]!.check), /"confirm"/);
+});
+
+test("claude mode: the pretend AI's whole plan converts to valid steps", () => {
+  const plan = TutorPlanSchema.parse(TUTOR_PLAN);
+  for (const m of toTutorMilestones(plan.milestones, new Map(), "claude"))
+    for (const s of m.steps) {
+      assert.ok(CheckSchema.safeParse(s.check).success, s.title);
+      assert.ok((s.copyText ?? "").length <= 2000);
+    }
+});

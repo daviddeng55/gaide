@@ -237,7 +237,7 @@ export class GuideService {
       pointer: this.pointer,
       locator: this.locator(),
       checker: (check, vars) =>
-        runCheck(check, { vars, path: this.path, home: homedir(), windows: (app) => this.screenReader.windows(app), codingAi: () => this.codingAiOpen() }),
+        runCheck(check, { vars, path: this.path, home: homedir(), windows: (app) => this.screenReader.windows(app), codingAi: () => this.codingAiOpen(), aiTurning: () => this.observer.turning() }),
       vars: () => this.vars(),
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,

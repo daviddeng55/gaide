@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { AiClient } from "../core/ai/client.ts";
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 import { GuideDb } from "../core/db.ts";
+import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
 import { TUTOR_PLAN } from "./mock-ai.ts";
 import { ProjectService } from "./projects.ts";
@@ -94,6 +95,24 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   const steps = t.home().projects[0].steps;
   assert.equal(steps.length, t.home().projects[0].total, "Home gets every step, for the stack");
   assert.deepEqual([...new Set(steps.map((s) => s.milestone))], plan.milestones.map((m) => m.title), "one plate per milestone, in order");
+});
+
+test("With Claude Code: the same plan, with Claude installed and started in setup, and its pieces for Claude to write", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  const id = await t.svc.pick(0, "claude");
+  const plan = t.db.getPlan(id!)!;
+  assert.ok(plansCodingAi(plan), "a plan with a coding AI: its turns are explained, with live cards");
+  const setupTitles = plan.milestones[0].steps.map((s) => s.title);
+  assert.ok(setupTitles.includes("Install Claude Code") && setupTitles.includes("Sign in to Claude Code"));
+  assert.equal(setupTitles.at(-1), "Start Claude Code in your project", "started last, ready for the first request");
+  const first = plan.milestones[1].steps[0];
+  assert.equal(first.title, "Ask Claude Code: write look.py");
+  assert.equal(first.owner, "codingAi");
+  assert.ok(plan.milestones[1].steps.some((s) => !s.owner), "the learner still runs the code");
+  // By hand: no coding AI anywhere.
+  await t.svc.ideasFor(profile);
+  assert.ok(!plansCodingAi(t.db.getPlan((await t.svc.pick(0, "hand"))!)!));
 });
 
 test("a second project with the same name gets its own folder, also when the folder already exists on disk", async () => {

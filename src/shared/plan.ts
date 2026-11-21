@@ -196,10 +196,13 @@ export const WindowCheckSchema = z.object({
   url: z.string().max(200).optional(),
 });
 
-/** The project's coding AI (Claude Code, Codex) is open in the project folder ("project"), or not open anywhere ("none"). */
+/**
+ * The project's coding AI (Claude Code, Codex) is open in the project folder ("project"), not open anywhere ("none"),
+ * or not in the middle of a turn ("idle": a step it works on is done only once it has stopped).
+ */
 export const CodingAiCheckSchema = z.object({
   kind: z.literal("codingAi"),
-  open: z.enum(["project", "none"]),
+  open: z.enum(["project", "none", "idle"]),
 });
 
 /** Nothing a program can read proves this step: the learner looks and says it's done (the "Done" button). */
@@ -305,8 +308,10 @@ export const StepSchema = z.object({
   /**
    * "ai": the AI wrote these lines (plumbing: loading data, plots, saving), and the learner pastes them. Without it, a
    * step's lines are the learner's own to type. The line between what they learn and what the AI does (PLAN.md).
+   * "codingAi": the coding AI writes this piece in the project (a "With Claude" plan); the learner pastes the request,
+   * after the card says what it will write.
    */
-  owner: z.literal("ai").optional(),
+  owner: z.enum(["ai", "codingAi"]).optional(),
   /**
    * A question about this step's idea, asked in the review when the learner comes back after a break (recall after a
    * gap is how things stick). AI-made plans have one on some steps; the starter's questions are in core/review.ts.

@@ -24,6 +24,9 @@ export function hasOwnFiles(dir: string): boolean {
   }
 }
 
+/** A turn with no event for this long lost its "stop". Claude Code can wait a while for a yes to a permission. */
+export const TURN_LOST_MS = 10 * 60_000;
+
 export class ProjectObserver {
   private dir: string | null = null;
   private files: ProjectWatcher | null = null;
@@ -33,6 +36,8 @@ export class ProjectObserver {
   private offset = 0;
   /** The project's contents when Claude's current turn started (or when watching began). */
   private baseline: string | null = null;
+  /** When Claude Code's turn started or last edited, while it is in one (from its "prompt" event to its "stop"). */
+  private turnSeen: number | null = null;
   private readonly eventsFile: string;
   private readonly onActivity: () => void;
   private readonly onTurn: (c: TurnChanges) => void;
@@ -146,14 +151,19 @@ export class ProjectObserver {
         for (const [i, e] of r.events.entries()) {
           if (!this.dir) return;
           if (e.event === "prompt") {
+            this.turnSeen = Date.now();
             this.onTurnStart?.();
             this.lastEdit = this.baseline = await snapshot(this.dir);
           }
           else if (e.event === "edit") {
+            if (this.turnSeen !== null) this.turnSeen = Date.now();
             this.onActivity();
             // Edits that came together are diffed once.
             if (r.events[i + 1]?.event !== "edit") await this.editSeen();
-          } else if (e.event === "stop") await this.turnEnded();
+          } else if (e.event === "stop") {
+            this.turnSeen = null;
+            await this.turnEnded();
+          }
         }
       } while (this.drainAgain);
     } finally {
@@ -201,7 +211,16 @@ export class ProjectObserver {
     }
   }
 
+  /**
+   * Claude Code is in the middle of a turn (hooks only: Codex is never "in" one). A turn that went quiet for
+   * TURN_LOST_MS lost its "stop" (Claude Code was closed): it no longer counts, so a step never waits for ever.
+   */
+  turning(now = Date.now()): boolean {
+    return this.turnSeen !== null && now - this.turnSeen < TURN_LOST_MS;
+  }
+
   stop() {
+    this.turnSeen = null;
     this.parentWatcher?.close();
     this.parentWatcher = null;
     this.files?.stop();

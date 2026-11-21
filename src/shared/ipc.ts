@@ -35,7 +35,7 @@ export type StepCard = {
   /** `type` is what Gaide runs for the learner, not what they type. */
   gaideRuns?: boolean;
   /** `type` is lines the AI wrote: the learner pastes them (the card says so), and types only their own. */
-  owner?: "ai";
+  owner?: "ai" | "codingAi";
   /** Examples in `type` that the learner must change to their own (an email Gaide doesn't know): marked on the card. */
   own?: OwnValue[];
   why?: string;
@@ -145,7 +145,7 @@ export type RunnerView = {
     needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
     /** The step's lines are the AI's (the learner pastes them). */
-    owner?: "ai";
+    owner?: "ai" | "codingAi";
     /** Skipping this step breaks a later one: which, said before Skip Step skips it. */
     skipWarning?: string;
   };
@@ -430,7 +430,8 @@ export type Api = {
     view: () => Promise<PlanView>;
     ideas: (profile: Profile, tweak?: string) => Promise<void>;
     /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */
-    pick: (index: number) => Promise<string | null>;
+    /** `mode`: who writes the code, the learner ("hand") or the coding AI ("claude"). */
+    pick: (index: number, mode?: "hand" | "claude") => Promise<string | null>;
     /** Clears the picker for a fresh start. */
     newIdeas: () => Promise<void>;
     replanAfter: (milestoneId: string, note: string) => Promise<void>;
