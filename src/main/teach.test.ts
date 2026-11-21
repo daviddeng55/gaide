@@ -1,0 +1,179 @@
+// The guide adapts to an error in the terminal: the step stays, the bubble says what to do about the error first.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AiClient } from "../core/ai/client.ts";
+import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
+import type { AxHelper, Focused } from "../core/ax.ts";
+import type { EndedCommand } from "../core/observe/trouble.ts";
+import { GuideDb } from "../core/db.ts";
+import { samplePlan } from "../core/fixtures.ts";
+import type { First } from "../core/runner.ts";
+import type { GuideListener, GuideService } from "./guide.ts";
+import { TeachService } from "./teach.ts";
+
+const PROMPT = "david@mac send-log %";
+const START = `Last login: Mon Nov 16 09:12:01 on ttys003\n${PROMPT}`;
+const FAILED = `${START} nmp run dev\nzsh: command not found: nmp\n${PROMPT}`;
+
+function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean } = {}) {
+  const db = new GuideDb(":memory:");
+  const plan = db.getPlan(db.createPlan(samplePlan()))!;
+  const step = plan.milestones[1].steps[2]; // Run dev server
+  const provider = new MockProvider(reply);
+  const said: (First | null)[] = [];
+  let listener: GuideListener = {};
+  let screen: Focused = { app: "Terminal", bundleId: "com.apple.Terminal", text: START };
+  const reads: { textFrom: string[] }[] = [];
+  const ended: EndedCommand[] = [];
+  const guide = {
+    setListener: (l: GuideListener) => void (listener = l),
+    activePlan: () => plan,
+    setTrouble: (_stepId: string | null, first: First | null) => void said.push(first),
+    guiding: () => true,
+    pointsAtTerminal: () => o.atTerminal ?? true,
+    view: () => ({ run: { current: { copyText: "npm run dev", detail: "" } } }),
+    lendArrow: async () => {},
+    setStepPrompt: () => {},
+    setTutor: () => {},
+    tutorLooks: () => null,
+    locate: async () => null,
+  } as unknown as GuideService;
+  const ax = {
+    focused: async (opts: { textFrom: string[] }) => {
+      reads.push(opts);
+      return screen;
+    },
+  } as unknown as AxHelper;
+  const teach = new TeachService({
+    db,
+    ai: new AiClient({ provider: () => provider, model: () => "m" }),
+    aiReady: () => o.aiReady ?? true,
+    guide,
+    send: () => {},
+    ax: () => ax,
+    editor: { poll: () => ended.splice(0) },
+    lookMs: 0,
+  });
+  listener.stepShown?.(plan.id, step.id);
+  said.length = 0;
+  /** The terminal shows `text` (or another app is in front), and the guide looks until it has stopped changing. */
+  const shows = async (next: string | Focused) => {
+    screen = typeof next === "string" ? { ...screen, text: next } : next;
+    await teach.look();
+    await teach.look();
+  };
+  /** A command ended in VS Code's terminal (the helper there reported it), and the guide looks. */
+  const runsInEditor = async (c: EndedCommand) => {
+    ended.push(c);
+    await teach.look();
+  };
+  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+}
+
+test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
+  const t = setup(() => JSON.stringify({ isError: true, say: "The command was typed as nmp, but the tool is called npm.", command: "npm run dev" }));
+  try {
+    await t.shows(START);
+    assert.deepEqual(t.said, []);
+    assert.equal(t.provider.calls.length, 0); // no error on screen: no AI call
+    await t.shows(FAILED);
+    assert.equal(t.provider.calls.length, 1);
+    const sent = t.provider.calls[0].messages[1].content;
+    assert.match(sent, /CURRENT STEP: Run dev server/);
+    assert.match(sent, /THE COMMAND THE STEP GIVES THEM: npm run dev/);
+    assert.match(sent, /THEIR TERMINAL \(Terminal\)[^]*% nmp run dev\nzsh: command not found: nmp/);
+    assert.doesNotMatch(sent, /Last login/); // only what the failed command printed
+    assert.deepEqual(t.said, [
+      { say: "That gave an error. One moment: Gaide is reading it." },
+      { say: "The command was typed as nmp, but the tool is called npm. Paste this here and press Return.", copy: "npm run dev" },
+    ]);
+    const v = t.teach.view();
+    assert.equal(v.stuck, "Gaide saw an error in Terminal: zsh: command not found: nmp");
+    assert.deepEqual(v.hint, { level: "show", text: "The command was typed as nmp, but the tool is called npm.\n\nnpm run dev", done: true, auto: true });
+    assert.equal(t.db.events({ kinds: ["error_seen"] })[0].text, "zsh: command not found: nmp");
+    // Still on screen: nothing more is said or asked.
+    await t.shows(FAILED);
+    assert.equal(t.provider.calls.length, 1);
+    assert.equal(t.said.length, 2);
+    // They paste the fix and it runs.
+    await t.shows(`${FAILED} npm run dev\n\n> send-log@0.1.0 dev\n> next dev\n\n   ▲ Next.js 15.1.0\n   - Local: http://localhost:3000`);
+    assert.equal(t.said.at(-1), null);
+    assert.equal(t.provider.calls.length, 1);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("only a terminal is read; another app in front changes nothing", async () => {
+  const t = setup(() => "{}");
+  try {
+    await t.shows({ app: "Code", bundleId: "com.microsoft.VSCode", text: "Error: this is a file they have open" });
+    await t.shows({ app: "Mail", bundleId: "com.apple.mail" });
+    assert.deepEqual(t.said, []);
+    assert.equal(t.provider.calls.length, 0);
+    assert.ok(t.reads.every((r) => r.textFrom.every((b) => !/VSCode|Chrome|Safari|mail/i.test(b))));
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("the AI says it's not an error, or suggests a risky fix, or is down", async () => {
+  const notOne = setup(() => JSON.stringify({ isError: false, say: "", command: "" }));
+  const risky = setup(() => JSON.stringify({ isError: true, say: "npm has no permission for that folder.", command: "sudo npm install -g vercel" }));
+  const down = setup(() => {
+    throw new Error("offline");
+  });
+  const none = setup(() => "{}", { aiReady: false });
+  try {
+    for (const t of [notOne, risky, down, none]) {
+      await t.shows(START);
+      await t.shows(FAILED);
+    }
+    assert.equal(notOne.said.at(-1), null);
+    const plain = { say: 'That gave an error: "zsh: command not found: nmp". Check what you typed for a typo and try again. Still stuck? Press Option-G and ask Gaide about it.', copy: undefined };
+    assert.deepEqual(risky.said.at(-1), plain); // sudo is never offered
+    assert.deepEqual(down.said.at(-1), plain);
+    assert.deepEqual(none.said, [plain]);
+    assert.equal(none.provider.calls.length, 0);
+  } finally {
+    for (const t of [notOne, risky, down, none]) t.teach.stop();
+  }
+});
+
+test("an open quote needs no AI; the arrow elsewhere says where to paste; a new step drops the help; secrets stay home", async () => {
+  const t = setup(() => JSON.stringify({ isError: true, say: "Git doesn't know this folder yet.", command: "git init" }), { atTerminal: false });
+  try {
+    await t.shows(START);
+    await t.shows(`${START} git commit -m "first screen\ndquote>`);
+    assert.equal(t.provider.calls.length, 0);
+    assert.match(t.said.at(-1)!.say, /^Terminal waits for the rest of a command/);
+    await t.shows(`${START} git commit -m "first screen\ndquote> ^C\n${PROMPT}`);
+    assert.equal(t.said.at(-1), null);
+    await t.shows(`${START} git commit -m "first screen\ndquote> ^C\n${PROMPT} GEMINI_API_KEY=AIzaSyA1234567890abcdefghijklmnop git status\nfatal: not a git repository (or any of the parent directories): .git\n${PROMPT}`);
+    assert.deepEqual(t.said.at(-1), { say: "Git doesn't know this folder yet. Paste this in Terminal and press Return.", copy: "git init" });
+    assert.doesNotMatch(t.provider.calls[0].messages[1].content, /AIzaSy/);
+    t.nextStep(t.plan.milestones[2].steps[0].id);
+    assert.equal(t.said.at(-1), null);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("a failed command in VS Code's terminal: same help, pasted in VS Code's terminal; a command that works brings the step back", async () => {
+  const t = setup(() => JSON.stringify({ isError: true, say: "The command was typed as nmp, but the tool is called npm.", command: "npm run dev" }));
+  try {
+    await t.runsInEditor({ command: "ls", exitCode: 0, output: "", app: "Visual Studio Code" });
+    assert.deepEqual(t.said, []);
+    await t.runsInEditor({ command: "nmp run dev", exitCode: 127, output: "\x1b[31mzsh: command not found: nmp\x1b[0m\r\n", app: "Visual Studio Code" });
+    assert.match(t.provider.calls[0].messages[1].content, /THEIR TERMINAL \(VS Code's terminal\)[^]*\$ nmp run dev\nzsh: command not found: nmp/);
+    assert.deepEqual(t.said.at(-1), { say: "The command was typed as nmp, but the tool is called npm. Paste this in VS Code's terminal and press Return.", copy: "npm run dev" });
+    assert.equal(t.teach.view().stuck, "Gaide saw an error in VS Code's terminal: zsh: command not found: nmp");
+    await t.runsInEditor({ command: "npm run dev", exitCode: 130, output: "", app: "Visual Studio Code" }); // stopped with Control-C: the help stays
+    assert.notEqual(t.said.at(-1), null);
+    await t.runsInEditor({ command: "npm run build", exitCode: 0, output: "", app: "Visual Studio Code" });
+    assert.equal(t.said.at(-1), null);
+    assert.equal(t.provider.calls.length, 1);
+  } finally {
+    t.teach.stop();
+  }
+});

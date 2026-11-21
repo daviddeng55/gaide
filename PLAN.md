@@ -937,3 +937,50 @@ David: keep Claude Code and Codex (everyone will use AI), but draw a fine line b
 - The card says "The AI wrote these lines: copy them" and has a Copy button (no "type it yourself" coaching for them); "paste" in place of "type". Gaide's window says "Copy the AI's lines".
 - The end of the project: "You typed N lines yourself … The AI wrote M … X% of your project is your own code" (`src/shared/codeSplit.ts`).
 - Not yet: the coding AI (Claude Code, Codex) writing given steps itself. For now Gaide's planner writes them and the learner pastes, so it works without a paid coding AI. Not yet either: the AI's share growing as the learner masters an idea.
+
+## The guide adapts to an error (2026-11-16, `feat/error-watch`)
+
+David's report: a pasted command gave an error in the terminal, and the guide kept its fixed step.
+
+- **Cause:** the guide only followed each step's check ("not done yet"). It never read the terminal. The hint ladder
+  and ⌥G did exist, but the learner had to ask.
+- **Now:** while a step is on screen, plain code reads the terminal in front every 1.5 s
+  (`core/observe/trouble.ts`). It lines the text up with the look before, takes only what is new, waits until the
+  output has stopped, and looks for a line that says a command failed (`command not found`, `npm error`, `fatal:`,
+  a Python traceback, `Permission denied`, a rejected push, …). An open quote (`dquote>`) counts too: plain code
+  answers that one (Control-C), with no AI call.
+- **Then the AI, once per failed command** (`trouble`, JSON): it gets the step, the command the step gives, the
+  failed command and what it printed. It answers with what went wrong and what to do now, and one command when one
+  command fixes it. It can also say "not an error" (a warning).
+- **The plan stays.** The step is still the current one and its check goes on. Only the bubble changes: the help,
+  with the fix on the Copy button ("Paste this here and press Return", or "in Terminal" when the arrow is somewhere
+  else). A command that then runs with no error brings the step's words back. So does closing the help in the
+  window, and the step's check passing. The same error twice also gets the explanation in the window (PRD §5.5).
+- **Safety, in plain code:** only terminal apps are read without the learner asking (never an editor or a
+  browser). Keys, tokens, passwords, long random strings and the home folder's name are taken out before the text
+  is logged or sent. A fix with `sudo`, `rm`, `--force`, `--hard` or a pipe into a shell is never offered: the
+  bubble then names the error in plain words. The same plain words show when no AI is set up or it is down.
+- **Checked:** 13 new tests (269 pass). A real Terminal window that ran a failing command, read through
+  Accessibility look by look: one error, after the output stopped, with the right line.
+- **Not checked:** the changed bubble on screen with a real step; a real answer from Gemini.
+- **VS Code's terminal (2026-11-17):** it gives no text through Accessibility (the same for Cursor), so the screen
+  reading above only sees Terminal, iTerm and the like. For VS Code there is a small helper extension
+  (`resources/gaide-vscode`, packed into the app). It uses VS Code's shell integration (1.93 and later): when a
+  command in the terminal ends, it writes the command, the exit code and (for a failed command only) the end of the
+  output to a file in Gaide's folder. It records only while Gaide is guiding (Gaide keeps a flag file fresh).
+  `main/editorTerminal.ts` reads the new lines every 1.5 s. The exit code says whether the command failed: no
+  guessing from words. Exit 0 after an error brings the step's words back; above 128 (Control-C) is the learner's
+  own doing. Then the same path as above: scrub, AI, bubble ("Paste this in VS Code's terminal").
+- **Install of the helper:** `EditorTerminal.install()` packs a `.vsix` and runs the editor's own tool
+  (`code --install-extension`). It runs by itself while Gaide guides, when the editor is on the Mac and does not
+  have this version yet (tried again every minute: the editor may be installed during setup). David said yes to
+  this on 2026-11-17. Not in development checks. To remove it: `code --uninstall-extension gaide.gaide-terminal`.
+- **Checked (VS Code part):** 5 more tests (274 pass): the file reader, the `.vsix` contents, raw output to plain
+  text, exit codes, and the bubble's words. In David's real VS Code (1.146), with his yes: the helper installed with
+  `code --install-extension`, started without a restart, and reported two failing commands run in a new terminal
+  (`nmp run dev`: exit 127, "zsh: command not found: nmp"; a Python import: exit 1, the `ModuleNotFoundError` line)
+  and the working command after them (exit 0). **Not checked:** the changed bubble on screen with a real step; a
+  real answer from Gemini; Cursor.
+- **Limits:** an open quote (`dquote>`) is not seen in VS Code (no command ends). A dev server that prints an error
+  and keeps running is not seen there (no exit code yet). Errors inside Claude Code's screen are left to Claude
+  Code. In Terminal, a program that never stops printing is never "stopped", so its error waits.

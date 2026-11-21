@@ -1,21 +1,47 @@
 // The teaching layer in the main process (PRD §5.5): explains each Claude Code change with the arrow on the file,
 // keeps a Claude Code prompt ready for every step, runs the hint ladder, asks predict / explain-back questions,
 // and notices when the learner seems stuck.
+import { homedir } from "node:os";
 import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
+import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { diffPriority } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
+import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
-import { checkExplainBack, explainBackQuestion, explainChange, hint, plainExplanation, predictQuestion, missedStep, promptHelp, saveFirst, StuckDetector, wantsPrompt, type Predict, type PromptHelp } from "../core/teach.ts";
+import {
+  checkExplainBack,
+  explainBackQuestion,
+  explainChange,
+  hint,
+  knownTrouble,
+  missedStep,
+  plainExplanation,
+  plainTrouble,
+  predictQuestion,
+  promptHelp,
+  saveFirst,
+  StuckDetector,
+  troubleHelp,
+  wantsPrompt,
+  type Predict,
+  type PromptHelp,
+  type TroubleHelp,
+} from "../core/teach.ts";
 import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
+import { terminalLabel } from "./editorTerminal.ts";
 import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
 
 const DIAL = "teach.dial";
 const VSCODE = "com.microsoft.VSCode";
+/** How often the terminal in front is read for a new error, while a step is on screen. */
+const LOOK_MS = 1500;
+/** In the bubble while the AI reads the error. */
+const READING = "That gave an error. One moment: Gaide is reading it.";
 
 export class TeachService {
   private db: GuideDb;
@@ -32,6 +58,15 @@ export class TeachService {
   private pushTimer: NodeJS.Timeout | undefined;
   private tickTimer: NodeJS.Timeout;
   private thinking: (on: boolean) => void;
+  private ax: () => AxHelper | null;
+  private watch = new TerminalWatch();
+  /** Commands that ended in VS Code's terminal, from Gaide's helper there (main/editorTerminal.ts). */
+  private editor: { poll(): EndedCommand[] } | null;
+  private commands = new CommandWatch();
+  private lookTimer: NodeJS.Timeout | undefined;
+  private looking = false;
+  /** Each error (and each new step) takes a new number: an answer for an older one is dropped. */
+  private troubleSeq = 0;
 
   constructor(o: {
     db: GuideDb;
@@ -41,8 +76,18 @@ export class TeachService {
     send: (v: TeachView) => void;
     /** The AI started/finished a hint (the guide character thinks meanwhile). */
     thinking?: (on: boolean) => void;
+    /** Reads the terminal in front, to notice an error there. Without it the guide only follows the steps' checks. */
+    ax?: () => AxHelper | null;
+    /** VS Code's terminal can't be read from outside: Gaide's helper in the editor reports each command that ended. */
+    editor?: { poll(): EndedCommand[] };
+    /** How often the terminal is read (0 = never; a test calls look() itself). */
+    lookMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
+    this.ax = o.ax ?? (() => null);
+    this.editor = o.editor ?? null;
+    const lookMs = o.lookMs ?? LOOK_MS;
+    if ((o.ax || o.editor) && lookMs > 0) this.lookTimer = setInterval(() => void this.look(), lookMs);
     this.db = o.db;
     this.ai = o.ai;
     this.aiReady = o.aiReady;
@@ -60,6 +105,7 @@ export class TeachService {
 
   stop() {
     clearInterval(this.tickTimer);
+    clearInterval(this.lookTimer);
   }
 
   dial(): Dial {
@@ -140,6 +186,10 @@ export class TeachService {
   private async stepShown(stepId: string | null) {
     this.stepId = stepId;
     this.stuck.step(stepId);
+    this.watch.step();
+    this.commands.step();
+    this.troubleSeq++;
+    this.guide.setTrouble(null, null);
     this.state.hint = null;
     this.state.stuck = null;
     this.state.predict = null;
@@ -360,6 +410,85 @@ export class TeachService {
     void this.askHint("hint", undefined, { sameError: detail });
   }
 
+  // ---------- an error in the terminal: the step stays, the bubble says what to do about the error first ----------
+
+  /**
+   * One look, only while a step is on screen. VS Code's terminal: the commands that ended there since the last look
+   * (the helper gives each one's exit code, so a failed command is known for sure). Terminal and the like: the text
+   * of the one in front, where plain code finds a new error line (core/observe/trouble.ts). The AI is asked only
+   * after plain code found an error.
+   */
+  async look() {
+    if (this.looking || !this.guide.guiding()) return;
+    this.looking = true;
+    try {
+      for (const c of this.editor?.poll() ?? []) {
+        const seen = this.commands.ended(c);
+        const label = terminalLabel(c.app);
+        if (seen?.kind === "moved-on") this.endTrouble();
+        else if (seen) await this.trouble(seen, label, `in ${label}`);
+      }
+      const ax = this.ax();
+      const s = ax ? await ax.focused({ textFrom: TERMINAL_APPS, maxChars: 6000 }).catch(() => null) : null;
+      if (!s?.text || !TERMINAL_APPS.includes(s.bundleId)) return;
+      const seen = this.watch.look(s.bundleId, s.text);
+      if (seen?.kind === "moved-on") this.endTrouble();
+      else if (seen) await this.trouble(seen, s.app, this.planAndStep()?.step && this.guide.pointsAtTerminal(this.planAndStep()!.step!) ? "here" : `in ${s.app}`);
+    } finally {
+      this.looking = false;
+    }
+  }
+
+  /** The bubble goes back to the step's own words. */
+  private endTrouble() {
+    this.troubleSeq++;
+    this.watch.drop();
+    this.commands.drop();
+    this.guide.setTrouble(null, null);
+  }
+
+  /** `app`: where the error is ("Terminal", "VS Code's terminal"). `place`: where a fix is pasted ("here", "in VS Code's terminal"). */
+  private async trouble(seen: Extract<Seen, { kind: "error" }>, app: string, place: string) {
+    const ps = this.planAndStep();
+    if (!ps?.step) return;
+    const { plan, step } = ps;
+    const seq = ++this.troubleSeq;
+    // Plain code first: no keys, tokens or passwords, and no account name, in what is kept or sent.
+    const error = { ...seen, line: scrub(seen.line, homedir()), excerpt: scrub(seen.excerpt, homedir()) };
+    this.log("error_seen", error.line, { app, times: error.times, from: "terminal" });
+    let help: TroubleHelp | null = knownTrouble(error);
+    const plain = !!help || !this.aiReady();
+    if (!help && !this.aiReady()) help = plainTrouble(error);
+    if (!help) {
+      this.guide.setTrouble(step.id, { say: READING });
+      this.thinking(true);
+      try {
+        help = await troubleHelp(this.ai, {
+          plan,
+          step,
+          app,
+          stepCommand: this.guide.view().run?.current?.copyText,
+          error,
+          memory: memoryText(memoryFor(this.db, plan.id)),
+        });
+      } catch {
+        help = plainTrouble(error); // the AI is slow or down: the error is still named
+      } finally {
+        this.thinking(false);
+      }
+      if (seq !== this.troubleSeq || this.stepId !== step.id) return; // a newer error, or the step is done
+      if (!help) return this.endTrouble(); // not an error after all (a warning)
+    }
+    const say = help.command ? `${help.say.replace(/[.\s]+$/, "")}. Paste this ${place} and press Return.` : help.say;
+    this.guide.setTrouble(step.id, { say, copy: help.command });
+    this.state.stuck = `Gaide saw an error in ${app}: ${error.line.slice(0, 160)}`;
+    this.state.hint = { level: "show", text: help.command ? `${help.say}\n\n${help.command}` : help.say, done: true, auto: true };
+    this.log("hint_shown", say, { level: "show", auto: true, from: "terminal", plain, command: help.command ?? null });
+    this.push();
+    // PRD: "the same error twice triggers an explanation first": the window explains it while the bubble gives the next thing to try.
+    if (error.times === 2 && this.aiReady()) void this.askHint("hint", undefined, { sameError: error.line });
+  }
+
   private tick() {
     const r = this.stuck.tick();
     if (r?.kind !== "slow" || !this.stepId) return;
@@ -412,6 +541,7 @@ export class TeachService {
   }
 
   dismiss(what: "explanation" | "hint" | "explainBack" | "stuck") {
+    if (what === "hint" || what === "stuck") this.endTrouble(); // closing the help also gives the bubble its step back
     this.state[what] = null;
     this.push();
   }

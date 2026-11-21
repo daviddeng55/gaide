@@ -201,6 +201,12 @@ export function mockAi(): MockProvider {
     // The tutor, where the learner types the code: an answer about their own file, as a real one would give.
     if (/types the code themselves/.test(system) && /Level SHOW/.test(system)) return 'Change line 6 to: `df["label"] = digits.target`. `target` holds the right answer for each picture, and that is what the label column is for.';
     if (/types the code themselves/.test(system)) return "Line 6 puts `digits.data` in the label column. `data` is the 64 pixels of each picture, so the label column gets pixels, not answers. Which one of the two holds the right answer for each picture?";
+    if (/found a line that looks like an error/.test(system)) {
+      const user = req.messages.at(-1)?.content ?? "";
+      return /command not found: nmp/.test(user)
+        ? JSON.stringify({ isError: true, say: "The command was typed as nmp, but the tool is called npm.", command: "npm run dev" })
+        : JSON.stringify({ isError: true, say: "That command didn't work. Read the last lines in the terminal, then try the step again.", command: "" });
+    }
     if (/Level NUDGE/.test(system)) return "What does the terminal say after you ran the command? Look for a line with localhost in it.";
     if (/Level HINT/.test(system)) return "Your page only exists while the dev server runs. Start it in the terminal, then open the address it prints.";
     if (/Level SHOW/.test(system)) return "Run npm run dev in the terminal, then open http://localhost:3000. The dev server rebuilds your page every time you save.";

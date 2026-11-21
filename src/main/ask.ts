@@ -5,6 +5,7 @@ import type { AiClient } from "../core/ai/client.ts";
 import type { AxHelper, Focused } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
+import { TERMINAL_APPS } from "../core/observe/trouble.ts";
 import { askAboutScreen, firstAskMessage } from "../core/teach.ts";
 import type { AskView, Dial } from "../shared/ipc.ts";
 import type { Plan, Step } from "../shared/plan.ts";
@@ -15,15 +16,7 @@ import { showHere } from "./windows.ts";
  * (mail, chat, banking…) gives its name only, so the guide never reads someone's private messages.
  */
 export const READABLE_APPS = [
-  // terminals
-  "com.apple.Terminal",
-  "com.googlecode.iterm2",
-  "com.mitchellh.ghostty",
-  "dev.warp.Warp-Stable",
-  "net.kovidgoyal.kitty",
-  "com.github.wez.wezterm",
-  "org.alacritty",
-  "co.zeit.hyper",
+  ...TERMINAL_APPS,
   // editors and IDEs
   "com.microsoft.VSCode",
   "com.microsoft.VSCodeInsiders",
