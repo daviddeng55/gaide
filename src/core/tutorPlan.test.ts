@@ -6,7 +6,7 @@ import { MockProvider } from "./ai/provider.ts";
 import { samePython } from "./checks/run.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
-import { linePattern, linesWanted, planProblems, settleTutorPlan, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { linePattern, linesWanted, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
@@ -170,4 +170,33 @@ test("a note for each line: kept lined up with the code, or left out when they d
   const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
   const look = r.milestones[0]!.steps[0]!;
   assert.equal(look.notes!.length, look.copyText!.split("\n").length);
+});
+
+test("a review question is kept only when plain code finds nothing wrong, and its right answer moves about", () => {
+  const run: TutorStep = { type: "run", title: "Train the tree", file: "tree.py", makes: "tree.json", why: "w", expect: "e" };
+  const good = { ...run, recall: "Why is the tree scored on flowers it never saw?", recallChoices: ["They are easier", "To see how it does on new ones", "The others are used up"], recallAnswer: 1, recallExplain: "New ones show if it learned." };
+  const r = recallFrom(good)!;
+  assert.equal(r.options[r.answer], "To see how it does on new ones");
+  assert.deepEqual([...r.options].sort(), [...good.recallChoices].sort());
+  // On the step that goes into the plan.
+  assert.deepEqual(toTutorMilestones([{ title: "m", goal: "g", steps: [good] }])[0]!.steps[0]!.recall, r);
+  // Not fit: no question mark, two answers, the same answer twice, answer out of range, no explain, a given step, a giveaway.
+  for (const bad of [
+    { ...good, recall: "Why is the tree scored on flowers it never saw" },
+    { ...good, recallChoices: ["a choice", "b choice"], recallAnswer: 0 },
+    { ...good, recallChoices: ["Same", "same", "Other"] },
+    { ...good, recallAnswer: 3 },
+    { ...good, recallExplain: " " },
+    { ...good, type: "given" as const, code: "x = 1", explain: "x" },
+    { ...good, recall: "Is it to see how it does on new ones, or not?" },
+  ])
+    assert.equal(recallFrom(bad), null);
+  // Over many questions the right answer isn't always in the first place.
+  const places = new Set(Array.from({ length: 20 }, (_, i) => recallFrom({ ...good, recall: `Question number ${i}, why?`, recallAnswer: 0 })!.answer));
+  assert.ok(places.size > 1);
+});
+
+test("the pretend plan's review question survives into the plan", () => {
+  const steps = toTutorMilestones(TUTOR_PLAN.milestones).flatMap((m) => m.steps);
+  assert.ok(steps.some((s) => s.title === "Train the tree" && s.recall));
 });

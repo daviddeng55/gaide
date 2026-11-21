@@ -20,7 +20,7 @@ import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predi
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { isStarter, PLANT_BUG } from "../core/setup/starter.ts";
-import { afterAnswer, pickReview, readReviewRecord, REVIEW_GAP_MS, reviewReply, type ReviewQuestion } from "../core/review.ts";
+import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, REVIEW_GAP_MS, REVIEW_SIZE, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -451,15 +451,15 @@ export class GuideService {
     if (id) this.db.setState(`lastActive:${id}`, String(Date.now()));
   }
 
-  /** Guiding starts again: after a long time away, a short review of what they did (the starter only). */
+  /** Guiding starts again: after a long time away, a short review of what they did (the starter's questions, or the ones on an AI plan's steps). */
   private startReview() {
     const id = this.db.getState(ACTIVE);
     const plan = this.activePlan();
     const last = id ? Number(this.db.getState(`lastActive:${id}`)) : 0;
     this.touchActive();
-    if (!id || !plan || !isStarter(plan) || !last || Date.now() - last < REVIEW_GAP_MS) return;
+    if (!id || !plan || !last || Date.now() - last < REVIEW_GAP_MS) return;
     const done = new Set(plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title));
-    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)));
+    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)), REVIEW_SIZE, isStarter(plan) ? REVIEW : planReview(plan));
     this.review = qs.length ? { qs, i: 0 } : null;
   }
 

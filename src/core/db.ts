@@ -133,6 +133,8 @@ const MIGRATIONS = [
   `ALTER TABLE steps ADD COLUMN notes TEXT;`,
   // 12: who writes a step's lines: 'ai' (the learner pastes them), or NULL (the learner types them).
   `ALTER TABLE steps ADD COLUMN owner TEXT;`,
+  // 13: a review question about a step's idea (JSON Recall), asked after a break. Older steps have none.
+  `ALTER TABLE steps ADD COLUMN recall TEXT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -228,8 +230,8 @@ export class GuideDb {
     this.db
       .prepare(
         `INSERT INTO steps (id, milestone_id, project_id, position, title, instructions, why, done_when, minutes,
-           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, look, explain, notes, owner, status, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           search_terms, check_spec, target, bubble, copy_text, expect, solution, think, look, explain, notes, owner, recall, status, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -253,6 +255,7 @@ export class GuideDb {
         v.explain ?? null,
         v.notes ? JSON.stringify(v.notes) : null,
         v.owner ?? null,
+        v.recall ? JSON.stringify(v.recall) : null,
         v.status,
         v.completedAt ?? null,
       );
@@ -405,7 +408,7 @@ export class GuideDb {
     this.db
       .prepare(
         `UPDATE steps SET title = ?, instructions = ?, why = ?, done_when = ?, minutes = ?, search_terms = ?,
-           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ?, look = ?, explain = ?, notes = ?, owner = ? WHERE id = ?`,
+           check_spec = ?, target = ?, bubble = ?, copy_text = ?, expect = ?, solution = ?, think = ?, look = ?, explain = ?, notes = ?, owner = ?, recall = ? WHERE id = ?`,
       )
       .run(
         merged.title,
@@ -425,6 +428,7 @@ export class GuideDb {
         merged.explain ?? null,
         merged.notes ? JSON.stringify(merged.notes) : null,
         merged.owner ?? null,
+        merged.recall ? JSON.stringify(merged.recall) : null,
         stepId,
       );
     this.clearCached(stepId); // its prompt and question were written for the old text
@@ -611,6 +615,7 @@ function rowToStep(s: Row): Step {
     explain: s.explain ?? undefined,
     notes: s.notes ? JSON.parse(s.notes) : undefined,
     owner: s.owner ?? undefined,
+    recall: s.recall ? JSON.parse(s.recall) : undefined,
     status: s.status,
     completedAt: s.completed_at ?? undefined,
   });

@@ -261,6 +261,16 @@ export type TargetRef = z.infer<typeof TargetRefSchema>;
 export const StepStatusSchema = z.enum(["todo", "done", "skipped"]);
 export type StepStatus = z.infer<typeof StepStatusSchema>;
 
+/** A review question: pick one of the options. */
+export const RecallSchema = z.object({
+  question: z.string().min(1).max(200),
+  options: z.array(z.string().min(1).max(120)).min(2).max(4),
+  answer: z.number().int().min(0).max(3),
+  /** Said after the answer, right or not. */
+  explain: z.string().min(1).max(300),
+});
+export type Recall = z.infer<typeof RecallSchema>;
+
 export const StepSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
@@ -297,6 +307,11 @@ export const StepSchema = z.object({
    * step's lines are the learner's own to type. The line between what they learn and what the AI does (PLAN.md).
    */
   owner: z.literal("ai").optional(),
+  /**
+   * A question about this step's idea, asked in the review when the learner comes back after a break (recall after a
+   * gap is how things stick). AI-made plans have one on some steps; the starter's questions are in core/review.ts.
+   */
+  recall: RecallSchema.optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

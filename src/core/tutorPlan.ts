@@ -4,7 +4,7 @@
 // arrows come from the step's type, and every step is checked against the steps before it (a file is written before
 // it is run or changed; a run writes the file its check waits for). What is still wrong after one repair is left out.
 import { z } from "zod";
-import type { Plan } from "../shared/plan.ts";
+import type { Plan, Recall } from "../shared/plan.ts";
 import type { AiClient } from "./ai/client.ts";
 import { samePython } from "./checks/run.ts";
 import type { NewMilestone, NewStep } from "./db.ts";
@@ -41,6 +41,13 @@ export const TutorStepSchema = z.object({
   line: z.string().max(300).optional(),
   /** 1 to 3 words to search for. */
   search: z.string().max(80).optional(),
+  /** write, run, change: a question about the step's idea, for the review after a break. */
+  recall: z.string().max(300).optional(),
+  /** The answers to pick from; the right one is recallChoices[recallAnswer]. */
+  recallChoices: z.array(z.string().max(200)).max(6).optional(),
+  recallAnswer: z.number().int().optional(),
+  /** Said after the answer, right or not. */
+  recallExplain: z.string().max(400).optional(),
 });
 export type TutorStep = z.infer<typeof TutorStepSchema>;
 
@@ -315,6 +322,8 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           search,
         });
       }
+      const recall = recallFrom(s);
+      if (recall) step = { ...step, recall };
       apply(s, files);
       return step;
     }),
@@ -346,6 +355,38 @@ function given(s: TutorStep, fresh: boolean, search: string): NewStep {
     instructions: `${where} The AI wrote these lines for you: they do the work around the ML (${s.explain!.replace(/[.\s]+$/, "")}). Copy them, paste them into the file and press ⌘S.`,
     bubble: fresh ? fit(`Make ${s.file} here with New File. Paste the AI's lines and press ⌘S`) : fit(`In ${s.file}, at the end: paste the AI's lines. Then press ⌘S`),
     owner: "ai",
+  };
+}
+
+// ---------- the review question: kept only when plain code finds nothing wrong (the step stays either way) ----------
+
+/**
+ * A step's review question, or null when it has none or it is not fit to ask: on a given step (the AI's lines, not
+ * theirs), not a question, 3 or 4 answers, all different, the right one in range and not already in the question.
+ * The answers are turned round by a number from the question, so the right one isn't always in the same place (AI
+ * models put it first most of the time).
+ */
+export function recallFrom(s: TutorStep): Recall | null {
+  if (s.type === "given" || !s.recall) return null;
+  const question = s.recall.trim();
+  const explain = s.recallExplain?.trim() ?? "";
+  const options = (s.recallChoices ?? []).map((o) => o.trim());
+  const answer = s.recallAnswer;
+  if (question.length < 10 || question.length > 200 || !question.endsWith("?")) return null;
+  if (!explain || explain.length > 300) return null;
+  if (options.length < 3 || options.length > 4 || options.some((o) => !o || o.length > 120)) return null;
+  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
+  if (answer === undefined || answer < 0 || answer >= options.length) return null;
+  const right = options[answer]!.toLowerCase();
+  if (right.length >= 4 && question.toLowerCase().includes(right)) return null; // the question gives it away
+  let turn = 0;
+  for (const ch of question) turn = (turn * 31 + ch.charCodeAt(0)) % 1009;
+  turn %= options.length;
+  return {
+    question,
+    options: options.map((_, i) => options[(i + turn) % options.length]!),
+    answer: (answer - turn + options.length) % options.length,
+    explain,
   };
 }
 
