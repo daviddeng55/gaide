@@ -1,3 +1,4 @@
+import { ML_ONLY } from "../shared/focus.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -168,7 +169,7 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
 });
 
 
-test("each idea gets a preview after the cards are shown; a page that fails the checks leaves the sketch", async () => {
+test("each idea gets a preview after the cards are shown; a page that fails the checks leaves the sketch", { skip: ML_ONLY && "idea previews are hidden while Gaide is only for ML (shared/focus.ts)" }, async () => {
   const t = setup((title) => (title === "Roll Counter" ? "Sorry, I can't draw that." : `<div>${title}<script>alert(1)</script></div>`));
   await t.svc.ideasFor(profile);
   // The cards are there at once, their pictures still coming.

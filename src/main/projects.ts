@@ -1,5 +1,6 @@
 // Projects (PRD §5.1–5.2, §5.7) in the main process: the home page's list, the new-project picker, the active
 // project's plan editor and finish line. Tells the guide whenever the active project or its plan changes.
+import { ML_ONLY } from "../shared/focus.ts";
 import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -307,7 +308,7 @@ export class ProjectService {
   private startPreviews() {
     const round = ++this.previewRound;
     const ideas = this.ideas;
-    if (!drawsPreviews(this.ai.providerName())) {
+    if (ML_ONLY || !drawsPreviews(this.ai.providerName())) {
       this.previews = ideas.map(() => ({ state: "none" }));
       return;
     }

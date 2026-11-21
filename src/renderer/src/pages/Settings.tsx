@@ -2,6 +2,7 @@
 // the shortcut, permissions.
 import { useEffect, useState } from "react";
 import AccessibilityHelp from "../AccessibilityHelp.tsx";
+import { ML_ONLY } from "../../../shared/focus.ts";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
 import { Button, cx, Dot, FormRow, Group, Input, Kbd, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
@@ -39,7 +40,8 @@ export default function Settings() {
   if (!ai || !teach) return toolbar;
   const speed = ai.lastSpeed;
   const dial = DIALS.find((d) => d.value === teach.dial)!;
-  const gemini = ai.provider === "gemini";
+  // Gemini only while Gaide is only for ML (main counts a saved Ollama choice as Gemini).
+  const gemini = ML_ONLY || ai.provider === "gemini";
 
   return (
     <>
@@ -66,7 +68,7 @@ export default function Settings() {
               )
             }
           >
-            <FormRow label="Answers come from">
+            {!ML_ONLY && <FormRow label="Answers come from">
               {() => (
                 <Segmented
                   label="Answers come from"
@@ -78,7 +80,7 @@ export default function Settings() {
                   ]}
                 />
               )}
-            </FormRow>
+            </FormRow>}
             {gemini ? (
               <>
                 <FormRow label="API key">
@@ -161,7 +163,7 @@ export default function Settings() {
             )}
           </Group>
 
-          <Group title="Speed" footer="Gaide aims for the first words of an answer in under 1.5 seconds. The test asks five questions with a full-size project behind them.">
+          {!ML_ONLY && <Group title="Speed" footer="Gaide aims for the first words of an answer in under 1.5 seconds. The test asks five questions with a full-size project behind them.">
             <Row>
               <p className="min-w-0 flex-1 text-[13px]">{speed && !speed.error ? `Last tested with ${speed.model}` : "Not tested yet"}</p>
               <Button busy={ai.testing} disabled={gemini && !ai.hasKey} onClick={() => void window.api.ai.speedTest()}>
@@ -176,9 +178,9 @@ export default function Settings() {
                 <Measure label="Under 1.5 seconds" value={`${speed.under1500} of ${speed.runs}`} good={speed.under1500 === speed.runs} />
               </>
             )}
-          </Group>
+          </Group>}
 
-          <Group
+          {!ML_ONLY && <Group
             title="Guide"
             footer={
               (guide?.look ?? "cursor") === "cursor"
@@ -199,7 +201,7 @@ export default function Settings() {
                 />
               )}
             </FormRow>
-          </Group>
+          </Group>}
 
           <Group title="Explanations" footer={dial.about}>
             <FormRow label="How much to explain">

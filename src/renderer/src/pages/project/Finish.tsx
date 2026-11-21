@@ -2,6 +2,7 @@
 // and what Gaide remembers about how you learned (PRD §5.6).
 import { useEffect, useState } from "react";
 import type { PlanView } from "../../../../shared/ipc.ts";
+import { ML_ONLY } from "../../../../shared/focus.ts";
 import { SHARE } from "../../../../shared/stacks.ts";
 import { Button, Confirm, CopyButton, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
 import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
@@ -31,7 +32,9 @@ export default function Finish({ view }: { view: PlanView }) {
           </Button>
         }
       >
-        Choose what to build first. When it’s done, this is where you check it’s live and get a README and a resume line.
+        {ML_ONLY
+          ? "Choose what to build first. When it’s done, this is where you see what you made and what Gaide remembers."
+          : "Choose what to build first. When it’s done, this is where you check it’s live and get a README and a resume line."}
       </EmptyState>
     );
 
@@ -78,7 +81,7 @@ export default function Finish({ view }: { view: PlanView }) {
       </Group>
       )}
 
-      <Group
+      {!ML_ONLY && <Group
         title="README and Resume Line"
         footer={
           view.aiReady
@@ -123,7 +126,7 @@ export default function Finish({ view }: { view: PlanView }) {
             {w.draft.note && <p className="px-3 py-2.5 text-[12px] leading-snug text-label-2">{w.draft.note}</p>}
           </>
         )}
-      </Group>
+      </Group>}
 
       <Pictures pictures={view.pictures} />
       {view.memory && <Remembered m={view.memory} />}

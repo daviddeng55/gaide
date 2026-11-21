@@ -1,5 +1,6 @@
 // The AI in the main process: which model answers (Gemini by default, Ollama as the option), the Gemini key
 // (Keychain → memory only, never sent to a window), and the speed test for PRD §4.
+import { ML_ONLY } from "../shared/focus.ts";
 import { AiClient } from "../core/ai/client.ts";
 import { AiError, DEFAULT_OLLAMA_MODEL, GeminiProvider, OllamaProvider, type ModelProvider } from "../core/ai/provider.ts";
 import { speedTest } from "../core/ai/speed.ts";
@@ -61,7 +62,7 @@ export class AiService {
   }
 
   private choice(): "gemini" | "ollama" {
-    return this.db.getState(PROVIDER) === "ollama" ? "ollama" : "gemini";
+    return !ML_ONLY && this.db.getState(PROVIDER) === "ollama" ? "ollama" : "gemini";
   }
 
   private ollamaModel() {
