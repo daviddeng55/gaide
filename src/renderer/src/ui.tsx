@@ -1,6 +1,6 @@
 // Gaide's components, modelled on macOS controls (push buttons, grouped lists, segmented controls, token fields,
 // alerts) rather than a web UI kit. Every page is built from these.
-import { Check, Copy, MoreHorizontal, X } from "lucide-react";
+import { Check, Copy, MoreHorizontal, X, type LucideIcon } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -641,7 +641,13 @@ export function TagInput({
   );
 }
 
-/** Chips to switch on and off, plus a box to add your own (from Buildpath's ChipPicker). Your own ones show as chips too. */
+/** A preset in a ChipPicker: a box with a small icon and a short line under the name. */
+export type ChipPreset = { label: string; icon: LucideIcon; hint: string };
+
+/**
+ * Boxes to switch on and off, plus a field to add your own (from Buildpath's ChipPicker). Each preset is a box with an
+ * icon. Your own ones (and old saved ones that are no longer presets) show as small chips under the boxes.
+ */
 export function ChipPicker({
   id,
   presets,
@@ -651,7 +657,7 @@ export function ChipPicker({
   max = 10,
 }: {
   id?: string;
-  presets: string[];
+  presets: ChipPreset[];
   value: string[];
   onChange: (v: string[]) => void;
   placeholder?: string;
@@ -659,10 +665,9 @@ export function ChipPicker({
 }) {
   const [draft, setDraft] = useState("");
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  const options = [
-    ...presets,
-    ...value.filter((v) => !presets.some((p) => same(p, v))),
-  ];
+  const labels = presets.map((p) => p.label);
+  const own = value.filter((v) => !labels.some((p) => same(p, v)));
+  const options = [...labels, ...own];
   const toggle = (o: string) =>
     onChange(
       value.includes(o)
@@ -681,8 +686,43 @@ export function ChipPicker({
   };
   return (
     <div className="flex flex-col gap-2 py-1">
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((o) => {
+      <div className="grid grid-cols-3 gap-2">
+        {presets.map(({ label, icon: Icon, hint }) => {
+          const on = value.includes(label);
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(label)}
+              className={cx(
+                "flex flex-col items-start gap-1.5 rounded-[10px] px-3 pt-2.5 pb-3 text-left transition-colors",
+                on
+                  ? "bg-accent-soft shadow-[0_0_0_1.5px_var(--accent)]"
+                  : "shadow-[0_0_0_1px_var(--sep)] hover:bg-fill",
+              )}
+            >
+              <span
+                aria-hidden
+                className={cx(
+                  "flex h-7 w-7 items-center justify-center rounded-[7px]",
+                  on ? "bg-accent text-on-accent" : "bg-fill-2 text-label-2",
+                )}
+              >
+                <Icon size={16} strokeWidth={1.75} />
+              </span>
+              <span className="text-[12.5px] leading-snug font-semibold text-label">
+                {label}
+              </span>
+              <span className="text-[11.5px] leading-snug text-label-2">
+                {hint}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap gap-1.5 empty:hidden">
+        {own.map((o) => {
           const on = value.includes(o);
           return (
             <button
