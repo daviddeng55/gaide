@@ -199,21 +199,9 @@ export type CoachView = {
   skills: { label: string; level: "show" | "type" | "recall"; solo: number; helped: number }[];
 };
 
-export type SpeedSummary = {
-  at: string;
-  provider: "gemini" | "ollama";
-  model: string;
-  medianFirstMs?: number | null;
-  worstFirstMs?: number | null;
-  under1500?: number;
-  runs?: number;
-  error?: string | null;
-};
-
 /** Settings → AI. Never contains the key itself. */
 export type AiView = {
-  provider: "gemini" | "ollama";
-  /** An AI can answer now (a key, or Ollama picked): ⌥G and the hint buttons work. */
+  /** An AI can answer now (a key is saved): ⌥G and the hint buttons work. */
   ready: boolean;
   model: string;
   hasKey: boolean;
@@ -224,10 +212,6 @@ export type AiView = {
   modelNote: string;
   /** False in development runs with a throwaway database. */
   keychainAvailable: boolean;
-  ollamaModel: string;
-  ollamaRunning: boolean | null;
-  testing: boolean;
-  lastSpeed: SpeedSummary | null;
 };
 
 /** The new-project picker, and the active project's plan editor and finish line. */
@@ -483,11 +467,8 @@ export type Api = {
     view: () => Promise<AiView>;
     saveKey: (key: string) => Promise<boolean>;
     deleteKey: () => Promise<void>;
-    setProvider: (p: "gemini" | "ollama") => Promise<void>;
     /** The Gemini model for every AI call ("" = the default). Resolves to false if the name isn't one Google knows. */
     setGeminiModel: (name: string) => Promise<boolean>;
-    setOllamaModel: (name: string) => Promise<void>;
-    speedTest: () => Promise<void>;
     onView: (callback: (view: AiView) => void) => () => void;
   };
 };

@@ -385,10 +385,7 @@ function registerIpc() {
   // The key arrives once, goes to the Keychain, and is never sent back to any window.
   ipcMain.handle("ai:save-key", (_e, key: unknown) => ai.saveKey(str(key, 500)));
   ipcMain.handle("ai:delete-key", () => ai.deleteKey());
-  ipcMain.handle("ai:set-provider", (_e, p: unknown) => ai.setProvider(p === "ollama" ? "ollama" : "gemini"));
   ipcMain.handle("ai:set-gemini-model", (_e, name: unknown) => ai.setGeminiModel(str(name, 100)));
-  ipcMain.handle("ai:set-ollama-model", (_e, name: unknown) => ai.setOllamaModel(str(name, 100)));
-  ipcMain.handle("ai:speed-test", () => ai.runSpeedTest());
 }
 
 // ---------- start ----------

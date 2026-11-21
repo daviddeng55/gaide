@@ -11,7 +11,7 @@ import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
-import { drawsPreviews, generatePreview } from "../core/preview.ts";
+import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
 import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
@@ -302,12 +302,12 @@ export class ProjectService {
 
   /**
    * One preview call per idea, all at the same time, after the cards are shown: nobody waits for them. Each card
-   * gets its picture when its call is done. With a slow (local) AI there are no previews: the cards keep the sketch.
+   * gets its picture when its call is done. With no AI there are no previews: the cards keep the sketch.
    */
   private startPreviews() {
     const round = ++this.previewRound;
     const ideas = this.ideas;
-    if (!drawsPreviews(this.ai.providerName())) {
+    if (!this.ai.providerName()) {
       this.previews = ideas.map(() => ({ state: "none" }));
       return;
     }
