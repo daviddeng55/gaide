@@ -144,7 +144,12 @@ export function explainError(e: NonNullable<ReturnType<typeof readTraceback>>, f
 /** What to tell the learner about a run Gaide tried (null: nothing useful to say). */
 export function diagnose(r: RunOutput, file: string, general = false): { ok: boolean; text: string } | null {
   if (r.timedOut) return { ok: false, text: `Gaide ran ${file} to see, and it ran for over a minute without ending. Look for a loop that never stops.` };
-  if (r.code === 0) return { ok: true, text: `Gaide ran your ${file}, and it works. Now run it yourself, in VS Code's terminal. If it says "No module named", start the line with ${q(".venv/bin/python")}.` };
+  // It works, so a failure the learner sees comes from how it was run: the usual slips, said plainly.
+  if (r.code === 0)
+    return {
+      ok: true,
+      text: `Gaide ran your ${file}, and it works, so your code is fine. Now run it yourself, in VS Code's terminal. Does the line start with ${q(">>>")} and say "invalid syntax"? You're inside Python itself: type ${q("exit()")}, press Return, then type the command again. "No module named"? Start the line with ${q(".venv/bin/python")}.`,
+    };
   const e = readTraceback(r.output, file);
   return e ? { ok: false, text: explainError(e, file, general) } : null;
 }
@@ -192,7 +197,7 @@ export function fileRun(copyText: string | undefined): string[] {
 /** How long a run step is up before Gaide says what its own try showed: first the learner reads Python's words. */
 export const DOCTOR_WAIT_MS = 15_000;
 /** "It works: run it yourself" comes later still (they may just be slow to type it). */
-export const DOCTOR_OK_WAIT_MS = 40_000;
+export const DOCTOR_OK_WAIT_MS = 20_000;
 
 /**
  * For the run step on screen: tries its files (tryRun) whenever they changed, one try at a time, and keeps what it

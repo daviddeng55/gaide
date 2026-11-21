@@ -150,3 +150,10 @@ RuntimeError: mat1 and mat2 shapes cannot be multiplied (8x13 and 64x32)`;
   assert.doesNotMatch(diagnose({ code: 1, output: shapes }, "net.py", true)!.text, /64 pixels/);
   assert.match(diagnose({ code: 1, output: shapes }, "net.py")!.text, /64 pixels/, "the starter keeps its own words");
 });
+
+test("the file works when Gaide runs it: the usual slips in running it are said (inside Python, plain python)", () => {
+  const ok = diagnose({ code: 0, output: "Random Forest Accuracy: 0.9" }, "train_rf.py")!;
+  assert.ok(ok.ok);
+  assert.match(ok.text, /your code is fine/);
+  assert.match(ok.text, /`>>>`.*`exit\(\)`/);
+});

@@ -6,6 +6,7 @@
 //  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately;
 //  4. the next step's spot is kept fresh while the guide follows this one, and a target that isn't showing (a closed
 //     app) is looked for several times a second.
+import { changeOf } from "./changeLine.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
@@ -191,6 +192,11 @@ export function momentary(c: Check): boolean {
   return c.kind === "window" || c.kind === "codingAi" || c.kind === "confirm";
 }
 
+/*
+ * A one-line change (an experiment, changeOf) is never ticked off ahead of time either: the new line can be there for
+ * a moment while the learner types an earlier step (a value typed ahead, then put back), and the experiment is then
+ * marked done although it never happened. (Found in a learner's test, 2026-11-20.)
+ */
 /**
  * Checks that depend on the order of things: "the output is newer than the script". A run before this step's own
  * (the first run of a file, before an experiment changes it) makes it true too, so it says nothing about a step that
@@ -354,7 +360,7 @@ export class StepRunner {
     this.reload();
     const open = this.plan.milestones
       .flatMap((m) => m.steps)
-      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check) && !ordered(s.check));
+      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check) && !ordered(s.check) && !changeOf(s));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {
