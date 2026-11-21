@@ -37,7 +37,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     setStepPrompt: () => {},
     setTutor: () => {},
     tutorLooks: () => null,
-    locate: async () => null,
+    locate: async () => ({}),
   } as unknown as GuideService;
   const ax = {
     focused: async (opts: { textFrom: string[] }) => {
@@ -221,6 +221,62 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     assert.equal(t.teach.view().live?.part, "train");
     l.reset?.();
     assert.equal(t.teach.view().live, null);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("the guess after Claude's turn: about a part they saw on a card; the answer and the explanation come once they pick; no card or an unfair guess: explained at once", async () => {
+  let guess: Record<string, unknown> = {
+    part: "train",
+    line: "loss.backward()",
+    clue: "learn from its mistakes",
+    question: "What does loss.backward() work out?",
+    options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
+    answer: 0,
+    why: "It finds which way each weight should move.",
+  };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "The loop trains the model."));
+  const calls = () => t.provider.calls.map((r) => (isGuess(r) ? "guess" : "explain"));
+  try {
+    const l = t.listener();
+    const lines = ["for epoch in range(5):", "    loss.backward()"];
+    l.turnStart?.();
+    l.edit?.(edit("train.py", ...lines));
+    l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+    let g = t.teach.view().turnGuess!;
+    assert.equal(g.line, "loss.backward()");
+    assert.equal(g.picked, null);
+    assert.equal(g.answer, undefined, "the answer is not sent before they pick");
+    assert.equal(t.teach.view().explanation?.text, "", "the explanation waits");
+    assert.deepEqual(calls(), ["guess"]);
+    t.teach.turnGuess(7); // not a choice
+    assert.equal(t.teach.view().turnGuess?.picked, null);
+    t.teach.turnGuess("not sure");
+    await wait(20);
+    g = t.teach.view().turnGuess!;
+    assert.equal(g.picked, "not sure");
+    assert.equal(g.options[g.answer!], "How much each weight should change");
+    assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    assert.deepEqual(calls(), ["guess", "explain"]);
+    assert.deepEqual(t.db.events({ kinds: ["understanding"] }).at(-1)?.data, { kind: "turn_guess", part: "train", notSure: true, correct: false, picked: null });
+    // A turn with no live card on screen: no guess.
+    l.turnStart?.();
+    l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    await wait(20);
+    assert.equal(t.teach.view().turnGuess, null);
+    assert.deepEqual(calls(), ["guess", "explain", "explain"]);
+    // An unfair guess (a part they never saw) is dropped: explained at once.
+    guess = { ...guess, part: "loss" };
+    l.turnStart?.();
+    l.edit?.(edit("train.py", ...lines));
+    l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+    assert.equal(t.teach.view().turnGuess, null);
+    assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    assert.deepEqual(calls(), ["guess", "explain", "explain", "guess", "explain"]);
   } finally {
     t.teach.stop();
   }

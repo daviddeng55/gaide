@@ -90,13 +90,9 @@ const PATTERNS: Pattern[] = [
 
 const SKIP_LINE = /^\s*(#|\/\/|import\s|from\s+\S+\s+import\s)|^\s*$/;
 
-/**
- * The ML parts in a diff, each once, in the order they first appear, with the file it was seen in. Only lines the
- * diff adds, in code files, and not imports or comments.
- */
-export function partsIn(diff: string): { part: LivePart; file: string }[] {
-  const out: { part: LivePart; file: string }[] = [];
-  const seen = new Set<string>();
+/** The code lines a diff adds, with their file: only code files, not imports, comments or blank lines. */
+export function addedCode(diff: string): { file: string; code: string }[] {
+  const out: { file: string; code: string }[] = [];
   let file = "";
   for (const line of diff.split("\n")) {
     const head = line.match(/^\+\+\+ b\/(.+)$/);
@@ -107,7 +103,16 @@ export function partsIn(diff: string): { part: LivePart; file: string }[] {
     if (!file || !line.startsWith("+") || line.startsWith("+++")) continue;
     // A notebook's diff is JSON: the code is inside quotes ("    loss.backward()\n",).
     const code = file.endsWith(".ipynb") ? line.slice(1).replace(/^\s*"/, "").replace(/(\\n)?",?\s*$/, "") : line.slice(1);
-    if (SKIP_LINE.test(code)) continue;
+    if (!SKIP_LINE.test(code)) out.push({ file, code });
+  }
+  return out;
+}
+
+/** The ML parts in a diff, each once, in the order they first appear, with the file it was seen in. */
+export function partsIn(diff: string): { part: LivePart; file: string }[] {
+  const out: { part: LivePart; file: string }[] = [];
+  const seen = new Set<string>();
+  for (const { file, code } of addedCode(diff)) {
     const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
@@ -133,6 +138,7 @@ export const LIVE_CARD_MS = 4000;
 export class LiveCards {
   private seen = new Set<string>();
   private queue: LiveCard[] = [];
+  private onScreen: LiveCard[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly show: (c: LiveCard) => void;
   private readonly minMs: number;
@@ -146,6 +152,7 @@ export class LiveCards {
   newTurn() {
     this.seen.clear();
     this.queue = [];
+    this.onScreen = [];
   }
 
   add(found: { part: LivePart; file: string }[]) {
@@ -157,15 +164,19 @@ export class LiveCards {
     this.pump();
   }
 
-  /** The parts shown (or waiting) in this turn: the end-of-turn guess may only be about one of these. */
-  shownParts(): string[] {
-    return [...this.seen];
+  /**
+   * The cards that came on screen in this turn (not the ones still waiting in line): the end-of-turn guess may only be
+   * about one of these. They stay known after `stop()`, until the next turn.
+   */
+  shown(): LiveCard[] {
+    return [...this.onScreen];
   }
 
   private pump() {
     if (this.timer) return;
     const next = this.queue.shift();
     if (!next) return;
+    this.onScreen.push(next);
     this.show(next);
     this.timer = setTimeout(() => {
       this.timer = null;

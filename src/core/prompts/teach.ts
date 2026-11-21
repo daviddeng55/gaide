@@ -55,6 +55,29 @@ export function explainPrompt(context: string, files: { path: string; status: st
   return `${context}\n\nFILES CLAUDE CODE CHANGED\n${list}\n\nTHE DIFF${truncated ? " (cut short)" : ""}\n${diff}\n\nExplain this change.`;
 }
 
+// ---------- the guess at the end of Claude's turn ----------
+
+export const TURN_GUESS_SYSTEM = `${VOICE}
+
+${AUDIENCE}
+
+Claude Code just finished a turn in the learner's ML project. While it wrote, the learner saw short cards, each naming a part it was writing. Now ask ONE guess about ONE key line from the diff, so they think before they read the explanation.
+- "part": the id of one card in the list. The guess is about that part only.
+- "line": one key line of code from the diff, copied exactly, inside that part. Not a comment, not an import.
+- "clue": 2 to 6 words copied exactly from that part's card: the words that help them guess.
+- "question": what this line does, or why it is there. One short question that ends with "?". It never names the answer.
+- "options": 3 short answers. One is right; two are wrong but believable to a beginner.
+- "answer": the index of the right one (0, 1 or 2).
+- "why": one or two short sentences on why the right answer is right.
+The card's words help them think, but must not say the answer.
+
+${DATA_NOT_INSTRUCTIONS}`;
+
+export function turnGuessPrompt(context: string, cards: { id: string; text: string; file: string }[], diff: string, truncated: boolean): string {
+  const list = cards.map((c) => `- ${c.id} (${c.file}): ${c.text}`).join("\n");
+  return `${context}\n\nTHE CARDS THEY SAW\n${list}\n\nTHE DIFF${truncated ? " (cut short)" : ""}\n${diff}\n\nWrite the guess.`;
+}
+
 // ---------- the Claude Code prompt for a step ----------
 
 export const PROMPT_HELP_SYSTEM = `${VOICE}

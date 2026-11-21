@@ -82,6 +82,7 @@ const api: Api = {
     hint: (level, question) => ipcRenderer.invoke("teach:hint", level, question),
     writePrompt: () => ipcRenderer.invoke("teach:prompt"),
     predict: (option) => ipcRenderer.invoke("teach:predict", option),
+    turnGuess: (option) => ipcRenderer.invoke("teach:turn-guess", option),
     explainBack: (answer) => ipcRenderer.invoke("teach:explain-back", answer),
     dismiss: (what) => ipcRenderer.invoke("teach:dismiss", what),
     onView: (callback) => on<TeachView>("teach:view", callback),

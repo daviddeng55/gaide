@@ -10,6 +10,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
+import { askTurnGuess, fairTurnGuess, type TurnGuess } from "../core/turnGuess.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import {
@@ -52,7 +53,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, live: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, live: null, turnGuess: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -70,6 +71,12 @@ export class TeachService {
   private troubleSeq = 0;
   /** While the coding AI writes: one card for each different ML part in its turn. */
   private live: LiveCards;
+  /** The guess after the turn, with its answer (sent only once they pick). */
+  private guessFull: TurnGuess | null = null;
+  /** The turn's explanation, waiting until the guess is answered. */
+  private afterGuess: (() => void) | null = null;
+  /** Each turn takes a new number: a guess that comes back for an older turn is dropped. */
+  private turnSeq = 0;
 
   constructor(o: {
     db: GuideDb;
@@ -307,11 +314,16 @@ export class TeachService {
 
   private async turn(c: TurnChanges) {
     this.stuck.attempted();
+    const seq = ++this.turnSeq;
     // The turn is over: its explanation takes the live card's place.
     this.live.stop();
     this.state.live = null;
+    const seen = this.live.shown();
+    this.state.turnGuess = null;
+    this.guessFull = null;
+    this.afterGuess = null;
     const ps = this.planAndStep();
-    if (!ps) return;
+    if (!ps) return this.push();
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
     const plain = plainExplanation(c.files);
     if (plain) {
@@ -327,9 +339,47 @@ export class TeachService {
     const explanation = { at: c.at, files, text: "", done: false };
     this.state.explanation = explanation;
     this.push();
+    // They saw live cards in this turn: first a guess on one key line (the explanation would give it away).
+    if (seen.length && this.dial() !== "ship") {
+      const g = await askTurnGuess(this.ai, { plan: ps.plan, step: ps.step, cards: seen, diff: c.diff, truncated: c.truncated })
+        .then((raw) => fairTurnGuess(raw, seen, c.diff))
+        .catch(() => null); // no guess is fine: the explanation comes now
+      if (seq !== this.turnSeq || this.state.explanation !== explanation) return; // a newer turn, or dismissed
+      if (g) {
+        this.guessFull = g;
+        this.state.turnGuess = { part: g.part, file: g.file, line: g.line, question: g.question, options: g.options, picked: null };
+        this.afterGuess = () => void this.explainTurn(c, ps, explanation);
+        return this.push();
+      }
+    }
+    await this.explainTurn(c, ps, explanation);
+  }
+
+  /** They answered the turn's guess (or said "Not sure yet"): the answer, then the turn's explanation. */
+  turnGuess(option: number | "not sure") {
+    const v = this.state.turnGuess;
+    const g = this.guessFull;
+    if (!v || !g || v.picked !== null) return;
+    if (option !== "not sure" && (!Number.isInteger(option) || option < 0 || option >= g.options.length)) return;
+    this.state.turnGuess = { ...v, picked: option, answer: g.answer, why: g.why };
+    this.log("understanding", g.question, {
+      kind: "turn_guess",
+      part: g.part,
+      notSure: option === "not sure",
+      correct: option === g.answer,
+      picked: option === "not sure" ? null : g.options[option],
+    });
+    const next = this.afterGuess;
+    this.afterGuess = null;
+    this.push();
+    next?.();
+  }
+
+  private async explainTurn(c: TurnChanges, ps: { plan: Plan; step: Step | null }, explanation: NonNullable<TeachView["explanation"]>) {
     let pointed = false;
     // The arrow goes to the learner's code that changed most (never a lockfile or an icon).
     const main = [...c.files].sort((a, b) => diffPriority(a.path) - diffPriority(b.path) || b.added + b.removed - (a.added + a.removed))[0];
+    const files = explanation.files;
     try {
       await explainChange(this.ai, {
         plan: ps.plan,
@@ -572,6 +622,7 @@ export class TeachService {
 
   dismiss(what: "explanation" | "hint" | "explainBack" | "stuck") {
     if (what === "hint" || what === "stuck") this.endTrouble(); // closing the help also gives the bubble its step back
+    if (what === "explanation") this.state.turnGuess = null; // the turn's guess goes with it
     this.state[what] = null;
     this.push();
   }

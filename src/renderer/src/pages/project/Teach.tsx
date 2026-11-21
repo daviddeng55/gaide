@@ -52,6 +52,52 @@ export function LiveCard({ v }: { v: NonNullable<TeachView["live"]> }) {
   );
 }
 
+/**
+ * After the coding AI's turn: a guess on one key line it wrote, about a part they saw on a live card. "Not sure yet" is
+ * always a choice. The answer comes once they pick; the turn's explanation shows after that.
+ */
+export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
+  const answered = v.picked !== null;
+  const name = v.file.split("/").pop();
+  return (
+    <Group
+      title="Your Guess"
+      action={<Tag>Claude wrote this</Tag>}
+      footer={
+        answered && (
+          <>
+            <span className="font-semibold text-label">{v.picked === "not sure" ? "Here is the answer. " : v.picked === v.answer ? "Right. " : "Not quite. "}</span>
+            {v.why}
+          </>
+        )
+      }
+    >
+      <div className="px-3 pt-2.5">
+        <p className="truncate font-mono text-[11.5px] text-label-2" title={v.file}>
+          {name}
+        </p>
+        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[12px]">{v.line}</pre>
+      </div>
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      {[...v.options, "Not sure yet"].map((o, i) => {
+        const mine: number | "not sure" = i === v.options.length ? "not sure" : i;
+        const state = !answered ? "open" : mine === v.answer ? "right" : mine === v.picked ? (mine === "not sure" ? "picked" : "wrong") : "other";
+        return (
+          <button
+            key={i}
+            disabled={answered}
+            onClick={() => void window.api.teach.turnGuess(mine)}
+            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2", mine === "not sure" && !answered && "text-label-2")}
+          >
+            <ChoiceMark state={state} />
+            <span className="min-w-0">{o}</span>
+          </button>
+        );
+      })}
+    </Group>
+  );
+}
+
 /** The prompt for the coding AI (`ai`, its name) for this step, ready to copy. */
 export function PromptBox({ v, ai }: { v: NonNullable<TeachView["prompt"]>; ai: string }) {
   return (

@@ -320,6 +320,11 @@ export type TeachView = {
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
   /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
   live: { part: string; what: string; text: string; file: string } | null;
+  /**
+   * After the coding AI's turn: a guess on one key line it wrote, about a part whose live card they saw. `picked`: their
+   * choice, or "not sure"; `answer` and `why` are only sent once they've picked. The explanation waits until then.
+   */
+  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */
@@ -464,6 +469,7 @@ export type Api = {
     hint: (level: HintLevel, question?: string) => Promise<void>;
     writePrompt: () => Promise<void>;
     predict: (option: number) => Promise<void>;
+    turnGuess: (option: number | "not sure") => Promise<void>;
     explainBack: (answer: string) => Promise<void>;
     dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;
     onView: (callback: (view: TeachView) => void) => () => void;

@@ -49,10 +49,25 @@ test("one card for each different part in a turn, and each stays up before the n
     cards.add(partsIn(diff("train.py", "optimizer.step()")));
     mock.timers.tick(8000);
     assert.deepEqual(shown, ["train", "test"], "no new card for a part seen in this turn");
-    assert.deepEqual(cards.shownParts(), ["train", "test"]);
+    assert.deepEqual(
+      cards.shown().map((c) => c.id),
+      ["train", "test"],
+    );
+    cards.add(partsIn(diff("train.py", "plt.plot(losses)")));
+    cards.add(partsIn(diff("train.py", "torch.save(model, 'm.pt')")));
+    cards.stop();
+    assert.deepEqual(
+      cards.shown().map((c) => c.id),
+      ["train", "test", "plot"],
+      "a card still in line when the turn ends was never seen",
+    );
     cards.newTurn();
     cards.add(partsIn(diff("train.py", "optimizer.step()")));
-    assert.deepEqual(shown, ["train", "test", "train"], "a new turn may show it again");
+    assert.deepEqual(shown, ["train", "test", "plot", "train"], "a new turn may show it again");
+    assert.deepEqual(
+      cards.shown().map((c) => c.id),
+      ["train"],
+    );
     cards.stop();
   } finally {
     mock.timers.reset();
