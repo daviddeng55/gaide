@@ -1,10 +1,14 @@
 {
   "name": "gaide-terminal",
   "displayName": "Gaide Terminal Helper",
-  "description": "While Gaide guides a project, tells Gaide when a command in this editor's terminal ends, so the guide can help with an error. Nothing is recorded when Gaide is not guiding. Nothing leaves this Mac from here.",
-  "version": "0.1.0",
+  "description": "While Gaide guides a project, tells Gaide when a command in this editor's terminal ends, so the guide can help with an error. If you turn on Follow Along in Gaide, it also opens each file Claude writes, without taking the keyboard. Nothing is recorded when Gaide is not guiding. Nothing leaves this Mac from here.",
+  "version": "0.2.0",
   "publisher": "gaide",
-  "engines": { "vscode": "^1.93.0" },
+  "engines": {
+    "vscode": "^1.93.0"
+  },
   "main": "./extension.js",
-  "activationEvents": ["onStartupFinished"]
+  "activationEvents": [
+    "onStartupFinished"
+  ]
 }

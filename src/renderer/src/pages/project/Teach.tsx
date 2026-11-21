@@ -38,15 +38,28 @@ export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]
   );
 }
 
-/** While Claude writes: the ML part it is writing now, and the file. The explanation after the turn replaces it. */
-export function LiveCard({ v }: { v: NonNullable<TeachView["live"]> }) {
+/**
+ * While Claude writes: the ML part it is writing now, and the file. Show Me opens the file at the line; Follow Along
+ * (their choice) has VS Code open each file by itself. The explanation after the turn replaces the card.
+ */
+export function LiveCard({ v, follow }: { v: NonNullable<TeachView["live"]>; follow: boolean }) {
   return (
     <Group title="Right Now" action={<Tag>Claude wrote this</Tag>}>
       <div className="px-3 py-3">
         <p className="text-[13px] leading-relaxed">{v.text}</p>
-        <p className="mt-1.5 truncate font-mono text-[12px] text-label-2" title={v.file}>
-          {v.file}
-        </p>
+        <div className="mt-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-label-2" title={v.file}>
+            {v.file}
+            {v.line ? `:${v.line}` : ""}
+          </p>
+          <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-label-2" title="VS Code opens each file Claude writes. Your keyboard stays where it is.">
+            <input type="checkbox" checked={follow} onChange={(e) => void window.api.teach.setFollow(e.target.checked)} />
+            Follow Along
+          </label>
+          <Button size="small" onClick={() => void window.api.teach.showMe("live")}>
+            Show Me
+          </Button>
+        </div>
       </div>
     </Group>
   );
@@ -73,9 +86,14 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
       }
     >
       <div className="px-3 pt-2.5">
-        <p className="truncate font-mono text-[11.5px] text-label-2" title={v.file}>
-          {name}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-label-2" title={v.file}>
+            {name}
+          </p>
+          <Button size="small" onClick={() => void window.api.teach.showMe("guess")}>
+            Show Me
+          </Button>
+        </div>
         <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[12px]">{v.line}</pre>
       </div>
       <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>

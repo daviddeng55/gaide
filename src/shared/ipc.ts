@@ -319,7 +319,9 @@ export type TeachView = {
   /** What Claude Code just changed, explained (streams in). */
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
   /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
-  live: { part: string; what: string; text: string; file: string } | null;
+  live: { part: string; what: string; text: string; file: string; line?: number } | null;
+  /** Follow along (the learner turns it on): Gaide's helper in VS Code opens each file Claude writes, keyboard left where it is. */
+  follow: boolean;
   /**
    * After the coding AI's turn: a guess on one key line it wrote, about a part whose live card they saw. `picked`: their
    * choice, or "not sure"; `answer` and `why` are only sent once they've picked. The explanation waits until then.
@@ -470,6 +472,9 @@ export type Api = {
     writePrompt: () => Promise<void>;
     predict: (option: number) => Promise<void>;
     turnGuess: (option: number | "not sure") => Promise<void>;
+    /** Show me: VS Code opens the file at the line, of the live card or of the guess. */
+    showMe: (what: "live" | "guess") => Promise<void>;
+    setFollow: (on: boolean) => Promise<void>;
     explainBack: (answer: string) => Promise<void>;
     dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;
     onView: (callback: (view: TeachView) => void) => () => void;

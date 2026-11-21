@@ -26,7 +26,11 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   let screen: Focused = { app: "Terminal", bundleId: "com.apple.Terminal", text: START };
   const reads: { textFrom: string[] }[] = [];
   const ended: EndedCommand[] = [];
+  const opened: { file: string; line?: number }[] = [];
+  const followed: { path: string; line?: number }[] = [];
   const guide = {
+    projectFile: (file: string) => `/proj/${file}`,
+    openFile: async (file: string, line?: number) => void opened.push({ file, line }),
     setListener: (l: GuideListener) => void (listener = l),
     activePlan: () => plan,
     setTrouble: (_stepId: string | null, first: First | null) => void said.push(first),
@@ -53,7 +57,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     guide,
     send: (v) => void sent.push(v),
     ax: () => ax,
-    editor: { poll: () => ended.splice(0) },
+    editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
     lookMs: 0,
     liveMs: 40,
   });
@@ -70,7 +74,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -221,6 +225,32 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     assert.equal(t.teach.view().live?.part, "train");
     l.reset?.();
     assert.equal(t.teach.view().live, null);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("live cards: Show Me opens the file at the part's line; Follow Along (off at first) has VS Code open each card's file", async () => {
+  const t = setup(() => "{}", { aiReady: false });
+  try {
+    const l = t.listener();
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "x = 1", "for epoch in range(5):"));
+    assert.equal(t.teach.view().live?.line, 2);
+    assert.equal(t.teach.view().follow, false);
+    assert.deepEqual(t.followed, []); // not asked for: nothing opens by itself
+    await t.teach.showMe("live");
+    assert.deepEqual(t.opened, [{ file: "train.py", line: 2 }]);
+    t.teach.setFollow(true);
+    assert.equal(t.teach.view().follow, true);
+    l.edit?.(edit("train.py", "criterion = nn.CrossEntropyLoss()"));
+    await wait(60);
+    assert.equal(t.teach.view().live?.part, "loss");
+    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1 }]);
+    t.teach.setFollow(false);
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "    loss.backward()"));
+    assert.equal(t.followed.length, 1);
   } finally {
     t.teach.stop();
   }

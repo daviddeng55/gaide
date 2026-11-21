@@ -5,7 +5,7 @@ import { screen, shell } from "electron";
 import { changeOf, lineOf, missedLine, whatChanges } from "../core/changeLine.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
 import { runCheck, type CodingAiOpen } from "../core/checks/run.ts";
 import { ScreenReader } from "../core/checks/screen.ts";
@@ -552,8 +552,21 @@ export class GuideService {
     const dir = this.vars().project;
     if (!c || !dir) return;
     const at = this.changeLine(step!);
-    const path = join(dir, c.file);
-    await shell.openExternal(`vscode://file${encodeURI(path)}${at && "n" in at ? `:${at.n}` : ""}`).catch(() => {});
+    await this.openFile(c.file, at && "n" in at ? at.n : undefined);
+  }
+
+  /** A file of the project (its path in the project), as a full path; undefined with no project, or one outside it. */
+  projectFile(file: string): string | undefined {
+    const dir = this.vars().project;
+    if (!dir || isAbsolute(file) || file.split(/[\\/]/).includes("..")) return undefined;
+    return join(dir, file);
+  }
+
+  /** VS Code opens a file of the project, at a line when one is given (its own link, vscode://file/…:line). */
+  async openFile(file: string, line?: number): Promise<void> {
+    const path = this.projectFile(file);
+    if (!path) return;
+    await shell.openExternal(`vscode://file${encodeURI(path)}${line ? `:${line}` : ""}`).catch(() => {});
   }
 
   /** While a run step waits: what Gaide's own try of the learner's files showed (RunDoctor says when). */

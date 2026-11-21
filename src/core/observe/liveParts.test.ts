@@ -73,3 +73,37 @@ test("one card for each different part in a turn, and each stays up before the n
     mock.timers.reset();
   }
 });
+
+test("each part has its line in the new file, from the hunk headers; a notebook's has none", () => {
+  const d = [
+    "diff --git a/train.py b/train.py",
+    "--- a/train.py",
+    "+++ b/train.py",
+    "@@ -10,4 +10,5 @@ def main():",
+    " model = Net()",
+    "-old = 1",
+    "+criterion = nn.CrossEntropyLoss()",
+    " x = 2",
+    "+",
+    "+for epoch in range(5):",
+    "@@ -40,1 +41,2 @@",
+    " pass",
+    "+    model.eval()",
+    "\\ No newline at end of file",
+  ].join("\n");
+  assert.deepEqual(
+    partsIn(d).map((x) => [x.part.id, x.file, x.line]),
+    [
+      ["loss", "train.py", 11],
+      ["train", "train.py", 14],
+      ["test", "train.py", 42],
+    ],
+  );
+  const nb = diff("nb.ipynb", '    "for epoch in range(5):\\n",');
+  assert.deepEqual(partsIn(nb).map((x) => [x.part.id, x.line]), [["train", undefined]]);
+  const cards: LiveCard[] = [];
+  const c = new LiveCards((x) => void cards.push(x), 10);
+  c.add(partsIn(d).slice(0, 1));
+  c.stop();
+  assert.equal(cards[0]?.line, 11);
+});

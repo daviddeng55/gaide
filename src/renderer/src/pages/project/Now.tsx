@@ -104,7 +104,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         </>
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
-      {teach?.live && <LiveCard v={teach.live} />}
+      {teach?.live && <LiveCard v={teach.live} follow={teach.follow} />}
       {teach?.turnGuess && <TurnGuess v={teach.turnGuess} />}
       {/* The explanation would give the guess away: it shows once they've picked. */}
       {teach?.explanation && teach.turnGuess?.picked !== null && <Explanation v={teach.explanation} ai={ai.name} />}

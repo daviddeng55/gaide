@@ -90,34 +90,46 @@ const PATTERNS: Pattern[] = [
 
 const SKIP_LINE = /^\s*(#|\/\/|import\s|from\s+\S+\s+import\s)|^\s*$/;
 
-/** The code lines a diff adds, with their file: only code files, not imports, comments or blank lines. */
-export function addedCode(diff: string): { file: string; code: string }[] {
-  const out: { file: string; code: string }[] = [];
+/**
+ * The code lines a diff adds, with their file: only code files, not imports, comments or blank lines. `n` is the
+ * line's number in the new file (from the hunk headers); none in a notebook, whose diff lines are JSON lines.
+ */
+export function addedCode(diff: string): { file: string; code: string; n?: number }[] {
+  const out: { file: string; code: string; n?: number }[] = [];
   let file = "";
+  let n = 0;
   for (const line of diff.split("\n")) {
     const head = line.match(/^\+\+\+ b\/(.+)$/);
     if (head) {
       file = diffPriority(head[1]) === 0 ? head[1] : "";
       continue;
     }
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)/);
+    if (hunk) {
+      n = Number(hunk[1]);
+      continue;
+    }
+    if (line.startsWith("-") || line.startsWith("\\")) continue; // a removed line, or "\ No newline at end of file"
+    const at = n++;
     if (!file || !line.startsWith("+") || line.startsWith("+++")) continue;
     // A notebook's diff is JSON: the code is inside quotes ("    loss.backward()\n",).
-    const code = file.endsWith(".ipynb") ? line.slice(1).replace(/^\s*"/, "").replace(/(\\n)?",?\s*$/, "") : line.slice(1);
-    if (!SKIP_LINE.test(code)) out.push({ file, code });
+    const notebook = file.endsWith(".ipynb");
+    const code = notebook ? line.slice(1).replace(/^\s*"/, "").replace(/(\\n)?",?\s*$/, "") : line.slice(1);
+    if (!SKIP_LINE.test(code)) out.push(notebook || !at ? { file, code } : { file, code, n: at });
   }
   return out;
 }
 
-/** The ML parts in a diff, each once, in the order they first appear, with the file it was seen in. */
-export function partsIn(diff: string): { part: LivePart; file: string }[] {
-  const out: { part: LivePart; file: string }[] = [];
+/** The ML parts in a diff, each once, in the order they first appear, with the file and line it was seen at. */
+export function partsIn(diff: string): { part: LivePart; file: string; line?: number }[] {
+  const out: { part: LivePart; file: string; line?: number }[] = [];
   const seen = new Set<string>();
-  for (const { file, code } of addedCode(diff)) {
+  for (const { file, code, n } of addedCode(diff)) {
     const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
     const { re: _re, not: _not, ...part } = p;
-    out.push({ part, file });
+    out.push(n ? { part, file, line: n } : { part, file });
   }
   return out;
 }
@@ -126,7 +138,7 @@ export function liveSentence(p: LivePart): string {
   return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.`;
 }
 
-export type LiveCard = LivePart & { file: string; text: string };
+export type LiveCard = LivePart & { file: string; line?: number; text: string };
 
 /** How long a card stays before the next one in line takes its place. */
 export const LIVE_CARD_MS = 4000;
@@ -155,11 +167,11 @@ export class LiveCards {
     this.onScreen = [];
   }
 
-  add(found: { part: LivePart; file: string }[]) {
-    for (const { part, file } of found) {
+  add(found: { part: LivePart; file: string; line?: number }[]) {
+    for (const { part, file, line } of found) {
       if (this.seen.has(part.id)) continue;
       this.seen.add(part.id);
-      this.queue.push({ ...part, file, text: liveSentence(part) });
+      this.queue.push({ ...part, file, ...(line ? { line } : {}), text: liveSentence(part) });
     }
     this.pump();
   }

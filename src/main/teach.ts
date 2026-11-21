@@ -1,6 +1,7 @@
 // The teaching layer in the main process (PRD §5.5): explains each Claude Code change with the arrow on the file,
 // keeps a Claude Code prompt ready for every step, runs the hint ladder, asks predict / explain-back questions,
 // and notices when the learner seems stuck.
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
@@ -39,6 +40,10 @@ import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
 
 const DIAL = "teach.dial";
+const FOLLOW = "teach.follow";
+
+/** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
+export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
 const VSCODE = "com.microsoft.VSCode";
 /** How often the terminal in front is read for a new error, while a step is on screen. */
 const LOOK_MS = 1500;
@@ -53,7 +58,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, live: null, turnGuess: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -63,7 +68,7 @@ export class TeachService {
   private ax: () => AxHelper | null;
   private watch = new TerminalWatch();
   /** Commands that ended in VS Code's terminal, from Gaide's helper there (main/editorTerminal.ts). */
-  private editor: { poll(): EndedCommand[] } | null;
+  private editor: EditorHelper | null;
   private commands = new CommandWatch();
   private lookTimer: NodeJS.Timeout | undefined;
   private looking = false;
@@ -89,7 +94,7 @@ export class TeachService {
     /** Reads the terminal in front, to notice an error there. Without it the guide only follows the steps' checks. */
     ax?: () => AxHelper | null;
     /** VS Code's terminal can't be read from outside: Gaide's helper in the editor reports each command that ended. */
-    editor?: { poll(): EndedCommand[] };
+    editor?: EditorHelper;
     /** How often the terminal is read (0 = never; a test calls look() itself). */
     lookMs?: number;
     /** How long each live card stays before the next (a test makes it short). */
@@ -106,8 +111,11 @@ export class TeachService {
     this.guide = o.guide;
     this.send = o.send;
     this.live = new LiveCards((c) => {
-      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file };
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}) };
       this.push();
+      // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
+      const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
+      if (path) this.editor?.follow?.(path, c.line);
     }, o.liveMs);
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
@@ -138,8 +146,37 @@ export class TeachService {
     this.push();
   }
 
+  follow(): boolean {
+    return this.db.getState(FOLLOW) === "on";
+  }
+
+  setFollow(on: boolean) {
+    this.db.setState(FOLLOW, on ? "on" : "off");
+    this.push();
+  }
+
+  /** Show me: VS Code opens the file of the live card (at its line) or of the guess (at the guessed line). */
+  async showMe(what: "live" | "guess") {
+    if (what === "live") {
+      const v = this.state.live;
+      if (v) await this.guide.openFile(v.file, v.line);
+      return;
+    }
+    const g = this.state.turnGuess;
+    if (!g) return;
+    const path = this.guide.projectFile(g.file);
+    let n: number | undefined;
+    try {
+      const i = path ? readFileSync(path, "utf8").split("\n").findIndex((l) => l.trim() === g.line.trim()) : -1;
+      if (i >= 0 && !g.file.endsWith(".ipynb")) n = i + 1;
+    } catch {
+      /* the file is gone: VS Code says so */
+    }
+    await this.guide.openFile(g.file, n);
+  }
+
   view(): TeachView {
-    return { dial: this.dial(), aiReady: this.aiReady(), ...this.state };
+    return { dial: this.dial(), aiReady: this.aiReady(), follow: this.follow(), ...this.state };
   }
 
   /** Sends now, or at most every 50 ms while text streams in. The card's tutor block follows at once. */
