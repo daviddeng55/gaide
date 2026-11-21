@@ -7,7 +7,7 @@ import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { GuideDb } from "./db.ts";
 import type { NewStep } from "./db.ts";
 import { step } from "./fixtures.ts";
-import { ASK_DONE, cheap, GO_ON, HINT_QUIET_MS, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
+import { ASK_DONE, cheap, DOUBLE_CLICK_MS, GO_ON, HINT_QUIET_MS, momentary, noEvidence, StepRunner, type First, type Located, type Locator, type RunnerView, type StepHelp } from "./runner.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -792,6 +792,32 @@ test("which checks were seen failing is remembered: work done while Gaide was cl
   await b.runner.start();
   assert.deepEqual(b.statuses(), ["done", "done"]);
   b.runner.stop();
+});
+
+test("opened again before an experiment: 'run it again' is not ticked off by the first run (its check depends on order)", async () => {
+  const newer = (path: string): Check => ({ kind: "file", path, newerThan: "train.py" });
+  const a = proofSetup("build", [{ name: "run", check: newer("run") }, { name: "change" }, { name: "rerun", check: newer("rerun") }]);
+  await a.runner.start(); // all fail now
+  a.runner.stop();
+  // The learner ran the file (the output is newer than the script, for both run checks), then closed Gaide.
+  const b = proofSetup("build", [], a.db, a.projectId);
+  b.done.add("run");
+  b.done.add("rerun");
+  await b.runner.start();
+  await wait(30);
+  assert.deepEqual(b.statuses(), ["done", "todo", "todo"], "the first run counts as the current step; the experiment hasn't happened");
+  assert.equal(b.runner.view().current?.title, "change");
+  b.runner.stop();
+});
+
+test("how long the current step has been current starts again with each new step (a double click is told apart)", async () => {
+  const t = proofSetup("setup", [{ name: "see", check: { kind: "confirm" } }, { name: "b", check: { kind: "confirm" } }]);
+  await t.runner.start();
+  await wait(30);
+  assert.ok(t.runner.currentForMs >= 30);
+  assert.equal(await t.runner.confirm(), true);
+  assert.ok(t.runner.currentForMs < DOUBLE_CLICK_MS);
+  t.runner.stop();
 });
 
 test("help that fades: other words and no Copy; 'Show me' brings the step back; only a step the learner did counts for their record", async () => {

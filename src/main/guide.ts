@@ -14,7 +14,7 @@ import type { GuideDb } from "../core/db.ts";
 import { AiLookout, aiRunsElsewhere, aiWhere, appLabel } from "../core/observe/aiOpen.ts";
 import { CODING_AIS, DEFAULT_CODING_AI, plansCodingAi } from "../shared/codingAi.ts";
 import { AxLocator } from "../core/locator.ts";
-import { StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
+import { DOUBLE_CLICK_MS, StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
@@ -966,6 +966,20 @@ export class GuideService {
     await this.runner?.skip();
   }
 
+  /** A click that came too soon after the step changed: the second half of a double click meant for the step before. */
+  private tooSoon(): boolean {
+    return (this.runner?.currentForMs ?? Infinity) < DOUBLE_CLICK_MS;
+  }
+
+  /** Skip or Done clicked in the window: as skip() and confirm(), but a double click doesn't also act on the next step. */
+  async skipClicked() {
+    if (!this.tooSoon()) await this.skip();
+  }
+
+  async confirmClicked(): Promise<boolean> {
+    return this.tooSoon() ? false : this.confirm();
+  }
+
   /** The learner says the current step is done (only for a step Gaide can't check by itself). */
   async confirm(): Promise<boolean> {
     return (await this.runner?.confirm()) ?? false;
@@ -980,6 +994,7 @@ export class GuideService {
    * now, and moves on if it's done, or says at once what is still missing.
    */
   async doneClicked() {
+    if (this.tooSoon()) return;
     if (this.runner?.view().current?.ask) await this.confirm();
     else this.runner?.checkNow();
   }

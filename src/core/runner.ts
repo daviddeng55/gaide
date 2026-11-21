@@ -152,6 +152,11 @@ const CLICK_MARGIN = 16;
  * (a line not typed yet isn't a mistake), but soon after they save and look up.
  */
 export const HINT_QUIET_MS = 2500;
+/**
+ * A click on Done or Skip this soon after the step changed is the second half of a double click meant for the step
+ * before: ignored. Without it, a double click on Done passed one step and confirmed (or skipped) the next, unseen.
+ */
+export const DOUBLE_CLICK_MS = 500;
 /** Said after a Done that found the step not done yet. */
 export const GO_ON = "Sure it's right? Click Done again to go on anyway.";
 
@@ -206,6 +211,15 @@ export function momentary(c: Check): boolean {
 export function ordered(c: Check): boolean {
   if (c.kind === "all" || c.kind === "any") return c.checks.some(ordered);
   return c.kind === "file" && !!c.newerThan;
+}
+
+/**
+ * Whether a step that isn't the current one may be ticked off ahead of time when its check passes (at start, and in
+ * the sweep): only on a cheap check that says something about the step's own work. One rule for both places: at
+ * start, a "change, then run again" step was ticked off when Gaide was opened again before the change.
+ */
+export function tickableAhead(s: Step): boolean {
+  return cheap(s.check) && !momentary(s.check) && !ordered(s.check) && !changeOf(s);
 }
 
 /**
@@ -298,7 +312,7 @@ export class StepRunner {
     // are only true at this moment (an open window): those count for the current step alone.
     const todo = this.plan.milestones
       .flatMap((m) => m.steps.map((s) => ({ s, setup: m.kind === "setup" })))
-      .filter(({ s }) => s.status === "todo" && cheap(s.check) && !momentary(s.check));
+      .filter(({ s }) => s.status === "todo" && tickableAhead(s));
     const results = await Promise.all(todo.map(({ s }) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     todo.forEach(({ s, setup }, i) => {
       if (!results[i]?.ok) this.seenFailing.add(s.id);
@@ -360,11 +374,12 @@ export class StepRunner {
     this.reload();
     const open = this.plan.milestones
       .flatMap((m) => m.steps)
-      .filter((s) => s.status === "todo" && s.id !== this.step?.id && cheap(s.check) && !usesNetwork(s.check) && !noEvidence(s.check) && !momentary(s.check) && !ordered(s.check) && !changeOf(s));
+      .filter((s) => s.status === "todo" && s.id !== this.step?.id && tickableAhead(s) && !usesNetwork(s.check) && !noEvidence(s.check));
     const results = await Promise.all(open.map((s) => this.o.checker(s.check, this.o.vars()).catch(() => null)));
     let ticked = 0;
     open.forEach((s, i) => {
       if (!results[i]?.ok) this.seenFailing.add(s.id);
+      // The current step may have changed during the checks: it goes through poll, not here.
       else if (s.id !== this.step?.id && this.seenFailing.has(s.id)) {
         this.o.db.setStepStatus(s.id, "done", { sweep: true, checkMs: results[i]!.ms });
         ticked++;
@@ -405,6 +420,17 @@ export class StepRunner {
     this.revealed = true;
     this.emit();
     await this.reshow();
+  }
+
+  /** When the current step became the current one (performance.now). */
+  private stepSince = -Infinity;
+
+  /**
+   * How long the current step has been the current one (ms). A click on Done or Skip sooner than DOUBLE_CLICK_MS is
+   * the second half of a double click meant for the step before: main ignores it (see Guide.clicked).
+   */
+  get currentForMs(): number {
+    return performance.now() - this.stepSince;
   }
 
   /** Whether the learner asked to be shown the current step. */
@@ -559,6 +585,7 @@ export class StepRunner {
       this.cardHint = undefined;
       this.askedFailed = false;
       this.askedAt = -Infinity; // a Done on the step before doesn't count for this one
+      this.stepSince = performance.now();
       clearTimeout(this.hintTimer);
     }
     this.step = cur?.step ?? null;
