@@ -59,8 +59,6 @@ const api: Api = {
   plan: {
     setCodingAi: (id) => ipcRenderer.invoke("plan:coding-ai", id),
     setLiveUrl: (url) => ipcRenderer.invoke("plan:live-url", url),
-    draftWrapUp: () => ipcRenderer.invoke("plan:wrapup"),
-    saveReadme: (overwrite) => ipcRenderer.invoke("plan:save-readme", overwrite),
     view: () => ipcRenderer.invoke("plan:view"),
     ideas: (profile, tweak) => ipcRenderer.invoke("plan:ideas", profile, tweak),
     pick: (index) => ipcRenderer.invoke("plan:pick", index),

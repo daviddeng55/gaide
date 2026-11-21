@@ -1,6 +1,6 @@
 // A whole project, start to finish, in the real app (development only):
 //   GAIDE_AI=mock GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_E2E=<out dir> npx electron-vite preview
-// New project → pick → every step of setup, tools and the plan → finish (live link, README, test report). It plays
+// New project → pick → every step of setup, tools and the plan → finish (live link, test report). It plays
 // the user for each step (makes files, runs git, starts a small local server on port 3000, plays Claude Code's
 // hooks) and times how long until the guide moves on. Steps this Mac has already done should tick off by themselves.
 // The remote is a bare repository in the throwaway folder; nothing is pushed anywhere real.
@@ -350,10 +350,6 @@ export async function smokeE2E(o: {
 
   // ---------- the finish line ----------
   log("live link ok:", await projects.setLiveUrl("example.com"), "-", projects.view().wrapup.liveNote);
-  await projects.draftWrapUp();
-  log("bullet:", projects.view().wrapup.draft?.bullet ?? `(none: ${projects.view().error})`);
-  projects.saveReadme(false);
-  log("README saved:", existsSync(join(project, "README.md")));
   await shot("e2e-finish", `project/${id}/finish`);
   const report = projects.testReport("e2e");
   if (report) writeFileSync(join(o.dir, "report.md"), report.text ?? JSON.stringify(report));

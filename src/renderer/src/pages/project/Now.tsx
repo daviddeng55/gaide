@@ -34,7 +34,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
             const next = `${split ? `${split} ` : ""}${
               !plansCodingAi(plan)
                 ? "See what Gaide remembers about how you learned on Finish."
-                : `${SHARE[plan.idea.stack].host ? "Check that your site is live, then" : "Add your project’s link, then"} let Gaide write your README and a resume line from what you did.`
+                : "Add your project’s link on Finish, and see what Gaide remembers about how you learned."
             }`;
             return skipped ? (
               <Finished

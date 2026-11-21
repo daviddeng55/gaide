@@ -1,6 +1,6 @@
 // Projects (PRD §5.1–5.2, §5.7) in the main process: the home page's list, the new-project picker, the active
 // project's plan editor and finish line. Tells the guide whenever the active project or its plan changes.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ZodError } from "zod";
@@ -16,7 +16,7 @@ import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
 import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
-import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
+import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
 import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
@@ -38,8 +38,8 @@ function savedProfile(saved: string | null | undefined): Profile | null {
 
 
 /** The finish line's state for one project (kept while the app runs). */
-type Finish = { liveOk: boolean | null; liveNote: string; draft: WrapUp | null; saved: boolean };
-const noFinish = (): Finish => ({ liveOk: null, liveNote: "", draft: null, saved: false });
+type Finish = { liveOk: boolean | null; liveNote: string };
+const noFinish = (): Finish => ({ liveOk: null, liveNote: "" });
 
 export class ProjectService {
   private db: GuideDb;
@@ -149,9 +149,6 @@ export class ProjectService {
         liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
         liveOk: f.liveOk,
         liveNote: f.liveNote,
-        draft: f.draft,
-        readmeExists: !!plan?.projectDir && existsSync(join(plan.projectDir, "README.md")),
-        saved: f.saved,
       },
     };
   }
@@ -477,33 +474,6 @@ export class ProjectService {
     Object.assign(f, { liveOk: r.ok, liveNote: r.ok ? "It's live: anyone can open it." : `Saved, but it didn't load yet (${r.detail}). A new deploy can take a minute.` });
     this.push();
     return r.ok;
-  }
-
-  async draftWrapUp() {
-    const id = this.activeId();
-    if (!id) return;
-    await this.job("wrapup", async () => {
-      const plan = this.db.getPlan(id)!;
-      const record = await sessionRecord(this.db, plan, this.db.getState(`liveUrl:${id}`));
-      Object.assign(this.finishFor(id), { draft: await draftWrapUp(this.ai, record), saved: false });
-    });
-  }
-
-  /** Writes the drafted README into the project. Never replaces an existing one unless asked. */
-  saveReadme(overwrite: boolean) {
-    const id = this.activeId();
-    const plan = id ? this.db.getPlan(id) : null;
-    const f = id ? this.finishFor(id) : null;
-    if (!plan?.projectDir || !f?.draft || !existsSync(plan.projectDir)) return;
-    const path = join(plan.projectDir, "README.md");
-    if (existsSync(path) && !overwrite) {
-      this.error = "There's already a README.md in your project. Choose Replace to overwrite it.";
-      return this.push();
-    }
-    writeFileSync(path, f.draft.readme.endsWith("\n") ? f.draft.readme : f.draft.readme + "\n");
-    f.saved = true;
-    this.error = "";
-    this.push();
   }
 }
 

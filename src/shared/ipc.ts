@@ -235,7 +235,7 @@ export type PlanView = {
   ideas: ProjectIdea[];
   /** The picture of each idea's finished project (same order as `ideas`): still coming, a cleaned page, or none (the card shows its sketch). */
   previews: IdeaPreview[];
-  busy: "ideas" | "plan" | "replan" | "wrapup" | null;
+  busy: "ideas" | "plan" | "replan" | null;
   error: string;
   /** The active project's plan (setup milestone included). */
   plan: Plan | null;
@@ -248,9 +248,6 @@ export type PlanView = {
     /** null = not checked yet. */
     liveOk: boolean | null;
     liveNote: string;
-    draft: { readme: string; bullet: string; note: string } | null;
-    readmeExists: boolean;
-    saved: boolean;
   };
   /** What the guide remembers about the learner (src/core/memory.ts). */
   memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
@@ -430,8 +427,6 @@ export type Api = {
     /** The AI tool the active project builds with (and new projects too). */
     setCodingAi: (id: CodingAiId) => Promise<void>;
     setLiveUrl: (url: string) => Promise<boolean>;
-    draftWrapUp: () => Promise<void>;
-    saveReadme: (overwrite: boolean) => Promise<void>;
     view: () => Promise<PlanView>;
     ideas: (profile: Profile, tweak?: string) => Promise<void>;
     /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */

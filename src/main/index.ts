@@ -359,8 +359,6 @@ function registerIpc() {
   ipcMain.handle("plan:edit", (_e, edit: PlanEdit) => projects.edit(edit));
   ipcMain.handle("plan:coding-ai", (_e, id: unknown) => projects.setCodingAi(str(id, 20)));
   ipcMain.handle("plan:live-url", (_e, url: unknown) => projects.setLiveUrl(str(url, 300)));
-  ipcMain.handle("plan:wrapup", () => projects.draftWrapUp());
-  ipcMain.handle("plan:save-readme", (_e, overwrite: unknown) => projects.saveReadme(overwrite === true));
 
   ipcMain.handle("teach:view", () => teach.view());
   ipcMain.handle("teach:dial", (_e, d: Dial) => teach.setDial(d === "ship" || d === "line" ? d : "big"));

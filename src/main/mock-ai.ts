@@ -176,13 +176,6 @@ export function mockAi(): MockProvider {
       const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";
       return mockPreview(title);
     }
-    if (/write the README and the resume bullet/.test(system))
-      return JSON.stringify({
-        readme:
-          "# Send Log\n\nLog every climb you send and watch your grades go up week by week.\n\nLive: https://example.com\n\n## What it does\n\n- Add a climb with route, grade and date\n- Keeps your climbs in the browser\n\n## Built with\n\nNext.js, React, Vercel. Built with Claude Code as an AI pair programmer.\n\n## How I built it\n\n- Planned the app in milestones\n- Asked Claude Code for each piece and reviewed what it changed\n- Deployed on Vercel\n\n## Run it locally\n\n```\nnpm install\nnpm run dev\n```",
-        bullet: "Built and deployed Send Log, a Next.js climbing tracker, planning each feature and directing Claude Code from first commit to a live Vercel site.",
-        note: "Add a screenshot of the main page to the README.",
-      });
     if (/pressed the guide's hotkey/.test(system)) {
       const user = req.messages.at(-1)?.content ?? "";
       return /EADDRINUSE/.test(user)

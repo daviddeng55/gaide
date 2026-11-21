@@ -17,9 +17,6 @@ export type StackInfo = {
   checks: string;
   /** Arrow targets that matter for this kind (the editor, terminal and browser are always listed). */
   targets: TargetName[];
-  /** For the README: what it's built with and how to run it. */
-  builtWith: string;
-  run: string;
 };
 
 const PY_VENV = "Python packages go in a virtual environment in the project folder (`python3 -m venv .venv`), listed in `requirements.txt`.";
@@ -36,8 +33,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     checks: `- {"kind": "http", "url": "http://localhost:3000", "contains": "Climbing log"} when the dev server should be running; {"kind": "http", "url": "{liveUrl}"} for the deployed site.
 - {"kind": "command", "argv": ["npm", "run", "build"]} (slow: use rarely).`,
     targets: ["chrome.address", "chrome.reload", "chrome.page"],
-    builtWith: "Next.js and Vercel",
-    run: "npm install, then npm run dev, then open http://localhost:3000",
   },
   python: {
     pick: "a Python program run in the terminal (a text adventure, a quiz, a file organiser, a budget calculator, a command-line tool)",
@@ -46,8 +41,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     last: GITHUB_LAST,
     checks: PY_CHECKS,
     targets: [],
-    builtWith: "Python",
-    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then .venv/bin/python main.py",
   },
   data: {
     pick: "looking at data and drawing charts (sports stats, music history, weather, game scores) in a Jupyter notebook with pandas and matplotlib",
@@ -57,8 +50,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     checks: `${PY_CHECKS}
 - A chart was drawn and saved in the notebook: {"kind": "file", "path": "{project}/analysis.ipynb", "contains": "image/png"}.`,
     targets: ["python.window", "vscode.explorer"],
-    builtWith: "Python, pandas, matplotlib and Jupyter",
-    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then open the notebook in VS Code and run all cells",
   },
   streamlit: {
     pick: "a data web app with charts and controls (a stats explorer, a calculator with sliders, a dashboard) written in Python",
@@ -68,8 +59,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     checks: `${PY_CHECKS}
 - {"kind": "http", "url": "http://localhost:8501"} when the app should be running; {"kind": "http", "url": "{liveUrl}"} for the deployed app.`,
     targets: ["chrome.address", "chrome.reload", "chrome.page"],
-    builtWith: "Python, Streamlit and Streamlit Community Cloud",
-    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then .venv/bin/streamlit run app.py",
   },
   game: {
     pick: "a small 2D game in its own window (a dodger, a snake game, a platformer, a clicker) made with Python and pygame",
@@ -78,8 +67,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     last: `${GITHUB_LAST} Add a screenshot or short clip of the game to the README.`,
     checks: PY_CHECKS,
     targets: ["python.window"],
-    builtWith: "Python and pygame",
-    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then .venv/bin/python main.py",
   },
   docker: {
     pick: "a small web API or server (a URL shortener, a quote API, a to-do backend) in Python, packed in a Docker container",
@@ -90,8 +77,6 @@ export const STACKS: Record<StackId, StackInfo> = {
 - {"kind": "http", "url": "http://localhost:8000/docs"} when the container should be running.
 - {"kind": "command", "argv": ["docker", "compose", "ps"], "output": "running|Up"}. docker may only look: info, version, ps, images, compose ps, compose ls, compose config.`,
     targets: ["docker.window", "docker.containers", "chrome.address", "chrome.page"],
-    builtWith: "Python, FastAPI and Docker",
-    run: "docker compose up --build, then open http://localhost:8000/docs",
   },
   ml: {
     pick: "training a small neural network with PyTorch (read handwritten digits, sort clothes in pictures, guess a number from data): the learner writes the model and the training step themselves",
@@ -101,8 +86,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     checks: `${PY_CHECKS}
 - The model was trained: {"kind": "file", "path": "{project}/model.pt"}; its score: {"kind": "file", "path": "{project}/metrics.json", "contains": "accuracy"}. train.py writes metrics.json with "epochs", "accuracy" and "model" on every run: check it for what a step changed.`,
     targets: ["vscode.explorer"],
-    builtWith: "Python and PyTorch",
-    run: "python3 -m venv .venv, then .venv/bin/pip install -r requirements.txt, then .venv/bin/python train.py",
   },
   ios: {
     pick: "an iPhone app (a habit tracker, a flashcard app, a tip calculator) made with SwiftUI and tried in the Simulator",
@@ -112,8 +95,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     checks: `- Xcode puts files in a folder named after the app, so don't guess paths. The Xcode project exists: {"kind": "command", "argv": ["git", "ls-files", "--cached", "--others", "--exclude-standard"], "output": "\\\\.xcodeproj/"}.
 - A Swift file anywhere in the project contains something: {"kind": "command", "argv": ["git", "grep", "--untracked", "-q", "-e", "TextField", "--", "*.swift"]}.`,
     targets: ["xcode.run", "xcode.window", "simulator.window"],
-    builtWith: "Swift, SwiftUI and Xcode",
-    run: "open the .xcodeproj in Xcode, pick an iPhone Simulator, press Run",
   },
   extension: {
     pick: "a Chrome extension that changes or adds to web pages (a focus timer, a page highlighter, a tab saver)",
@@ -122,8 +103,6 @@ export const STACKS: Record<StackId, StackInfo> = {
     last: `${GITHUB_LAST} The README says how to load it with Load unpacked.`,
     checks: `- Files: {"kind": "file", "path": "{project}/manifest.json", "contains": "\\"manifest_version\\":\\\\s*3"}, {"kind": "file", "path": "{project}/popup.html"}.`,
     targets: ["chrome.address", "chrome.extensions", "chrome.reload", "chrome.page"],
-    builtWith: "JavaScript and Chrome's extension APIs",
-    run: "open chrome://extensions, turn on Developer mode, click Load unpacked and pick the folder",
   },
 };
 
