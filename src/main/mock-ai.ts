@@ -182,7 +182,20 @@ export function mockAi(): MockProvider {
         ? "That error means port 3000 is already taken: another dev server is still running. Find the other Terminal window running npm run dev and stop it with Control-C, then start yours again."
         : "Your terminal is waiting for a command. For this step, start the dev server with npm run dev.";
     }
-    if (/ask ONE guess about ONE key line/.test(system))
+    if (/ask ONE guess about ONE key line/.test(system)) {
+      // A card about loading the data (the tutor plan's files): a guess on the line that loads it.
+      const user = req.messages.at(-1)?.content ?? "";
+      const load = /^\+(.*(?:load_iris|read_csv)\(.*)$/m.exec(user)?.[1];
+      if (/^- load \(/m.test(user) && load)
+        return JSON.stringify({
+          part: "load",
+          line: load,
+          clue: "bring the examples into Python",
+          question: "What does this line give the rest of the code?",
+          options: ["The flowers and their kinds", "A trained model", "A chart of the counts"],
+          answer: 0,
+          why: "It loads the 150 flowers: their measurements, and which kind each one is. Everything after it works on these rows.",
+        });
       return JSON.stringify({
         part: "train",
         line: "for epoch in range(EPOCHS):",
@@ -192,6 +205,7 @@ export function mockAi(): MockProvider {
         answer: 0,
         why: "One epoch is one pass over every training picture; range(EPOCHS) makes that many passes.",
       });
+    }
     if (/Explain what changed/.test(system))
       return /LINE BY LINE/.test(system)
         ? "- page.tsx now shows a form with route, grade and date.\n- ClimbForm.tsx is a new component: a reusable piece of the page.\n- useState keeps the list of climbs while the page is open."

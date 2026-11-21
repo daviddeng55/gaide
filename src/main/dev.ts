@@ -133,7 +133,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_LEARNER && needs("LEARNER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_LEARNER;
-    setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews })), 1500);
+    setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews, teach: c.teach, eventsFile: eventsFile(""), mode: env.GAIDE_SMOKE_MODE === "claude" ? "claude" : "hand" })), 1500);
   }
   if (env.GAIDE_SMOKE_TUTOR && needs("TUTOR", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_TUTOR;

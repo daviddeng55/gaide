@@ -7,6 +7,10 @@
 //     learner might (no spaces around =, single quotes): Gaide's line checks must take it;
 //   - run: really runs the command (the AI's code must run, and save the file its step waits for);
 //   - change: changes the line.
+// GAIDE_SMOKE_MODE=claude: the same plan With Claude Code. Each piece Claude writes is played as Claude Code's hooks
+// (its turn starts, it writes the step's code, it stops): the card must say what it will write before the request, the
+// step must not tick while Claude is still writing, a live card must come while it writes the ML, and a guess after
+// the turn only about a card that was up long enough to read ("Not sure yet" is picked, then the explanation comes).
 // A guess on the card is answered through the overlay's own click path. Each step must tick off by itself, in order:
 // a step that never ticks, is skipped, or a run that fails is a FAIL. Typing goes straight to the file (not through
 // VS Code's keys). Prints PASS or FAIL and saves a picture of the card at each step.
@@ -19,6 +23,9 @@ import { ML_TOOLS_LINE } from "../core/setup/starter.ts";
 import { linePattern } from "../core/tutorPlan.ts";
 import type { GuideView } from "../shared/ipc.ts";
 import type { Step } from "../shared/plan.ts";
+import type { Mode } from "../shared/mode.ts";
+import { READ_MS } from "../core/observe/liveParts.ts";
+import type { TeachService } from "./teach.ts";
 import type { GuideService } from "./guide.ts";
 import type { Overlay } from "./overlay.ts";
 import type { ProjectService } from "./projects.ts";
@@ -40,7 +47,8 @@ const sh = (cmd: string, cwd: string, ms: number) =>
     ),
   );
 
-export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null } }) {
+export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null }; teach?: TeachService; eventsFile?: string; mode?: Mode }) {
+  const mode = o.mode ?? "hand";
   const log = (...a: unknown[]) => console.log("LEARNER", ...a);
   mkdirSync(o.dir, { recursive: true });
   const fails: string[] = [];
@@ -156,17 +164,19 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     await o.projects.ideasFor({ interests: ["machine learning"], dailyApps: [], skills: ["Machine learning"], hoursPerWeek: 3 });
     const ideas = o.projects.view().ideas;
     if (!ideas.length) return fail(`no ideas: ${o.projects.view().error}`);
-    const id = await o.projects.pick(0);
+    const id = await o.projects.pick(0, mode);
     if (!id) return fail(`no plan: ${o.projects.view().error}`);
     planId = id;
     const plan = o.db.getPlan(id)!;
     const project = plan.projectDir!;
     const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
-    log(`plan for "${plan.idea.title}" in ${Math.round((Date.now() - t0) / 1000)} s: ${plan.milestones.filter((m) => m.kind === "build").map((m) => `${m.title} (${m.steps.length})`).join(", ")}`);
+    log(`${mode === "claude" ? "With Claude Code: " : ""}plan for "${plan.idea.title}" in ${Math.round((Date.now() - t0) / 1000)} s: ${plan.milestones.filter((m) => m.kind === "build").map((m) => `${m.title} (${m.steps.length})`).join(", ")}`);
     if (o.projects.view().error) log(`  note: ${o.projects.view().error}`);
 
     // 2. Setup: Python and the ML tools for real; the rest of the Mac's setup counts as done.
     mkdirSync(project, { recursive: true });
+    // Claude Code's changes are seen in a Git repository (the setup's own step makes it).
+    if (mode === "claude") await sh("git init -q", project, 10_000);
     const setup = plan.milestones.filter((m) => m.kind === "setup").flatMap((m) => m.steps);
     for (const s of setup) if (s.title !== "Install Python and the ML tools") o.db.setStepStatus(s.id, "done");
     log("installing Python and the ML tools (1 to 3 minutes the first time)…");
@@ -229,6 +239,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
 
   /** Does the step like a learner. False: stop here (the rest can't work). */
   async function act(step: Step, project: string, tag: string): Promise<boolean> {
+    if (step.owner === "codingAi") return claudeWrites(step, project, tag);
     const fileOf = /\{project\}\/([\w.-]+\.py)$/;
     if (step.target && "name" in step.target && step.target.name === "vscode.explorer" && / has the lines, saved\.$/.test(step.doneWhen)) {
       const file = join(project, fileOf.exec(JSON.stringify(step.check).match(/\{project\}\/[\w.-]+\.py/)?.[0] ?? "")?.[1] ?? "");
@@ -267,5 +278,49 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     }
     fail(`${tag}: a step the learner check doesn't know how to do`);
     return false;
+  }
+
+  /**
+   * A piece Claude Code writes: the card teaches it first, then Claude's turn is played as its hooks would tell it. The
+   * code is the step's own (Claude is asked to keep the plan's names), with a comment of Claude's own on top.
+   */
+  async function claudeWrites(step: Step, project: string, tag: string): Promise<boolean> {
+    if (!o.eventsFile || !o.teach) return fail(`${tag}: a Claude Code step, but the check has no hooks file or teaching to watch`), false;
+    const text = (await page()?.executeJavaScript(`document.querySelector(".cc-pop")?.textContent ?? ""`)) as string | undefined;
+    if (!/What it will write/.test(text ?? "")) fail(`${tag}: the card doesn't say what Claude will write`);
+    if (!/Your request/.test(text ?? "")) fail(`${tag}: the card has no request to copy`);
+    const src = JSON.parse(step.tutor ?? "{}") as { file?: string; code?: string };
+    if (!src.file || !src.code) return fail(`${tag}: no code to play for Claude`), false;
+    const hook = (event: string) => appendFileSync(o.eventsFile!, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+    const file = join(project, src.file);
+    const before = existsSync(file) ? readFileSync(file, "utf8") : "";
+    hook("prompt");
+    await wait(400);
+    writeFileSync(file, `${before}${before ? "\n\n" : ""}# Written by Claude Code\n${src.code}\n`);
+    hook("edit");
+    // While Claude writes: a live card if the piece holds an ML part, and never a tick.
+    const live = await until(() => !!o.teach!.view().live, 6000);
+    if (live) {
+      const l = o.teach.view().live!;
+      log(`  live card: "${l.text}" (${l.file}:${l.line ?? "?"})`);
+      await shot(`${tag.replace(/\W+/g, "-")}-live`);
+    } else log("  no live card (no ML part in this piece)");
+    await wait(READ_MS + 500); // long enough to read it
+    if (o.db.getPlan(planId)!.milestones.flatMap((m) => m.steps).find((s) => s.id === step.id)?.status === "done") fail(`${tag}: ticked off while Claude was still writing`);
+    else log(`  while Claude writes, Gaide says: ${current()?.detail}`);
+    // The last turn's guess and explanation stay up until this turn's end replaces them: wait for this turn's own.
+    const lastExplained = o.teach.view().explanation?.at;
+    hook("stop");
+    if (live) {
+      const asked = await until(() => o.teach!.view().turnGuess?.picked === null || (!!o.teach!.view().explanation?.done && o.teach!.view().explanation?.at !== lastExplained), 8000);
+      if (asked && o.teach.view().turnGuess?.picked === null) {
+        const g = o.teach.view().turnGuess!;
+        log(`  guess on "${g.line}": ${g.question} [${g.options.join(" | ")} | Not sure yet]`);
+        o.teach.turnGuess("not sure");
+      } else log("  no guess after the turn (none fair to ask)");
+      if (!(await until(() => !!o.teach!.view().explanation?.done && o.teach!.view().explanation?.at !== lastExplained, 10_000))) fail(`${tag}: no explanation after Claude's turn`);
+      else log(`  explained: ${o.teach.view().explanation!.text.slice(0, 120)}`);
+    }
+    return true;
   }
 }

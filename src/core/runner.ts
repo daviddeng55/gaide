@@ -806,10 +806,11 @@ export class StepRunner {
       ...(at ? { at } : {}),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
-      ...(step.owner && type && !runs ? { owner: step.owner } : {}),
+      // A coding AI's piece: what it will write is taught even when there is nothing to copy.
+      ...(step.owner && (type || step.owner === "codingAi") && !runs ? { owner: step.owner } : {}),
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
-      ...(explain && type && !runs ? { explain: fillText(explain, vars) } : {}),
+      ...(explain && (type || step.owner === "codingAi") && !runs ? { explain: fillText(explain, vars) } : {}),
       ...(step.notes && type && !runs && step.notes.length === type.split("\n").length ? { notes: step.notes } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
