@@ -1,6 +1,7 @@
 // The guess at the end of Claude's turn: one AI call asks about one key line, then plain code keeps it only if it is
-// fair. Fair: it is about a part whose live card the learner really saw, its clue is in that card's words, the line is
-// one Claude really wrote, and nothing they saw gives the answer away. "Not sure yet" is always a choice (on screen).
+// fair. Fair: the learner was told enough first. It is about a part whose live card they had time to read, its clue is
+// in what they saw (that card, or what the step's card taught before Claude started), the line is one Claude really
+// wrote, and nothing they saw gives the answer away. "Not sure yet" is always a choice (on screen).
 import { z } from "zod";
 import type { Plan, Step } from "../shared/plan.ts";
 import type { AiClient } from "./ai/client.ts";
@@ -24,12 +25,20 @@ export type TurnGuess = { part: string; file: string; line: string; question: st
 /** The diff the AI reads: long enough for one turn, short enough to stay cheap. */
 const DIFF_CHARS = 8000;
 
+/**
+ * What the step's card taught before Claude started: a "With Claude" step says why the piece matters and what it will
+ * write (core/tutorPlan.ts claudeStep). Other steps taught nothing about the code ahead.
+ */
+export function taughtBefore(step: Pick<Step, "owner" | "whyItMatters" | "explain"> | null): string {
+  return step?.owner === "codingAi" ? [step.whyItMatters, step.explain].filter(Boolean).join(" ") : "";
+}
+
 export function askTurnGuess(ai: AiClient, o: { plan: Plan; step: Step | null; cards: LiveCard[]; diff: string; truncated: boolean }): Promise<TurnGuessRaw> {
   const cut = o.diff.length > DIFF_CHARS;
   return ai.json({
     label: "turn-guess",
     system: TURN_GUESS_SYSTEM,
-    prompt: turnGuessPrompt(where(o.plan, o.step), o.cards, o.diff.slice(0, DIFF_CHARS), o.truncated || cut),
+    prompt: turnGuessPrompt(where(o.plan, o.step), o.cards, taughtBefore(o.step), o.diff.slice(0, DIFF_CHARS), o.truncated || cut),
     schema: TurnGuessSchema,
     temperature: 0.5,
     maxTokens: 500,
@@ -48,17 +57,19 @@ const words = (s: string) =>
 
 /**
  * Plain code, after the AI: the guess, or null when it isn't fair to ask.
- * - its part is one whose card came on screen this turn (`cards`), and the clue is in that card's words;
+ * - its part is one whose card they had time to read this turn (`cards`), and the clue is in that card's words or in
+ *   what the step taught before (`taught`), so they have something to reason from;
  * - its line is a line of code the turn added (not a comment or an import);
  * - a question that ends with "?", 3 different answers, the right one in range, a short why;
  * - nothing they saw gives it away: the right answer is not in the card or the question, and its meaning words are not
  *   all in the card.
  */
-export function fairTurnGuess(g: TurnGuessRaw, cards: LiveCard[], diff: string): TurnGuess | null {
+export function fairTurnGuess(g: TurnGuessRaw, cards: LiveCard[], diff: string, taught = ""): TurnGuess | null {
   const card = cards.find((c) => c.id === g.part);
   if (!card) return null;
   const clue = norm(g.clue);
-  if (clue.length < 3 || !` ${norm(card.text)} `.includes(` ${clue} `)) return null;
+  const inSeen = (text: string) => ` ${norm(text)} `.includes(` ${clue} `);
+  if (clue.length < 3 || !(inSeen(card.text) || (taught && inSeen(taught)))) return null;
   const line = code(g.line);
   const at = addedCode(diff).find((l) => code(l.code) === line);
   if (!at || line.length < 3 || line.length > 160) return null;

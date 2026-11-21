@@ -11,7 +11,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
-import { askTurnGuess, fairTurnGuess, GuessRest, type TurnGuess } from "../core/turnGuess.ts";
+import { askTurnGuess, fairTurnGuess, GuessRest, taughtBefore, type TurnGuess } from "../core/turnGuess.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import {
@@ -101,6 +101,8 @@ export class TeachService {
     lookMs?: number;
     /** How long each live card stays before the next (a test makes it short). */
     liveMs?: number;
+    /** How long a live card must be up to count as read (tests). */
+    readMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
     this.ax = o.ax ?? (() => null);
@@ -118,7 +120,7 @@ export class TeachService {
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
       const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
       if (path) this.editor?.follow?.(path, c.line);
-    }, o.liveMs);
+    }, o.liveMs, { readMs: o.readMs });
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
       milestoneDone: (_p, milestoneId) => void this.milestoneDone(milestoneId),
@@ -384,7 +386,7 @@ export class TeachService {
     // They saw live cards in this turn: first a guess on one key line (the explanation would give it away).
     if (seen.length && this.dial() !== "ship" && this.guessRest.ask()) {
       const g = await askTurnGuess(this.ai, { plan: ps.plan, step: ps.step, cards: seen, diff: c.diff, truncated: c.truncated })
-        .then((raw) => fairTurnGuess(raw, seen, c.diff))
+        .then((raw) => fairTurnGuess(raw, seen, c.diff, taughtBefore(ps.step)))
         .catch(() => null); // no guess is fine: the explanation comes now
       if (seq !== this.turnSeq || this.state.explanation !== explanation) return; // a newer turn, or dismissed
       if (g) {

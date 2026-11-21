@@ -142,6 +142,8 @@ export type LiveCard = LivePart & { file: string; line?: number; text: string };
 
 /** How long a card stays before the next one in line takes its place. */
 export const LIVE_CARD_MS = 4000;
+/** A card on screen less than this (the turn ended right after it came) wasn't read: no guess about it. */
+export const READ_MS = 2500;
 
 /**
  * The live cards of one turn: a part already shown in this turn makes no new card, and a new card waits until the
@@ -150,14 +152,19 @@ export const LIVE_CARD_MS = 4000;
 export class LiveCards {
   private seen = new Set<string>();
   private queue: LiveCard[] = [];
-  private onScreen: LiveCard[] = [];
+  /** The cards that came on screen this turn, with when each came and went (null: still there). */
+  private onScreen: { card: LiveCard; from: number; to: number | null }[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly show: (c: LiveCard) => void;
   private readonly minMs: number;
+  private readonly readMs: number;
+  private readonly now: () => number;
 
-  constructor(show: (c: LiveCard) => void, minMs = LIVE_CARD_MS) {
+  constructor(show: (c: LiveCard) => void, minMs = LIVE_CARD_MS, o: { readMs?: number; now?: () => number } = {}) {
     this.show = show;
     this.minMs = minMs;
+    this.readMs = o.readMs ?? READ_MS;
+    this.now = o.now ?? Date.now;
   }
 
   /** Claude's new turn: every part may be shown again. */
@@ -177,18 +184,23 @@ export class LiveCards {
   }
 
   /**
-   * The cards that came on screen in this turn (not the ones still waiting in line): the end-of-turn guess may only be
-   * about one of these. They stay known after `stop()`, until the next turn.
+   * The cards that were on screen long enough to read in this turn (READ_MS; not the ones still waiting in line, or
+   * one the turn's end took away at once): the end-of-turn guess may only be about one of these. They stay known
+   * after `stop()`, until the next turn.
    */
   shown(): LiveCard[] {
-    return [...this.onScreen];
+    const now = this.now();
+    return this.onScreen.filter((s) => (s.to ?? now) - s.from >= this.readMs).map((s) => s.card);
   }
 
   private pump() {
     if (this.timer) return;
     const next = this.queue.shift();
     if (!next) return;
-    this.onScreen.push(next);
+    const now = this.now();
+    const last = this.onScreen.at(-1);
+    if (last && last.to === null) last.to = now;
+    this.onScreen.push({ card: next, from: now, to: null });
     this.show(next);
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -197,6 +209,8 @@ export class LiveCards {
   }
 
   stop() {
+    const last = this.onScreen.at(-1);
+    if (last && last.to === null) last.to = this.now();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.queue = [];

@@ -34,7 +34,7 @@ test("the card's words", () => {
 });
 
 test("one card for each different part in a turn, and each stays up before the next", () => {
-  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
   try {
     const shown: string[] = [];
     const cards = new LiveCards((c: LiveCard) => shown.push(c.id), 4000);
@@ -55,6 +55,7 @@ test("one card for each different part in a turn, and each stays up before the n
     );
     cards.add(partsIn(diff("train.py", "plt.plot(losses)")));
     cards.add(partsIn(diff("train.py", "torch.save(model, 'm.pt')")));
+    mock.timers.tick(3000);
     cards.stop();
     assert.deepEqual(
       cards.shown().map((c) => c.id),
@@ -64,10 +65,18 @@ test("one card for each different part in a turn, and each stays up before the n
     cards.newTurn();
     cards.add(partsIn(diff("train.py", "optimizer.step()")));
     assert.deepEqual(shown, ["train", "test", "plot", "train"], "a new turn may show it again");
+    assert.deepEqual(cards.shown(), [], "a card that just came isn't read yet");
+    mock.timers.tick(2500);
     assert.deepEqual(
       cards.shown().map((c) => c.id),
       ["train"],
     );
+    cards.newTurn();
+    cards.add(partsIn(diff("train.py", "model.eval()")));
+    mock.timers.tick(1000);
+    cards.stop();
+    mock.timers.tick(5000);
+    assert.deepEqual(cards.shown(), [], "the turn ended a second after it came: too short to read, so no guess about it");
     cards.stop();
   } finally {
     mock.timers.reset();

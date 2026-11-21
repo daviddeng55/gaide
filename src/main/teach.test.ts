@@ -60,6 +60,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
     lookMs: 0,
     liveMs: 40,
+    readMs: 0,
   });
   listener.stepShown?.(plan.id, step.id);
   said.length = 0;
