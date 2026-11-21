@@ -996,7 +996,8 @@ David: while Claude Code writes an ML project, the guide shows what is happening
 
 Steps:
 1. The pattern map (`core/observe/liveParts.ts`), the card queue, and the observer's per-edit diff. Tests.
-2. Live cards on screen, with the tag.
+   **Done (6084d3e):** `partsIn(diff)` → parts with their file; `LiveCards` (`add`, `newTurn`, `shownParts`, `stop`) calls `show(card)` with `{ id, what, helps, for, file, text }`; `ProjectObserver` takes `onEdit(changes)`. Nothing is wired to the screen yet.
+2. Live cards on screen, with the tag. Where: `src/main/guide.ts:92` makes the `ProjectObserver`; pass `onEdit` there. Feed `partsIn(c.diff)` into a `LiveCards` held by `TeachService` (`src/main/teach.ts`). Call `newTurn()` when a turn starts and `stop()` when the plan stops. Add the card to `TeachView` next to `explanation`, show it on the card in the renderer with the tag "Claude wrote this", and let the end-of-turn explanation (`turn()`, `teach.ts:280`) replace it. Only in plans with a coding AI that has hooks (`isCodingAiTurn`, `CODING_AIS[...].hooks`). Tests for the wiring.
 3. The end-of-turn guess and its plain-code checks. Tests.
 4. Show me, then Follow along (helper change).
 5. The "Not sure twice" rule. Smoke run in the real app.
