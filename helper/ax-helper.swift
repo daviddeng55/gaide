@@ -223,8 +223,14 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
         var mb: AnyObject?
         if AXUIElementCopyAttributeValue(root, "AXMenuBar" as CFString, &mb) == .success { roots = [mb as! AXUIElement] }
     } else {
+        // A hidden app (⌘H) keeps its windows' frames, but you can't see them: say so, so the guide asks to switch.
+        if app.isHidden { throw HelperError("app is hidden") }
         var wins: AnyObject?
-        if AXUIElementCopyAttributeValue(root, "AXWindows" as CFString, &wins) == .success, let w = wins as? [AXUIElement] { roots = w }
+        if AXUIElementCopyAttributeValue(root, "AXWindows" as CFString, &wins) == .success, let w = wins as? [AXUIElement] {
+            // A minimized window (in the Dock) keeps its old frame too: never look inside it.
+            roots = w.filter { !isMinimized($0) }
+            if roots.isEmpty && !w.isEmpty { throw HelperError("all windows minimized") }
+        }
     }
     if roots.isEmpty { throw HelperError(q.inMenuBar ? "no menu bar" : "no windows (is the app open, and is Accessibility allowed?)") }
 
@@ -242,7 +248,7 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
             hits.append((s, win, Double(f.width * f.height), web, n))
         }
         let inWeb = web || n.role == "AXWebArea"
-        if depth < maxDepth { for c in n.children { queue.append((c, depth + 1, win, inWeb)) } }
+        if depth < maxDepth { for c in n.children where !(depth == 0 && q.fromApp && isMinimized(c)) { queue.append((c, depth + 1, win, inWeb)) } }
     }
     // Best text match first, then the app's own controls before a web page's (a page's "Reload" button must not win
     // over the toolbar's), then a real window, then something clickable, then the frontmost window, then the
@@ -294,6 +300,20 @@ func frameOf(_ req: [String: Any]) throws -> [String: Any] {
 
 // MARK: - Hit testing
 
+func isMinimized(_ el: AXUIElement) -> Bool {
+    var v: AnyObject?
+    guard AXUIElementCopyAttributeValue(el, "AXMinimized" as CFString, &v) == .success, let b = v as? Bool else { return false }
+    return b
+}
+
+/// The window an element is in (nil for the menu bar, the Dock, and apps that don't say).
+func windowOf(_ el: AXUIElement) -> AXUIElement? {
+    var w: AnyObject?
+    guard AXUIElementCopyAttributeValue(el, "AXWindow" as CFString, &w) == .success, let w,
+          CFGetTypeID(w) == AXUIElementGetTypeID() else { return nil }
+    return (w as! AXUIElement)
+}
+
 func parent(_ el: AXUIElement) -> AXUIElement? {
     var p: AnyObject?
     guard AXUIElementCopyAttributeValue(el, "AXParent" as CFString, &p) == .success, let p else { return nil }
@@ -330,6 +350,12 @@ func elementAt(_ req: [String: Any]) throws -> [String: Any] {
         }
         out["same"] = same
         out["inside"] = inside
+        // Another window of the same app on top of the target (two Terminal windows): same app, other window.
+        if !same && !inside, let hw = windowOf(hit), let tw = windowOf(target) {
+            var sameWindow = CFEqual(hw, tw)
+            if !sameWindow { let a = read(hw), b = read(tw); sameWindow = a.frame == b.frame && a.title == b.title }
+            out["sameWindow"] = sameWindow
+        }
     }
     return out
 }

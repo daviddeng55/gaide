@@ -168,3 +168,19 @@ test("a spot by its name: in the app in front first (a window the step opened), 
   assert.deepEqual(await own.locateLabel("Downloads", { name: "finder.window" }), { missing: "element", appName: "Finder" });
   assert.deepEqual(c.asked, [APPS.finder.bundleId], "asked the step's app only");
 });
+
+test("a hidden app (⌘H) or one with every window minimized counts as covered: the guide asks to switch to it", async () => {
+  for (const msg of ["app is hidden", "all windows minimized"]) {
+    const { loc } = locator({ found: { [APPS.vscode.bundleId]: new Error(msg) } });
+    assert.deepEqual(await loc.locate({ name: "vscode.explorer" }), { missing: "covered", appName: "VS Code" }, msg);
+  }
+});
+
+test("another window of the same app on top of the target counts as covered; the same window doesn't", async () => {
+  const frame = { x: 8, y: 72, w: 36, h: 36 };
+  const vscode = { same: false, inside: false, bundleId: APPS.vscode.bundleId, app: "Code" };
+  const on = locator({ found: { [APPS.vscode.bundleId]: frame }, at: () => ({ ...vscode, sameWindow: false }) });
+  assert.deepEqual(await on.loc.locate({ name: "vscode.explorer" }), { missing: "covered", appName: "VS Code" });
+  const same = locator({ found: { [APPS.vscode.bundleId]: frame }, at: () => ({ ...vscode, sameWindow: true }) });
+  assert.ok("tip" in (await same.loc.locate({ name: "vscode.explorer" })));
+});

@@ -84,6 +84,8 @@ export class AxLocator implements Locator {
       if (isWindow(t.query)) return { missing: "app", appName: t.appName };
       return { missing: "element", appName: t.appName };
     } catch (e) {
+      // Open but out of sight (hidden with ⌘H, every window minimized): point at the way to switch to it.
+      if (/app is hidden|all windows minimized/.test((e as Error).message)) return { missing: "covered", appName: t.appName };
       // Not running, or no window on this desktop (macOS hides other desktops' windows).
       const app = /not running|no windows|no menu bar/.test((e as Error).message);
       return { missing: app ? "app" : "element", appName: t.appName };
@@ -120,12 +122,14 @@ export class AxLocator implements Locator {
   }
 
   /**
-   * Whether another app's window covers `tip` (the element is found, but you couldn't see or click it). Gaide's own
-   * windows don't count: the overlay sits over everything and lets clicks through.
+   * Whether another window covers `tip` (the element is found, but you couldn't see or click it): another app's, or
+   * another window of the same app (two Terminal windows). Gaide's own windows don't count: the overlay sits over
+   * everything and lets clicks through.
    */
   private async covered(helper: Ax, t: Target, tip: Point, ref: number): Promise<boolean> {
     const hit = await helper.elementAt(tip.x, tip.y, ref).catch(() => null);
     if (!hit || hit.same || hit.inside || hit.pid === this.ownPid) return false;
+    if (hit.sameWindow === false) return true;
     if (t.app.bundleId) return !!hit.bundleId && hit.bundleId !== t.app.bundleId;
     // An app known by its name only ("Postman", "Godot").
     if (t.app.app) return !!hit.app && hit.app.toLowerCase() !== t.app.app.toLowerCase();
