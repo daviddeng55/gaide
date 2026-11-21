@@ -771,6 +771,7 @@ export class StepRunner {
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
       ...(explain && type && !runs ? { explain: fillText(explain, vars) } : {}),
+      ...(step.notes && type && !runs && step.notes.length === type.split("\n").length ? { notes: step.notes } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
       ...(help?.ran ? { ran: help.ran } : {}),

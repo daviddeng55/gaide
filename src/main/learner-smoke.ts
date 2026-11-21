@@ -85,7 +85,14 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       await shot(`${name}-${part}`);
       const hasNext = await page()?.executeJavaScript(`!!document.querySelector(".cc-pop .cc-page-btn[data-primary]")`);
       if (!hasNext) return part;
-      const z = o.overlay.peeking.zones.pages.at(-1);
+      // The card must hold still before the click (a learner aims at where it is): its Next in the same place twice.
+      let z = o.overlay.peeking.zones.pages.at(-1);
+      for (let tries = 0; tries < 20; tries++) {
+        await wait(250);
+        const again = o.overlay.peeking.zones.pages.at(-1);
+        if (z && again && JSON.stringify(z) === JSON.stringify(again)) break;
+        z = again;
+      }
       if (!z) return fail(`${tag}: the card has Next, but Gaide doesn't know where it is`), part;
       const d = screen.getPrimaryDisplay().bounds;
       const local = { x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) };

@@ -260,7 +260,7 @@ const NEW_FILE = (name: string) =>
  * `blanks`: the code as the card shows it, with ___ where the learner works the answer out (`code` is then the full
  * answer, shown after "Show me"). `think`: what to work out, said before the rest.
  */
-export function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
+export function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; notes?: string[]; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
   const where = o.where ?? (o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`);
   const blanks = o.where ? "" : o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
   return {
@@ -276,6 +276,7 @@ export function write(o: { title: string; file: string; fresh: boolean; where?: 
     bubble: o.bubble,
     copyText: o.blanks ?? o.code,
     explain: o.explain,
+    ...(o.notes?.some((n) => n.trim()) ? { notes: o.notes } : {}),
     ...(o.blanks ? { solution: o.code, ...(o.think ? { think: o.think } : {}) } : {}),
   };
 }

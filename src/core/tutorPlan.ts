@@ -29,6 +29,8 @@ export const TutorStepSchema = z.object({
   think: z.string().max(600).optional(),
   /** write: what each part does. */
   explain: z.string().max(800).optional(),
+  /** write: one short note per line of "code" ("" for an empty line), said under the line on the card. */
+  notes: z.array(z.string().max(300)).max(40).optional(),
   /** run: the file the script writes last (csv, json, png or txt): the step is done when it is newer than the script. */
   makes: z.string().max(40).optional(),
   /** run, when it makes a .png: what to look for in the picture. */
@@ -248,6 +250,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           code: s.code!,
           ...(s.blanks ? { blanks: s.blanks, think: s.think } : {}),
           explain: s.explain!,
+          ...(s.notes ? { notes: s.notes } : {}),
           why: s.why,
           expect: s.expect,
           want: linesWanted(s.code!, s.blanks),
@@ -304,10 +307,14 @@ export function tidy(s: TutorStep): TutorStep {
   while (a < b && !lines[a]!.trim()) a++;
   while (b > a && !lines[b - 1]!.trim()) b--;
   const holes = s.blanks?.split("\n");
+  // Notes line up with the code, or they're left out (a note under the wrong line teaches the wrong thing).
+  const notes = s.notes?.length === lines.length ? s.notes.slice(a, b).map((n) => n.trim().slice(0, 140)) : undefined;
+  const { notes: _drop, ...rest } = s;
   return {
-    ...s,
+    ...rest,
     code: lines.slice(a, b).join("\n"),
     ...(holes && holes.length === lines.length ? { blanks: holes.slice(a, b).join("\n") } : {}),
+    ...(notes?.some((n) => n) ? { notes } : {}),
   };
 }
 

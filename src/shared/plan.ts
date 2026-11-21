@@ -290,6 +290,8 @@ export const StepSchema = z.object({
   look: z.string().min(1).max(400).optional(),
   /** On a step where the learner types code: what the lines do, in a sentence or two (on the card, with the code). */
   explain: z.string().min(1).max(800).optional(),
+  /** On a step where the learner types code: a short note for each line ("" for none), shown under it on the card. */
+  notes: z.array(z.string().max(160)).max(40).optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

@@ -1861,3 +1861,21 @@ select:focus {
 .cc-explain p {
   margin: 2px 0 0;
 }
+
+/* A line of code with its note under it. The note is in the text font, bold and in the accent colour, with an arrow:
+   plainly not code, so nobody types it. */
+.cc-line + .cc-line {
+  margin-top: 3px;
+}
+.cc-line-note {
+  display: block;
+  padding-left: 12px;
+  text-indent: -12px;
+  color: var(--accent);
+  font: 600 11px/14px var(--font-sans);
+  white-space: normal;
+  user-select: none;
+}
+.cc-line-note::before {
+  content: "↳ ";
+}

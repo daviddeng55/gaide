@@ -252,6 +252,12 @@ export type CardLayout = {
 };
 type Box = { x: number; y: number; w: number; h: number };
 
+/**
+ * The part each step's card was on. The card is made again when its words change for the same step (the way into its
+ * app, then the step itself): without this, switching apps sent the learner back to part 1.
+ */
+const partOf = new Map<string, number>();
+
 /** Where a button is inside the card (its offsets added up to the card's own corner). */
 function boxIn(card: HTMLElement, b: HTMLElement): Box {
   let [x, y] = [0, 0];
@@ -301,7 +307,14 @@ export function CursorCard({
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
   const root = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0);
+  const stepId = card ? `${card.n}:${card.title}` : "";
+  const [page, setPageState] = useState(() => partOf.get(stepId) ?? 0);
+  const setPage = (f: number | ((p: number) => number)) =>
+    setPageState((p) => {
+      const next = typeof f === "function" ? f(p) : f;
+      if (stepId && !all) partOf.set(stepId, next);
+      return next;
+    });
 
   // ---------- the parts ----------
   const parts: { key: string; node: ReactNode }[] = [];
@@ -328,6 +341,9 @@ export function CursorCard({
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
 
   const pieces = card?.type && !card.gaideRuns ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
+  // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
+  const lead = card?.type ? (/^(?:[ \t]*\n)*/.exec(card.type)![0].match(/\n/g)?.length ?? 0) : 0;
+  const noteFor = (piece: { from: number }, k: number) => card?.notes?.[lead + piece.from - 1 + k]?.trim() || "";
   // Where the lines go, in words (never line numbers: they read like the file's own). "In x.py, at the end": the
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
@@ -376,7 +392,19 @@ export function CursorCard({
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0) && <span className="cc-label">{card.gaideRuns ? "Gaide runs" : "Change the orange parts"}</span>}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
-                {card.gaideRuns ? <span className="cc-runs">{card.type}</span> : <Code_ text={piece ? piece.lines.join("\n") : card.type} own={own.map((o) => o.example)} />}
+                {card.gaideRuns ? (
+                  <span className="cc-runs">{card.type}</span>
+                ) : piece && card.notes && !own.length ? (
+                  // Line by line: the code, then what it does, in another font and colour (never mistaken for code).
+                  piece.lines.map((l, k) => (
+                    <div key={k} className="cc-line">
+                      <span>{l || " "}</span>
+                      {noteFor(piece, k) && <span className="cc-line-note">{noteFor(piece, k)}</span>}
+                    </div>
+                  ))
+                ) : (
+                  <Code_ text={piece ? piece.lines.join("\n") : card.type} own={own.map((o) => o.example)} />
+                )}
               </div>
               {own.length > 0 && (
                 <p className="cc-own-list">

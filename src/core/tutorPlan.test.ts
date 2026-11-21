@@ -142,3 +142,14 @@ test("what a step's lines do: kept with the step, and read from the instructions
   assert.equal(explainOf(old), "`train_test_split` splits data into training inputs/labels and test inputs/labels using the specified split ratio.");
   assert.equal(explainOf({ doneWhen: "x.csv is in your project.", instructions: "Run it." }), undefined);
 });
+
+test("a note for each line: kept lined up with the code, or left out when they don't line up", async () => {
+  const { tidy } = await import("./tutorPlan.ts");
+  const kept = tidy(write("a.py", "\nx = 1\ny = 2", { notes: ["", "sets x", "sets y"] }));
+  assert.deepEqual(kept.notes, ["sets x", "sets y"], "the empty first line and its note go together");
+  assert.equal(tidy(write("a.py", "x = 1\ny = 2", { notes: ["sets x"] })).notes, undefined, "one note short: none");
+  const ai = new AiClient({ provider: () => new MockProvider(() => "{}"), model: () => "m" });
+  const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
+  const look = r.milestones[0]!.steps[0]!;
+  assert.equal(look.notes!.length, look.copyText!.split("\n").length);
+});

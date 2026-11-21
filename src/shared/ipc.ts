@@ -39,6 +39,8 @@ export type StepCard = {
   why?: string;
   /** What the lines to type do (with the code, on its last part). */
   explain?: string;
+  /** A short note for each line of `type` ("" for none), shown under the line. */
+  notes?: string[];
   /** (1): what to do now, in the step's place. */
   say: string;
   /** The app the step happens in (Terminal, VS Code), for the card's action strip. Not while it says how to get there. */

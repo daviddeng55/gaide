@@ -18,6 +18,16 @@ const EXAMPLE = JSON.stringify(
         blanks: DIGIT_PY_BLANKS,
         think: "Pick one picture to draw: `n` is its number. There are 1,797 pictures, and Python counts from 0, so which numbers can you use?",
         explain: "`digits.images` holds each picture as 8 rows of 8 pixels; `plt.imshow` draws a grid of numbers as squares; `plt.title` writes the right answer above it; `savefig` saves the drawing as digit.png.",
+        notes: [
+          "the drawing tools",
+          "the scanned digits that come with scikit-learn",
+          "",
+          "loads all 1,797 pictures and their answers",
+          "which picture to draw",
+          "draws its 8 by 8 pixels as grey squares",
+          "writes the right answer above it",
+          "saves the drawing as a file you can open",
+        ],
         why: "Numbers in a table hide what the model works with. One picture shows it: 64 squares, and a shape a person can just about read.",
         expect: "Eight lines in colour, with a number in place of the ___. The tab of digit.py shows no white dot.",
         search: "matplotlib imshow",
@@ -54,7 +64,7 @@ Where things are when the plan starts (pre-written steps did it; never repeat an
 - They have done the starter: pandas to look at data, a scikit-learn model, a small PyTorch network on sklearn's handwritten digits. Build on that; don't teach it again from zero.
 
 Three kinds of step ("type"):
-- "write": they type new lines into a file. Give "file", "code" (the lines, exactly as they should end up: real, working Python), "explain" (what each part does, in one or two sentences, with code in \`backticks\`). The first write step of a file makes the file; a later write step on the same file adds lines at its end. 3 to 12 lines per step: split longer code into several write steps on the same file. Comments in the code are fine (they aren't checked).
+- "write": they type new lines into a file. Give "file", "code" (the lines, exactly as they should end up: real, working Python), "explain" (what each part does, in one or two sentences, with code in \`backticks\`), and "notes": one short note for EACH line of "code", in the same order (the same number of lines; "" for an empty line or a comment). A note says what that line does, in plain words a beginner understands, under 70 characters, no code repeated ("loads your matches into a table", "the inputs the model looks at"). The first write step of a file makes the file; a later write step on the same file adds lines at its end. 3 to 12 lines per step: split longer code into several write steps on the same file. Comments in the code are fine (they aren't checked).
   In about half of the write steps, the learner works out one or two parts: give "blanks", the same lines with ___ in place of those parts (a number, a name, a short expression, never a whole line), and "think", a question that leads them to the answer without saying it. Pick the part that holds the idea (the size of a layer, which data the score uses, the learning rate), not a spelling detail.
 - "run": they run a file in VS Code's terminal with .venv/bin/python. Give "file" and "makes": the file the script writes LAST (a .csv, .json, .png or .txt, by name, in the project folder). The app knows the run worked when that file is newer than the script, so EVERY script must end by saving a file: df.to_csv, json.dump, plt.savefig. A run that makes a .png also gets "look": what to look for in the picture.
 - "change": they change one line of a file, to experiment (a learning rate, a number of rounds, a layer's size). Give "file", "replaces" (the line as it is now, word for word, from the code before) and "line" (the line as it should be). Then a "run" step to see what changed.
