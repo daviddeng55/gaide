@@ -4,12 +4,12 @@
 
 const TOKEN = /[A-Za-z_]\w*|\d+(?:\.\d+)?|"[^"]*"|'[^']*'|\S/g;
 /** Quotes of either kind are the same to Python (and to Gaide's line checks). */
-const tokens = (line: string) => (line.match(TOKEN) ?? []).map((t) => t.replace(/^'(.*)'$/, '"$1"'));
+export const tokens = (line: string) => (line.match(TOKEN) ?? []).map((t) => t.replace(/^'(.*)'$/, '"$1"'));
 
-type Edit = { kind: "swap"; typed: string; want: string } | { kind: "extra"; typed: string } | { kind: "missing"; want: string; after?: string };
+export type Edit = { kind: "swap"; typed: string; want: string } | { kind: "extra"; typed: string } | { kind: "missing"; want: string; after?: string };
 
 /** The fewest changes from `a` (typed) to `b` (wanted), and the first of them. */
-function diff(a: string[], b: string[]): { cost: number; first: Edit | null } {
+export function diff(a: string[], b: string[]): { cost: number; first: Edit | null } {
   const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= a.length; i++)
     for (let j = 1; j <= b.length; j++) d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));

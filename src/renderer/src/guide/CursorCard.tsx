@@ -386,6 +386,19 @@ export function CursorCard({
               )}
             </div>
           ) : null}
+          {i === 0 && card?.line && (
+            <div className="cc-change">
+              <span className="cc-label">Line {card.line.n} of your file</span>
+              <p>
+                <Words text={`On line ${card.line.n}, ${card.line.change}.`} />
+              </p>
+              <div className="cc-tutor-row">
+                <TutorButton action="line" primary>
+                  Show Me the Line
+                </TutorButton>
+              </div>
+            </div>
+          )}
           {card?.think && i === thinkAt && (
             <div className="cc-think">
               <span className="cc-label">Work it out</span>

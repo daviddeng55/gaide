@@ -41,6 +41,8 @@ export type StepCard = {
   explain?: string;
   /** A short note for each line of `type` ("" for none), shown under the line. */
   notes?: string[];
+  /** A step that changes one line: where it is in the learner's file now, and what changes ("change `50` to `150`"). */
+  line?: { n: number; change: string };
   /** (1): what to do now, in the step's place. */
   say: string;
   /** The app the step happens in (Terminal, VS Code), for the card's action strip. Not while it says how to get there. */
@@ -70,7 +72,8 @@ export type StepCard = {
 export type CardIntro = { part: string; goal: string; project?: string };
 
 /** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
-export const TUTOR_ACTIONS = ["help", "more", "close"] as const;
+/** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
+export const TUTOR_ACTIONS = ["help", "more", "close", "line"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**

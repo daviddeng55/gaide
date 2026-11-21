@@ -1888,3 +1888,17 @@ select:focus {
 .cc-bar[data-grip]:active {
   cursor: grabbing;
 }
+
+/* A one-line change: which line of the learner's file, and what changes on it. */
+.cc-change {
+  margin: 6px 0;
+  padding: 7px 9px 8px;
+  border-radius: 6px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.cc-change p {
+  margin: 2px 0 0;
+}

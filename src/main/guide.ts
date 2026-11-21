@@ -1,7 +1,8 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
 import { isTutorStack } from "../core/planner.ts";
-import { screen } from "electron";
+import { screen, shell } from "electron";
+import { changeOf, lineOf, missedLine, whatChanges } from "../core/changeLine.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -383,6 +384,10 @@ export class GuideService {
     if (ran && ranText && ran.title !== step.title) h = { ...(h ?? { button: "copy" }), ran: { title: ran.title, text: ranText } };
     const hint = this.runHint(step);
     if (hint) h = { ...(h ?? { button: "copy" }), hint };
+    // A one-line change: which line of their file, and what changes on it (or which skipped step should add it).
+    const line = this.changeLine(step);
+    if (line && "n" in line) h = { ...(h ?? { button: "copy" }), line };
+    else if (line) h = { ...(h ?? { button: "copy" }), hint: line.missing };
     // The AI tutor's block, or (with an AI) a way to ask it about the hint on the card.
     const t = this.tutor?.stepId === step.id ? this.tutor : null;
     if (t?.card) h = { ...(h ?? { button: "copy" }), tutor: t.card };
@@ -510,6 +515,36 @@ export class GuideService {
     const dir = this.vars().project;
     if (!plan || !(isStarter(plan) || isTutorStack(plan.idea.stack)) || !dir || !existsSync(join(dir, ".venv", "bin", "python"))) return [];
     return fileRun(step.copyText);
+  }
+
+  /** For a step that changes one line: where that line is in the learner's file now, or why it isn't there. */
+  private changeLine(step: Step): { n: number; change: string } | { missing: string } | null {
+    const c = changeOf(step);
+    const dir = this.vars().project;
+    const plan = this.activePlan();
+    if (!c || !dir || !plan || step.status !== "todo") return null;
+    let text: string;
+    try {
+      text = readFileSync(join(dir, c.file), "utf8");
+    } catch {
+      return null;
+    }
+    const n = lineOf(text, c.from);
+    if (n) return { n, change: whatChanges(c.from, c.to) };
+    if (lineOf(text, c.to)) return null; // changed already: the check ticks it off
+    const missing = missedLine(plan, step, c);
+    return missing ? { missing } : null;
+  }
+
+  /** "Show Me the Line": VS Code opens the step's file at the line to change (its own link, vscode://file/…:line). */
+  async showLine(): Promise<void> {
+    const step = this.currentStep();
+    const c = step && changeOf(step);
+    const dir = this.vars().project;
+    if (!c || !dir) return;
+    const at = this.changeLine(step!);
+    const path = join(dir, c.file);
+    await shell.openExternal(`vscode://file${encodeURI(path)}${at && "n" in at ? `:${at.n}` : ""}`).catch(() => {});
   }
 
   /** While a run step waits: what Gaide's own try of the learner's files showed (RunDoctor says when). */

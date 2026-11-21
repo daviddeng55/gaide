@@ -438,7 +438,7 @@ else {
     overlay.onAction = (action) => void (action === "show" ? guide.reveal() : guide.doSetup());
     overlay.onGuess = (choice) => guide.guess(choice);
     overlay.onDone = () => void guide.doneClicked();
-    overlay.onTutor = (action) => teach?.tutorAction(action);
+    overlay.onTutor = (action) => (action === "line" ? void guide.showLine() : teach?.tutorAction(action));
     ai = new AiService(db, !!throwawayDb, (v) => {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker

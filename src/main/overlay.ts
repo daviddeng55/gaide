@@ -169,7 +169,7 @@ export class Overlay {
     const z = (zones ?? {}) as Record<string, unknown>;
     const choices = Array.isArray(z.choices) ? z.choices.slice(0, 6).map(rect).filter((r): r is Rect => !!r) : [];
     const tutor = Array.isArray(z.tutor)
-      ? z.tutor.slice(0, 3).flatMap((t) => {
+      ? z.tutor.slice(0, 4).flatMap((t) => {
           const r = rect(t);
           const action = (t as { action?: unknown })?.action;
           return r && TUTOR_ACTIONS.includes(action as TutorAction) ? [{ ...r, action: action as TutorAction }] : [];

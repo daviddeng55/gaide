@@ -86,7 +86,7 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 /** `hint`: a hint of the guide's own for the card (what Gaide saw when it ran the learner's file), when the check has none. */
 /** `ran`: what the learner's last run showed, in their numbers, for the card (shown with the step after it). */
 /** `tutor`: Gaide's AI tutor block for the card. `canAsk`: an AI is there, so a hint on the card can offer to have it look. */
-export type StepHelp = { ran?: { title: string; text: string }; hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean; tutor?: CardTutor; canAsk?: boolean };
+export type StepHelp = { ran?: { title: string; text: string }; hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean; tutor?: CardTutor; canAsk?: boolean; line?: { n: number; change: string } };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -780,6 +780,7 @@ export class StepRunner {
       ...(help?.hint || this.cardHint ? { hint: help?.hint ?? this.cardHint } : {}),
       ...(intro ? { intro } : {}),
       ...(help?.tutor ? { tutor: help.tutor } : help?.canAsk ? { canAsk: true } : {}),
+      ...(help?.line ? { line: help.line } : {}),
     };
   }
 
