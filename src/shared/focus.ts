@@ -4,8 +4,7 @@
 // Hidden while true:
 //  - Ollama: answers come from Gemini only (a saved Ollama choice counts as Gemini).
 //  - The speed test in Settings.
-//  - Idea previews: no AI-drawn page per idea card (and no AI call for it).
 //  - The README and resume line writer on the Finish page.
 // Not hidden: the Claude Code and Codex hookups (David, 2026-11-20: learners will use coding AIs anyway), and the
-// choice of guide look, Cursor card or Character (David, 2026-11-20: keep both).
+// choice of guide look, Cursor card or Character, and the idea previews (David, 2026-11-20: keep them).
 export const ML_ONLY = true;
