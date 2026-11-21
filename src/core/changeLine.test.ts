@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeOf, lineOf, missedLine, whatChanges } from "./changeLine.ts";
+import { changeOf, lineOf, missedLine, neededLater, whatChanges } from "./changeLine.ts";
 
 // A learner's step 16 (2026-11-20): an experiment on a line that a skipped step should have added.
 const STEP = {
@@ -31,4 +31,17 @@ test("the line isn't there because the step that adds it was skipped: that step 
   assert.match(missedLine(plan, STEP as never, changeOf(STEP)!)!, /comes from step 2, "Fit Random Forest and evaluate accuracy", which was skipped/);
   const done = { milestones: [{ steps: [{ ...add, status: "done" }, STEP] }] } as never;
   assert.equal(missedLine(done, STEP as never, changeOf(STEP)!), null);
+});
+
+test("before a write step is skipped: the later step that needs its lines is named", () => {
+  const code = "model = RandomForestClassifier(n_estimators=50, random_state=42)\nmodel.fit(X_train, y_train)";
+  const write = { id: "s14", title: "Fit Random Forest", status: "todo", doneWhen: "train_rf.py has the lines, saved.", copyText: code, check: { kind: "all", checks: [] } };
+  const run = { id: "s15", title: "Run it", status: "todo", doneWhen: "metrics.json is new.", instructions: "", check: { kind: "file", path: "{project}/metrics.json", newerThan: "{project}/train_rf.py" } };
+  const change = { ...STEP, check: { kind: "all", checks: [] } };
+  const plan = (...steps: object[]) => ({ milestones: [{ steps }] }) as never;
+  assert.equal(neededLater(plan(write, change, run), write as never), 'Later steps need these lines: step 2, "Increase tree estimators", changes a line this step adds to train_rf.py.');
+  assert.equal(neededLater(plan(write, run), write as never), 'Later steps need these lines: step 2, "Run it", runs train_rf.py.');
+  assert.equal(neededLater(plan(write, { ...run, status: "done" }), write as never), null, "a later step already done needs nothing");
+  assert.equal(neededLater(plan(run, write), write as never), null, "only later steps");
+  assert.equal(neededLater(plan(run), run as never), null, "not a write step");
 });

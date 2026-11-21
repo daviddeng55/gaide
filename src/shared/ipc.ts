@@ -142,6 +142,8 @@ export type RunnerView = {
     hinted?: boolean;
     needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
+    /** Skipping this step breaks a later one: which, said before Skip Step skips it. */
+    skipWarning?: string;
   };
   paused: boolean;
   finished: boolean;

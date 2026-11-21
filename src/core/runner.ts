@@ -6,7 +6,7 @@
 //  3. at start, every remaining step is checked at once, so things already installed are ticked off immediately;
 //  4. the next step's spot is kept fresh while the guide follows this one, and a target that isn't showing (a closed
 //     app) is looked for several times a second.
-import { changeOf } from "./changeLine.ts";
+import { changeOf, neededLater } from "./changeLine.ts";
 import type { CheckResult, CheckVars } from "./checks/run.ts";
 import { pollInterval, QUIET_MS } from "./checks/run.ts";
 import type { GuideDb } from "./db.ts";
@@ -518,6 +518,10 @@ export class StepRunner {
             ...(this.hinted ? { hinted: true } : {}),
             needs: this.needs,
             targetFound: this.targetFound,
+            ...(() => {
+              const w = this.plan && neededLater(this.plan, this.step);
+              return w ? { skipWarning: w } : {};
+            })(),
           }
         : null,
       paused: this.paused,
@@ -1052,8 +1056,10 @@ export class StepRunner {
     const asked = justAsked || (this.askedFailed && this.cardHint?.startsWith(r.detail));
     // A check with no words for the learner ("xcode-select -p failed (exit 2)") says what the step needs instead.
     const plain = r.hinted ? r.detail : `Gaide doesn't see this yet: ${fillText(step.doneWhen, this.o.vars()).replace(/^./, (c) => c.toLowerCase())}`;
+    // Going on anyway skips the step: say first which later step needs its lines.
+    const later = neededLater(this.plan, step);
     const hint = asked
-      ? `${plain.replace(/[.\s]+$/, "")}. ${GO_ON}`
+      ? `${plain.replace(/[.\s]+$/, "")}. ${later ? `${later} ` : ""}${GO_ON}`
       : quiet ? (r.hinted ? r.detail : undefined) : this.cardHint === r.detail ? this.cardHint : undefined;
     if (hint !== this.cardHint) {
       this.cardHint = hint;

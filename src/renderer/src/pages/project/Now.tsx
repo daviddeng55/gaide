@@ -189,6 +189,13 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
   // The learner does this one without the answer in front of them: the command and the prompt stay away until "Show Me".
   const hidden = !!help && help.level !== "show" && !help.revealed;
   const fromMemory = hidden && help!.level === "recall";
+  // Skipping a step that a later one needs: the first click says which, the second skips.
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  const warned = warnedFor === cur.id && !!cur.skipWarning;
+  const skip = () => {
+    if (cur.skipWarning && !warned) return setWarnedFor(cur.id);
+    void window.api.guide.skip();
+  };
   return (
     <section key={cur.id} aria-label="Current step">
       <p className="text-[12px] text-label-2">
@@ -281,10 +288,11 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
         ) : (
           <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-label-2">Done when {inline(midSentence(cur.doneWhen))}</p>
         )}
-        <Button variant="plain" size="small" onClick={() => void window.api.guide.skip()} title="You did it another way, or don’t need it">
-          Skip Step
+        <Button variant="plain" size="small" onClick={skip} title="You did it another way, or don’t need it">
+          {warned ? "Skip Anyway" : "Skip Step"}
         </Button>
       </div>
+      {warned && <p className="selectable mt-2 text-[12.5px] leading-snug text-label">{cur.skipWarning}</p>}
     </section>
   );
 }

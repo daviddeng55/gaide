@@ -30,6 +30,29 @@ export function whatChanges(from: string, to: string): string {
 }
 
 /**
+ * Said before a write step is skipped: the first later step that needs its lines (runs the file, or changes a line the
+ * step adds), so the learner knows what skipping breaks. Null when nothing later needs them, or it isn't a write step.
+ */
+export function neededLater(plan: Pick<Plan, "milestones">, step: Step): string | null {
+  const file = /^([\w.-]+\.py) has the lines, saved\.$/.exec(step.doneWhen)?.[1];
+  const code = samePython(step.solution ?? step.copyText ?? "");
+  if (!file || !code.trim()) return null;
+  const all = plan.milestones.flatMap((m) => m.steps);
+  const here = all.findIndex((s) => s.id === step.id);
+  for (let k = here + 1; k < all.length; k++) {
+    const s = all[k]!;
+    if (s.status === "done" || s.status === "skipped") continue;
+    const c = changeOf(s);
+    const how =
+      c?.file === file && new RegExp(linePattern(c.from), "m").test(code) ? `changes a line this step adds to ${file}`
+      : s.check.kind === "file" && s.check.newerThan === `{project}/${file}` ? `runs ${file}`
+      : null;
+    if (how) return `Later steps need these lines: step ${k + 1}, "${s.title}", ${how}.`;
+  }
+  return null;
+}
+
+/**
  * The line to change isn't in the file: an earlier step that adds it was skipped. Says which, and how to go back.
  * Null when that isn't why (the learner changed it some other way: the check says what's wrong).
  */

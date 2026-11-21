@@ -923,3 +923,7 @@ Polish item 1: one check that does a whole AI-made plan the way a learner does, 
 David: the card covered too much of the screen. A step is now shown in small parts, one at a time, with dots, Back and Next: what happened before (the last run, the guess's answer, this part's goal), the guess (before acting), then what to do, with code longer than 5 lines 4 lines at a time ("Lines 5–8 of 13"). Done is on the last part; a hint or the tutor shows on whichever part is open. The live card now reports where its buttons are after every change (the hidden copy that places the card shows all parts, so it's never placed too low). The learner check clicks Next through every part.
 
 Found by the learner check while doing this: the runner's sweep (later steps done early) ticked off every "change, then run again" step before the change, since its check ("output newer than the script") was true after the first run. Such checks (`ordered`) are never ticked off ahead of time now.
+
+## A warning before a skip (2026-11-20, `feat/skip-warning`)
+
+Polish item 8, the rest: in David's Premier League test, skipped write steps broke later steps. Now Gaide says so before the skip (plain code, `neededLater` in `src/core/changeLine.ts`): the first later step, not done yet, that runs the file or changes a line the step adds. On the card it comes before "Click Done again to go on anyway". In Gaide's window, Skip Step first shows it and becomes Skip Anyway.
