@@ -311,3 +311,46 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     t.teach.stop();
   }
 });
+
+test("Not sure yet twice in a row: the next 3 turns with a live card are explained with no guess", async () => {
+  const guess = {
+    part: "train",
+    line: "loss.backward()",
+    clue: "learn from its mistakes",
+    question: "What does loss.backward() work out?",
+    options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
+    answer: 0,
+    why: "It finds which way each weight should move.",
+  };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "The loop trains the model."));
+  const guesses = () => t.provider.calls.filter(isGuess).length;
+  try {
+    const l = t.listener();
+    const lines = ["for epoch in range(5):", "    loss.backward()"];
+    const oneTurn = async () => {
+      l.turnStart?.();
+      l.edit?.(edit("train.py", ...lines));
+      l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+      await wait(20);
+    };
+    for (let i = 0; i < 2; i++) {
+      await oneTurn();
+      assert.ok(t.teach.view().turnGuess, `guess ${i + 1}`);
+      t.teach.turnGuess("not sure");
+      await wait(20);
+    }
+    assert.equal(guesses(), 2);
+    for (let i = 0; i < 3; i++) {
+      await oneTurn();
+      assert.equal(t.teach.view().turnGuess, null, `rest turn ${i + 1}: no guess`);
+      assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    }
+    assert.equal(guesses(), 2, "no AI call for a guess while resting");
+    await oneTurn();
+    assert.ok(t.teach.view().turnGuess, "the guesses come back after 3 turns");
+    assert.equal(guesses(), 3);
+  } finally {
+    t.teach.stop();
+  }
+});

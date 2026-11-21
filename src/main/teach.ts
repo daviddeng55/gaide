@@ -11,7 +11,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
-import { askTurnGuess, fairTurnGuess, type TurnGuess } from "../core/turnGuess.ts";
+import { askTurnGuess, fairTurnGuess, GuessRest, type TurnGuess } from "../core/turnGuess.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import {
@@ -82,6 +82,8 @@ export class TeachService {
   private afterGuess: (() => void) | null = null;
   /** Each turn takes a new number: a guess that comes back for an older turn is dropped. */
   private turnSeq = 0;
+  /** "Not sure yet" twice in a row: the next 3 turns explain with no guess. */
+  private guessRest = new GuessRest();
 
   constructor(o: {
     db: GuideDb;
@@ -125,7 +127,10 @@ export class TeachService {
       turn: (c) => void this.turn(c),
       edit: (c) => this.edited(c),
       turnStart: () => this.live.newTurn(),
-      reset: () => this.endLive(),
+      reset: () => {
+        this.endLive();
+        this.guessRest.reset();
+      },
     });
     this.tickTimer = setInterval(() => this.tick(), 30_000);
   }
@@ -377,7 +382,7 @@ export class TeachService {
     this.state.explanation = explanation;
     this.push();
     // They saw live cards in this turn: first a guess on one key line (the explanation would give it away).
-    if (seen.length && this.dial() !== "ship") {
+    if (seen.length && this.dial() !== "ship" && this.guessRest.ask()) {
       const g = await askTurnGuess(this.ai, { plan: ps.plan, step: ps.step, cards: seen, diff: c.diff, truncated: c.truncated })
         .then((raw) => fairTurnGuess(raw, seen, c.diff))
         .catch(() => null); // no guess is fine: the explanation comes now
@@ -399,6 +404,7 @@ export class TeachService {
     if (!v || !g || v.picked !== null) return;
     if (option !== "not sure" && (!Number.isInteger(option) || option < 0 || option >= g.options.length)) return;
     this.state.turnGuess = { ...v, picked: option, answer: g.answer, why: g.why };
+    this.guessRest.picked(option === "not sure");
     this.log("understanding", g.question, {
       kind: "turn_guess",
       part: g.part,

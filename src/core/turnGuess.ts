@@ -89,3 +89,40 @@ export function fairTurnGuess(g: TurnGuessRaw, cards: LiveCard[], diff: string):
     why,
   };
 }
+
+/**
+ * "Not sure yet" twice in a row: the learner needs more before guesses help.
+ * The next 3 turns that would ask a guess explain with no guess. Any real answer starts the count again.
+ */
+export class GuessRest {
+  private notSureRun = 0;
+  private rest = 0;
+  private readonly after: number;
+  private readonly turns: number;
+  constructor(after = 2, turns = 3) {
+    this.after = after;
+    this.turns = turns;
+  }
+
+  /** A turn that could ask a guess: true if it should. A turn in the rest uses one of the rest turns. */
+  ask(): boolean {
+    if (this.rest <= 0) return true;
+    this.rest--;
+    return false;
+  }
+
+  picked(notSure: boolean) {
+    if (!notSure) {
+      this.notSureRun = 0;
+      return;
+    }
+    if (++this.notSureRun < this.after) return;
+    this.notSureRun = 0;
+    this.rest = this.turns;
+  }
+
+  reset() {
+    this.notSureRun = 0;
+    this.rest = 0;
+  }
+}

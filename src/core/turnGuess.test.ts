@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { liveSentence, partsIn, type LiveCard } from "./observe/liveParts.ts";
-import { fairTurnGuess, type TurnGuessRaw } from "./turnGuess.ts";
+import { fairTurnGuess, GuessRest, type TurnGuessRaw } from "./turnGuess.ts";
 
 const diff = `--- a/train.py\n+++ b/train.py\n@@ -0,0 +1,4 @@\n+import torch\n+for epoch in range(5):\n+    loss.backward()\n+    optimizer.step()\n`;
 const cards: LiveCard[] = partsIn(diff).map(({ part, file }) => ({ ...part, file, text: liveSentence(part) }));
@@ -45,4 +45,19 @@ test("not fair: a badly made question", () => {
   assert.equal(fairTurnGuess({ ...good, question: "What does loss.backward() do" }, cards, diff), null, "not a question");
   assert.equal(fairTurnGuess({ ...good, options: ["A", "a", "B"] }, cards, diff), null, "two answers the same");
   assert.equal(fairTurnGuess({ ...good, answer: 3 }, cards, diff), null);
+});
+
+test("Not sure yet twice in a row: the next 3 turns ask no guess; a real answer starts the count again", () => {
+  const r = new GuessRest();
+  assert.equal(r.ask(), true);
+  r.picked(true);
+  r.picked(false); // a real answer between: not in a row
+  r.picked(true);
+  assert.equal(r.ask(), true, "only one Not sure in a row");
+  r.picked(true);
+  assert.deepEqual([r.ask(), r.ask(), r.ask(), r.ask()], [false, false, false, true]);
+  r.picked(true);
+  r.picked(true);
+  r.reset();
+  assert.equal(r.ask(), true, "a forgotten project starts again");
 });
