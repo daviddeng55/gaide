@@ -70,3 +70,33 @@ test("a quick turn (prompt, a file, edit, stop) is reported once, with its file"
     o.stop();
   }
 });
+
+test("each of Claude's edits is diffed against the one before it, for the live cards", async () => {
+  const parent = mkdtempSync(join(tmpdir(), "gaide-obs-"));
+  const dir = join(parent, "my-app");
+  mkdirSync(dir);
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  writeFileSync(join(dir, "README.md"), "x\n");
+  const events = join(parent, "events.jsonl");
+  const edits: string[] = [];
+  const o = new ProjectObserver({ eventsFile: events, onActivity: () => {}, onTurn: () => {}, onEdit: (c) => edits.push(c.diff) });
+  const line = (event: string) => appendFileSync(events, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
+  try {
+    await o.ensure(dir);
+    await wait(100);
+    line("prompt");
+    await wait(300);
+    writeFileSync(join(dir, "train.py"), "optimizer.zero_grad()\n");
+    line("edit");
+    for (let i = 0; i < 80 && edits.length < 1; i++) await wait(25);
+    writeFileSync(join(dir, "train.py"), "optimizer.zero_grad()\nmodel.eval()\n");
+    line("edit");
+    for (let i = 0; i < 80 && edits.length < 2; i++) await wait(25);
+    assert.equal(edits.length, 2);
+    assert.match(edits[0], /^\+optimizer\.zero_grad\(\)$/m);
+    assert.match(edits[1], /^\+model\.eval\(\)$/m);
+    assert.doesNotMatch(edits[1], /^\+optimizer/m, "only what the second edit added");
+  } finally {
+    o.stop();
+  }
+});

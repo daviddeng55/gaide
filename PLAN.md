@@ -984,3 +984,19 @@ David's report: a pasted command gave an error in the terminal, and the guide ke
 - **Limits:** an open quote (`dquote>`) is not seen in VS Code (no command ends). A dev server that prints an error
   and keeps running is not seen there (no exit code yet). Errors inside Claude Code's screen are left to Claude
   Code. In Terminal, a program that never stops printing is never "stopped", so its error waits.
+
+## Claude's turn, explained as it happens (2026-11-21, `feat/claude-turn-card`)
+
+David: while Claude Code writes an ML project, the guide shows what is happening, and after the turn it asks a guess. But the learner must know what is happening first: never a guess they have no clue about. The guide never clicks or switches windows on its own.
+
+- **Live cards, plain code only (no AI, so no cost per edit).** Claude's `edit` hook already fires after each edit. On each one, Gaide diffs the project against its last snapshot (no code passes through the hook). A fixed pattern map turns the new lines into an ML part: "the training loop", "testing the model", … One card for each *different* part, not one for each line. The same part again in a turn makes no new card. Each card stays at least 4 s; a newer one waits in line. No match: no card.
+- **Card words:** "Right now Claude is writing ___. It helps ___, and it is for ___." Tag: *Claude wrote this*.
+- **End of the turn: one AI call** for a guess on one key line, then the answer. The guess is shown only if it is fair, checked in plain code: the learner saw the card for that part, the AI's `clue` is in what they saw, and that text does not give the answer away. "Not sure yet" is always a choice; picked twice in a row, the next 3 turns explain with no guess.
+- **Show me / Follow along:** Show me opens the file at the line (`vscode://file/…:line`). Follow along (the learner turns it on) has the VS Code helper open each file beside the terminal with `preserveFocus`, so the keyboard stays put.
+
+Steps:
+1. The pattern map (`core/observe/liveParts.ts`), the card queue, and the observer's per-edit diff. Tests.
+2. Live cards on screen, with the tag.
+3. The end-of-turn guess and its plain-code checks. Tests.
+4. Show me, then Follow along (helper change).
+5. The "Not sure twice" rule. Smoke run in the real app.
