@@ -120,7 +120,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_E2E && needs("E2E", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_E2E;
-    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), overlayShot: async (name) => {
+    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), teach: c.teach, overlayShot: async (name) => {
         await wait(900); // the guide has walked over and the bubble is up
         const png = await c.overlay.picture();
         if (png) writeFileSync(join(dir, `${name}.png`), png);
