@@ -1,6 +1,5 @@
 // Connects the step runner (core) to the real world: the overlay draws, the accessibility helper finds
 // targets, the database keeps progress, and the project page shows the current step.
-import { ML_ONLY } from "../shared/focus.ts";
 import { isTutorStack } from "../core/planner.ts";
 import { screen, shell } from "electron";
 import { changeOf, lineOf, missedLine, whatChanges } from "../core/changeLine.ts";
@@ -662,7 +661,6 @@ export class GuideService {
 
   /** Settings → Guide. Both looks show the same step, from the same runner: only the drawing changes. */
   look(): GuideLook {
-    if (ML_ONLY) return "cursor";
     const v = this.db.getState(LOOK);
     return (GUIDE_LOOKS as readonly string[]).includes(v ?? "") ? (v as GuideLook) : DEFAULT_GUIDE_LOOK;
   }

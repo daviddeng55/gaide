@@ -180,7 +180,7 @@ export default function Settings() {
             )}
           </Group>}
 
-          {!ML_ONLY && <Group
+          <Group
             title="Guide"
             footer={
               (guide?.look ?? "cursor") === "cursor"
@@ -201,7 +201,7 @@ export default function Settings() {
                 />
               )}
             </FormRow>
-          </Group>}
+          </Group>
 
           <Group title="Explanations" footer={dial.about}>
             <FormRow label="How much to explain">
