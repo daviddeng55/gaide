@@ -110,6 +110,46 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     return 8;
   };
 
+  /** Drags the card by its top bar (through the overlay's own path), then double-clicks it to give placing back. */
+  const dragCard = async (tag: string) => {
+    const g = o.overlay.peeking.zones.grip;
+    const before = o.overlay.peeking.zones.bubble;
+    if (!g || !before) return fail(`${tag}: the card has no top bar to drag by`);
+    const d = screen.getPrimaryDisplay().bounds;
+    const from = { x: Math.round(g.x + 40), y: Math.round(g.y + g.h / 2) };
+    fake = { x: d.x + from.x, y: d.y + from.y };
+    await wait(300);
+    if (!o.overlay.peeking.clickable) fail(`${tag}: the card's top bar didn't take the press`);
+    page()?.sendInputEvent({ type: "mouseDown", x: from.x, y: from.y, button: "left", clickCount: 1 });
+    for (let k = 1; k <= 5; k++) {
+      const p = { x: from.x - 30 * k, y: from.y + 20 * k };
+      fake = { x: d.x + p.x, y: d.y + p.y };
+      page()?.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y, button: "left" });
+      await wait(60);
+    }
+    page()?.sendInputEvent({ type: "mouseUp", x: from.x - 150, y: from.y + 100, button: "left", clickCount: 1 });
+    fake = { x: d.x + 5, y: d.y + d.height - 5 }; // away from the card
+    await wait(500);
+    const after = o.overlay.peeking.zones.bubble;
+    const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
+    if (!moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - 100) > 4) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, 100)`);
+    if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
+    log(`  dragged the card by ${JSON.stringify(moved)}`);
+    fake = null;
+  };
+  const undrag = async () => {
+    const g = o.overlay.peeking.zones.grip;
+    if (!g) return;
+    const d = screen.getPrimaryDisplay().bounds;
+    const at = { x: Math.round(g.x + 40), y: Math.round(g.y + g.h / 2) };
+    fake = { x: d.x + at.x, y: d.y + at.y };
+    await wait(300);
+    page()?.sendInputEvent({ type: "mouseDown", x: at.x, y: at.y, button: "left", clickCount: 2 });
+    page()?.sendInputEvent({ type: "mouseUp", x: at.x, y: at.y, button: "left", clickCount: 2 });
+    await wait(300);
+    fake = null;
+  };
+
   try {
     // 1. Pick an ML idea: the plan comes from the AI.
     const t0 = Date.now();
@@ -146,6 +186,10 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       log(tag);
       await wait(1500); // the card has slid in (and a guess, if the step has one)
       await answerGuess(step.title);
+      if (i === 1) {
+        await dragCard(tag);
+        await undrag();
+      }
       const parts = await pageThrough(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`, tag);
       log(`  the card in ${parts} part(s)`);
       const ok = await act(step, project, tag);

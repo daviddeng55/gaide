@@ -24,6 +24,7 @@ const api: Api = {
   overlayDone: () => ipcRenderer.invoke("overlay:done"),
   overlayTutor: (action) => ipcRenderer.invoke("overlay:tutor", action),
   overlayRelease: () => ipcRenderer.send("overlay:release"),
+  overlayDrag: (on) => ipcRenderer.send("overlay:drag", on === true),
   overlayHidden: () => ipcRenderer.send("overlay:hidden"),
   guideAssets: () => ipcRenderer.invoke("guide:assets"),
   projects: {

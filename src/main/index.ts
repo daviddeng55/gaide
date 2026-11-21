@@ -308,6 +308,7 @@ function registerIpc() {
   ipcMain.handle("overlay:done", (e) => overlay.done(e.sender));
   ipcMain.handle("overlay:tutor", (e, action) => overlay.tutor(e.sender, action));
   ipcMain.on("overlay:release", (e) => overlay.release(e.sender));
+  ipcMain.on("overlay:drag", (e, on: unknown) => overlay.drag(e.sender, on === true));
   ipcMain.on("overlay:hidden", (e) => overlay.showAgain(e.sender));
 
   ipcMain.handle("projects:home", () => projects.home());

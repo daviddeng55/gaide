@@ -111,7 +111,8 @@ export type OverlayEvent =
 /** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
 /** `done`: the card's Done button, which takes clicks like the Copy button. */
 /** `pages`: the card's Back and Next buttons (a step in parts), which take clicks like Done. */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[]; pages: Rect[] };
+/** `grip`: the card's top bar, to drag it by (it takes the press like a button). */
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[]; pages: Rect[]; grip: Rect | null };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -373,6 +374,8 @@ export type Api = {
   overlayTutor: (action: TutorAction) => Promise<void>;
   /** The cursor left the Copy button: clicks go through the overlay again at once. */
   overlayRelease: () => void;
+  /** The card is being dragged (true) or was let go (false): the overlay takes the mouse the whole time. */
+  overlayDrag: (on: boolean) => void;
   /** The overlay's page went out of sight (macOS left its window on another Space): show it here again. */
   overlayHidden: () => void;
   /** The 3D guide character's model files (resources/guide), for the overlay. Empty until they're downloaded. */

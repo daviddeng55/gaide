@@ -55,6 +55,8 @@ type BubbleState = {
   tutorBoxes?: (Rect & { action: TutorAction })[];
   /** The card's Back and Next buttons (its parts). */
   pageBoxes?: Rect[];
+  /** The card's top bar (to drag it by). */
+  gripBox?: Rect | null;
   at: Point;
   /** Size in px. The width is the widest line of the text plus the padding (0 = not measured yet). */
   w: number;
@@ -286,6 +288,8 @@ export default function Overlay() {
   const ready = useRef<boolean | null>(null);
   // The bubble: the words on screen (null = none), and when words that are fading out will be gone.
   const said = useRef<string | null>(null);
+  /** Where the learner put the card by dragging it (kept for the next steps; null: Gaide places it). */
+  const placedAt = useRef<Point | null>(readPlaced());
   const bubbleClear = useRef(0);
 
   useEffect(() => {
@@ -487,7 +491,12 @@ export default function Overlay() {
       const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
       // In VS Code the learner types in the editor or reads the terminal: the card waits at the screen's right edge.
       const inVsCode = !!card && (card.app === "VS Code" || (!card.app && /^In VS Code\b/.test(card.say)));
-      const p = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
+      const auto = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
+      // Put somewhere by the learner: there (kept on screen), whatever the step.
+      const mine = placedAt.current;
+      const p = mine
+        ? { ...auto, bubble: { x: Math.max(8, Math.min(ev.display.w - size.w - 8, mine.x)), y: Math.max(8, Math.min(ev.display.h - size.h - 8, mine.y)) } }
+        : auto;
       // The tutor's buttons sit inside a block: add up the offsets to the card's own corner.
       const tutorBoxes = [...m.querySelectorAll<HTMLElement>(".cc-tutor-btn")].map((b) => {
         let [x, y] = [0, 0];
@@ -546,6 +555,7 @@ export default function Overlay() {
     done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
     tutor: bubble.shown && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
     pages: bubble.shown && bubble.cursor && !bubble.done ? (bubble.pageBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
+    grip: bubble.shown && bubble.cursor && bubble.gripBox ? { x: bubbleAt.x + bubble.gripBox.x, y: bubbleAt.y + bubble.gripBox.y, w: bubble.gripBox.w, h: bubble.gripBox.h } : null,
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
@@ -563,10 +573,34 @@ export default function Overlay() {
   // The card shown is measured where it is (its parts change its buttons and size): the overlay takes clicks there.
   const onCardLayout = (l: CardLayout) =>
     setBubble((b) => {
-      const next = { h: l.h, copyBox: l.copy, choiceBoxes: l.choices, doneBox: l.done, tutorBoxes: l.tutor, pageBoxes: l.pages };
-      const now = { h: b.h, copyBox: b.copyBox, choiceBoxes: b.choiceBoxes, doneBox: b.doneBox, tutorBoxes: b.tutorBoxes, pageBoxes: b.pageBoxes };
+      const next = { h: l.h, copyBox: l.copy, choiceBoxes: l.choices, doneBox: l.done, tutorBoxes: l.tutor, pageBoxes: l.pages, gripBox: l.grip };
+      const now = { h: b.h, copyBox: b.copyBox, choiceBoxes: b.choiceBoxes, doneBox: b.doneBox, tutorBoxes: b.tutorBoxes, pageBoxes: b.pageBoxes, gripBox: b.gripBox };
       return JSON.stringify(next) === JSON.stringify(now) ? b : { ...b, ...next }; // the same: no new render (no loop)
     });
+
+  // Dragging the card by its top bar: the overlay takes the mouse until the button is let go (main process: drag).
+  const startDrag = (from: { x: number; y: number }) => {
+    const start = { ...bubble.at };
+    window.api.overlayDrag(true);
+    const move = (e: MouseEvent) => setBubble((b) => ({ ...b, at: { x: start.x + e.clientX - from.x, y: start.y + e.clientY - from.y } }));
+    const up = (e: MouseEvent) => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      document.removeEventListener("mouseleave", up);
+      placedAt.current = { x: Math.round(start.x + e.clientX - from.x), y: Math.round(start.y + e.clientY - from.y) };
+      savePlaced(placedAt.current);
+      window.api.overlayDrag(false);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    document.addEventListener("mouseleave", up); // off this screen: the drag ends where it was
+  };
+  // Double-click on the top bar: Gaide places the card again (from the next step on).
+  const unplace = () => {
+    placedAt.current = null;
+    savePlaced(null);
+    window.api.overlayRelease();
+  };
 
   const shown = arrow.visible || guy.visible || (bubble.cursor && bubble.shown);
   // The cursor guide's leader line, from the card's edge to the spot (drawn once the arrow is there).
@@ -627,6 +661,8 @@ export default function Overlay() {
               hotDone={peek.done}
               onDone={() => void window.api.overlayDone()}
               onLayout={onCardLayout}
+              onGrip={startDrag}
+              onUngrip={unplace}
             >
               {bubble.copy && (
                 <CopyRow
@@ -671,4 +707,23 @@ export default function Overlay() {
       </div>
     </div>
   );
+}
+
+/** Where the learner put the card, kept in this Mac's browser storage for the overlay page (null: Gaide places it). */
+const PLACED_KEY = "gaide.cardPlacedAt";
+function readPlaced(): Point | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLACED_KEY) ?? "null") as Point | null;
+    return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function savePlaced(p: Point | null) {
+  try {
+    if (p) localStorage.setItem(PLACED_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PLACED_KEY);
+  } catch {
+    /* kept for this run only */
+  }
 }

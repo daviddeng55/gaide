@@ -1879,3 +1879,12 @@ select:focus {
 .cc-line-note::before {
   content: "↳ ";
 }
+
+/* The card's top bar: grab it to move the card (it takes the press, like a button). */
+.cc-bar[data-grip] {
+  pointer-events: auto;
+  cursor: grab;
+}
+.cc-bar[data-grip]:active {
+  cursor: grabbing;
+}

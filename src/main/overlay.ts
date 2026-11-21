@@ -14,6 +14,8 @@ const CHEER_MS = 1400;
 const PEEK_MS = 100;
 /** The cursor counts as "on" a part from this close, and as "off" it only this far away (so the edge doesn't flicker). */
 const PEEK_IN = 2;
+/** The longest a drag of the card can last (its end lost, the overlay would keep the whole screen's mouse). */
+const DRAG_LIMIT_MS = 20_000;
 const PEEK_OUT = 12;
 /** This close to the Copy button, the cursor is read every PEEK_FAST_MS instead (still one cheap call). */
 const COPY_APPROACH = 80;
@@ -142,7 +144,9 @@ export class Overlay {
 
   // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [], pages: [] };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [], pages: [], grip: null };
+  /** The learner is dragging the card: the overlay takes the mouse until they let go (the page says when). */
+  private dragging = false;
   private peek = { bubble: false, guy: false, copy: false, choice: -1, done: false };
   private peekTimer: NodeJS.Timeout | undefined;
   /** The step's command for the bubble's Copy button (null = no button). */
@@ -172,7 +176,7 @@ export class Overlay {
         })
       : [];
     const pages = Array.isArray(z.pages) ? z.pages.slice(0, 2).map(rect).filter((r): r is Rect => !!r) : [];
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages };
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages, grip: rect(z.grip) };
     this.watchCursor();
   }
 
@@ -204,7 +208,9 @@ export class Overlay {
     const c = screen.getCursorScreenPoint();
     const p = { x: c.x - this.display.x, y: c.y - this.display.y };
     // Near a button, read the cursor often: a quick click must find the button ready, not go to the app below.
-    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor, ...this.zones.pages].some((b) => within(p, b, margin));
+    // While the card is dragged, the overlay keeps the mouse (the cursor runs ahead of the card's zones).
+    if (this.dragging) return this.setClickable(true);
+    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor, ...this.zones.pages, this.zones.grip].some((b) => within(p, b, margin));
     const every = near(COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
     if (every !== this.peekEvery) {
       this.peekEvery = every;
@@ -226,7 +232,7 @@ export class Overlay {
       this.zones.choices.findIndex((b) => within(p, b)),
       within(p, this.zones.done),
       // Back and Next take clicks like the tutor's buttons (the page itself moves between the parts).
-      [...this.zones.tutor, ...this.zones.pages].some((b) => within(p, b)),
+      [...this.zones.tutor, ...this.zones.pages, this.zones.grip].some((b) => within(p, b)),
     );
   }
 
@@ -288,9 +294,21 @@ export class Overlay {
 
   /** The overlay saw the cursor leave the Copy button: clicks go through again now, not at the next look. */
   release(from: WebContents) {
-    if (from !== this.live?.webContents) return;
+    if (from !== this.live?.webContents || this.dragging) return;
     this.setClickable(false);
   }
+
+  /** The card's top bar was pressed (drag starts) or let go (drag ends). Only the overlay window may say so. */
+  drag(from: WebContents, on: boolean) {
+    if (from !== this.live?.webContents) return;
+    this.dragging = on;
+    clearTimeout(this.dragLimit);
+    // Never stuck taking the whole screen's mouse: a drag whose end never came is over after DRAG_LIMIT_MS.
+    if (on) this.dragLimit = setTimeout(() => this.drag(from, false), DRAG_LIMIT_MS);
+    if (on) this.setClickable(true);
+    else this.checkCursor();
+  }
+  private dragLimit: NodeJS.Timeout | undefined;
 
   /**
    * The overlay's page went out of sight while the guide is on: macOS sometimes leaves the window on another Space

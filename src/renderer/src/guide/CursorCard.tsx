@@ -249,6 +249,8 @@ export type CardLayout = {
   done: Box | null;
   tutor: (Box & { action: TutorAction })[];
   pages: Box[];
+  /** The top bar, to drag the card by. */
+  grip: Box | null;
 };
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -287,6 +289,8 @@ export function CursorCard({
   askable = true,
   all = false,
   onLayout,
+  onGrip,
+  onUngrip,
 }: {
   card: StepCard | null;
   text: string;
@@ -303,6 +307,9 @@ export function CursorCard({
   all?: boolean;
   /** Told where the buttons are after each change (the overlay takes clicks only there). */
   onLayout?: (l: CardLayout) => void;
+  /** The top bar was pressed (a drag starts), or double-clicked (Gaide places the card again). */
+  onGrip?: (e: { x: number; y: number }) => void;
+  onUngrip?: () => void;
 }) {
   const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
@@ -448,6 +455,7 @@ export function CursorCard({
     const q = (sel: string) => [...el.querySelectorAll<HTMLElement>(sel)];
     const copy = q(".guide-copy")[0];
     const doneBtn = q(".cc-done-btn")[0];
+    const bar = q(".cc-bar")[0];
     const l: CardLayout = {
       h: el.offsetHeight,
       copy: copy ? boxIn(el, copy) : null,
@@ -455,6 +463,7 @@ export function CursorCard({
       done: doneBtn ? boxIn(el, doneBtn) : null,
       tutor: q(".cc-tutor-btn").map((b) => ({ ...boxIn(el, b), action: b.dataset.action as TutorAction })),
       pages: q(".cc-page-btn").map((b) => boxIn(el, b)),
+      grip: bar && onGrip ? boxIn(el, bar) : null,
     };
     onLayout(l);
   });
@@ -481,7 +490,17 @@ export function CursorCard({
 
   return (
     <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
-      <header className="cc-bar">
+      <header
+        className="cc-bar"
+        data-grip={onGrip ? "" : undefined}
+        title={onGrip ? "Drag to move the card. Double-click: Gaide places it again." : undefined}
+        onMouseDown={(e) => {
+          if (!onGrip) return;
+          e.preventDefault();
+          if (e.detail >= 2) return onUngrip?.();
+          onGrip({ x: e.clientX, y: e.clientY });
+        }}
+      >
         <span className="cc-fig">{card ? `Step ${card.n}` : "Gaide"}</span>
         <span className="cc-count">{done ? "Checked" : card ? `of ${card.of}` : ""}</span>
         {!all && parts.length > 1 && (
