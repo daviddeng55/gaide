@@ -11,7 +11,9 @@ import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
-import type { Mode } from "../core/tutorPlan.ts";
+import { toTutorMilestones, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
+import { codingAiStepRole, codingAiSteps, type CodingAiRole } from "../core/setup/milestone0.ts";
+import { isMode, type Mode } from "../shared/mode.ts";
 import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
@@ -20,7 +22,7 @@ import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
-import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
@@ -37,6 +39,9 @@ function savedProfile(saved: string | null | undefined): Profile | null {
   }
 }
 
+
+/** A step's fields that a mode switch makes again (src/main/projects.ts setMode). */
+const STEP_FIELDS = ["title", "instructions", "whyItMatters", "doneWhen", "estimatedMinutes", "searchTerms", "check", "target", "bubble", "copyText", "expect", "solution", "think", "look", "explain", "notes", "owner", "recall", "tutor"] as const satisfies readonly (keyof NewStep)[];
 
 /** The finish line's state for one project (kept while the app runs). */
 type Finish = { liveOk: boolean | null; liveNote: string };
@@ -142,6 +147,7 @@ export class ProjectService {
       busy: this.busy,
       error: this.error,
       plan,
+      mode: plan ? this.modeOf(plan) : null,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
       memory: plan ? memoryFor(this.db, plan.id) : null,
@@ -274,6 +280,46 @@ export class ProjectService {
     this.push();
   }
 
+  /**
+   * Who writes the project's code, or null for a plan that can't switch (the starter, a plan from before tutor plans
+   * kept their AI steps). Saved at the pick; else read from the steps.
+   */
+  modeOf(plan: Plan): Mode | null {
+    const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    if (!build.some((s) => s.tutor)) return null;
+    const saved = this.db.getState(`mode:${plan.id}`);
+    if (isMode(saved)) return saved;
+    return build.some((s) => s.owner === "codingAi") ? "claude" : "hand";
+  }
+
+  /**
+   * Who writes the active project's code from now on. The steps still to do are made again from the AI's own steps
+   * (done and skipped ones stay as they are); setup gets the coding AI's steps, or loses the ones not done yet.
+   */
+  setMode(raw: unknown) {
+    const id = this.activeId();
+    const plan = id ? this.db.getPlan(id) : null;
+    if (!id || !plan || !isMode(raw) || this.modeOf(plan) === null || this.modeOf(plan) === raw) return;
+    const build = plan.milestones.filter((m) => m.kind === "build");
+    const ms: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
+    const made = toTutorMilestones(ms, new Map(), raw, plan.codingAi).flatMap((m) => m.steps);
+    build
+      .flatMap((m) => m.steps.filter((s) => s.tutor))
+      .forEach((s, i) => {
+        const next = made[i];
+        // Every field, so one the other mode has and this one hasn't (a solution, a step's notes) goes.
+        if (s.status === "todo" && next) this.db.updateStep(s.id, Object.fromEntries(STEP_FIELDS.map((k) => [k, next[k]])));
+      });
+    const setup = plan.milestones.find((m) => m.kind === "setup");
+    if (setup && raw === "claude") {
+      const steps = codingAiSteps(plan.codingAi);
+      for (const role of ["install", "signIn", "leave", "start"] as CodingAiRole[]) if (!setup.steps.some((s) => codingAiStepRole(s) === role)) this.db.addStep(setup.id, steps[role]);
+    } else if (setup) for (const s of setup.steps) if (codingAiStepRole(s) && s.status === "todo") this.db.deleteStep(s.id);
+    this.db.setState(`mode:${id}`, raw);
+    this.changed(id);
+    this.push();
+  }
+
   /** The active project, if it's a setup-only one still waiting for its idea. */
   private activeSetupOnly(): string | null {
     const id = this.activeId();
@@ -353,6 +399,7 @@ export class ProjectService {
           id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [starterSetup(withAi), ...plan.milestones] });
           this.db.setState(ACTIVE, id);
         }
+        this.db.setState(`mode:${id}`, mode);
         this.ideas = [];
         this.dropPreviews();
         this.previousTitles = [];

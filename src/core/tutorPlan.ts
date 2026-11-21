@@ -274,7 +274,8 @@ const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? op
  * Who writes the code: the learner ("hand": they type it, Gaide checks each line) or Claude Code ("claude": the learner
  * asks it for each piece, the card teaches what it writes; the learner still runs the code and makes the changes).
  */
-export type Mode = "hand" | "claude";
+export type { Mode } from "../shared/mode.ts";
+import type { Mode } from "../shared/mode.ts";
 
 export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): NewMilestone[] {
   const files: Files = new Map(start);
@@ -336,6 +337,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       }
       const recall = recallFrom(s);
       if (recall) step = { ...step, recall };
+      step = { ...step, tutor: JSON.stringify(s) };
       // In "claude" mode a change step's line is one Claude was asked to keep as it is (claudeStep).
       if (mode === "claude" && s.type === "change") step = { ...step, instructions: `${CODING_AIS[codingAi].name} wrote ${s.file}; this change is yours. ${step.instructions}` };
       apply(s, files);
@@ -366,6 +368,14 @@ export function newCalls(code: string, before: string): string[] {
   return [...out].slice(0, 4);
 }
 
+/** The names a step's code makes at the left edge (`digits = …`, `def train`): Claude uses them too, so later steps fit. */
+export function namesIn(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/^(?:def|class)\s+([A-Za-z_]\w*)|^([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*=(?!=)/gm))
+    for (const n of (m[1] ?? m[2]!).split(",")) if (n.trim() !== "_") out.add(n.trim());
+  return [...out].slice(0, 10);
+}
+
 /** `all` takes up to 6 checks: a longer list goes in groups of 6. */
 function allOf(checks: Check[]): Check {
   if (checks.length <= 6) return { kind: "all", checks };
@@ -391,11 +401,13 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const makes = [...new Set(uses.filter((x) => x.type === "run" && x.makes && !before.includes(x.makes)).map((x) => x.makes!))];
   const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces && s.code!.split("\n").some((l) => l.trim() === x.replaces!.trim())).map((x) => x.replaces!.trim()))];
   const calls = newCalls(s.code!, before);
+  const names = namesIn(s.code!).filter((n) => !new RegExp(`\\b${esc(n)}\\b`).test(before));
   const explain = s.explain!.replace(/\s+$/, "");
   const prompt = [
     `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
     `What it is for: ${s.why.trim()}`,
     keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l}\``).join(", ")}.` : "",
+    names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
     `Use only ${ALLOWED_IMPORTS.join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
   ]

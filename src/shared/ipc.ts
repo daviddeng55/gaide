@@ -239,6 +239,8 @@ export type PlanView = {
   error: string;
   /** The active project's plan (setup milestone included). */
   plan: Plan | null;
+  /** Who writes the active project's code (shared/mode.ts), or null: it can't switch (the starter, older plans). */
+  mode: "hand" | "claude" | null;
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
@@ -432,6 +434,8 @@ export type Api = {
     /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */
     /** `mode`: who writes the code, the learner ("hand") or the coding AI ("claude"). */
     pick: (index: number, mode?: "hand" | "claude") => Promise<string | null>;
+    /** Who writes the active project's code from now on: the steps still to do are made again. */
+    setMode: (mode: "hand" | "claude") => Promise<void>;
     /** Clears the picker for a fresh start. */
     newIdeas: () => Promise<void>;
     replanAfter: (milestoneId: string, note: string) => Promise<void>;

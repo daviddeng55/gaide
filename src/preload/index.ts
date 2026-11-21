@@ -62,6 +62,7 @@ const api: Api = {
     view: () => ipcRenderer.invoke("plan:view"),
     ideas: (profile, tweak) => ipcRenderer.invoke("plan:ideas", profile, tweak),
     pick: (index, mode) => ipcRenderer.invoke("plan:pick", index, mode),
+    setMode: (mode) => ipcRenderer.invoke("plan:set-mode", mode),
     newIdeas: () => ipcRenderer.invoke("plan:new-ideas"),
     replanAfter: (milestoneId, note) => ipcRenderer.invoke("plan:replan", milestoneId, note),
     edit: (e) => ipcRenderer.invoke("plan:edit", e),

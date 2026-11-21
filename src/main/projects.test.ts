@@ -115,6 +115,34 @@ test("With Claude Code: the same plan, with Claude installed and started in setu
   assert.ok(!plansCodingAi(t.db.getPlan((await t.svc.pick(0, "hand"))!)!));
 });
 
+test("switching who writes the code later: the steps still to do are made again, done ones stay", async () => {
+  const t = setup();
+  await t.svc.ideasFor(profile);
+  const id = (await t.svc.pick(0, "hand"))!;
+  assert.equal(t.plan().mode, "hand");
+  const first = t.db.getPlan(id)!.milestones[1].steps[0];
+  t.db.setStepStatus(first.id, "done");
+  t.svc.setMode("claude");
+  let plan = t.db.getPlan(id)!;
+  assert.equal(t.plan().mode, "claude");
+  assert.equal(plan.milestones[1].steps[0].title, "Write look.py", "a done step stays as it was");
+  const writes = plan.milestones.slice(1).flatMap((m) => m.steps).filter((s) => s.owner === "codingAi");
+  assert.ok(writes.length > 0 && writes.every((s) => /^Ask Claude Code/.test(s.title)));
+  assert.ok(writes.every((s) => !s.solution && !s.notes), "nothing of the typed version is left");
+  assert.ok(plan.milestones[0].steps.some((s) => s.title === "Install Claude Code"));
+  assert.ok(plan.milestones[0].steps.some((s) => s.title === "Start Claude Code in your project"));
+  t.svc.setMode("hand");
+  plan = t.db.getPlan(id)!;
+  assert.equal(t.plan().mode, "hand");
+  assert.ok(!plan.milestones.flatMap((m) => m.steps).some((s) => s.owner === "codingAi"));
+  assert.ok(!plan.milestones[0].steps.some((s) => s.title === "Install Claude Code"), "Claude Code's steps not done yet go");
+  t.svc.setMode("nonsense");
+  assert.equal(t.plan().mode, "hand");
+  // The starter can't switch: every line of it is the learner's.
+  t.svc.open(t.svc.startStarter());
+  assert.equal(t.plan().mode, null);
+});
+
 test("a second project with the same name gets its own folder, also when the folder already exists on disk", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);

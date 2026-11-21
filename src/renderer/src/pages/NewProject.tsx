@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { IdeaPreview } from "../../../shared/ipc.ts";
+import { MODE_WORDS, type Mode } from "../../../shared/mode.ts";
 import {
   isSetupOnly,
   type IdeaMock,
@@ -42,15 +43,6 @@ const SKILL_PRESETS: ChipPreset[] = [
   { label: "Images", icon: Image, hint: "Teach a model to sort images" },
   { label: "Text", icon: MessageSquareText, hint: "Teach a model to sort sentences" },
 ];
-
-type Mode = "hand" | "claude";
-
-/** What each way of building means for the learner (core/tutorPlan.ts Mode). */
-const MODES: Record<Mode, string> = {
-  hand: "You type every line, a few at a time. Gaide checks each line and helps when you’re stuck. Slower, and you learn the most.",
-  claude:
-    "Claude Code writes the code in Terminal. Before each piece, Gaide’s card says what it will write and why; while it writes, the card shows which part and where. You run the code and make the changes yourself.",
-};
 
 /** The last choice, kept in this window only. */
 const MODE_KEY = "gaide.mode";
@@ -228,7 +220,7 @@ export default function NewProject({
                 )}
               </FormRow>
             </Group>
-            <Group title="Who writes the code" footer={MODES[mode]}>
+            <Group title="Who writes the code" footer={MODE_WORDS[mode]}>
               <FormRow label="Code">
                 {() => (
                   <Segmented

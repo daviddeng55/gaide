@@ -5,6 +5,7 @@ import AccessibilityHelp from "../../AccessibilityHelp.tsx";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
+import { MODE_WORDS, type Mode } from "../../../../shared/mode.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
@@ -16,7 +17,9 @@ type Tab = "now" | "plan" | "finish";
 export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => void }) {
   const guide = useGuide();
   const teach = useTeach();
-  const pictures = usePlan()?.pictures ?? [];
+  const planView = usePlan();
+  const pictures = planView?.pictures ?? [];
+  const mode = planView?.plan?.id === plan.id ? planView.mode : null;
   const run = guide?.run;
   if (!guide || !run || run.projectId !== plan.id) return null;
   const guiding = guide.started && !run.paused;
@@ -122,6 +125,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
         <Skills skills={guide.coach.skills} />
+        {mode && <WhoWrites value={mode} />}
         {/* The starter has no coding AI: the learner types every line. */}
         {plansCodingAi(plan) && <CodingAi value={plan.codingAi} />}
         {guide.started && plansCodingAi(plan) && (
@@ -132,6 +136,25 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         )}
       </aside>
     </div>
+  );
+}
+
+/** Who writes the code from now on. Switching makes the steps still to do again; done ones stay. */
+function WhoWrites({ value }: { value: Mode }) {
+  return (
+    <Group title="Who Writes the Code" footer={`${MODE_WORDS[value]} Switching changes only the steps still to do.`}>
+      <Row>
+        <Segmented
+          label="Who writes the code"
+          value={value}
+          onChange={(m) => void window.api.plan.setMode(m)}
+          options={[
+            { value: "hand", label: "By Hand" },
+            { value: "claude", label: "With Claude Code" },
+          ]}
+        />
+      </Row>
+    </Group>
   );
 }
 

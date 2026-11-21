@@ -353,6 +353,7 @@ function registerIpc() {
 
   ipcMain.handle("plan:view", () => projects.view());
   ipcMain.handle("plan:ideas", (_e, profile, tweak: unknown) => projects.ideasFor(profile, typeof tweak === "string" ? tweak.slice(0, 300) : undefined));
+  ipcMain.handle("plan:set-mode", (_e, mode: unknown) => projects.setMode(mode));
   ipcMain.handle("plan:pick", (_e, index: unknown, mode: unknown) => projects.pick(Number(index), mode === "claude" ? "claude" : "hand"));
   ipcMain.handle("plan:new-ideas", () => projects.newIdeas());
   ipcMain.handle("plan:replan", (_e, milestoneId: unknown, note: unknown) => projects.replanAfter(str(milestoneId, 100), str(note, 500)));

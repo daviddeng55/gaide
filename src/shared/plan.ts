@@ -312,6 +312,8 @@ export const StepSchema = z.object({
    * after the card says what it will write.
    */
   owner: z.enum(["ai", "codingAi"]).optional(),
+  /** A tutor plan's step: the AI's own step it was made from (JSON), so it can be made again for the other mode. */
+  tutor: z.string().max(12000).optional(),
   /**
    * A question about this step's idea, asked in the review when the learner comes back after a break (recall after a
    * gap is how things stick). AI-made plans have one on some steps; the starter's questions are in core/review.ts.
