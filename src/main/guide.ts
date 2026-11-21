@@ -607,11 +607,11 @@ export class GuideService {
     const skill = skillOf(step);
     if (!skill || this.ships()) return;
     const book = this.book();
-    const level = levelOf(book[skill.id], { typeFirst: skill.typeFirst });
+    const level = levelOf(book[skill.id], { typeFirst: skill.typeFirst, kind: skill.kind });
     const helped = level === "show" || revealed;
     book[skill.id] = after(book[skill.id], { helped, level });
     this.db.setState(SKILLS, JSON.stringify(book));
-    const next = levelOf(book[skill.id], { typeFirst: skill.typeFirst });
+    const next = levelOf(book[skill.id], { typeFirst: skill.typeFirst, kind: skill.kind });
     const then = next === "recall" ? "Next time: from memory." : next === "type" ? "Next time you type it yourself." : "";
     this.winAge = 0;
     this.lastWin = {
@@ -702,7 +702,7 @@ export class GuideService {
       })(),
       skills: Object.entries(book)
         .filter(([id]) => known.has(id))
-        .map(([id, r]) => ({ label: known.get(id)!.label, level: levelOf(r, { ship: this.ships(), typeFirst: known.get(id)!.typeFirst }), solo: r.solo, helped: r.helped })),
+        .map(([id, r]) => ({ label: known.get(id)!.label, level: levelOf(r, { ship: this.ships(), typeFirst: known.get(id)!.typeFirst, kind: known.get(id)!.kind }), solo: r.solo, helped: r.helped })),
     };
   }
 

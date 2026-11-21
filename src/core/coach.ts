@@ -168,10 +168,14 @@ export type Level = "show" | "type" | "recall";
 /** Done alone this many times: the next time is from memory. */
 const KNOWN_AFTER = 2;
 
-export function levelOf(rec: SkillRecord | undefined, o: { ship?: boolean; typeFirst?: boolean } = {}): Level {
+/**
+ * Lines typed into a file (`kind: "file"`) never go to "recall": each step's lines are new, and the check wants those
+ * exact lines, so hiding them leaves the learner stuck. They stay at "type": shown, and typed by the learner.
+ */
+export function levelOf(rec: SkillRecord | undefined, o: { ship?: boolean; typeFirst?: boolean; kind?: Skill["kind"] } = {}): Level {
   if (o.ship) return "show"; // "Just ship it": the help never fades
   if (!rec || rec.solo + rec.helped === 0) return o.typeFirst ? "type" : "show";
-  return rec.solo >= KNOWN_AFTER ? "recall" : "type";
+  return rec.solo >= KNOWN_AFTER && o.kind !== "file" ? "recall" : "type";
 }
 
 /** The record after a step was done. Help at "from memory" takes one step back: the next time shows the command again. */
@@ -227,7 +231,7 @@ const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`)
  */
 export function coachFor(step: Pick<Step, "title"> & { bubble?: string }, skill: Skill, rec: SkillRecord | undefined, o: { command?: string; revealed?: boolean; ship?: boolean } = {}): Coaching {
   const times = (rec?.solo ?? 0) + (rec?.helped ?? 0);
-  const level = levelOf(rec, { ship: o.ship, typeFirst: skill.typeFirst });
+  const level = levelOf(rec, { ship: o.ship, typeFirst: skill.typeFirst, kind: skill.kind });
   const base = { skill, level, times };
   if (level === "show" || o.revealed)
     return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${lowerFirst(skill.label)}. Gaide shows every part this time.` };
