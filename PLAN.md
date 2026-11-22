@@ -1018,3 +1018,9 @@ Found first: every new AI project was a tutor plan, and tutor plans had no Claud
 3. **Teach before the guess** (`turnGuess.ts`, `liveParts.ts`). A live card counts as seen only after `READ_MS` (2.5 s) on screen. The guess's clue must be in that card or in what the step's card taught before Claude started (`taughtBefore`), and the AI is told exactly what the learner saw.
 4. **Switch later** (`projects.setMode`, `Now.tsx WhoWrites`). Each tutor step keeps the AI's own step (`steps.tutor`, migration 14). Switching makes the steps still to do again for the other way; done and skipped ones stay. Setup gains Claude Code's steps, or loses the ones not done.
 5. **The learner check With Claude** (`GAIDE_SMOKE_LEARNER` with `GAIDE_SMOKE_MODE=claude`): Claude's turns played as its hooks; the card must teach first, the step must not tick mid-turn, a live card while it writes the ML, a fair guess after, then the explanation.
+
+## Finalize pass (2026-11-22, `fix/finalize`)
+
+- **Old branches checked.** Every unmerged branch is in `fix/plan-drops` except `fix/faster-tracking` and `fix/covered-windows`. `fix/covered-windows` was rebuilt before (1d7c32f). `fix/faster-tracking` was mostly replaced by the newer runner (quick looks, SEEK_MS). Its one useful part is rebuilt here: the guide reads the front app every 0.25 s, and an app switch makes the runner look for the target at once (`runner.look`, `guide.ts watchFront`).
+- **Checks.** Typecheck clean, 419 tests pass. The learner check passes in the real app with the pretend AI, By Hand and With Claude (`GAIDE_SMOKE_MODE=claude`).
+- **Still open:** the stale `GAIDE_SMOKE_TEACH` and the e2e Claude-turn step (see "Claude's turn" above); the Now page still has much text (polish item 4).
