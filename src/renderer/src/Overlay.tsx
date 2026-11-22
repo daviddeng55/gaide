@@ -55,6 +55,8 @@ type BubbleState = {
   tutorBoxes?: (Rect & { action: TutorAction })[];
   /** The card's Back and Next buttons (its parts). */
   pageBoxes?: Rect[];
+  /** The card's hard words (a click shows what one means). */
+  termBoxes?: Rect[];
   /** The card's top bar (to drag it by). */
   gripBox?: Rect | null;
   at: Point;
@@ -555,6 +557,7 @@ export default function Overlay() {
     done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
     tutor: bubble.shown && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
     pages: bubble.shown && bubble.cursor && !bubble.done ? (bubble.pageBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
+    terms: bubble.shown && bubble.cursor ? (bubble.termBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
     grip: bubble.shown && bubble.cursor && bubble.gripBox ? { x: bubbleAt.x + bubble.gripBox.x, y: bubbleAt.y + bubble.gripBox.y, w: bubble.gripBox.w, h: bubble.gripBox.h } : null,
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
@@ -573,8 +576,8 @@ export default function Overlay() {
   // The card shown is measured where it is (its parts change its buttons and size): the overlay takes clicks there.
   const onCardLayout = (l: CardLayout) =>
     setBubble((b) => {
-      const next = { h: l.h, copyBox: l.copy, choiceBoxes: l.choices, doneBox: l.done, tutorBoxes: l.tutor, pageBoxes: l.pages, gripBox: l.grip };
-      const now = { h: b.h, copyBox: b.copyBox, choiceBoxes: b.choiceBoxes, doneBox: b.doneBox, tutorBoxes: b.tutorBoxes, pageBoxes: b.pageBoxes, gripBox: b.gripBox };
+      const next = { h: l.h, copyBox: l.copy, choiceBoxes: l.choices, doneBox: l.done, tutorBoxes: l.tutor, pageBoxes: l.pages, termBoxes: l.terms, gripBox: l.grip };
+      const now = { h: b.h, copyBox: b.copyBox, choiceBoxes: b.choiceBoxes, doneBox: b.doneBox, tutorBoxes: b.tutorBoxes, pageBoxes: b.pageBoxes, termBoxes: b.termBoxes, gripBox: b.gripBox };
       return JSON.stringify(next) === JSON.stringify(now) ? b : { ...b, ...next }; // the same: no new render (no loop)
     });
 

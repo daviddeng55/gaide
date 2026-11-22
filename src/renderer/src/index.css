@@ -1862,6 +1862,36 @@ select:focus {
   margin: 2px 0 0;
 }
 
+/* A hard word (shared/terms.ts): the same text, with a dotted line under it. A click shows what it means. */
+.cc-term {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  border-radius: 3px;
+}
+.cc-term[data-open] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+/* What the clicked word means: under the part, in the accent colour (not a warning). */
+.cc-meaning {
+  margin: 8px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: 12px;
+  line-height: 16.5px;
+}
+.cc-meaning .cc-label {
+  display: block;
+  margin-bottom: 2px;
+}
+.cc-meaning p {
+  margin: 0;
+}
+
 /* A line of code with its note under it. The note is in the text font, bold and in the accent colour, with an arrow:
    plainly not code, so nobody types it. */
 .cc-line + .cc-line {

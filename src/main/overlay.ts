@@ -144,7 +144,7 @@ export class Overlay {
 
   // ---------- see-through under the cursor, and the Copy button ----------
 
-  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [], pages: [], grip: null };
+  private zones: OverlayZones = { bubble: null, guy: null, copy: null, choices: [], done: null, tutor: [], pages: [], terms: [], grip: null };
   /** The learner is dragging the card: the overlay takes the mouse until they let go (the page says when). */
   private dragging = false;
   private peek = { bubble: false, guy: false, copy: false, choice: -1, done: false };
@@ -176,7 +176,8 @@ export class Overlay {
         })
       : [];
     const pages = Array.isArray(z.pages) ? z.pages.slice(0, 2).map(rect).filter((r): r is Rect => !!r) : [];
-    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages, grip: rect(z.grip) };
+    const terms = Array.isArray(z.terms) ? z.terms.slice(0, 24).map(rect).filter((r): r is Rect => !!r) : [];
+    this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages, terms, grip: rect(z.grip) };
     this.watchCursor();
   }
 
@@ -210,7 +211,7 @@ export class Overlay {
     // Near a button, read the cursor often: a quick click must find the button ready, not go to the app below.
     // While the card is dragged, the overlay keeps the mouse (the cursor runs ahead of the card's zones).
     if (this.dragging) return this.setClickable(true);
-    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor, ...this.zones.pages, this.zones.grip].some((b) => within(p, b, margin));
+    const near = (margin: number) => [this.zones.copy, this.zones.done, ...this.zones.choices, ...this.zones.tutor, ...this.zones.pages, ...this.zones.terms, this.zones.grip].some((b) => within(p, b, margin));
     const every = near(COPY_APPROACH) ? PEEK_FAST_MS : PEEK_MS;
     if (every !== this.peekEvery) {
       this.peekEvery = every;
@@ -231,8 +232,8 @@ export class Overlay {
       onCopy,
       this.zones.choices.findIndex((b) => within(p, b)),
       within(p, this.zones.done),
-      // Back and Next take clicks like the tutor's buttons (the page itself moves between the parts).
-      [...this.zones.tutor, ...this.zones.pages, this.zones.grip].some((b) => within(p, b)),
+      // Back and Next, and the hard words, take clicks like the tutor's buttons (the page itself handles them).
+      [...this.zones.tutor, ...this.zones.pages, ...this.zones.terms, this.zones.grip].some((b) => within(p, b)),
     );
   }
 
