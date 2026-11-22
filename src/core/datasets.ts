@@ -1,0 +1,150 @@
+// Real data for AI-made ML plans: a hand-checked list of free datasets that download with no login. The AI picks one;
+// it never makes up data or a URL (it invents links and column names that look real). Plain code holds it to this
+// list (tutorPlan.ts), and `npm run check:datasets` checks that each link still downloads with these columns.
+
+export interface Dataset {
+  id: string;
+  title: string;
+  /** Where it comes from, for the learner: who made it. */
+  source: string;
+  /** Each file to load with pd.read_csv, word for word. More than one: the same table in parts (concat them). */
+  urls: string[];
+  /** pd.read_csv's sep=, when it isn't a comma. */
+  sep?: string;
+  rows: string;
+  /** Columns the code may use: all are in the file (the check reads its first line). */
+  columns: string[];
+  /** What a beginner model can predict from it. */
+  predict: string;
+  /** What's wrong with it, to look at and clean: the part of real data that made-up data hides. */
+  messy: string;
+}
+
+const SEABORN = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master";
+
+export const DATASETS: Dataset[] = [
+  {
+    id: "premier-league",
+    title: "Premier League match results (2022-23 and 2023-24 seasons)",
+    source: "football-data.co.uk, which has collected English football results and betting odds since 1993",
+    urls: ["https://www.football-data.co.uk/mmz4281/2223/E0.csv", "https://www.football-data.co.uk/mmz4281/2324/E0.csv"],
+    rows: "380 matches per season",
+    columns: ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", "HS", "AS", "HST", "AST", "HC", "AC", "B365H", "B365D", "B365A"],
+    predict: "FTR, the full-time result (H home win, D draw, A away win)",
+    messy:
+      "short column names to decode (FTHG = full-time home goals, HST = home shots on target, B365H = Bet365's odds of a home win); dates as text (pd.to_datetime with dayfirst=True); and a trap: shots and goals are only known after the match, so a model that predicts before kickoff may use only the betting odds or each team's earlier matches",
+  },
+  {
+    id: "penguins",
+    title: "Palmer penguins",
+    source: "Dr. Kristen Gorman and the Palmer Station research base in Antarctica, who measured 344 penguins",
+    urls: [`${SEABORN}/penguins.csv`],
+    rows: "344 penguins",
+    columns: ["species", "island", "bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g", "sex"],
+    predict: "species (Adelie, Chinstrap or Gentoo) from the body measurements",
+    messy: "some penguins have missing measurements or sex (NaN); island and sex are words, not numbers",
+  },
+  {
+    id: "titanic",
+    title: "Titanic passengers",
+    source: "the passenger list of the Titanic, which sank in 1912",
+    urls: [`${SEABORN}/titanic.csv`],
+    rows: "891 passengers",
+    columns: ["survived", "pclass", "sex", "age", "sibsp", "parch", "fare", "embarked", "class", "who", "deck", "alone"],
+    predict: "survived (1 or 0)",
+    messy: "about 1 age in 5 is missing and most of deck is missing; sex and embarked are words; class and pclass say the same thing twice",
+  },
+  {
+    id: "car-mpg",
+    title: "Car fuel use (1970s and 1980s cars)",
+    source: "Carnegie Mellon University's car data, kept by the UCI Machine Learning Repository",
+    urls: [`${SEABORN}/mpg.csv`],
+    rows: "398 cars",
+    columns: ["mpg", "cylinders", "displacement", "horsepower", "weight", "acceleration", "model_year", "origin", "name"],
+    predict: "mpg, miles per gallon (a number)",
+    messy: "a few cars have no horsepower (NaN); origin is a word (usa, europe, japan)",
+  },
+  {
+    id: "diamonds",
+    title: "Diamond prices",
+    source: "prices and grades of almost 54,000 diamonds, collected for the ggplot2 charting tool",
+    urls: [`${SEABORN}/diamonds.csv`],
+    rows: "53,940 diamonds",
+    columns: ["carat", "cut", "color", "clarity", "depth", "table", "price", "x", "y", "z"],
+    predict: "price in dollars (a number)",
+    messy: "cut, color and clarity are grades in words with an order (Fair < Good < Very Good < Premium < Ideal); a few diamonds have a size (x, y or z) of 0, which can't be real",
+  },
+  {
+    id: "nyc-taxis",
+    title: "New York taxi trips (March 2019)",
+    source: "New York City's Taxi and Limousine Commission, which publishes its trips",
+    urls: [`${SEABORN}/taxis.csv`],
+    rows: "6,433 trips",
+    columns: ["pickup", "dropoff", "passengers", "distance", "fare", "tip", "tolls", "total", "color", "payment", "pickup_borough", "dropoff_borough"],
+    predict: "tip in dollars, or fare from the distance",
+    messy: "times are text (pd.to_datetime); some trips have no payment or borough (NaN); cash tips show as 0 because the driver doesn't record them",
+  },
+  {
+    id: "restaurant-tips",
+    title: "Restaurant tips",
+    source: "one waiter who wrote down every table's bill and tip for a few months",
+    urls: [`${SEABORN}/tips.csv`],
+    rows: "244 meals (small: fast to train, easy to overfit)",
+    columns: ["total_bill", "tip", "sex", "smoker", "day", "time", "size"],
+    predict: "tip in dollars (a number)",
+    messy: "sex, smoker, day and time are words; only 244 rows, so the test score jumps a lot from one split to another",
+  },
+  {
+    id: "red-wine",
+    title: "Red wine quality",
+    source: "the University of Minho in Portugal: lab tests and taste scores of 1,599 red wines, kept by the UCI Machine Learning Repository",
+    urls: ["https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv"],
+    sep: ";",
+    rows: "1,599 wines",
+    columns: ["fixed acidity", "volatile acidity", "citric acid", "residual sugar", "chlorides", "density", "pH", "sulphates", "alcohol", "quality"],
+    predict: "quality, a taste score from 3 to 8",
+    messy: "the file uses ; between values, not commas (sep=\";\"); column names have spaces; most wines score 5 or 6, so few examples of very good or very bad ones",
+  },
+  {
+    id: "spotify-tracks",
+    title: "Spotify tracks and their audio features",
+    source: "about 114,000 Spotify songs in 114 genres, with the audio features Spotify's own API gives each song, shared on Hugging Face",
+    urls: ["https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset/resolve/main/dataset.csv"],
+    rows: "114,000 songs (20 MB)",
+    columns: ["track_id", "artists", "track_name", "popularity", "duration_ms", "explicit", "danceability", "energy", "loudness", "speechiness", "acousticness", "instrumentalness", "liveness", "valence", "tempo", "track_genre"],
+    predict: "track_genre (pick 3 to 5 genres that sound different, like classical, metal and hip-hop), or popularity (0 to 100)",
+    messy: "the first column has no name (an old row number: drop it); the same song can appear more than once, in different genres (drop_duplicates on track_id)",
+  },
+  {
+    id: "co2",
+    title: "CO2 emissions by country and year",
+    source: "Our World in Data, at the University of Oxford",
+    urls: ["https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv"],
+    rows: "about 56,000 rows: one per country per year, from 1750 (15 MB)",
+    columns: ["country", "year", "iso_code", "population", "gdp", "co2", "co2_per_capita", "coal_co2", "oil_co2", "gas_co2"],
+    predict: "co2 (a number) from a country's population, gdp and year",
+    messy: "most early years have no numbers (NaN); some rows are not countries but groups (Africa, Asia, Europe…) and have no iso_code: drop them or they count twice",
+  },
+];
+
+/** Every URL a plan may load, word for word. */
+export const DATASET_URLS: ReadonlySet<string> = new Set(DATASETS.flatMap((d) => d.urls));
+
+/** The list as the AI sees it, for the plan (full) or the ideas (short). */
+export function datasetMenu(full: boolean): string {
+  return DATASETS.map((d) => {
+    if (!full) return `- ${d.title}: ${d.rows}. Predict ${d.predict}.`;
+    const load = d.urls.map((u) => `pd.read_csv("${u}"${d.sep ? `, sep="${d.sep}"` : ""})`).join(" and ");
+    return `- ${d.title} (${d.rows}). From ${d.source}.\n  Load: ${load}\n  Columns: ${d.columns.join(", ")}\n  Predict: ${d.predict}\n  Messy: ${d.messy}`;
+  }).join("\n");
+}
+
+/** The web addresses in code. */
+export function urlsIn(code: string): string[] {
+  return [...code.matchAll(/https?:\/\/[^\s"'()<>]+/g)].map((m) => m[0]);
+}
+
+/** Does this code load real data: a listed dataset, one of sklearn's built-in sets, or a torchvision set? */
+export function loadsRealData(code: string): boolean {
+  return urlsIn(code).some((u) => DATASET_URLS.has(u)) || /\bload_\w+\s*\(/.test(code) || /\bdatasets\.(?:MNIST|FashionMNIST|CIFAR10|KMNIST|EMNIST)\s*\(/.test(code);
+}

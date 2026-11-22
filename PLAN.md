@@ -1024,3 +1024,13 @@ Found first: every new AI project was a tutor plan, and tutor plans had no Claud
 - **Old branches checked.** Every unmerged branch is in `fix/plan-drops` except `fix/faster-tracking` and `fix/covered-windows`. `fix/covered-windows` was rebuilt before (1d7c32f). `fix/faster-tracking` was mostly replaced by the newer runner (quick looks, SEEK_MS). Its one useful part is rebuilt here: the guide reads the front app every 0.25 s, and an app switch makes the runner look for the target at once (`runner.look`, `guide.ts watchFront`).
 - **Checks.** Typecheck clean, 419 tests pass. The learner check passes in the real app with the pretend AI, By Hand and With Claude (`GAIDE_SMOKE_MODE=claude`).
 - **Still open:** the stale `GAIDE_SMOKE_TEACH` and the e2e Claude-turn step (see "Claude's turn" above); the Now page still has much text (polish item 4).
+
+## Real data (2026-11-22, `feat/real-data`)
+
+A friend's test said the teaching didn't help him learn. The saved AI plans made up their own data (`data.py` with random matches): already clean, so the learner never learns to look at and clean data, and the scores mean nothing.
+
+- **The list** (`src/core/datasets.ts`): 10 free datasets that download with no login (Premier League results, penguins, Titanic, car fuel use, diamonds, NYC taxis, tips, red wine, Spotify tracks, CO2 by country). Each has its URL(s), source, columns, what to predict and what is messy. The "Messy" notes were checked against the real files with pandas.
+- **The prompts.** Ideas must be built on a listed dataset or a torchvision set. Plans load a listed dataset word for word. The first milestone teaches the data: download and save it (given), look at it (typed: shape, types, missing values, value counts), clean what the look showed (typed, with ___ on a cleaning choice).
+- **Plain code** (`tutorPlan.ts`): a URL not in the list is a step problem (repaired, or the step is left out). A plan with no real data (no listed URL, no `load_`, no torchvision set) is `gutted`, so it is written once more.
+- **`npm run check:datasets`**: each link still downloads, and its first line has the listed columns. Not in `npm test` (it needs the internet). All 11 links pass.
+- **Not yet:** the learner's own exports (Spotify, Strava); scraping, APIs and Kaggle (accounts and keys). A real-Gemini run of the learner check on the new prompts.

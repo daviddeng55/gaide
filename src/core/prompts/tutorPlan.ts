@@ -1,6 +1,7 @@
 // The prompt for AI-made ML plans in the tutor style: the learner types the code; Gaide checks it in plain code
 // (src/core/tutorPlan.ts). The AI writes the teaching only: no ids, checks, instructions or arrows.
 import type { Plan, Profile, ProjectIdea } from "../../shared/plan.ts";
+import { datasetMenu } from "../datasets.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS } from "../setup/starter.ts";
 import { outline } from "./plan.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile } from "./shared.ts";
@@ -77,7 +78,7 @@ Four kinds of step ("type"):
 
 Rules for the code:
 - Only pandas, numpy, sklearn, torch, torchvision, matplotlib and Python's own json, math, random, csv, statistics, collections, pathlib, time. Nothing else is installed.
-- Data: sklearn's built-in load_ datasets (load_digits, load_iris, load_wine, load_breast_cancer, load_diabetes), torchvision datasets (MNIST, FashionMNIST, CIFAR10 with root="data", download=True), or data the code makes. Never sklearn's fetch_ functions, never a URL, never a file they'd download by hand.
+- Data: REAL data only. For a table, one dataset from REAL DATASETS below, loaded exactly as its "Load:" line says (the URL word for word, with its sep). For pictures, a torchvision dataset (MNIST, FashionMNIST, CIFAR10 with root="data", download=True). sklearn's built-in load_ datasets (load_digits, load_iris, load_wine, load_breast_cancer, load_diabetes) only when no listed dataset fits the project. Never data the code makes up (no random numbers or invented rows in place of data), never sklearn's fetch_ functions, never any other URL, never a file they'd download by hand.
 - It trains in under 2 minutes on a laptop's CPU. A torchvision dataset: use part of it (torch.utils.data.Subset of 10,000 pictures) and a few epochs.
 - Never input(), never plt.show() (use plt.savefig), no folders in file names, nothing that deletes files or runs commands.
 - Each file is one short script run from the top. A later file that needs a model or numbers from an earlier one loads what the earlier one saved (torch.save / torch.load, json).
@@ -87,11 +88,19 @@ Structure:
 - 3 to 5 milestones. Each has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE: a printed number, a picture, a score.
 - 3 to 8 steps per milestone. A milestone ends with a run, so they see what their code does.
 - Look at the data before any model. Every score is on data the model never trained on.
+- Getting the data is a skill they learn, so with a dataset from REAL DATASETS the first milestone is about the data:
+  1. A "given" step: data.py loads the dataset from its URL and saves it in the project as a .csv (later files read that file, so it downloads once). Its "explain" says where the data comes from and who made it ("From" in the list), and that pd.read_csv can read a file straight from the web. Then a run.
+  2. "write" steps they type to look at it: its shape, the first rows, the type of each column, how many values are missing (isna().sum()), and how often each answer comes up (value_counts on what the model will predict). Then a run.
+  3. "write" steps they type to clean what the look showed, fixing the real problems the list names under "Messy" (dropna or fillna, text to numbers, dropping rows that can't be real), with "blanks" on a cleaning choice. The cleaned table is saved as its own .csv, and the model's files read that one.
+  "why", "expect" and "look" name what is really wrong with this dataset (from "Messy"), so the learner sees it on their own screen. One review question on why data is looked at and cleaned before any model.
 - At least one experiment with change steps: change one thing, run again, compare.
 - "why": the idea they learn, in one or two plain sentences. "expect": what shows on the screen right after: the words or numbers printed (about), the file that appears. One or two sentences they can compare with their screen.
 - "title": short, starts with a verb. "search": 1 to 3 words to search for.
 - Words: write "why", "explain", "notes", "think" and "expect" for someone who has never heard an ML word. Use everyday words first ("rounds of training", "how wrong the guesses are"). When a technical word must appear (epoch, loss, tensor, batch, layer, optimizer, gradient), say what it means in the same sentence the first time, in a few plain words: "5 epochs (5 passes over all the examples)". Never use two new words in one sentence.
 - Review questions: the app asks them when the learner comes back after a break, days later, so the ideas stick. Give one on about one step in three ("write", "run" or "change", never "given"), on the steps that hold the big ideas (what the data is, why a test set, what a layer or the loss does, what an experiment showed). "recall": a short question about the IDEA, not about spelling or a line of code. "recallChoices": 3 answers, all believable to a beginner, about the same length, only one right. "recallAnswer": the number of the right one (0, 1 or 2). "recallExplain": one or two sentences that say why it is right.
+
+REAL DATASETS (free, no login; the only URLs the code may use):
+${datasetMenu(true)}
 
 This is one milestone written well (the style to follow; don't reuse it):
 ${EXAMPLE}`;

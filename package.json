@@ -12,6 +12,7 @@
     "build:helper": "mkdir -p bin && swiftc -O -swift-version 5 helper/ax-helper.swift -o bin/ax-helper",
     "icons": "swift scripts/make-tray-icons.swift",
     "timings": "node scripts/ai-timings.ts",
+    "check:datasets": "node scripts/check-datasets.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "node --test --test-force-exit --test-timeout=60000 'src/**/*.test.ts'",
     "dev": "electron-vite dev",

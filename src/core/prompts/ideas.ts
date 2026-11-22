@@ -1,6 +1,7 @@
 // Three project cards from two or three quick inputs (PRD §5.1). Adapted from Buildpath's lib/prompts/ideas.ts.
 import type { Profile } from "../../shared/plan.ts";
 import { ML_STACKS } from "../../shared/stacks.ts";
+import { datasetMenu } from "../datasets.ts";
 import { stackMenu } from "../stacks.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, HOW_THEY_BUILD, hoursBudget, SCOPE_RULES } from "./shared.ts";
 
@@ -28,6 +29,8 @@ Rules for every idea:
 - "stack": the kind of project, one of the ids above.
 - "mock": a wireframe of the main screen (for a terminal program: what it prints; for data: the notebook's main chart and table), 3 to 6 blocks from top to bottom. Each block has a "kind" (header, text, input, button, list, card, image, chart, table, tabs) and a short "label" saying what it shows (e.g. {"kind": "chart", "label": "Sends per week"}).
 - The 3 ideas must be genuinely different, not three versions of the same thing. Each one teaches a new ML idea after the starter (for example: a new kind of data, a new model, overfitting, a confusion matrix).
+- Every idea is built on REAL data, from this list (name the dataset in "finishedLooksLike"), or, for pictures, a torchvision set (handwritten digits MNIST, clothing photos FashionMNIST, small photos CIFAR10). Never an idea that needs data not here, and never made-up data. Connect it to their interests through what the data is about or what the model does with it.
+${datasetMenu(false)}
 - Small enough to finish: a finished small project beats an abandoned big one.
 - Friendly, encouraging tone. No ids.
 

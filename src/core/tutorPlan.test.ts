@@ -4,6 +4,7 @@ import { AiClient } from "./ai/client.ts";
 import { toGeminiSchema } from "./ai/gemini-schema.ts";
 import { MockProvider } from "./ai/provider.ts";
 import { samePython } from "./checks/run.ts";
+import { DATASETS, loadsRealData, urlsIn } from "./datasets.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
 import { twice } from "./planner.ts";
@@ -141,7 +142,7 @@ test("only the step that is wrong itself goes to the repair, not the run that ne
 test("a second repair can fix what the first one didn't", async () => {
   const bad = ms(write("a.py", `x = input()\n${save}`), run("a.py", "o.txt"));
   let n = 0;
-  const ai = new AiClient({ provider: () => new MockProvider(() => (n++ === 0 ? '{"fixes": []}' : JSON.stringify({ fixes: [{ id: 0, step: write("a.py", `x = 1\n${save}`) }] }))), model: () => "m" });
+  const ai = new AiClient({ provider: () => new MockProvider(() => (n++ === 0 ? '{"fixes": []}' : JSON.stringify({ fixes: [{ id: 0, step: write("a.py", `x = load_iris()\n${save}`) }] }))), model: () => "m" });
   const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
   assert.deepEqual(r.dropped, []);
   assert.equal(r.gutted, false);
@@ -181,6 +182,37 @@ test("a plan that lost its model is gutted, and is written once more", async () 
   assert.equal(calls, 2);
   calls = 0;
   assert.equal(await twice(async () => (calls++ === 0 ? r : Promise.reject(new Error("down")))), r, "the first is kept if the second fails");
+});
+
+test("real data: only a listed URL, and a plan whose data is made up is gutted", async () => {
+  const url = DATASETS.find((d) => d.id === "penguins")!.urls[0]!;
+  const given = (code: string): TutorStep => ({ ...write("data.py", code), type: "given" });
+  const load = `import pandas as pd\ndf = pd.read_csv("${url}")\ndf.to_csv("penguins.csv")`;
+  assert.deepEqual(planProblems(ms(given(load))), [null]);
+  assert.match(planProblems(ms(given('import pandas as pd\ndf = pd.read_csv("https://example.com/penguins.csv")')))[0]!, /isn't in REAL DATASETS/);
+  assert.match(planProblems(ms(given(`import pandas as pd\ndf = pd.read_csv("${url}x")`)))[0]!, /isn't in REAL DATASETS/, "word for word");
+  const none = new AiClient({ provider: () => new MockProvider(() => { throw new Error("no AI call wanted"); }), model: () => "m" });
+  const madeUp = 'import random\nimport pandas as pd\ndf = pd.DataFrame({"goals": [random.randint(0, 5) for _ in range(100)]})\ndf.to_csv("o.csv")';
+  assert.equal((await settleTutorPlan(none, ms(given(madeUp), run("data.py", "o.csv")), TUTOR_PLAN_SYSTEM)).gutted, true);
+  assert.equal((await settleTutorPlan(none, ms(given(load), run("data.py", "penguins.csv")), TUTOR_PLAN_SYSTEM)).gutted, false);
+  // A re-plan: the data came in an earlier milestone.
+  const later = ms(write("b.py", 'import pandas as pd\ndf = pd.read_csv("penguins.csv")\ndf.to_csv("o.csv")'), run("b.py", "o.csv"));
+  assert.equal((await settleTutorPlan(none, later, TUTOR_PLAN_SYSTEM, new Map([["data.py", load]]))).gutted, false);
+});
+
+test("the dataset list: https links, each once, in the plan prompt word for word; what counts as real data", () => {
+  const urls = DATASETS.flatMap((d) => d.urls);
+  assert.equal(new Set(urls).size, urls.length);
+  assert.equal(new Set(DATASETS.map((d) => d.id)).size, DATASETS.length);
+  for (const u of urls) {
+    assert.match(u, /^https:\/\//);
+    assert.deepEqual(urlsIn(`pd.read_csv("${u}")`), [u], "the URL finder reads the whole link");
+    assert.ok(TUTOR_PLAN_SYSTEM.includes(`"${u}"`), u);
+  }
+  assert.ok(loadsRealData("X, y = load_wine(return_X_y=True)"));
+  assert.ok(loadsRealData('train = datasets.MNIST(root="data", download=True)'));
+  assert.ok(!loadsRealData("df = pd.DataFrame(np.random.rand(100, 3))"));
+  assert.ok(!loadsRealData('pd.read_csv("https://example.com/a.csv")'));
 });
 
 test("the tutor plan's schema can be sent to Gemini", () => {

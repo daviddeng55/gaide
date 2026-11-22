@@ -9,6 +9,7 @@ import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
 import type { Check, Plan, Recall } from "../shared/plan.ts";
 import type { AiClient } from "./ai/client.ts";
 import { samePython } from "./checks/run.ts";
+import { DATASET_URLS, loadsRealData, urlsIn } from "./datasets.ts";
 import type { NewMilestone, NewStep } from "./db.ts";
 import { compiles } from "./setup/start.ts";
 import { BLANK, change, type Line, RUN_ERROR, run, TYPE_IN_VSCODE, write } from "./setup/starter.ts";
@@ -207,6 +208,8 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
       if (!ALLOWED_IMPORTS.includes(top)) return `"${top}" isn't installed: only ${ALLOWED_IMPORTS.join(", ")}`;
     }
     for (const [re, why] of FORBIDDEN) if (re.test(s.code)) return why;
+    const unlisted = urlsIn(s.code).find((u) => !DATASET_URLS.has(u));
+    if (unlisted) return `${unlisted} isn't in REAL DATASETS: load only a URL from that list, word for word`;
     if (/\bopen\s*\(\s*["'][^"']*[/\\]/.test(s.code)) return "files are opened by name in the project folder, with no folders in the path";
     if (s.blanks) {
       const holes = s.blanks.split("\n");
@@ -667,8 +670,14 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
       .filter((m) => m.steps.length > 0);
   }
   const lostCore = lost.some((s) => (s.type === "write" || s.type === "given") && s.code && coreIn(s.code));
-  const gutted = kept.length === 0 || lostCore || lost.length > Math.max(1, Math.floor(total / 8));
+  const gutted = kept.length === 0 || lostCore || lost.length > Math.max(1, Math.floor(total / 8)) || !hasRealData(kept, start);
   return { milestones: toTutorMilestones(kept, start, mode, codingAi), dropped: lost.map((s) => s.title), gutted };
+}
+
+/** Does the plan (with the files already there) load real data, not data its code makes up? */
+export function hasRealData(ms: TutorMilestone[], start: Files = new Map()): boolean {
+  const code = [...start.values(), ...ms.flatMap((m) => m.steps).map((s) => s.code ?? "")];
+  return code.some(loadsRealData);
 }
 
 /** What a plan's earlier steps had the learner write, as far as their steps say (for a re-plan of the rest). */
