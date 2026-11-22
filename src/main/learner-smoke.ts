@@ -162,9 +162,9 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     // 0. A real-AI run: a development run never reads the Keychain, so the key is pasted in Settings (memory only).
     if (o.aiReady && !o.aiReady()) {
       o.navigate?.("settings");
-      log("waiting for a Gemini key: paste it in Settings (up to 3 minutes)");
-      for (let i = 0; i < 180 && !o.aiReady(); i++) await wait(1000);
-      if (!o.aiReady()) return fail("no Gemini key pasted in Settings within 3 minutes");
+      log("waiting for a Gemini key: paste it in Settings (up to 5 minutes)");
+      for (let i = 0; i < 300 && !o.aiReady(); i++) await wait(1000);
+      if (!o.aiReady()) return fail("no Gemini key pasted in Settings within 5 minutes");
       log("key pasted");
     }
     // 1. Pick an ML idea: the plan comes from the AI.

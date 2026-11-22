@@ -60,7 +60,7 @@ export default function Settings() {
                   <div className="flex items-center gap-2">
                     <Dot state="good" />
                     <span id={id} className="min-w-0 flex-1 text-[13px]">
-                      Saved in your Keychain
+                      {ai.keychainAvailable ? "Saved in your Keychain" : "Kept in memory for this run (development)"}
                     </span>
                     <Button size="small" onClick={() => void window.api.ai.deleteKey()}>
                       Remove
@@ -79,7 +79,7 @@ export default function Settings() {
                     }}
                   >
                     <Input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your key" />
-                    <Button type="submit" variant="primary" busy={saving} disabled={!key || !ai.keychainAvailable}>
+                    <Button type="submit" variant="primary" busy={saving} disabled={!key}>
                       Save
                     </Button>
                   </form>
