@@ -157,3 +157,9 @@ test("the ML project: Gaide sets up Python and PyTorch; the learner types the mo
   assert.equal(levelOf(undefined, { ship: true, typeFirst: true }), "show");
   assert.equal(levelOf(undefined, { typeFirst: false }), "show");
 });
+
+test("a request Gaide wrote for Claude Code (With Claude) never fades: it holds what the checks need", () => {
+  const ask = { title: "Ask Claude Code: write look.py", instructions: "In Terminal, where Claude Code is open, paste the request.", bubble: "Paste the request to Claude Code here", check: { kind: "file" as const, path: "{project}/look.py" }, copyText: "Create look.py…", target: { name: "terminal.input" } };
+  assert.ok(skillOf(ask), "a request the learner writes is a skill that fades");
+  assert.equal(skillOf({ ...ask, owner: "codingAi" }), null);
+});

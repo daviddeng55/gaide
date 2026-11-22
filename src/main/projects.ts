@@ -1,6 +1,6 @@
 // Projects (PRD §5.1–5.2, §5.7) in the main process: the home page's list, the new-project picker, the active
 // project's plan editor and finish line. Tells the guide whenever the active project or its plan changes.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ZodError } from "zod";
@@ -11,15 +11,18 @@ import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
-import { drawsPreviews, generatePreview } from "../core/preview.ts";
+import { toTutorMilestones, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
+import { codingAiStepRole, codingAiSteps, type CodingAiRole } from "../core/setup/milestone0.ts";
+import { isMode, type Mode } from "../shared/mode.ts";
+import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
 import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
-import { cleanLiveUrl, draftWrapUp, sessionRecord, type WrapUp } from "../core/wrapup.ts";
+import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
-import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Profile, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
@@ -37,9 +40,12 @@ function savedProfile(saved: string | null | undefined): Profile | null {
 }
 
 
+/** A step's fields that a mode switch makes again (src/main/projects.ts setMode). */
+const STEP_FIELDS = ["title", "instructions", "whyItMatters", "doneWhen", "estimatedMinutes", "searchTerms", "check", "target", "bubble", "copyText", "expect", "solution", "think", "look", "explain", "notes", "owner", "recall", "tutor"] as const satisfies readonly (keyof NewStep)[];
+
 /** The finish line's state for one project (kept while the app runs). */
-type Finish = { liveOk: boolean | null; liveNote: string; draft: WrapUp | null; saved: boolean };
-const noFinish = (): Finish => ({ liveOk: null, liveNote: "", draft: null, saved: false });
+type Finish = { liveOk: boolean | null; liveNote: string };
+const noFinish = (): Finish => ({ liveOk: null, liveNote: "" });
 
 export class ProjectService {
   private db: GuideDb;
@@ -141,6 +147,7 @@ export class ProjectService {
       busy: this.busy,
       error: this.error,
       plan,
+      mode: plan ? this.modeOf(plan) : null,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
       memory: plan ? memoryFor(this.db, plan.id) : null,
@@ -149,9 +156,6 @@ export class ProjectService {
         liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
         liveOk: f.liveOk,
         liveNote: f.liveNote,
-        draft: f.draft,
-        readmeExists: !!plan?.projectDir && existsSync(join(plan.projectDir, "README.md")),
-        saved: f.saved,
       },
     };
   }
@@ -276,6 +280,46 @@ export class ProjectService {
     this.push();
   }
 
+  /**
+   * Who writes the project's code, or null for a plan that can't switch (the starter, a plan from before tutor plans
+   * kept their AI steps). Saved at the pick; else read from the steps.
+   */
+  modeOf(plan: Plan): Mode | null {
+    const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    if (!build.some((s) => s.tutor)) return null;
+    const saved = this.db.getState(`mode:${plan.id}`);
+    if (isMode(saved)) return saved;
+    return build.some((s) => s.owner === "codingAi") ? "claude" : "hand";
+  }
+
+  /**
+   * Who writes the active project's code from now on. The steps still to do are made again from the AI's own steps
+   * (done and skipped ones stay as they are); setup gets the coding AI's steps, or loses the ones not done yet.
+   */
+  setMode(raw: unknown) {
+    const id = this.activeId();
+    const plan = id ? this.db.getPlan(id) : null;
+    if (!id || !plan || !isMode(raw) || this.modeOf(plan) === null || this.modeOf(plan) === raw) return;
+    const build = plan.milestones.filter((m) => m.kind === "build");
+    const ms: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
+    const made = toTutorMilestones(ms, new Map(), raw, plan.codingAi).flatMap((m) => m.steps);
+    build
+      .flatMap((m) => m.steps.filter((s) => s.tutor))
+      .forEach((s, i) => {
+        const next = made[i];
+        // Every field, so one the other mode has and this one hasn't (a solution, a step's notes) goes.
+        if (s.status === "todo" && next) this.db.updateStep(s.id, Object.fromEntries(STEP_FIELDS.map((k) => [k, next[k]])));
+      });
+    const setup = plan.milestones.find((m) => m.kind === "setup");
+    if (setup && raw === "claude") {
+      const steps = codingAiSteps(plan.codingAi);
+      for (const role of ["install", "signIn", "leave", "start"] as CodingAiRole[]) if (!setup.steps.some((s) => codingAiStepRole(s) === role)) this.db.addStep(setup.id, steps[role]);
+    } else if (setup) for (const s of setup.steps) if (codingAiStepRole(s) && s.status === "todo") this.db.deleteStep(s.id);
+    this.db.setState(`mode:${id}`, raw);
+    this.changed(id);
+    this.push();
+  }
+
   /** The active project, if it's a setup-only one still waiting for its idea. */
   private activeSetupOnly(): string | null {
     const id = this.activeId();
@@ -302,12 +346,12 @@ export class ProjectService {
 
   /**
    * One preview call per idea, all at the same time, after the cards are shown: nobody waits for them. Each card
-   * gets its picture when its call is done. With a slow (local) AI there are no previews: the cards keep the sketch.
+   * gets its picture when its call is done. With no AI there are no previews: the cards keep the sketch.
    */
   private startPreviews() {
     const round = ++this.previewRound;
     const ideas = this.ideas;
-    if (!drawsPreviews(this.ai.providerName())) {
+    if (!this.ai.providerName()) {
       this.previews = ideas.map(() => ({ state: "none" }));
       return;
     }
@@ -326,37 +370,42 @@ export class ProjectService {
     this.previews = [];
   }
 
-  /** Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. */
-  async pick(index: number): Promise<string | null> {
+  /**
+   * Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. `mode`: who
+   * writes the code, the learner or the coding AI (core/tutorPlan.ts Mode).
+   */
+  async pick(index: number, mode: Mode = "hand"): Promise<string | null> {
     const idea = this.ideas[index];
     const profile = savedProfile(this.db.getState(PROFILE));
     if (!idea || !profile) return null;
     let id: string | null = null;
     let dropped: string[] = [];
     const ok = await this.job("plan", async () => {
-      const plan = await generatePlan(this.ai, idea, profile);
-      dropped = plan.dropped;
       const waiting = this.activeSetupOnly();
+      // The plan was written while another project was open, maybe for another coding AI: name this one's.
+      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
+      const plan = await generatePlan(this.ai, idea, profile, mode, ai);
+      dropped = plan.dropped;
+      const withAi = mode === "claude" ? ai : undefined;
       if (isTutorStack(idea.stack)) {
-        // A tutor plan: the learner types the code. Setup is the starter's (no coding AI; steps already done on this
-        // Mac tick off). After a setup done first, only Python and the ML tools are still to come.
+        // A tutor plan. Setup is the starter's (steps already done on this Mac tick off), with the coding AI in "claude"
+        // mode. After a setup done first, only Python and the ML tools are still to come.
         if (waiting) {
           const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
           this.db.setIdea(waiting, idea, profile);
-          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(), ...plan.milestones]);
+          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(withAi), ...plan.milestones]);
           id = waiting;
         } else {
-          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: this.lastCodingAi(), milestones: [starterSetup(), ...plan.milestones] });
+          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [starterSetup(withAi), ...plan.milestones] });
           this.db.setState(ACTIVE, id);
         }
+        this.db.setState(`mode:${id}`, mode);
         this.ideas = [];
         this.dropPreviews();
         this.previousTitles = [];
         this.changed(id);
         return;
       }
-      // The plan was written while another project was open, maybe for another coding AI: name this one's.
-      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.
       const practice = practiceMilestone(idea.stack);
       // No optional Docker milestone any more (PRD v2: no Docker).
@@ -477,33 +526,6 @@ export class ProjectService {
     Object.assign(f, { liveOk: r.ok, liveNote: r.ok ? "It's live: anyone can open it." : `Saved, but it didn't load yet (${r.detail}). A new deploy can take a minute.` });
     this.push();
     return r.ok;
-  }
-
-  async draftWrapUp() {
-    const id = this.activeId();
-    if (!id) return;
-    await this.job("wrapup", async () => {
-      const plan = this.db.getPlan(id)!;
-      const record = await sessionRecord(this.db, plan, this.db.getState(`liveUrl:${id}`));
-      Object.assign(this.finishFor(id), { draft: await draftWrapUp(this.ai, record), saved: false });
-    });
-  }
-
-  /** Writes the drafted README into the project. Never replaces an existing one unless asked. */
-  saveReadme(overwrite: boolean) {
-    const id = this.activeId();
-    const plan = id ? this.db.getPlan(id) : null;
-    const f = id ? this.finishFor(id) : null;
-    if (!plan?.projectDir || !f?.draft || !existsSync(plan.projectDir)) return;
-    const path = join(plan.projectDir, "README.md");
-    if (existsSync(path) && !overwrite) {
-      this.error = "There's already a README.md in your project. Choose Replace to overwrite it.";
-      return this.push();
-    }
-    writeFileSync(path, f.draft.readme.endsWith("\n") ? f.draft.readme : f.draft.readme + "\n");
-    f.saved = true;
-    this.error = "";
-    this.push();
   }
 }
 

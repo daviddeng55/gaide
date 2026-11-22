@@ -36,6 +36,8 @@ export type CheckContext = {
   windows?: (app: WindowApp) => Promise<SeenWindow[] | null>;
   /** Where the project's coding AI is open, for `codingAi` checks. */
   codingAi?: () => Promise<CodingAiOpen>;
+  /** The coding AI is in the middle of a turn (only known for one with hooks, Claude Code), for `idle` checks. */
+  aiTurning?: () => boolean;
 };
 
 export type CheckResult = {
@@ -296,6 +298,7 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
       return { ok: false, detail: `${name} doesn't show it yet` };
     }
     case "codingAi": {
+      if (c.open === "idle") return ctx.aiTurning?.() ? { ok: false, detail: "the coding AI is still working: wait until it stops" } : { ok: true, detail: "the coding AI has stopped" };
       if (!ctx.codingAi) return { ok: false, detail: "Gaide can't look for the coding AI here", ask: true };
       const where = await ctx.codingAi();
       if (c.open === "none") return where === "none" ? { ok: true, detail: "the coding AI is closed" } : { ok: false, detail: "the coding AI is still open" };

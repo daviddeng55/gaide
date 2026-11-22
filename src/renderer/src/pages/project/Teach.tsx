@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import type { CoachView, HintLevel, TeachView } from "../../../../shared/ipc.ts";
-import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Typing } from "../../ui.tsx";
+import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Tag, Typing } from "../../ui.tsx";
 
 const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
   <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss(what)}>
@@ -34,6 +34,84 @@ export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]
         {v.text ? <Prose text={v.text} /> : !v.error && <Typing />}
         {v.error && <p className="text-[12.5px] text-red">{v.error}</p>}
       </div>
+    </Group>
+  );
+}
+
+/**
+ * While Claude writes: the ML part it is writing now, and the file. Show Me opens the file at the line; Follow Along
+ * (their choice) has VS Code open each file by itself. The explanation after the turn replaces the card.
+ */
+export function LiveCard({ v, follow }: { v: NonNullable<TeachView["live"]>; follow: boolean }) {
+  return (
+    <Group title="Right Now" action={<Tag>Claude wrote this</Tag>}>
+      <div className="px-3 py-3">
+        <p className="text-[13px] leading-relaxed">{v.text}</p>
+        <div className="mt-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-label-2" title={v.file}>
+            {v.file}
+            {v.line ? `:${v.line}` : ""}
+          </p>
+          <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-label-2" title="VS Code opens each file Claude writes. Your keyboard stays where it is.">
+            <input type="checkbox" checked={follow} onChange={(e) => void window.api.teach.setFollow(e.target.checked)} />
+            Follow Along
+          </label>
+          <Button size="small" onClick={() => void window.api.teach.showMe("live")}>
+            Show Me
+          </Button>
+        </div>
+      </div>
+    </Group>
+  );
+}
+
+/**
+ * After the coding AI's turn: a guess on one key line it wrote, about a part they saw on a live card. "Not sure yet" is
+ * always a choice. The answer comes once they pick; the turn's explanation shows after that.
+ */
+export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
+  const answered = v.picked !== null;
+  const name = v.file.split("/").pop();
+  return (
+    <Group
+      title="Your Guess"
+      action={<Tag>Claude wrote this</Tag>}
+      footer={
+        answered && (
+          <>
+            <span className="font-semibold text-label">{v.picked === "not sure" ? "Here is the answer. " : v.picked === v.answer ? "Right. " : "Not quite. "}</span>
+            {v.why}
+          </>
+        )
+      }
+    >
+      <div className="px-3 pt-2.5">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-label-2" title={v.file}>
+            {name}
+          </p>
+          <Button size="small" onClick={() => void window.api.teach.showMe("guess")}>
+            Show Me
+          </Button>
+        </div>
+        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[12px]">{v.line}</pre>
+      </div>
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      {[...v.options, "Not sure yet"].map((o, i) => {
+        const mine: number | "not sure" = i === v.options.length ? "not sure" : i;
+        const state = !answered ? "open" : mine === v.answer ? "right" : mine === v.picked ? (mine === "not sure" ? "picked" : "wrong") : "other";
+        return (
+          <button
+            key={i}
+            disabled={answered}
+            onClick={() => void window.api.teach.turnGuess(mine)}
+            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2", mine === "not sure" && !answered && "text-label-2")}
+          >
+            <ChoiceMark state={state} />
+            <span className="min-w-0">{o}</span>
+          </button>
+        );
+      })}
     </Group>
   );
 }

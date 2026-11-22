@@ -40,6 +40,10 @@ const EXAMPLE = JSON.stringify(
         why: "This is all a model ever gets: 64 numbers. Seeing them as a picture tells you how hard the task is.",
         expect: "No words, just a moment. Then digit.png in the file list: 8 by 8 grey squares that make a blurry digit, with its label above.",
         look: "Each square is one pixel: a number from 0 (white) to 16 (black). Could you read the digit without its label?",
+        recall: "How does a model see one picture of a digit?",
+        recallChoices: ["As a photo, the way you see it", "As 64 numbers, one for each pixel", "As the digit's name"],
+        recallAnswer: 1,
+        recallExplain: "8 by 8 pixels, each a number. Everything a model learns, it learns from numbers.",
       },
       {
         type: "change",
@@ -86,6 +90,8 @@ Structure:
 - At least one experiment with change steps: change one thing, run again, compare.
 - "why": the idea they learn, in one or two plain sentences. "expect": what shows on the screen right after: the words or numbers printed (about), the file that appears. One or two sentences they can compare with their screen.
 - "title": short, starts with a verb. "search": 1 to 3 words to search for.
+- Words: write "why", "explain", "notes", "think" and "expect" for someone who has never heard an ML word. Use everyday words first ("rounds of training", "how wrong the guesses are"). When a technical word must appear (epoch, loss, tensor, batch, layer, optimizer, gradient), say what it means in the same sentence the first time, in a few plain words: "5 epochs (5 passes over all the examples)". Never use two new words in one sentence.
+- Review questions: the app asks them when the learner comes back after a break, days later, so the ideas stick. Give one on about one step in three ("write", "run" or "change", never "given"), on the steps that hold the big ideas (what the data is, why a test set, what a layer or the loss does, what an experiment showed). "recall": a short question about the IDEA, not about spelling or a line of code. "recallChoices": 3 answers, all believable to a beginner, about the same length, only one right. "recallAnswer": the number of the right one (0, 1 or 2). "recallExplain": one or two sentences that say why it is right.
 
 This is one milestone written well (the style to follow; don't reuse it):
 ${EXAMPLE}`;

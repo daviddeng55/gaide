@@ -35,7 +35,7 @@ export type StepCard = {
   /** `type` is what Gaide runs for the learner, not what they type. */
   gaideRuns?: boolean;
   /** `type` is lines the AI wrote: the learner pastes them (the card says so), and types only their own. */
-  owner?: "ai";
+  owner?: "ai" | "codingAi";
   /** Examples in `type` that the learner must change to their own (an email Gaide doesn't know): marked on the card. */
   own?: OwnValue[];
   why?: string;
@@ -116,8 +116,9 @@ export type OverlayEvent =
 /** `choices`: the card's guess choices, which take clicks like the Copy button (empty: none to answer). */
 /** `done`: the card's Done button, which takes clicks like the Copy button. */
 /** `pages`: the card's Back and Next buttons (a step in parts), which take clicks like Done. */
+/** `terms`: the card's hard words, each a button that shows what it means. */
 /** `grip`: the card's top bar, to drag it by (it takes the press like a button). */
-export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[]; pages: Rect[]; grip: Rect | null };
+export type OverlayZones = { bubble: Rect | null; guy: Rect | null; copy: Rect | null; choices: Rect[]; done: Rect | null; tutor: (Rect & { action: TutorAction })[]; pages: Rect[]; terms: Rect[]; grip: Rect | null };
 
 /** The step runner's state (src/core/runner.ts), for the project page. */
 export type RunnerView = {
@@ -145,7 +146,7 @@ export type RunnerView = {
     needs?: "project" | "githubUser" | "liveUrl";
     targetFound: boolean;
     /** The step's lines are the AI's (the learner pastes them). */
-    owner?: "ai";
+    owner?: "ai" | "codingAi";
     /** Skipping this step breaks a later one: which, said before Skip Step skips it. */
     skipWarning?: string;
   };
@@ -199,21 +200,9 @@ export type CoachView = {
   skills: { label: string; level: "show" | "type" | "recall"; solo: number; helped: number }[];
 };
 
-export type SpeedSummary = {
-  at: string;
-  provider: "gemini" | "ollama";
-  model: string;
-  medianFirstMs?: number | null;
-  worstFirstMs?: number | null;
-  under1500?: number;
-  runs?: number;
-  error?: string | null;
-};
-
 /** Settings → AI. Never contains the key itself. */
 export type AiView = {
-  provider: "gemini" | "ollama";
-  /** An AI can answer now (a key, or Ollama picked): ⌥G and the hint buttons work. */
+  /** An AI can answer now (a key is saved): ⌥G and the hint buttons work. */
   ready: boolean;
   model: string;
   hasKey: boolean;
@@ -224,10 +213,6 @@ export type AiView = {
   modelNote: string;
   /** False in development runs with a throwaway database. */
   keychainAvailable: boolean;
-  ollamaModel: string;
-  ollamaRunning: boolean | null;
-  testing: boolean;
-  lastSpeed: SpeedSummary | null;
 };
 
 /** The new-project picker, and the active project's plan editor and finish line. */
@@ -251,10 +236,12 @@ export type PlanView = {
   ideas: ProjectIdea[];
   /** The picture of each idea's finished project (same order as `ideas`): still coming, a cleaned page, or none (the card shows its sketch). */
   previews: IdeaPreview[];
-  busy: "ideas" | "plan" | "replan" | "wrapup" | null;
+  busy: "ideas" | "plan" | "replan" | null;
   error: string;
   /** The active project's plan (setup milestone included). */
   plan: Plan | null;
+  /** Who writes the active project's code (shared/mode.ts), or null: it can't switch (the starter, older plans). */
+  mode: "hand" | "claude" | null;
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
@@ -264,9 +251,6 @@ export type PlanView = {
     /** null = not checked yet. */
     liveOk: boolean | null;
     liveNote: string;
-    draft: { readme: string; bullet: string; note: string } | null;
-    readmeExists: boolean;
-    saved: boolean;
   };
   /** What the guide remembers about the learner (src/core/memory.ts). */
   memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
@@ -318,6 +302,15 @@ export type TeachView = {
   aiReady: boolean;
   /** What Claude Code just changed, explained (streams in). */
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
+  /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
+  live: { part: string; what: string; text: string; file: string; line?: number } | null;
+  /** Follow along (the learner turns it on): Gaide's helper in VS Code opens each file Claude writes, keyboard left where it is. */
+  follow: boolean;
+  /**
+   * After the coding AI's turn: a guess on one key line it wrote, about a part whose live card they saw. `picked`: their
+   * choice, or "not sure"; `answer` and `why` are only sent once they've picked. The explanation waits until then.
+   */
+  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */
@@ -437,12 +430,13 @@ export type Api = {
     /** The AI tool the active project builds with (and new projects too). */
     setCodingAi: (id: CodingAiId) => Promise<void>;
     setLiveUrl: (url: string) => Promise<boolean>;
-    draftWrapUp: () => Promise<void>;
-    saveReadme: (overwrite: boolean) => Promise<void>;
     view: () => Promise<PlanView>;
     ideas: (profile: Profile, tweak?: string) => Promise<void>;
     /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */
-    pick: (index: number) => Promise<string | null>;
+    /** `mode`: who writes the code, the learner ("hand") or the coding AI ("claude"). */
+    pick: (index: number, mode?: "hand" | "claude") => Promise<string | null>;
+    /** Who writes the active project's code from now on: the steps still to do are made again. */
+    setMode: (mode: "hand" | "claude") => Promise<void>;
     /** Clears the picker for a fresh start. */
     newIdeas: () => Promise<void>;
     replanAfter: (milestoneId: string, note: string) => Promise<void>;
@@ -462,6 +456,10 @@ export type Api = {
     hint: (level: HintLevel, question?: string) => Promise<void>;
     writePrompt: () => Promise<void>;
     predict: (option: number) => Promise<void>;
+    turnGuess: (option: number | "not sure") => Promise<void>;
+    /** Show me: VS Code opens the file at the line, of the live card or of the guess. */
+    showMe: (what: "live" | "guess") => Promise<void>;
+    setFollow: (on: boolean) => Promise<void>;
     explainBack: (answer: string) => Promise<void>;
     dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;
     onView: (callback: (view: TeachView) => void) => () => void;
@@ -470,11 +468,8 @@ export type Api = {
     view: () => Promise<AiView>;
     saveKey: (key: string) => Promise<boolean>;
     deleteKey: () => Promise<void>;
-    setProvider: (p: "gemini" | "ollama") => Promise<void>;
     /** The Gemini model for every AI call ("" = the default). Resolves to false if the name isn't one Google knows. */
     setGeminiModel: (name: string) => Promise<boolean>;
-    setOllamaModel: (name: string) => Promise<void>;
-    speedTest: () => Promise<void>;
     onView: (callback: (view: AiView) => void) => () => void;
   };
 };

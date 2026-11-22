@@ -24,6 +24,9 @@ export function hasOwnFiles(dir: string): boolean {
   }
 }
 
+/** A turn with no event for this long lost its "stop". Claude Code can wait a while for a yes to a permission. */
+export const TURN_LOST_MS = 10 * 60_000;
+
 export class ProjectObserver {
   private dir: string | null = null;
   private files: ProjectWatcher | null = null;
@@ -33,9 +36,17 @@ export class ProjectObserver {
   private offset = 0;
   /** The project's contents when Claude's current turn started (or when watching began). */
   private baseline: string | null = null;
+  /** When Claude Code's turn started or last edited, while it is in one (from its "prompt" event to its "stop"). */
+  private turnSeen: number | null = null;
   private readonly eventsFile: string;
   private readonly onActivity: () => void;
   private readonly onTurn: (c: TurnChanges) => void;
+  /** After each of Claude's edits (hooks only): what that edit changed. */
+  private readonly onEdit?: (c: Changes) => void;
+  /** Claude's new turn started (hooks only): the live cards of the last turn are done. */
+  private readonly onTurnStart?: () => void;
+  /** The project's contents after the last edit seen in this turn (each edit is diffed against it). */
+  private lastEdit: string | null = null;
   private isConnected = false;
   /** Our hooks are in the project (only for a tool that has hooks, and only once the project has its first file). */
   private hooked = false;
@@ -44,12 +55,14 @@ export class ProjectObserver {
   private quiet: ReturnType<typeof setTimeout> | null = null;
   private readonly quietMs: number;
 
-  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void; quietMs?: number }) {
+  constructor(o: { eventsFile: string; onActivity: () => void; onTurn: (c: TurnChanges) => void; onEdit?: (c: Changes) => void; onTurnStart?: () => void; quietMs?: number }) {
     this.quietMs = o.quietMs ?? QUIET_TURN_MS;
     this.eventsFile = o.eventsFile;
     // Many changes in a burst (an install, Claude writing several files) → at most one check per 100 ms.
     this.onActivity = throttle(o.onActivity, 100);
     this.onTurn = o.onTurn;
+    this.onEdit = o.onEdit;
+    this.onTurnStart = o.onTurnStart;
   }
 
   /** The guide sees each turn of the coding AI in this project. */
@@ -94,6 +107,7 @@ export class ProjectObserver {
       this.isConnected = true;
       try {
         this.baseline = await snapshot(dir);
+        this.lastEdit = this.baseline;
       } catch {
         this.isConnected = false;
       }
@@ -134,16 +148,39 @@ export class ProjectObserver {
         this.drainAgain = false;
         const r = readEvents(this.eventsFile, this.offset);
         this.offset = r.offset;
-        for (const e of r.events) {
+        for (const [i, e] of r.events.entries()) {
           if (!this.dir) return;
-          if (e.event === "prompt") this.baseline = await snapshot(this.dir);
-          else if (e.event === "edit") this.onActivity();
-          else if (e.event === "stop") await this.turnEnded();
+          if (e.event === "prompt") {
+            this.turnSeen = Date.now();
+            this.onTurnStart?.();
+            this.lastEdit = this.baseline = await snapshot(this.dir);
+          }
+          else if (e.event === "edit") {
+            if (this.turnSeen !== null) this.turnSeen = Date.now();
+            this.onActivity();
+            // Edits that came together are diffed once.
+            if (r.events[i + 1]?.event !== "edit") await this.editSeen();
+          } else if (e.event === "stop") {
+            this.turnSeen = null;
+            await this.turnEnded();
+          }
         }
       } while (this.drainAgain);
     } finally {
       this.draining = false;
     }
+  }
+
+  /** What the edits since the last one changed, for the live cards. */
+  private async editSeen() {
+    if (!this.onEdit || !this.dir) return;
+    const from = this.lastEdit ?? this.baseline;
+    const now = await snapshot(this.dir);
+    if (!now) return;
+    this.lastEdit = now;
+    if (!from) return;
+    const c = await changesBetween(this.dir, from, now);
+    if (c.files.length) this.onEdit(c);
   }
 
   private async turnEnded() {
@@ -154,7 +191,7 @@ export class ProjectObserver {
       const c = await changesBetween(dir, this.baseline, after);
       if (c.files.length) this.onTurn({ ...c, at: new Date().toISOString() });
     }
-    this.baseline = after;
+    this.lastEdit = this.baseline = after;
     this.onActivity();
   }
 
@@ -174,7 +211,16 @@ export class ProjectObserver {
     }
   }
 
+  /**
+   * Claude Code is in the middle of a turn (hooks only: Codex is never "in" one). A turn that went quiet for
+   * TURN_LOST_MS lost its "stop" (Claude Code was closed): it no longer counts, so a step never waits for ever.
+   */
+  turning(now = Date.now()): boolean {
+    return this.turnSeen !== null && now - this.turnSeen < TURN_LOST_MS;
+  }
+
   stop() {
+    this.turnSeen = null;
     this.parentWatcher?.close();
     this.parentWatcher = null;
     this.files?.stop();
@@ -184,6 +230,7 @@ export class ProjectObserver {
     if (this.quiet) clearTimeout(this.quiet);
     this.quiet = null;
     this.isConnected = false;
+    this.lastEdit = null;
     this.hooked = false;
     this.dir = null;
   }

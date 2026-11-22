@@ -36,6 +36,7 @@ const run = (file: string, args: string[], cwd?: string) =>
 export class EditorTerminal {
   private readonly flag: string;
   private readonly file: string;
+  private readonly followFile: string;
   private readonly helperDir: string;
   private readonly installs: boolean;
   private offset = 0;
@@ -49,6 +50,7 @@ export class EditorTerminal {
     const dir = o.dir ?? GAIDE_DATA_DIR;
     this.flag = join(dir, "terminal-watch");
     this.file = join(dir, "terminal-events.jsonl");
+    this.followFile = join(dir, "follow.json");
     this.helperDir = o.helperDir ?? EDITOR_HELPER_DIR;
     this.installs = o.install ?? true;
     mkdirSync(dir, { recursive: true });
@@ -94,10 +96,23 @@ export class EditorTerminal {
     return lines.map(parseEnded).filter((c): c is EndedCommand => !!c);
   }
 
+  /**
+   * Follow along: the helper opens this file (at the line) in the editor window that has it, beside the terminal and
+   * without taking the keyboard. Only a path and a line go in the file; the helper drops a request older than 10 s.
+   */
+  follow(path: string, line?: number, now = Date.now()) {
+    try {
+      writeFileSync(this.followFile, JSON.stringify({ at: now, path, ...(line ? { line } : {}) }));
+    } catch {
+      /* Gaide's folder is gone: nothing to open */
+    }
+  }
+
   /** Gaide stops guiding (paused, or quit): the helper stops recording at once. */
   stop() {
     rmSync(this.flag, { force: true });
     rmSync(this.file, { force: true });
+    rmSync(this.followFile, { force: true });
     this.offset = 0;
     this.rest = "";
     this.touchedAt = 0;

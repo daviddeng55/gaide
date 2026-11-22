@@ -1,6 +1,15 @@
 // New project (PRD §5.1): a few answers, then three suggestions to choose from (like a template chooser), then a plan.
+import {
+  ChartColumn,
+  FlaskConical,
+  Image,
+  MessageSquareText,
+  Network,
+  Target,
+} from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { IdeaPreview } from "../../../shared/ipc.ts";
+import { MODE_WORDS, type Mode } from "../../../shared/mode.ts";
 import {
   isSetupOnly,
   type IdeaMock,
@@ -13,29 +22,37 @@ import {
   arrowKeys,
   Button,
   ChipPicker,
+  type ChipPreset,
   cx,
   FormRow,
   Group,
   Input,
   Notice,
   Page,
+  Segmented,
   TagInput,
   Toolbar,
 } from "../ui.tsx";
 
-/** ML skills to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
-const SKILL_PRESETS = [
-  "pandas",
-  "Data and charts",
-  "scikit-learn",
-  "Neural networks (PyTorch)",
-  "Training and testing a model",
-  "Pictures (image classification)",
-  "Text (classify sentences)",
-  "Overfitting",
-  "Jupyter notebooks",
-  "Git and GitHub",
+/** The basics of ML to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
+const SKILL_PRESETS: ChipPreset[] = [
+  { label: "Data and charts", icon: ChartColumn, hint: "Load and plot data with pandas" },
+  { label: "Making predictions", icon: Target, hint: "Guess prices or groups with scikit-learn" },
+  { label: "Training and testing", icon: FlaskConical, hint: "Check a model on new data" },
+  { label: "Neural networks", icon: Network, hint: "Build and train one in PyTorch" },
+  { label: "Images", icon: Image, hint: "Teach a model to sort images" },
+  { label: "Text", icon: MessageSquareText, hint: "Teach a model to sort sentences" },
 ];
+
+/** The last choice, kept in this window only. */
+const MODE_KEY = "gaide.mode";
+function savedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "claude" ? "claude" : "hand";
+  } catch {
+    return "hand";
+  }
+}
 
 export default function NewProject({
   go,
@@ -49,6 +66,7 @@ export default function NewProject({
   const [hours, setHours] = useState(5);
   const [tweak, setTweak] = useState("");
   const [chosen, setChosen] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>(savedMode);
 
   // Fill in last time's answers once they arrive.
   const saved = view?.profile;
@@ -77,7 +95,12 @@ export default function NewProject({
     canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
   const create = async (i: number) => {
     if (view.busy) return;
-    const id = await window.api.plan.pick(i);
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      /* not remembered: fine */
+    }
+    const id = await window.api.plan.pick(i, mode);
     if (id) go({ page: "project", id, tab: "now" });
   };
 
@@ -194,6 +217,21 @@ export default function NewProject({
                       {hours} {hours === 1 ? "hour" : "hours"}
                     </span>
                   </div>
+                )}
+              </FormRow>
+            </Group>
+            <Group title="Who writes the code" footer={MODE_WORDS[mode]}>
+              <FormRow label="Code">
+                {() => (
+                  <Segmented
+                    label="Who writes the code"
+                    value={mode}
+                    onChange={setMode}
+                    options={[
+                      { value: "hand", label: "By Hand" },
+                      { value: "claude", label: "With Claude Code" },
+                    ]}
+                  />
                 )}
               </FormRow>
             </Group>

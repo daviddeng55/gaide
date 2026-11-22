@@ -393,7 +393,7 @@ export function describeCheck(c: Check): string {
       return c.title ? `${app} shows “${plain(c.title)}”` : `${app} has a window open`;
     }
     case "codingAi":
-      return c.open === "project" ? "your coding AI is open in the project" : "your coding AI is closed";
+      return c.open === "project" ? "your coding AI is open in the project" : c.open === "idle" ? "your coding AI has stopped" : "your coding AI is closed";
     case "confirm":
       return "you click Done";
     case "all":

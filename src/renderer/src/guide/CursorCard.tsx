@@ -21,11 +21,44 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
 import { codePieces } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
+import { termParts } from "../../../shared/terms.ts";
+
+/** A hard word the learner clicked: the word, and what it means. */
+type Meaning = { word: string; means: string };
+/** The card's hard words: the meanings marked so far (each once per card), the one open, and what a click does. */
+const TermsCtx = createContext<{ seen: Set<string>; open: Meaning | null; toggle: (m: Meaning) => void } | null>(null);
+
+/** Plain words with each hard word (shared/terms.ts) underlined: a click on it shows what it means, under the part. */
+function Termed({ text }: { text: string }) {
+  const ctx = useContext(TermsCtx);
+  if (!ctx) return text;
+  return termParts(text, ctx.seen).map((p, i) =>
+    p.kind === "text" ? (
+      p.text
+    ) : (
+      <button
+        key={i}
+        type="button"
+        tabIndex={-1}
+        className="cc-term"
+        data-open={ctx.open?.word === p.text ? "" : undefined}
+        title="What this word means"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          ctx.toggle({ word: p.text, means: p.means });
+        }}
+        onMouseLeave={() => window.api.overlayRelease()}
+      >
+        {p.text}
+      </button>
+    ),
+  );
+}
 
 /** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 6.7; // one character of the 11 px code font
@@ -39,9 +72,11 @@ export function cardWidth(card: StepCard | null): number {
 function Words({ text }: { text: string }) {
   return bubbleParts(text, { strong: true }).map((p, i) =>
     p.kind === "text" ? (
-      p.text
+      <Termed key={i} text={p.text} />
     ) : p.kind === "strong" ? (
-      <strong key={i}>{p.text}</strong>
+      <strong key={i}>
+        <Termed text={p.text} />
+      </strong>
     ) : p.kind === "code" ? (
       <code key={i} className="guide-code">
         {p.text}
@@ -131,8 +166,12 @@ function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?:
   return (
     <div className="cc-guess">
       <span className="cc-label">{g.label ?? (open ? "Guess first" : "Your guess")}</span>
-      <p className="cc-guess-about">{g.about}</p>
-      <p className="cc-guess-q">{g.question}</p>
+      <p className="cc-guess-about">
+        <Termed text={g.about} />
+      </p>
+      <p className="cc-guess-q">
+        <Termed text={g.question} />
+      </p>
       <div className="cc-choices">
         {g.options.map((o, i) => (
           <button
@@ -164,7 +203,9 @@ function ResultBlock({ r }: { r: GuessResult }) {
   return (
     <div className="cc-result" data-right={r.right === true ? "" : undefined} data-wrong={r.right === false ? "" : undefined}>
       <span className="cc-label">{r.title === REVIEW_LABEL ? r.title : `Your guess · ${r.title}`}</span>
-      <p>{r.text}</p>
+      <p>
+        <Termed text={r.text} />
+      </p>
     </div>
   );
 }
@@ -175,7 +216,9 @@ function IntroBlock({ i }: { i: CardIntro }) {
     <div className="cc-intro">
       <span className="cc-label">{i.part}</span>
       {i.project && <p className="cc-intro-project">{i.project}</p>}
-      <p>{i.goal}</p>
+      <p>
+        <Termed text={i.goal} />
+      </p>
     </div>
   );
 }
@@ -249,6 +292,8 @@ export type CardLayout = {
   done: Box | null;
   tutor: (Box & { action: TutorAction })[];
   pages: Box[];
+  /** The hard words, each a button that shows what it means. */
+  terms: Box[];
   /** The top bar, to drag the card by. */
   grip: Box | null;
 };
@@ -334,7 +379,9 @@ export function CursorCard({
           {card.ran && (
             <div className="cc-ran">
               <span className="cc-label">Your run · {card.ran.title}</span>
-              <p>{card.ran.text}</p>
+              <p>
+                <Termed text={card.ran.text} />
+              </p>
             </div>
           )}
           {card.result && <ResultBlock r={card.result} />}
@@ -348,7 +395,7 @@ export function CursorCard({
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
 
   // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
-  const pieces = card?.type && !card.gaideRuns && card.owner !== "ai" ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
+  const pieces = card?.type && !card.gaideRuns && !card.owner ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
   // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
   const lead = card?.type ? (/^(?:[ \t]*\n)*/.exec(card.type)![0].match(/\n/g)?.length ?? 0) : 0;
   const noteFor = (piece: { from: number }, k: number) => card?.notes?.[lead + piece.from - 1 + k]?.trim() || "";
@@ -356,6 +403,7 @@ export function CursorCard({
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
   const verb = card?.owner === "ai" ? "paste" : "type";
+  const request = card?.owner === "codingAi";
   const pieceLabel = (i: number) =>
     i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
@@ -409,11 +457,20 @@ export function CursorCard({
               </p>
             </div>
           )}
+          {/* A request to the coding AI: first what it will write and why, then the request (teach, then do). */}
+          {request && card?.explain && (
+            <div className="cc-explain">
+              <span className="cc-label">What it will write</span>
+              <p>
+                <Words text={card.explain} />
+              </p>
+            </div>
+          )}
           {card?.type && (
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0 || card.owner) && (
-                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : "Change the orange parts"}</span>
+                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : request ? "Your request: copy it" : "Change the orange parts"}</span>
               )}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
                 {card.gaideRuns ? (
@@ -441,7 +498,7 @@ export function CursorCard({
               )}
             </div>
           )}
-          {last && card?.explain && (
+          {last && !request && card?.explain && (
             <div className="cc-explain">
               <span className="cc-label">What these lines do</span>
               <p>
@@ -457,6 +514,10 @@ export function CursorCard({
 
   const shown = all ? -1 : Math.min(page, parts.length - 1);
   const onLast = all || shown === parts.length - 1;
+  // A hard word's meaning stays open until clicked again, or the learner moves to another part or step.
+  const [meaning, setMeaning] = useState<Meaning | null>(null);
+  useEffect(() => setMeaning(null), [stepId, shown]);
+  const terms = { seen: new Set<string>(), open: meaning, toggle: (m: Meaning) => setMeaning((o) => (o?.word === m.word ? null : m)) };
   // A guess picked: on to doing the step.
   const picked = card?.guess && !card.guess.label ? card.guess.picked : null;
   const guessPart = parts.findIndex((p) => p.key === "guess");
@@ -480,6 +541,7 @@ export function CursorCard({
       done: doneBtn ? boxIn(el, doneBtn) : null,
       tutor: q(".cc-tutor-btn").map((b) => ({ ...boxIn(el, b), action: b.dataset.action as TutorAction })),
       pages: q(".cc-page-btn").map((b) => boxIn(el, b)),
+      terms: q(".cc-term").map((b) => boxIn(el, b)),
       grip: bar && onGrip ? boxIn(el, bar) : null,
     };
     onLayout(l);
@@ -506,7 +568,8 @@ export function CursorCard({
   );
 
   return (
-    <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
+    <TermsCtx.Provider value={terms}>
+      <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
       <header
         className="cc-bar"
         data-grip={onGrip ? "" : undefined}
@@ -533,8 +596,18 @@ export function CursorCard({
       </header>
       {card && <p className="cc-title">{card.title}</p>}
       {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
-      {card?.why && (all || shown === 0) && <p className="cc-why">{card.why}</p>}
+      {card?.why && (all || shown === 0) && (
+        <p className="cc-why">
+          <Termed text={card.why} />
+        </p>
+      )}
       {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
+      {meaning && (
+        <div className="cc-meaning" role="status" aria-live="polite">
+          <span className="cc-label">{meaning.word}</span>
+          <p>{meaning.means}</p>
+        </div>
+      )}
       {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
       {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (
         <div className="cc-hint" role="status">
@@ -588,6 +661,7 @@ export function CursorCard({
           )}
         </span>
       </footer>
-    </div>
+      </div>
+    </TermsCtx.Provider>
   );
 }

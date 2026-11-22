@@ -157,7 +157,7 @@ export const TUTOR_PLAN: { milestones: TutorMilestone[] } = {
     ] },
     { title: "Train a tree", goal: "By the end of this milestone you'll have a test score for a decision tree.", steps: [
       { type: "write", title: "Write tree.py", file: "tree.py", code: IRIS_TREE, notes: ["saving numbers to a file", "the flowers", "a way to split data in two", "the model: a tree of yes/no questions", "", "inputs X and answers y", "keep 30% back for the test", "a tree that asks one question", "it learns from the training flowers", "the share it gets right on new flowers", "shows the score", "opens a file to write", "saves the score in it"], explain: "`train_test_split` keeps 30% of the flowers for the test; `DecisionTreeClassifier` learns yes/no questions; `score` is the share it gets right.", why: "A model is scored on flowers it never saw.", expect: "Thirteen lines in colour, saved.", search: "decision tree sklearn" },
-      { type: "run", title: "Train the tree", file: "tree.py", makes: "tree.json", why: "Now you see how good one question is.", expect: "Test accuracy: about 0.6. tree.json shows in the file list." },
+      { type: "run", title: "Train the tree", file: "tree.py", makes: "tree.json", why: "Now you see how good one question is.", expect: "Test accuracy: about 0.6. tree.json shows in the file list.", recall: "Why is the tree scored on flowers it never trained on?", recallChoices: ["Those flowers are easier", "To see how it does on new flowers", "The training flowers are used up"], recallAnswer: 1, recallExplain: "A score on flowers it already saw only shows it can remember them. New ones show if it learned." },
       { type: "change", title: "Let the tree ask more questions", file: "tree.py", replaces: "model = DecisionTreeClassifier(max_depth=1)", line: "model = DecisionTreeClassifier(max_depth=3)", why: "A deeper tree can ask more questions before it answers.", expect: "tree.py shows max_depth=3, saved.", search: "max_depth" },
       { type: "run", title: "Train the deeper tree", file: "tree.py", makes: "tree.json", why: "Compare: did more questions help?", expect: "Test accuracy: about 0.98." },
     ] },
@@ -176,18 +176,35 @@ export function mockAi(): MockProvider {
       const title = /Title: (.*)/.exec(req.messages.at(-1)?.content ?? "")?.[1] ?? "My app";
       return mockPreview(title);
     }
-    if (/write the README and the resume bullet/.test(system))
-      return JSON.stringify({
-        readme:
-          "# Send Log\n\nLog every climb you send and watch your grades go up week by week.\n\nLive: https://example.com\n\n## What it does\n\n- Add a climb with route, grade and date\n- Keeps your climbs in the browser\n\n## Built with\n\nNext.js, React, Vercel. Built with Claude Code as an AI pair programmer.\n\n## How I built it\n\n- Planned the app in milestones\n- Asked Claude Code for each piece and reviewed what it changed\n- Deployed on Vercel\n\n## Run it locally\n\n```\nnpm install\nnpm run dev\n```",
-        bullet: "Built and deployed Send Log, a Next.js climbing tracker, planning each feature and directing Claude Code from first commit to a live Vercel site.",
-        note: "Add a screenshot of the main page to the README.",
-      });
     if (/pressed the guide's hotkey/.test(system)) {
       const user = req.messages.at(-1)?.content ?? "";
       return /EADDRINUSE/.test(user)
         ? "That error means port 3000 is already taken: another dev server is still running. Find the other Terminal window running npm run dev and stop it with Control-C, then start yours again."
         : "Your terminal is waiting for a command. For this step, start the dev server with npm run dev.";
+    }
+    if (/ask ONE guess about ONE key line/.test(system)) {
+      // A card about loading the data (the tutor plan's files): a guess on the line that loads it.
+      const user = req.messages.at(-1)?.content ?? "";
+      const load = /^\+(.*(?:load_iris|read_csv)\(.*)$/m.exec(user)?.[1];
+      if (/^- load \(/m.test(user) && load)
+        return JSON.stringify({
+          part: "load",
+          line: load,
+          clue: "bring the examples into Python",
+          question: "What does this line give the rest of the code?",
+          options: ["The flowers and their kinds", "A trained model", "A chart of the counts"],
+          answer: 0,
+          why: "It loads the 150 flowers: their measurements, and which kind each one is. Everything after it works on these rows.",
+        });
+      return JSON.stringify({
+        part: "train",
+        line: "for epoch in range(EPOCHS):",
+        clue: "learn from its mistakes",
+        question: "How many times does this loop go over all the training pictures?",
+        options: ["EPOCHS times", "Once for each picture", "Until the accuracy is 100%"],
+        answer: 0,
+        why: "One epoch is one pass over every training picture; range(EPOCHS) makes that many passes.",
+      });
     }
     if (/Explain what changed/.test(system))
       return /LINE BY LINE/.test(system)

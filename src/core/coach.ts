@@ -120,6 +120,9 @@ export function asksCodingAi(step: Pick<Step, "title" | "instructions" | "bubble
 export function skillOf(step: Pick<Step, "title" | "instructions" | "bubble" | "check" | "copyText" | "target" | "owner">): Skill | null {
   if (step.copyText === PLANT_BUG) return null; // Gaide's own job
   if (step.owner === "ai") return null; // the AI's lines: pasted, nothing to learn by typing them
+  // A request Gaide wrote for the coding AI (a "With Claude" step): it holds what the checks need (the names, the files
+  // to save, the lines a later change needs), so it never fades to "write it yourself".
+  if (step.owner === "codingAi") return null;
   const role = codingAiStepRole(step);
   if (role === "start") return { id: "ai-start", label: "Start the coding AI in your project", kind: "command" };
   if (role) return null;

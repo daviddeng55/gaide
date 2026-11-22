@@ -1,6 +1,9 @@
 // A short review when the learner comes back (recall after a gap is how things stick): one or two questions about what
-// they did before, on the card, before the next step. Pre-written, plain code, no AI. A question answered wrong comes
-// back next time; one answered right twice is known.
+// they did before, on the card, before the next step. The starter's are pre-written here; an AI-made plan's are written
+// with the plan, on its steps, and checked in plain code (core/tutorPlan.ts). No AI at review time. A question answered
+// wrong comes back next time; one answered right twice is known.
+
+import type { Plan } from "../shared/plan.ts";
 
 export type ReviewQuestion = {
   /** Asked only once the step with this title is done (the learner has met the idea). */
@@ -79,6 +82,11 @@ export const REVIEW: ReviewQuestion[] = [
   },
 ];
 
+/** An AI-made plan's questions: the ones on its steps (written with the plan, checked in core/tutorPlan.ts). */
+export function planReview(plan: Plan): ReviewQuestion[] {
+  return plan.milestones.flatMap((m) => m.steps).flatMap((s) => (s.recall ? [{ after: s.title, ...s.recall }] : []));
+}
+
 /** What the learner did with each question before, by its text. */
 export type ReviewRecord = Record<string, { right: number; wrong: number; at: string }>;
 
@@ -95,14 +103,14 @@ export function readReviewRecord(json: string | null): ReviewRecord {
  * The questions for a review: about steps that are done, not yet known. One answered wrong last time comes first;
  * then ones never asked (the most recent idea first: the one most likely to fade); then the longest ago.
  */
-export function pickReview(done: ReadonlySet<string>, record: ReviewRecord, n = REVIEW_SIZE): ReviewQuestion[] {
-  const order = new Map(REVIEW.map((q, i) => [q, i]));
+export function pickReview(done: ReadonlySet<string>, record: ReviewRecord, n = REVIEW_SIZE, pool: readonly ReviewQuestion[] = REVIEW): ReviewQuestion[] {
+  const order = new Map(pool.map((q, i) => [q, i]));
   const rank = (q: ReviewQuestion) => {
     const r = record[q.question];
     if (r && r.wrong > 0 && r.wrong >= r.right) return 0;
     return r ? 2 : 1;
   };
-  return REVIEW.filter((q) => done.has(q.after) && (record[q.question]?.right ?? 0) < KNOWN)
+  return pool.filter((q) => done.has(q.after) && (record[q.question]?.right ?? 0) < KNOWN)
     .sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? order.get(b)! - order.get(a)! : (record[a.question]?.at ?? "").localeCompare(record[b.question]?.at ?? "")))
     .slice(0, n);
 }

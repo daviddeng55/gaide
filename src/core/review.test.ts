@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterAnswer, pickReview, readReviewRecord, REVIEW, reviewReply } from "./review.ts";
+import type { Plan } from "../shared/plan.ts";
+import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, reviewReply } from "./review.ts";
 import { starterMilestones } from "./setup/starter.ts";
 
 const titles = new Set(starterMilestones().flatMap((m) => m.steps.map((s) => s.title)));
@@ -33,4 +34,13 @@ test("the reply says whether the answer was right, and why", () => {
   const wrong = reviewReply(q, 0);
   assert.equal(wrong.right, false);
   assert.match(wrong.text, /^Not quite: the answer is "64 pixels and 1 label for each picture"\./);
+});
+
+test("an AI-made plan's review uses the questions on its steps, after the step is done", () => {
+  const recall = { question: "Why score on test flowers?", options: ["Easier", "New flowers", "Used up"], answer: 1, explain: "New ones show if it learned." };
+  const plan = { milestones: [{ steps: [{ title: "Train the tree", recall }, { title: "Write tree.py" }] }] } as unknown as Plan;
+  const pool = planReview(plan);
+  assert.deepEqual(pool, [{ after: "Train the tree", ...recall }]);
+  assert.equal(pickReview(new Set(), {}, 2, pool).length, 0);
+  assert.deepEqual(pickReview(new Set(["Train the tree"]), {}, 2, pool).map((q) => q.question), [recall.question]);
 });

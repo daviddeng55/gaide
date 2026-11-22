@@ -213,7 +213,7 @@ export function codingAiSteps(id: CodingAiId): Record<CodingAiRole, NewStep> {
 /** Which of the coding AI's pre-written steps this is, for any tool (by its check), or null. */
 export function codingAiStepRole(step: Pick<Step, "check">): CodingAiRole | null {
   const c = step.check;
-  if (c.kind === "codingAi") return c.open === "none" ? "leave" : "start";
+  if (c.kind === "codingAi") return c.open === "none" ? "leave" : c.open === "project" ? "start" : null;
   if (c.kind !== "command") return null;
   for (const a of Object.values(CODING_AIS)) {
     if (c.argv.length === 2 && c.argv[0] === a.command && c.argv[1] === "--version") return "install";

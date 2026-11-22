@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanPreview, drawsPreviews, PREVIEW_CSP } from "./preview.ts";
+import { cleanPreview, PREVIEW_CSP } from "./preview.ts";
 
 const page = (body: string) => `<html><head><style>body{margin:0}</style></head><body>${body}</body></html>`;
 
@@ -58,8 +58,3 @@ test("an answer that isn't a page, or is far too long, gives no preview", () => 
   assert.equal(cleanPreview("<script>alert(1)</script>"), null);
 });
 
-test("only fast AIs draw previews (a local model would take minutes)", () => {
-  assert.equal(drawsPreviews("gemini"), true);
-  assert.equal(drawsPreviews("ollama"), false);
-  assert.equal(drawsPreviews(null), false);
-});

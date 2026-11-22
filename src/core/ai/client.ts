@@ -2,7 +2,7 @@
 //  - json(): structured output, checked with zod; if the answer doesn't fit, ask once more saying what was wrong
 //    (Buildpath's rule), then give up with a clear error.
 //  - stream(): text that arrives piece by piece, timed, because PRD §4 wants first words in under 1.5 s.
-// Which model answers (Gemini or Ollama) is the provider's business; this file doesn't care.
+// Which model answers is the provider's business; this file doesn't care.
 import type { ZodType } from "zod";
 import { toGeminiSchema } from "./gemini-schema.ts";
 import { AiError, type ChatMessage, type ModelProvider } from "./provider.ts";
@@ -55,14 +55,14 @@ export class AiClient {
     return id === DEFAULT_CODING_AI ? text : nameCodingAi(text, id);
   }
 
-  /** Which AI answers right now ("gemini", "ollama", "mock"), or null if none is set up. */
+  /** Which AI answers right now ("gemini", "mock"), or null if none is set up. */
   providerName(): string | null {
     return this.provider()?.name ?? null;
   }
 
   private need(label: string): ModelProvider {
     const p = this.provider();
-    if (!p) throw this.failed(label, new AiError("bad-key", "No AI is set up yet. Add a Gemini API key (or turn on Ollama) in Settings."), "none");
+    if (!p) throw this.failed(label, new AiError("bad-key", "No AI is set up yet. Add a Gemini API key in Settings."), "none");
     return p;
   }
 
@@ -114,7 +114,7 @@ export class AiClient {
   }
 
   /** Structured output, validated with `schema`. One corrected retry, then a clear error. */
-  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number; /** Gemini: how long to wait for the first words. */ firstPieceMs?: number; /** For a local model: how much text it keeps in view (prompt and answer together), in tokens. */ numCtx?: number }): Promise<T> {
+  async json<T>(o: { label: string; system: string; prompt: string; schema: ZodType<T>; temperature?: number; maxTokens?: number; timeoutMs?: number; /** Gemini: how long to wait for the first words. */ firstPieceMs?: number; }): Promise<T> {
     const p = this.need(o.label);
     const jsonSchema = toGeminiSchema(o.schema) as object;
     let prompt = o.prompt;
@@ -135,7 +135,6 @@ export class AiClient {
             maxTokens: o.maxTokens,
             timeoutMs: o.timeoutMs,
             firstPieceMs: o.firstPieceMs,
-            numCtx: o.numCtx,
           });
           break;
         } catch (e) {

@@ -5,7 +5,7 @@ import { screen, shell } from "electron";
 import { changeOf, lineOf, missedLine, whatChanges } from "../core/changeLine.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
 import { runCheck, type CodingAiOpen } from "../core/checks/run.ts";
 import { ScreenReader } from "../core/checks/screen.ts";
@@ -20,7 +20,7 @@ import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predi
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { isStarter, PLANT_BUG } from "../core/setup/starter.ts";
-import { afterAnswer, pickReview, readReviewRecord, REVIEW_GAP_MS, reviewReply, type ReviewQuestion } from "../core/review.ts";
+import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, REVIEW_GAP_MS, REVIEW_SIZE, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
@@ -30,6 +30,7 @@ import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/p
 import { isCodingAiTurn, missedStep, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
 import { READABLE_APPS } from "./ask.ts";
 import type { Overlay } from "./overlay.ts";
+import type { Changes } from "../core/observe/snapshot.ts";
 import { ProjectObserver, type TurnChanges } from "./observer.ts";
 
 const ACTIVE = "activeProject";
@@ -41,6 +42,12 @@ export type GuideListener = {
   checked?: (detail: string) => void;
   activity?: () => void;
   turn?: (c: TurnChanges) => void;
+  /** A coding AI with hooks just made an edit, in a turn that is its own (not the learner's typing): the live cards. */
+  edit?: (c: Changes) => void;
+  /** The coding AI started a new turn. */
+  turnStart?: () => void;
+  /** The guide forgot the active project: nothing live stays on screen. */
+  reset?: () => void;
 };
 const GITHUB_USER = "githubUser";
 /** The learner's record, for every project: each skill, and how often they did it alone or with help (core/coach.ts). */
@@ -53,6 +60,8 @@ const DIAL = "teach.dial";
 const LOOK = "guide.look";
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
+/** How often the guide asks which app is in front (one cheap call, about 1 ms): a switch makes it look at once. */
+const FRONT_MS = 250;
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
 export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 
@@ -65,6 +74,10 @@ export class GuideService {
   private path = mergePaths(knownDirs().join(":"), process.env.PATH);
   private pathTimer: NodeJS.Timeout | undefined;
   private permissionTimer: NodeJS.Timeout | undefined;
+  /** Watches which app is in front, so the arrow follows an app switch at once (see FRONT_MS). */
+  private frontTimer: NodeJS.Timeout | undefined;
+  private front = "";
+  private frontAsking = false;
   private accessibility = false;
   /** Where new project folders go (GAIDE_PROJECTS_DIR for development checks). */
   private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
@@ -96,6 +109,8 @@ export class GuideService {
         this.listener.activity?.();
       },
       onTurn: (c) => this.aiTurn(c),
+      onEdit: (c) => this.aiEdit(c),
+      onTurnStart: () => this.listener.turnStart?.(),
     });
     // Pick up the active project (paused) so Home can offer "Continue".
     const active = db.getState(ACTIVE);
@@ -228,7 +243,7 @@ export class GuideService {
       pointer: this.pointer,
       locator: this.locator(),
       checker: (check, vars) =>
-        runCheck(check, { vars, path: this.path, home: homedir(), windows: (app) => this.screenReader.windows(app), codingAi: () => this.codingAiOpen() }),
+        runCheck(check, { vars, path: this.path, home: homedir(), windows: (app) => this.screenReader.windows(app), codingAi: () => this.codingAiOpen(), aiTurning: () => this.observer.turning() }),
       vars: () => this.vars(),
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
@@ -451,15 +466,15 @@ export class GuideService {
     if (id) this.db.setState(`lastActive:${id}`, String(Date.now()));
   }
 
-  /** Guiding starts again: after a long time away, a short review of what they did (the starter only). */
+  /** Guiding starts again: after a long time away, a short review of what they did (the starter's questions, or the ones on an AI plan's steps). */
   private startReview() {
     const id = this.db.getState(ACTIVE);
     const plan = this.activePlan();
     const last = id ? Number(this.db.getState(`lastActive:${id}`)) : 0;
     this.touchActive();
-    if (!id || !plan || !isStarter(plan) || !last || Date.now() - last < REVIEW_GAP_MS) return;
+    if (!id || !plan || !last || Date.now() - last < REVIEW_GAP_MS) return;
     const done = new Set(plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title));
-    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)));
+    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)), REVIEW_SIZE, isStarter(plan) ? REVIEW : planReview(plan));
     this.review = qs.length ? { qs, i: 0 } : null;
   }
 
@@ -543,8 +558,21 @@ export class GuideService {
     const dir = this.vars().project;
     if (!c || !dir) return;
     const at = this.changeLine(step!);
-    const path = join(dir, c.file);
-    await shell.openExternal(`vscode://file${encodeURI(path)}${at && "n" in at ? `:${at.n}` : ""}`).catch(() => {});
+    await this.openFile(c.file, at && "n" in at ? at.n : undefined);
+  }
+
+  /** A file of the project (its path in the project), as a full path; undefined with no project, or one outside it. */
+  projectFile(file: string): string | undefined {
+    const dir = this.vars().project;
+    if (!dir || isAbsolute(file) || file.split(/[\\/]/).includes("..")) return undefined;
+    return join(dir, file);
+  }
+
+  /** VS Code opens a file of the project, at a line when one is given (its own link, vscode://file/…:line). */
+  async openFile(file: string, line?: number): Promise<void> {
+    const path = this.projectFile(file);
+    if (!path) return;
+    await shell.openExternal(`vscode://file${encodeURI(path)}${line ? `:${line}` : ""}`).catch(() => {});
   }
 
   /** While a run step waits: what Gaide's own try of the learner's files showed (RunDoctor says when). */
@@ -867,6 +895,13 @@ export class GuideService {
     this.listener.turn?.(c);
   }
 
+  /** One edit inside the coding AI's turn: only for a plan whose coding AI has hooks, and not the learner's own typing. */
+  private aiEdit(c: Changes) {
+    const plan = this.activePlan();
+    if (!plan || !CODING_AIS[plan.codingAi]?.hooks || !isCodingAiTurn(plan, this.currentStep())) return;
+    this.listener.edit?.(c);
+  }
+
   private started = false;
 
   setListener(l: GuideListener) {
@@ -959,8 +994,26 @@ export class GuideService {
     }, 20_000);
     clearInterval(this.permissionTimer);
     this.permissionTimer = setInterval(() => void this.refreshAccessibility(), 3000);
+    clearInterval(this.frontTimer);
+    this.front = "";
+    this.frontTimer = setInterval(() => void this.watchFront(), FRONT_MS);
     await this.runner!.start();
     this.push();
+  }
+
+  /** One cheap call: which app is in front. A change makes the runner look for the target at once. */
+  private async watchFront() {
+    // The helper answers one request at a time: behind a slow lookup, don't pile up more of these.
+    if (this.frontAsking) return;
+    this.frontAsking = true;
+    const f = await this.ax()?.frontmost().catch(() => null);
+    this.frontAsking = false;
+    if (!f) return;
+    const now = `${f.bundleId} ${f.pid}`;
+    if (now === this.front) return;
+    const first = !this.front;
+    this.front = now;
+    if (!first) this.runner?.look();
   }
 
   async resume() {
@@ -1045,8 +1098,10 @@ export class GuideService {
     this.started = false;
     clearInterval(this.pathTimer);
     clearInterval(this.permissionTimer);
+    clearInterval(this.frontTimer);
     this.db.setState(ACTIVE, null);
     this.db.setState(GUIDING, null);
+    this.listener.reset?.();
     this.push();
   }
 
@@ -1055,6 +1110,7 @@ export class GuideService {
     this.observer.stop();
     clearInterval(this.pathTimer);
     clearInterval(this.permissionTimer);
+    clearInterval(this.frontTimer);
     clearTimeout(this.lendTimer);
   }
 }

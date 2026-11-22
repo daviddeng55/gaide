@@ -50,9 +50,6 @@ export function cleanPreview(raw: string): string | null {
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}">${s}`;
 }
 
-/** Only fast AIs draw previews: Gemini takes a few seconds, a local model takes minutes. */
-export const drawsPreviews = (provider: string | null) => provider === "gemini" || provider === "mock";
-
 /** One idea's preview, cleaned. Null when the AI fails or its page doesn't pass the checks: the card keeps its sketch. */
 export async function generatePreview(ai: AiClient, idea: ProjectIdea): Promise<string | null> {
   try {

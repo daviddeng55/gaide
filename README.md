@@ -29,8 +29,6 @@ Then: **Settings** (⌘,) → paste a Gemini API key (saved in the Keychain) or 
 | `npm run typecheck` | Both TypeScript projects (main/core and windows) |
 | `npm run package` | `release/Gaide-darwin-arm64/Gaide.app` and a zip for testers (ad-hoc signed, or Developer ID with `GAIDE_SIGN_IDENTITY`; see `scripts/package.ts`) |
 | `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
-| `node scripts/bench-ai.ts --ollama` | First-words latency with a local model (Gemini: Settings → Test speed) |
-| `node scripts/try-planner.ts --ollama [--plan-only] [--dump dir]` | Ideas and a plan from a real local model |
 | `npm run icon` | Redraw the app icon |
 
 ## Development runs
@@ -53,7 +51,6 @@ a temporary database) and never touches the Keychain.
 | `GAIDE_SMOKE_COPY=<dir>` | The bubble's Copy button, clicked with the real mouse over a window that counts clicks (needs Accessibility; the clipboard is put back) |
 | `GAIDE_SMOKE_SPACE=1` | The guide's window, taken off screen while the guide is on, comes back by itself |
 | `GAIDE_SMOKE_RESUME=1` | Resume-at-launch |
-| `GAIDE_SMOKE_SPEED=ollama` | The in-app speed test with Ollama |
 | `GAIDE_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |
 | `GAIDE_AI=mock` | A pretend AI with canned answers (only with `GAIDE_DB`) |
 | `GAIDE_THEME=light\|dark` | Force the theme for screenshots |
@@ -69,7 +66,7 @@ src/core/                plain Node, tested with node --test
   setup/milestone0.ts      the scripted setup
   runner.ts                show step → poll check → advance; prefetch; sweep
   observe/                 file watcher, Claude Code hooks, per-turn snapshots
-  ai/                      Gemini / Ollama / mock providers, JSON + streaming client, speed test
+  ai/                      Gemini / mock providers, JSON + streaming client
   prompts/ planner.ts      ideas, plans (with check repair), teaching prompts
   teach.ts memory.ts       explanations, hints, predict, explain-back, stuck rules, what it remembers
   wrapup.ts                session record → README and resume bullet

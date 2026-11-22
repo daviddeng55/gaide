@@ -1,6 +1,6 @@
 // Development check of the new-project flow, the plan editor and the finish line, with the pretend AI:
 //   GAIDE_AI=mock GAIDE_PROJECTS_DIR=<tmp dir> GAIDE_SMOKE_PLAN=<out dir> npx electron-vite preview
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import type { GuideView } from "../shared/ipc.ts";
@@ -47,16 +47,10 @@ export async function smokePlan(o: { dir: string; projects: ProjectService; guid
   await win.webContents.executeJavaScript(`[...document.querySelectorAll("[data-step] button")].find(b => b.textContent.includes("commit"))?.click()`);
   await shot("project-plan-step-open");
 
-  // Finish: a live link (a neutral public site), then the README and bullet.
+  // Finish: a live link (a neutral public site).
   mkdirSync(plan.projectDir!, { recursive: true });
   log("live link ok:", await o.projects.setLiveUrl("example.com"), "-", o.projects.view().wrapup.liveNote);
   o.projects.open(id!);
-  await o.projects.draftWrapUp();
-  log("bullet:", o.projects.view().wrapup.draft?.bullet ?? `(none: ${o.projects.view().error})`);
-  o.projects.saveReadme(false);
-  log("README saved:", existsSync(join(plan.projectDir!, "README.md")));
-  o.projects.saveReadme(false);
-  log("second save refused:", o.projects.view().error.slice(0, 50));
   await shot("project-finish", `project/${id}/finish`);
 
   // A second project with the same idea gets its own folder; home lists both.

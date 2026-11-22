@@ -9,6 +9,7 @@ import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
 import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
+import type { TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
 
 const PROMPT = "david@mac send-log %";
@@ -25,7 +26,11 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   let screen: Focused = { app: "Terminal", bundleId: "com.apple.Terminal", text: START };
   const reads: { textFrom: string[] }[] = [];
   const ended: EndedCommand[] = [];
+  const opened: { file: string; line?: number }[] = [];
+  const followed: { path: string; line?: number }[] = [];
   const guide = {
+    projectFile: (file: string) => `/proj/${file}`,
+    openFile: async (file: string, line?: number) => void opened.push({ file, line }),
     setListener: (l: GuideListener) => void (listener = l),
     activePlan: () => plan,
     setTrouble: (_stepId: string | null, first: First | null) => void said.push(first),
@@ -36,7 +41,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     setStepPrompt: () => {},
     setTutor: () => {},
     tutorLooks: () => null,
-    locate: async () => null,
+    locate: async () => ({}),
   } as unknown as GuideService;
   const ax = {
     focused: async (opts: { textFrom: string[] }) => {
@@ -44,15 +49,18 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
       return screen;
     },
   } as unknown as AxHelper;
+  const sent: TeachView[] = [];
   const teach = new TeachService({
     db,
     ai: new AiClient({ provider: () => provider, model: () => "m" }),
     aiReady: () => o.aiReady ?? true,
     guide,
-    send: () => {},
+    send: (v) => void sent.push(v),
     ax: () => ax,
-    editor: { poll: () => ended.splice(0) },
+    editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
     lookMs: 0,
+    liveMs: 40,
+    readMs: 0,
   });
   listener.stepShown?.(plan.id, step.id);
   said.length = 0;
@@ -67,7 +75,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { db, plan, step, provider, said, teach, shows, reads, runsInEditor, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -173,6 +181,176 @@ test("a failed command in VS Code's terminal: same help, pasted in VS Code's ter
     await t.runsInEditor({ command: "npm run build", exitCode: 0, output: "", app: "Visual Studio Code" });
     assert.equal(t.said.at(-1), null);
     assert.equal(t.provider.calls.length, 1);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const edit = (file: string, ...lines: string[]) => ({
+  files: [{ path: file, status: "modified" as const, added: lines.length, removed: 0 }],
+  diff: `--- a/${file}\n+++ b/${file}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join("\n")}`,
+  truncated: false,
+});
+
+test("live cards: each of Claude's edits names its ML part on the card (no AI); one card per part in a turn, each up a while; the turn's explanation replaces it", async () => {
+  const t = setup(() => "{}", { aiReady: false });
+  try {
+    const l = t.listener();
+    const lives = () => t.sent.map((v) => v.live?.part ?? null).filter((p, i, a) => p !== a[i - 1]);
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "for epoch in range(5):", "    loss = criterion(model(x), y)", "    loss.backward()", "criterion = nn.CrossEntropyLoss()"));
+    let v = t.teach.view().live;
+    assert.equal(v?.part, "train");
+    assert.equal(v?.file, "train.py");
+    assert.equal(v?.text, "Right now Claude is writing the training loop. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data.");
+    // The loss waits in line until the training loop has been up a while.
+    await wait(10);
+    assert.equal(t.teach.view().live?.part, "train");
+    await wait(60);
+    assert.equal(t.teach.view().live?.part, "loss");
+    // The same part again in this turn: no new card. A line with no ML part: no card.
+    l.edit?.(edit("train.py", "    optimizer.zero_grad()", "print('hi')"));
+    await wait(60);
+    assert.deepEqual(lives(), [null, "train", "loss"]);
+    assert.equal(t.provider.calls.length, 0);
+    // The turn ends: the explanation takes the card's place.
+    l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    await wait(0);
+    v = t.teach.view().live;
+    assert.equal(v, null);
+    assert.ok(t.teach.view().explanation);
+    // A new turn: the training loop may have a card again. Forgetting the project clears it.
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "    loss.backward()"));
+    assert.equal(t.teach.view().live?.part, "train");
+    l.reset?.();
+    assert.equal(t.teach.view().live, null);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("live cards: Show Me opens the file at the part's line; Follow Along (off at first) has VS Code open each card's file", async () => {
+  const t = setup(() => "{}", { aiReady: false });
+  try {
+    const l = t.listener();
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "x = 1", "for epoch in range(5):"));
+    assert.equal(t.teach.view().live?.line, 2);
+    assert.equal(t.teach.view().follow, false);
+    assert.deepEqual(t.followed, []); // not asked for: nothing opens by itself
+    await t.teach.showMe("live");
+    assert.deepEqual(t.opened, [{ file: "train.py", line: 2 }]);
+    t.teach.setFollow(true);
+    assert.equal(t.teach.view().follow, true);
+    l.edit?.(edit("train.py", "criterion = nn.CrossEntropyLoss()"));
+    await wait(60);
+    assert.equal(t.teach.view().live?.part, "loss");
+    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1 }]);
+    t.teach.setFollow(false);
+    l.turnStart?.();
+    l.edit?.(edit("train.py", "    loss.backward()"));
+    assert.equal(t.followed.length, 1);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("the guess after Claude's turn: about a part they saw on a card; the answer and the explanation come once they pick; no card or an unfair guess: explained at once", async () => {
+  let guess: Record<string, unknown> = {
+    part: "train",
+    line: "loss.backward()",
+    clue: "learn from its mistakes",
+    question: "What does loss.backward() work out?",
+    options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
+    answer: 0,
+    why: "It finds which way each weight should move.",
+  };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "The loop trains the model."));
+  const calls = () => t.provider.calls.map((r) => (isGuess(r) ? "guess" : "explain"));
+  try {
+    const l = t.listener();
+    const lines = ["for epoch in range(5):", "    loss.backward()"];
+    l.turnStart?.();
+    l.edit?.(edit("train.py", ...lines));
+    l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+    let g = t.teach.view().turnGuess!;
+    assert.equal(g.line, "loss.backward()");
+    assert.equal(g.picked, null);
+    assert.equal(g.answer, undefined, "the answer is not sent before they pick");
+    assert.equal(t.teach.view().explanation?.text, "", "the explanation waits");
+    assert.deepEqual(calls(), ["guess"]);
+    t.teach.turnGuess(7); // not a choice
+    assert.equal(t.teach.view().turnGuess?.picked, null);
+    t.teach.turnGuess("not sure");
+    await wait(20);
+    g = t.teach.view().turnGuess!;
+    assert.equal(g.picked, "not sure");
+    assert.equal(g.options[g.answer!], "How much each weight should change");
+    assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    assert.deepEqual(calls(), ["guess", "explain"]);
+    assert.deepEqual(t.db.events({ kinds: ["understanding"] }).at(-1)?.data, { kind: "turn_guess", part: "train", notSure: true, correct: false, picked: null });
+    // A turn with no live card on screen: no guess.
+    l.turnStart?.();
+    l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    await wait(20);
+    assert.equal(t.teach.view().turnGuess, null);
+    assert.deepEqual(calls(), ["guess", "explain", "explain"]);
+    // An unfair guess (a part they never saw) is dropped: explained at once.
+    guess = { ...guess, part: "loss" };
+    l.turnStart?.();
+    l.edit?.(edit("train.py", ...lines));
+    l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+    assert.equal(t.teach.view().turnGuess, null);
+    assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    assert.deepEqual(calls(), ["guess", "explain", "explain", "guess", "explain"]);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("Not sure yet twice in a row: the next 3 turns with a live card are explained with no guess", async () => {
+  const guess = {
+    part: "train",
+    line: "loss.backward()",
+    clue: "learn from its mistakes",
+    question: "What does loss.backward() work out?",
+    options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
+    answer: 0,
+    why: "It finds which way each weight should move.",
+  };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "The loop trains the model."));
+  const guesses = () => t.provider.calls.filter(isGuess).length;
+  try {
+    const l = t.listener();
+    const lines = ["for epoch in range(5):", "    loss.backward()"];
+    const oneTurn = async () => {
+      l.turnStart?.();
+      l.edit?.(edit("train.py", ...lines));
+      l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+      await wait(20);
+    };
+    for (let i = 0; i < 2; i++) {
+      await oneTurn();
+      assert.ok(t.teach.view().turnGuess, `guess ${i + 1}`);
+      t.teach.turnGuess("not sure");
+      await wait(20);
+    }
+    assert.equal(guesses(), 2);
+    for (let i = 0; i < 3; i++) {
+      await oneTurn();
+      assert.equal(t.teach.view().turnGuess, null, `rest turn ${i + 1}: no guess`);
+      assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
+    }
+    assert.equal(guesses(), 2, "no AI call for a guess while resting");
+    await oneTurn();
+    assert.ok(t.teach.view().turnGuess, "the guesses come back after 3 turns");
+    assert.equal(guesses(), 3);
   } finally {
     t.teach.stop();
   }

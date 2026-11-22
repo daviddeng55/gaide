@@ -5,12 +5,12 @@ import { z } from "zod";
 import { looksLikeApiKey } from "../keychain.ts";
 import { AiClient, parseAnswer, type AiTiming } from "./client.ts";
 import { toGeminiSchema } from "./gemini-schema.ts";
-import { AiError, GeminiProvider, MockProvider, OllamaProvider, type ChatRequest } from "./provider.ts";
+import { AiError, GeminiProvider, MockProvider, type ChatRequest } from "./provider.ts";
 import { redact } from "./redact.ts";
 
 type Handler = (req: IncomingMessage & { body: string }, res: ServerResponse) => void;
 
-/** A local stand-in for Gemini or Ollama. */
+/** A local stand-in for Gemini. */
 async function fakeServer(handler: Handler) {
   const seen: { url: string; headers: IncomingMessage["headers"]; body: string }[] = [];
   const server = createServer((req, res) => {
@@ -98,24 +98,6 @@ test("Gemini: errors become clear AiErrors and never contain the key", async () 
   }
   const offline = (await new GeminiProvider(KEY, "http://127.0.0.1:1").chat(req()).catch((e) => e)) as AiError;
   assert.equal(offline.code, "offline");
-});
-
-test("Ollama: streams pieces and can stop early", async () => {
-  const s = await fakeServer((_r, res) => {
-    res.writeHead(200, { "content-type": "application/x-ndjson" });
-    for (const t of ["one ", "two ", "three"]) res.write(JSON.stringify({ message: { content: t } }) + "\n");
-    res.end(JSON.stringify({ done: true }) + "\n");
-  });
-  try {
-    const o = new OllamaProvider(s.url);
-    assert.equal(await o.stream(req({ model: "qwen3.5:4b" }), () => {}), "one two three");
-    const got: string[] = [];
-    await o.stream(req({ model: "qwen3.5:4b" }), (p) => (got.push(p), got.length < 2));
-    assert.deepEqual(got, ["one ", "two "]);
-  } finally {
-    s.close();
-  }
-  assert.equal(((await new OllamaProvider("http://127.0.0.1:1").chat(req()).catch((e) => e)) as AiError).code, "not-running");
 });
 
 test("client.stream times the first piece and the whole reply", async () => {

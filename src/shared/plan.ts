@@ -196,10 +196,13 @@ export const WindowCheckSchema = z.object({
   url: z.string().max(200).optional(),
 });
 
-/** The project's coding AI (Claude Code, Codex) is open in the project folder ("project"), or not open anywhere ("none"). */
+/**
+ * The project's coding AI (Claude Code, Codex) is open in the project folder ("project"), not open anywhere ("none"),
+ * or not in the middle of a turn ("idle": a step it works on is done only once it has stopped).
+ */
 export const CodingAiCheckSchema = z.object({
   kind: z.literal("codingAi"),
-  open: z.enum(["project", "none"]),
+  open: z.enum(["project", "none", "idle"]),
 });
 
 /** Nothing a program can read proves this step: the learner looks and says it's done (the "Done" button). */
@@ -261,6 +264,16 @@ export type TargetRef = z.infer<typeof TargetRefSchema>;
 export const StepStatusSchema = z.enum(["todo", "done", "skipped"]);
 export type StepStatus = z.infer<typeof StepStatusSchema>;
 
+/** A review question: pick one of the options. */
+export const RecallSchema = z.object({
+  question: z.string().min(1).max(200),
+  options: z.array(z.string().min(1).max(120)).min(2).max(4),
+  answer: z.number().int().min(0).max(3),
+  /** Said after the answer, right or not. */
+  explain: z.string().min(1).max(300),
+});
+export type Recall = z.infer<typeof RecallSchema>;
+
 export const StepSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
@@ -295,8 +308,17 @@ export const StepSchema = z.object({
   /**
    * "ai": the AI wrote these lines (plumbing: loading data, plots, saving), and the learner pastes them. Without it, a
    * step's lines are the learner's own to type. The line between what they learn and what the AI does (PLAN.md).
+   * "codingAi": the coding AI writes this piece in the project (a "With Claude" plan); the learner pastes the request,
+   * after the card says what it will write.
    */
-  owner: z.literal("ai").optional(),
+  owner: z.enum(["ai", "codingAi"]).optional(),
+  /** A tutor plan's step: the AI's own step it was made from (JSON), so it can be made again for the other mode. */
+  tutor: z.string().max(12000).optional(),
+  /**
+   * A question about this step's idea, asked in the review when the learner comes back after a break (recall after a
+   * gap is how things stick). AI-made plans have one on some steps; the starter's questions are in core/review.ts.
+   */
+  recall: RecallSchema.optional(),
   status: StepStatusSchema,
   completedAt: z.string().optional(),
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -67,4 +67,15 @@ test("VS Code's terminal: the exit code says whether a command failed", () => {
   assert.deepEqual(w.ended({ command: "npm run dev", exitCode: 0, output: "" }), { kind: "moved-on" });
   w.step();
   assert.equal((w.ended({ command: "nmp run dev", exitCode: 127, output: "zsh: command not found: nmp\n" }) as { times: number }).times, 1);
+});
+
+test("follow along: Gaide writes the file and line for the helper to open, and stopping clears it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-editor-"));
+  const e = new EditorTerminal({ dir, install: false });
+  e.follow("/proj/train.py", 12, 5000);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "follow.json"), "utf8")), { at: 5000, path: "/proj/train.py", line: 12 });
+  e.follow("/proj/nb.ipynb", undefined, 6000);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "follow.json"), "utf8")), { at: 6000, path: "/proj/nb.ipynb" });
+  e.stop();
+  assert.equal(existsSync(join(dir, "follow.json")), false);
 });

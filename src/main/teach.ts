@@ -1,14 +1,17 @@
 // The teaching layer in the main process (PRD §5.5): explains each Claude Code change with the arrow on the file,
 // keeps a Claude Code prompt ready for every step, runs the hint ladder, asks predict / explain-back questions,
 // and notices when the learner seems stuck.
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
 import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
-import { diffPriority } from "../core/observe/snapshot.ts";
+import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
+import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
+import { askTurnGuess, fairTurnGuess, GuessRest, taughtBefore, type TurnGuess } from "../core/turnGuess.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
 import { firstSentence, worthPredicting, type HintLevel } from "../core/prompts/teach.ts";
 import {
@@ -37,6 +40,10 @@ import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
 
 const DIAL = "teach.dial";
+const FOLLOW = "teach.follow";
+
+/** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
+export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
 const VSCODE = "com.microsoft.VSCode";
 /** How often the terminal in front is read for a new error, while a step is on screen. */
 const LOOK_MS = 1500;
@@ -51,7 +58,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady"> = { explanation: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -61,12 +68,22 @@ export class TeachService {
   private ax: () => AxHelper | null;
   private watch = new TerminalWatch();
   /** Commands that ended in VS Code's terminal, from Gaide's helper there (main/editorTerminal.ts). */
-  private editor: { poll(): EndedCommand[] } | null;
+  private editor: EditorHelper | null;
   private commands = new CommandWatch();
   private lookTimer: NodeJS.Timeout | undefined;
   private looking = false;
   /** Each error (and each new step) takes a new number: an answer for an older one is dropped. */
   private troubleSeq = 0;
+  /** While the coding AI writes: one card for each different ML part in its turn. */
+  private live: LiveCards;
+  /** The guess after the turn, with its answer (sent only once they pick). */
+  private guessFull: TurnGuess | null = null;
+  /** The turn's explanation, waiting until the guess is answered. */
+  private afterGuess: (() => void) | null = null;
+  /** Each turn takes a new number: a guess that comes back for an older turn is dropped. */
+  private turnSeq = 0;
+  /** "Not sure yet" twice in a row: the next 3 turns explain with no guess. */
+  private guessRest = new GuessRest();
 
   constructor(o: {
     db: GuideDb;
@@ -79,9 +96,13 @@ export class TeachService {
     /** Reads the terminal in front, to notice an error there. Without it the guide only follows the steps' checks. */
     ax?: () => AxHelper | null;
     /** VS Code's terminal can't be read from outside: Gaide's helper in the editor reports each command that ended. */
-    editor?: { poll(): EndedCommand[] };
+    editor?: EditorHelper;
     /** How often the terminal is read (0 = never; a test calls look() itself). */
     lookMs?: number;
+    /** How long each live card stays before the next (a test makes it short). */
+    liveMs?: number;
+    /** How long a live card must be up to count as read (tests). */
+    readMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
     this.ax = o.ax ?? (() => null);
@@ -93,17 +114,31 @@ export class TeachService {
     this.aiReady = o.aiReady;
     this.guide = o.guide;
     this.send = o.send;
+    this.live = new LiveCards((c) => {
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}) };
+      this.push();
+      // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
+      const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
+      if (path) this.editor?.follow?.(path, c.line);
+    }, o.liveMs, { readMs: o.readMs });
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
       milestoneDone: (_p, milestoneId) => void this.milestoneDone(milestoneId),
       checked: (detail) => this.checked(detail),
       activity: () => this.stuck.attempted(),
       turn: (c) => void this.turn(c),
+      edit: (c) => this.edited(c),
+      turnStart: () => this.live.newTurn(),
+      reset: () => {
+        this.endLive();
+        this.guessRest.reset();
+      },
     });
     this.tickTimer = setInterval(() => this.tick(), 30_000);
   }
 
   stop() {
+    this.live.stop();
     clearInterval(this.tickTimer);
     clearInterval(this.lookTimer);
   }
@@ -118,8 +153,37 @@ export class TeachService {
     this.push();
   }
 
+  follow(): boolean {
+    return this.db.getState(FOLLOW) === "on";
+  }
+
+  setFollow(on: boolean) {
+    this.db.setState(FOLLOW, on ? "on" : "off");
+    this.push();
+  }
+
+  /** Show me: VS Code opens the file of the live card (at its line) or of the guess (at the guessed line). */
+  async showMe(what: "live" | "guess") {
+    if (what === "live") {
+      const v = this.state.live;
+      if (v) await this.guide.openFile(v.file, v.line);
+      return;
+    }
+    const g = this.state.turnGuess;
+    if (!g) return;
+    const path = this.guide.projectFile(g.file);
+    let n: number | undefined;
+    try {
+      const i = path ? readFileSync(path, "utf8").split("\n").findIndex((l) => l.trim() === g.line.trim()) : -1;
+      if (i >= 0 && !g.file.endsWith(".ipynb")) n = i + 1;
+    } catch {
+      /* the file is gone: VS Code says so */
+    }
+    await this.guide.openFile(g.file, n);
+  }
+
   view(): TeachView {
-    return { dial: this.dial(), aiReady: this.aiReady(), ...this.state };
+    return { dial: this.dial(), aiReady: this.aiReady(), follow: this.follow(), ...this.state };
   }
 
   /** Sends now, or at most every 50 ms while text streams in. The card's tutor block follows at once. */
@@ -278,10 +342,32 @@ export class TeachService {
 
   // ---------- Claude Code changed files: explain it, arrow on the file ----------
 
+  /** One of the coding AI's edits: plain code names the ML part it wrote (no AI call, so no cost per edit). */
+  private edited(c: Changes) {
+    this.stuck.attempted();
+    this.live.add(partsIn(c.diff));
+  }
+
+  /** No more live cards: the ones in line are dropped. The parts shown stay known (the guess after the turn needs them). */
+  private endLive() {
+    this.live.stop();
+    if (!this.state.live) return;
+    this.state.live = null;
+    this.push();
+  }
+
   private async turn(c: TurnChanges) {
     this.stuck.attempted();
+    const seq = ++this.turnSeq;
+    // The turn is over: its explanation takes the live card's place.
+    this.live.stop();
+    this.state.live = null;
+    const seen = this.live.shown();
+    this.state.turnGuess = null;
+    this.guessFull = null;
+    this.afterGuess = null;
     const ps = this.planAndStep();
-    if (!ps) return;
+    if (!ps) return this.push();
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
     const plain = plainExplanation(c.files);
     if (plain) {
@@ -297,9 +383,48 @@ export class TeachService {
     const explanation = { at: c.at, files, text: "", done: false };
     this.state.explanation = explanation;
     this.push();
+    // They saw live cards in this turn: first a guess on one key line (the explanation would give it away).
+    if (seen.length && this.dial() !== "ship" && this.guessRest.ask()) {
+      const g = await askTurnGuess(this.ai, { plan: ps.plan, step: ps.step, cards: seen, diff: c.diff, truncated: c.truncated })
+        .then((raw) => fairTurnGuess(raw, seen, c.diff, taughtBefore(ps.step)))
+        .catch(() => null); // no guess is fine: the explanation comes now
+      if (seq !== this.turnSeq || this.state.explanation !== explanation) return; // a newer turn, or dismissed
+      if (g) {
+        this.guessFull = g;
+        this.state.turnGuess = { part: g.part, file: g.file, line: g.line, question: g.question, options: g.options, picked: null };
+        this.afterGuess = () => void this.explainTurn(c, ps, explanation);
+        return this.push();
+      }
+    }
+    await this.explainTurn(c, ps, explanation);
+  }
+
+  /** They answered the turn's guess (or said "Not sure yet"): the answer, then the turn's explanation. */
+  turnGuess(option: number | "not sure") {
+    const v = this.state.turnGuess;
+    const g = this.guessFull;
+    if (!v || !g || v.picked !== null) return;
+    if (option !== "not sure" && (!Number.isInteger(option) || option < 0 || option >= g.options.length)) return;
+    this.state.turnGuess = { ...v, picked: option, answer: g.answer, why: g.why };
+    this.guessRest.picked(option === "not sure");
+    this.log("understanding", g.question, {
+      kind: "turn_guess",
+      part: g.part,
+      notSure: option === "not sure",
+      correct: option === g.answer,
+      picked: option === "not sure" ? null : g.options[option],
+    });
+    const next = this.afterGuess;
+    this.afterGuess = null;
+    this.push();
+    next?.();
+  }
+
+  private async explainTurn(c: TurnChanges, ps: { plan: Plan; step: Step | null }, explanation: NonNullable<TeachView["explanation"]>) {
     let pointed = false;
     // The arrow goes to the learner's code that changed most (never a lockfile or an icon).
     const main = [...c.files].sort((a, b) => diffPriority(a.path) - diffPriority(b.path) || b.added + b.removed - (a.added + a.removed))[0];
+    const files = explanation.files;
     try {
       await explainChange(this.ai, {
         plan: ps.plan,
@@ -542,6 +667,7 @@ export class TeachService {
 
   dismiss(what: "explanation" | "hint" | "explainBack" | "stuck") {
     if (what === "hint" || what === "stuck") this.endTrouble(); // closing the help also gives the bubble its step back
+    if (what === "explanation") this.state.turnGuess = null; // the turn's guess goes with it
     this.state[what] = null;
     this.push();
   }

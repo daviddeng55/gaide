@@ -262,6 +262,25 @@ test("a target covered by another app's window: point at the way to switch to it
   t.runner.stop();
 });
 
+test("another app comes to the front: the guide looks again at once, not at the next lookup", async () => {
+  const targets: Record<string, Located | "throws"> = { a: { tip: { x: 1, y: 2 } } };
+  const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Switch to ${app}` }));
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1)?.tip, { x: 1, y: 2 });
+  targets.a = { missing: "covered", appName: "Terminal" };
+  t.runner.look();
+  // Covered: seen at once, then held CONFIRM_MS (no Dock flash). Without look() it was the next lookup (2 s) plus that.
+  await wait(1800);
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Switch to Terminal" });
+  // Paused: an app switch doesn't move the arrow.
+  t.runner.pause();
+  const n = t.locates();
+  t.runner.look();
+  await wait(50);
+  assert.equal(t.locates(), n);
+  t.runner.stop();
+});
+
 test("no way in found (no Dock icon, no Spotlight): the open-app hint by the cursor, as before", async () => {
   const t = setup(["a"], { a: { missing: "app", appName: "Terminal" } }, async () => null);
   await t.runner.start();
@@ -1130,6 +1149,7 @@ const SLOW_MS: Record<string, number> = {
   "a slow arrow lookup doesn't hold up the check: the step passes while its arrow is still being found": 1500,
   "a window that is moved and let go: the arrow is back on the target in about half a second, not two": 1500,
   "a target covered by another app's window: point at the way to switch to it, then at the target": 1400,
+  "another app comes to the front: the guide looks again at once, not at the next lookup": 1900,
   "a missing app shows the open-app hint near the cursor, then points once the app appears": 1400,
   "an app that isn't open is looked for several times a second: the arrow goes there right after it opens": 1200,
   "checking again never starts a second polling loop": 1100,

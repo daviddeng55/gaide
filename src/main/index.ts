@@ -353,14 +353,13 @@ function registerIpc() {
 
   ipcMain.handle("plan:view", () => projects.view());
   ipcMain.handle("plan:ideas", (_e, profile, tweak: unknown) => projects.ideasFor(profile, typeof tweak === "string" ? tweak.slice(0, 300) : undefined));
-  ipcMain.handle("plan:pick", (_e, index: unknown) => projects.pick(Number(index)));
+  ipcMain.handle("plan:set-mode", (_e, mode: unknown) => projects.setMode(mode));
+  ipcMain.handle("plan:pick", (_e, index: unknown, mode: unknown) => projects.pick(Number(index), mode === "claude" ? "claude" : "hand"));
   ipcMain.handle("plan:new-ideas", () => projects.newIdeas());
   ipcMain.handle("plan:replan", (_e, milestoneId: unknown, note: unknown) => projects.replanAfter(str(milestoneId, 100), str(note, 500)));
   ipcMain.handle("plan:edit", (_e, edit: PlanEdit) => projects.edit(edit));
   ipcMain.handle("plan:coding-ai", (_e, id: unknown) => projects.setCodingAi(str(id, 20)));
   ipcMain.handle("plan:live-url", (_e, url: unknown) => projects.setLiveUrl(str(url, 300)));
-  ipcMain.handle("plan:wrapup", () => projects.draftWrapUp());
-  ipcMain.handle("plan:save-readme", (_e, overwrite: unknown) => projects.saveReadme(overwrite === true));
 
   ipcMain.handle("teach:view", () => teach.view());
   ipcMain.handle("teach:dial", (_e, d: Dial) => teach.setDial(d === "ship" || d === "line" ? d : "big"));
@@ -369,6 +368,9 @@ function registerIpc() {
   );
   ipcMain.handle("teach:prompt", () => teach.writePrompt());
   ipcMain.handle("teach:predict", (_e, option: unknown) => teach.predict(Number(option)));
+  ipcMain.handle("teach:turn-guess", (_e, option: unknown) => teach.turnGuess(option === "not sure" ? "not sure" : Number(option)));
+  ipcMain.handle("teach:show-me", (_e, what: unknown) => teach.showMe(what === "guess" ? "guess" : "live"));
+  ipcMain.handle("teach:follow", (_e, on: unknown) => teach.setFollow(on === true));
   ipcMain.handle("teach:explain-back", (_e, answer: unknown) => teach.explainBack(str(answer, 1000)));
   ipcMain.handle("teach:dismiss", (_e, what: unknown) => {
     if (what === "explanation" || what === "hint" || what === "explainBack" || what === "stuck") teach.dismiss(what);
@@ -382,10 +384,7 @@ function registerIpc() {
   // The key arrives once, goes to the Keychain, and is never sent back to any window.
   ipcMain.handle("ai:save-key", (_e, key: unknown) => ai.saveKey(str(key, 500)));
   ipcMain.handle("ai:delete-key", () => ai.deleteKey());
-  ipcMain.handle("ai:set-provider", (_e, p: unknown) => ai.setProvider(p === "ollama" ? "ollama" : "gemini"));
   ipcMain.handle("ai:set-gemini-model", (_e, name: unknown) => ai.setGeminiModel(str(name, 100)));
-  ipcMain.handle("ai:set-ollama-model", (_e, name: unknown) => ai.setOllamaModel(str(name, 100)));
-  ipcMain.handle("ai:speed-test", () => ai.runSpeedTest());
 }
 
 // ---------- start ----------

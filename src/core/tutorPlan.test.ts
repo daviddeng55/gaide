@@ -6,7 +6,8 @@ import { MockProvider } from "./ai/provider.ts";
 import { samePython } from "./checks/run.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
-import { linePattern, linesWanted, planProblems, settleTutorPlan, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { twice } from "./planner.ts";
+import { cutPoints, linePattern, linesWanted, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
@@ -122,6 +123,66 @@ test("the repair's fixed step is used", async () => {
   assert.equal(r.milestones[0]!.steps[0]!.copyText, fixed.code);
 });
 
+const save = 'with open("o.txt", "w") as f:\n    f.write("x")';
+
+test("only the step that is wrong itself goes to the repair, not the run that needs its file", async () => {
+  const bad = ms(write("a.py", `import requests\n${save}`), run("a.py", "o.txt"));
+  const prompts: string[] = [];
+  const ai = new AiClient({ provider: () => new MockProvider((req) => (prompts.push(req.messages.map((m) => m.content).join("\n")), '{"fixes": []}')), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.equal(prompts.length, 2, "two repairs before a step is left out");
+  for (const p of prompts) {
+    assert.match(p, /id 0:/);
+    assert.doesNotMatch(p, /id 1:/);
+  }
+  assert.deepEqual(r.dropped, ["Write a.py", "Run a.py"]);
+});
+
+test("a second repair can fix what the first one didn't", async () => {
+  const bad = ms(write("a.py", `x = input()\n${save}`), run("a.py", "o.txt"));
+  let n = 0;
+  const ai = new AiClient({ provider: () => new MockProvider(() => (n++ === 0 ? '{"fixes": []}' : JSON.stringify({ fixes: [{ id: 0, step: write("a.py", `x = 1\n${save}`) }] }))), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.equal(r.gutted, false);
+});
+
+test("plain code saves steps without the AI: ML in pasted code is typed, bad ___ come out, long code is cut", async () => {
+  const none = new AiClient({ provider: () => new MockProvider(() => { throw new Error("no AI call wanted"); }), model: () => "m" });
+  // A given step with a model: the learner types it instead.
+  const net = `import torch.nn as nn\nnet = nn.Linear(4, 3)\n${save}`;
+  let r = await settleTutorPlan(none, ms({ ...write("a.py", net), type: "given" }, run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.notEqual(r.milestones[0]!.steps[0]!.owner, "ai");
+  // ___ that don't line up with the code: the full lines stay.
+  r = await settleTutorPlan(none, ms(write("a.py", `x = 1\n${save}`, { blanks: "y = ___", think: "?" }), run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.ok(!r.milestones[0]!.steps[0]!.think);
+  // 40 lines in one write step: cut at statement edges, never inside the with block.
+  const long = [...Array.from({ length: 38 }, (_, i) => `x${i} = ${i}`), save].join("\n");
+  r = await settleTutorPlan(none, ms(write("a.py", long), run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  const titles = r.milestones[0]!.steps.map((s) => s.title);
+  assert.deepEqual(titles, ["Write a.py", "Write a.py (part 2)", "Run a.py"]);
+});
+
+test("cut points fall between statements only", () => {
+  assert.deepEqual(cutPoints("a = 1\nb = f(\n    2,\n)\nfor i in x:\n    y()\nelse:\n    z()\n@d\ndef g():\n    pass\nc = 3"), [1, 4, 8, 11]);
+});
+
+test("a plan that lost its model is gutted, and is written once more", async () => {
+  const bad = ms(write("a.py", `import requests\nimport torch.nn as nn\nnet = nn.Linear(4, 3)\n${save}`), run("a.py", "o.txt"), write("b.py", save), run("b.py", "o.txt"));
+  const ai = new AiClient({ provider: () => new MockProvider(() => '{"fixes": []}'), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.equal(r.gutted, true);
+  const good = { milestones: [], dropped: [], gutted: false };
+  let calls = 0;
+  assert.equal(await twice(async () => (calls++ === 0 ? r : good)), good);
+  assert.equal(calls, 2);
+  calls = 0;
+  assert.equal(await twice(async () => (calls++ === 0 ? r : Promise.reject(new Error("down")))), r, "the first is kept if the second fails");
+});
+
 test("the tutor plan's schema can be sent to Gemini", () => {
   assert.doesNotThrow(() => toGeminiSchema(TutorPlanSchema));
 });
@@ -170,4 +231,101 @@ test("a note for each line: kept lined up with the code, or left out when they d
   const r = await settleTutorPlan(ai, structuredClone(TUTOR_PLAN.milestones), TUTOR_PLAN_SYSTEM);
   const look = r.milestones[0]!.steps[0]!;
   assert.equal(look.notes!.length, look.copyText!.split("\n").length);
+});
+
+test("a review question is kept only when plain code finds nothing wrong, and its right answer moves about", () => {
+  const run: TutorStep = { type: "run", title: "Train the tree", file: "tree.py", makes: "tree.json", why: "w", expect: "e" };
+  const good = { ...run, recall: "Why is the tree scored on flowers it never saw?", recallChoices: ["They are easier", "To see how it does on new ones", "The others are used up"], recallAnswer: 1, recallExplain: "New ones show if it learned." };
+  const r = recallFrom(good)!;
+  assert.equal(r.options[r.answer], "To see how it does on new ones");
+  assert.deepEqual([...r.options].sort(), [...good.recallChoices].sort());
+  // On the step that goes into the plan.
+  assert.deepEqual(toTutorMilestones([{ title: "m", goal: "g", steps: [good] }])[0]!.steps[0]!.recall, r);
+  // Not fit: no question mark, two answers, the same answer twice, answer out of range, no explain, a given step, a giveaway.
+  for (const bad of [
+    { ...good, recall: "Why is the tree scored on flowers it never saw" },
+    { ...good, recallChoices: ["a choice", "b choice"], recallAnswer: 0 },
+    { ...good, recallChoices: ["Same", "same", "Other"] },
+    { ...good, recallAnswer: 3 },
+    { ...good, recallExplain: " " },
+    { ...good, type: "given" as const, code: "x = 1", explain: "x" },
+    { ...good, recall: "Is it to see how it does on new ones, or not?" },
+  ])
+    assert.equal(recallFrom(bad), null);
+  // Over many questions the right answer isn't always in the first place.
+  const places = new Set(Array.from({ length: 20 }, (_, i) => recallFrom({ ...good, recall: `Question number ${i}, why?`, recallAnswer: 0 })!.answer));
+  assert.ok(places.size > 1);
+});
+
+test("the pretend plan's review question survives into the plan", () => {
+  const steps = toTutorMilestones(TUTOR_PLAN.milestones).flatMap((m) => m.steps);
+  assert.ok(steps.some((s) => s.title === "Train the tree" && s.recall));
+});
+
+// ---------- "claude" mode ----------
+
+const change = (file: string, replaces: string, line: string): TutorStep => ({ type: "change", title: "Change it", file, replaces, line, why: "Why.", expect: "Saved." });
+const PLOT = 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndigits = load_digits()\nn = 0\nplt.imshow(digits.images[n], cmap="gray_r")\nplt.savefig("digit.png")';
+
+test("claude mode: Claude writes the pieces, the learner still runs and changes them", () => {
+  const out = toTutorMilestones(ms(write("digit.py", PLOT), run("digit.py", "digit.png"), change("digit.py", "n = 0", "n = 42")), new Map(), "claude", "claude");
+  const [ask, ran, changed] = out[0]!.steps;
+  assert.equal(ask!.owner, "codingAi");
+  assert.deepEqual(ask!.target, { name: "terminal.input" });
+  assert.match(ask!.title, /^Ask Claude Code: write digit\.py$/);
+  // The request, made in plain code: what it does and why, the file the run waits for, the line the change needs.
+  assert.match(ask!.copyText!, /^Create digit\.py in this project: What it does\./);
+  assert.match(ask!.copyText!, /save digit\.png/);
+  assert.match(ask!.copyText!, /`n = 0`/);
+  assert.match(ask!.copyText!, /don't run it/);
+  // Taught before the turn: the card's words come from the step.
+  assert.equal(ask!.explain, "What it does.");
+  assert.equal(ask!.whyItMatters, "Why.");
+  assert.ok(CheckSchema.safeParse(ask!.check).success);
+  assert.equal(ran!.owner, undefined, "the learner runs it");
+  assert.equal(changed!.owner, undefined, "and makes the change");
+  assert.match(changed!.instructions, /^Claude Code wrote digit\.py; this change is yours\./);
+  // By hand, the same plan is typed.
+  assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
+});
+
+test("claude mode: done only when Claude has stopped and the file has the piece, in its own words", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { runCheck } = await import("./checks/run.ts");
+  const dir = mkdtempSync(join(tmpdir(), "gaide-claude-"));
+  const check = toTutorMilestones(ms(write("digit.py", PLOT), run("digit.py", "digit.png"), change("digit.py", "n = 0", "n = 42")), new Map(), "claude")[0]!.steps[0]!.check;
+  let turning = false;
+  const c = () => runCheck(check, { vars: { project: dir }, path: process.env.PATH ?? "", aiTurning: () => turning });
+  assert.match((await c()).detail, /No digit\.py yet/);
+  // Claude's own version: other names and spacing, comments, the same calls.
+  writeFileSync(join(dir, "digit.py"), '# Draw one digit\nimport matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nn = 0  # which picture\nplt.imshow(data.images[n], cmap="gray_r")\n');
+  assert.match((await c()).detail, /doesn't save digit\.png/);
+  writeFileSync(join(dir, "digit.py"), 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nidx = 0\nplt.imshow(data.images[idx])\nplt.savefig("digit.png")\n');
+  assert.match((await c()).detail, /on its own line/, "the line the later change needs");
+  writeFileSync(join(dir, "digit.py"), 'import matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\n\ndata = load_digits()\nn = 0\nplt.imshow(data.images[n])\nplt.savefig("digit.png")\n');
+  assert.ok((await c()).ok);
+  turning = true;
+  assert.match((await c()).detail, /still working/, "never while Claude is still writing");
+});
+
+test("claude mode: a piece added to a file looks for its own new calls", () => {
+  const before = new Map([["digit.py", PLOT]]);
+  const more = write("digit.py", 'plt.title(str(digits.target[n]))\nplt.savefig("digit2.png")');
+  const check = JSON.stringify(toTutorMilestones(ms(more), before, "claude")[0]!.steps[0]!.check);
+  assert.match(check, /title/);
+  assert.doesNotMatch(check, /imshow/, "a call the file had already proves nothing");
+  // Nothing new to look for: the learner says when it's done.
+  const same = write("digit.py", "n = 1");
+  assert.match(JSON.stringify(toTutorMilestones(ms(same), before, "claude")[0]!.steps[0]!.check), /"confirm"/);
+});
+
+test("claude mode: the pretend AI's whole plan converts to valid steps", () => {
+  const plan = TutorPlanSchema.parse(TUTOR_PLAN);
+  for (const m of toTutorMilestones(plan.milestones, new Map(), "claude"))
+    for (const s of m.steps) {
+      assert.ok(CheckSchema.safeParse(s.check).success, s.title);
+      assert.ok((s.copyText ?? "").length <= 2000);
+    }
 });

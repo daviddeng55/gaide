@@ -35,7 +35,6 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE ||
   env.GAIDE_BENCH_POINTING ||
   env.GAIDE_SMOKE_SETUP ||
-  env.GAIDE_SMOKE_SPEED ||
   env.GAIDE_SMOKE_PLAN ||
   env.GAIDE_SMOKE_E2E ||
   env.GAIDE_SMOKE_TEACH ||
@@ -93,13 +92,6 @@ export function runDevChecks(c: DevContext) {
     console.log("RESUME (should stay idle) started:", v.started, "| step:", v.run?.current?.title ?? "(none)", "| done:", v.run?.steps.filter((x) => x.status !== "todo").length);
     app.quit();
   }, 5000);
-  if (env.GAIDE_SMOKE_SPEED === "ollama") {
-    c.ai.setProvider("ollama");
-    done("SPEED", c.ai.runSpeedTest().then(() => {
-      console.log("SPEED", JSON.stringify(c.ai.view().lastSpeed));
-      console.log("SPEED ai_call events", c.db.events({ kinds: ["ai_call"] }).length);
-    }));
-  }
   // These make project folders: only in a folder the caller names, never ~/Projects.
   const needs = (tag: string, ok: boolean, why: string) => {
     if (!ok) {
@@ -120,7 +112,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_E2E && needs("E2E", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_E2E;
-    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), overlayShot: async (name) => {
+    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), teach: c.teach, overlayShot: async (name) => {
         await wait(900); // the guide has walked over and the bubble is up
         const png = await c.overlay.picture();
         if (png) writeFileSync(join(dir, `${name}.png`), png);
@@ -141,7 +133,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_LEARNER && needs("LEARNER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_LEARNER;
-    setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews })), 1500);
+    setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews, teach: c.teach, eventsFile: eventsFile(""), mode: env.GAIDE_SMOKE_MODE === "claude" ? "claude" : "hand" })), 1500);
   }
   if (env.GAIDE_SMOKE_TUTOR && needs("TUTOR", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_TUTOR;

@@ -1,0 +1,218 @@
+// While Claude Code writes, the guide says which part of the ML project it is writing now ("the training loop").
+// Plain code only, no AI: a fixed list of patterns, read on the lines each edit adds. One card for each different
+// part in a turn, not one for each line, and each card stays long enough to read.
+import { diffPriority } from "./snapshot.ts";
+
+export type LivePart = { id: string; what: string; helps: string; for: string };
+type Pattern = LivePart & { re: RegExp; not?: RegExp };
+
+/** First match wins, so the order matters: `optimizer.step()` is the training loop, `optim.Adam(...)` the optimizer. */
+const PATTERNS: Pattern[] = [
+  {
+    id: "test",
+    re: /\.eval\(\)|torch\.no_grad|inference_mode|accuracy_score|classification_report|confusion_matrix|\.predict\(|\.score\(/,
+    what: "the test",
+    helps: "check the model on data it never saw",
+    for: "knowing if the model really learned",
+  },
+  {
+    id: "train",
+    re: /\.zero_grad\(|\.backward\(|optimizer\.step\(|\.train\(\)|^\s*for\s+epoch\b|\.fit\(/,
+    not: /scaler|encoder|vectorizer|imputer|transformer/i,
+    what: "the training loop",
+    helps: "the model learn from its mistakes, again and again",
+    for: "each pass over the training data",
+  },
+  {
+    id: "split",
+    re: /train_test_split|random_split|KFold|cross_val/,
+    what: "the train and test split",
+    helps: "keep some data away from the model",
+    for: "a fair test at the end",
+  },
+  {
+    id: "loader",
+    re: /DataLoader\(|TensorDataset\(|\bDataset\b.*\(/,
+    what: "the data loader",
+    helps: "feed the data to the model in small batches",
+    for: "training without loading all the data at once",
+  },
+  {
+    id: "load",
+    re: /\bpd\.read_\w+\(|load_dataset\(|datasets\.\w+\(|np\.load(txt)?\(|fetch_\w+\(|load_(iris|digits|wine|breast_cancer|diabetes)\(/,
+    what: "the code that loads the data",
+    helps: "bring the examples into Python",
+    for: "everything after it: the model learns from these rows",
+  },
+  {
+    id: "prep",
+    re: /fillna|dropna|StandardScaler|MinMaxScaler|LabelEncoder|OneHotEncoder|get_dummies|transforms\.|\.fit_transform\(|Normalize\(/,
+    what: "the data preparation",
+    helps: "put the data in a clean, even form",
+    for: "the model, which learns badly from messy or uneven numbers",
+  },
+  {
+    id: "loss",
+    re: /nn\.\w*Loss\(|F\.(cross_entropy|mse_loss|nll_loss|binary_cross_entropy)/,
+    what: "the loss",
+    helps: "measure how wrong the model is",
+    for: "telling training which way to improve",
+  },
+  {
+    id: "optimizer",
+    re: /optim\.\w+\(/,
+    what: "the optimizer",
+    helps: "change the model's weights a little at each step",
+    for: "making the loss smaller",
+  },
+  {
+    id: "model",
+    re: /nn\.(Module|Linear|Conv[123]d|Sequential|LSTM|GRU|RNN|Embedding|Dropout|ReLU|BatchNorm\w*|Flatten)\b|\b(LogisticRegression|LinearRegression|Ridge|Lasso|RandomForest\w*|DecisionTree\w*|KNeighbors\w*|SVC|SVR|GradientBoosting\w*|XGB\w*)\(/,
+    what: "the model",
+    helps: "turn the inputs into a prediction",
+    for: "the part of the project that learns",
+  },
+  {
+    id: "plot",
+    re: /\bplt\.\w+\(|\bsns\.\w+\(|\.plot\(/,
+    what: "a chart",
+    helps: "you see the numbers as a picture",
+    for: "spotting patterns and problems fast",
+  },
+  {
+    id: "save",
+    re: /torch\.save\(|joblib\.dump\(|pickle\.dump\(|save_pretrained\(|\.save_model\(/,
+    what: "the code that saves the model",
+    helps: "keep what the model learned",
+    for: "using it later without training it again",
+  },
+];
+
+const SKIP_LINE = /^\s*(#|\/\/|import\s|from\s+\S+\s+import\s)|^\s*$/;
+
+/**
+ * The code lines a diff adds, with their file: only code files, not imports, comments or blank lines. `n` is the
+ * line's number in the new file (from the hunk headers); none in a notebook, whose diff lines are JSON lines.
+ */
+export function addedCode(diff: string): { file: string; code: string; n?: number }[] {
+  const out: { file: string; code: string; n?: number }[] = [];
+  let file = "";
+  let n = 0;
+  for (const line of diff.split("\n")) {
+    const head = line.match(/^\+\+\+ b\/(.+)$/);
+    if (head) {
+      file = diffPriority(head[1]) === 0 ? head[1] : "";
+      continue;
+    }
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)/);
+    if (hunk) {
+      n = Number(hunk[1]);
+      continue;
+    }
+    if (line.startsWith("-") || line.startsWith("\\")) continue; // a removed line, or "\ No newline at end of file"
+    const at = n++;
+    if (!file || !line.startsWith("+") || line.startsWith("+++")) continue;
+    // A notebook's diff is JSON: the code is inside quotes ("    loss.backward()\n",).
+    const notebook = file.endsWith(".ipynb");
+    const code = notebook ? line.slice(1).replace(/^\s*"/, "").replace(/(\\n)?",?\s*$/, "") : line.slice(1);
+    if (!SKIP_LINE.test(code)) out.push(notebook || !at ? { file, code } : { file, code, n: at });
+  }
+  return out;
+}
+
+/** The ML parts in a diff, each once, in the order they first appear, with the file and line it was seen at. */
+export function partsIn(diff: string): { part: LivePart; file: string; line?: number }[] {
+  const out: { part: LivePart; file: string; line?: number }[] = [];
+  const seen = new Set<string>();
+  for (const { file, code, n } of addedCode(diff)) {
+    const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
+    if (!p || seen.has(p.id)) continue;
+    seen.add(p.id);
+    const { re: _re, not: _not, ...part } = p;
+    out.push(n ? { part, file, line: n } : { part, file });
+  }
+  return out;
+}
+
+export function liveSentence(p: LivePart): string {
+  return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.`;
+}
+
+export type LiveCard = LivePart & { file: string; line?: number; text: string };
+
+/** How long a card stays before the next one in line takes its place. */
+export const LIVE_CARD_MS = 4000;
+/** A card on screen less than this (the turn ended right after it came) wasn't read: no guess about it. */
+export const READ_MS = 2500;
+
+/**
+ * The live cards of one turn: a part already shown in this turn makes no new card, and a new card waits until the
+ * one on screen has been up for `minMs`.
+ */
+export class LiveCards {
+  private seen = new Set<string>();
+  private queue: LiveCard[] = [];
+  /** The cards that came on screen this turn, with when each came and went (null: still there). */
+  private onScreen: { card: LiveCard; from: number; to: number | null }[] = [];
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly show: (c: LiveCard) => void;
+  private readonly minMs: number;
+  private readonly readMs: number;
+  private readonly now: () => number;
+
+  constructor(show: (c: LiveCard) => void, minMs = LIVE_CARD_MS, o: { readMs?: number; now?: () => number } = {}) {
+    this.show = show;
+    this.minMs = minMs;
+    this.readMs = o.readMs ?? READ_MS;
+    this.now = o.now ?? Date.now;
+  }
+
+  /** Claude's new turn: every part may be shown again. */
+  newTurn() {
+    this.seen.clear();
+    this.queue = [];
+    this.onScreen = [];
+  }
+
+  add(found: { part: LivePart; file: string; line?: number }[]) {
+    for (const { part, file, line } of found) {
+      if (this.seen.has(part.id)) continue;
+      this.seen.add(part.id);
+      this.queue.push({ ...part, file, ...(line ? { line } : {}), text: liveSentence(part) });
+    }
+    this.pump();
+  }
+
+  /**
+   * The cards that were on screen long enough to read in this turn (READ_MS; not the ones still waiting in line, or
+   * one the turn's end took away at once): the end-of-turn guess may only be about one of these. They stay known
+   * after `stop()`, until the next turn.
+   */
+  shown(): LiveCard[] {
+    const now = this.now();
+    return this.onScreen.filter((s) => (s.to ?? now) - s.from >= this.readMs).map((s) => s.card);
+  }
+
+  private pump() {
+    if (this.timer) return;
+    const next = this.queue.shift();
+    if (!next) return;
+    const now = this.now();
+    const last = this.onScreen.at(-1);
+    if (last && last.to === null) last.to = now;
+    this.onScreen.push({ card: next, from: now, to: null });
+    this.show(next);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.pump();
+    }, this.minMs);
+  }
+
+  stop() {
+    const last = this.onScreen.at(-1);
+    if (last && last.to === null) last.to = this.now();
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.queue = [];
+  }
+}
