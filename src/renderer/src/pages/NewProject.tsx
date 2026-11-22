@@ -112,7 +112,7 @@ export default function NewProject({
           <div className="mt-20">
             <WaitShow
               title="Writing your plan…"
-              note="Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. This can take a minute."
+              note="Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. Gaide writes one milestone at a time, so this takes a few minutes."
             />
           </div>
         </Page>

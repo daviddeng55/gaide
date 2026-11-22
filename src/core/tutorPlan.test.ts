@@ -7,9 +7,9 @@ import { samePython } from "./checks/run.ts";
 import { DATASETS, loadsRealData, urlsIn } from "./datasets.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
-import { twice } from "./planner.ts";
-import { cutPoints, linePattern, linesWanted, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
-import { TUTOR_PLAN } from "../main/mock-ai.ts";
+import { twice, writeCourse } from "./planner.ts";
+import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
 const matches = (line: string, typed: string) => new RegExp(linePattern(line), "m").test(samePython(typed));
@@ -213,6 +213,60 @@ test("the dataset list: https links, each once, in the plan prompt word for word
   assert.ok(loadsRealData('train = datasets.MNIST(root="data", download=True)'));
   assert.ok(!loadsRealData("df = pd.DataFrame(np.random.rand(100, 3))"));
   assert.ok(!loadsRealData('pd.read_csv("https://example.com/a.csv")'));
+});
+
+const fullOutline = (kinds: string[], steps = 5): Outline => ({
+  milestones: kinds.map((kind, i) => ({ kind: kind as Outline["milestones"][number]["kind"], title: `M${i + 1}`, goal: "g", teaches: "t", steps: Array.from({ length: steps }, (_, j) => `step ${j + 1}`) })),
+});
+const COURSE_KINDS = ["data", "baseline", "model", "errors", "features", "network", "tuning", "transfer"];
+
+test("the outline is a course: real data first, transfer last, the kinds it needs, enough steps", () => {
+  assert.deepEqual(outlineProblems(fullOutline(COURSE_KINDS), "ml"), []);
+  assert.deepEqual(outlineProblems(fullOutline(COURSE_KINDS.filter((k) => k !== "network")), "data"), [], "a data project may skip the network");
+  assert.match(outlineProblems(fullOutline(COURSE_KINDS.filter((k) => k !== "network")), "ml").join("\n"), /no "network"/);
+  assert.match(outlineProblems(fullOutline(["model", ...COURSE_KINDS.slice(1)]), "ml").join("\n"), /first milestone is "data"/);
+  assert.match(outlineProblems(fullOutline(COURSE_KINDS.slice(0, -1)), "ml").join("\n"), /no "transfer"/);
+  assert.match(outlineProblems(fullOutline(COURSE_KINDS, 4), "ml").join("\n"), /32 steps in all/);
+  assert.match(outlineProblems(fullOutline(["data", "baseline", "model", "errors", "network", "transfer"], 12), "ml").join("\n"), /12 steps: 4 to 9/);
+  assert.doesNotThrow(() => toGeminiSchema(OutlineSchema));
+  assert.doesNotThrow(() => toGeminiSchema(TutorPartSchema));
+});
+
+test("a short plan is short of a course: few milestones, steps or experiments, no score typed", () => {
+  const short = courseProblems(TUTOR_PLAN.milestones);
+  assert.ok(short.includes("2 milestones") && short.includes("8 steps") && short.includes("fewer than 2 experiments"), short.join(", "));
+  assert.ok(!short.includes("no score the learner types"), "tree.py's score is typed");
+  assert.ok(!short.includes("no real data"));
+});
+
+test("a course: the outline, then each milestone on its own, seeing the files before it; a gutted one is written again", async () => {
+  const prompts: string[] = [];
+  let part1 = 0;
+  const ai = new AiClient({
+    provider: () =>
+      new MockProvider((req) => {
+        const system = req.messages[0]!.content;
+        const prompt = req.messages.at(-1)!.content;
+        if (/You plan the course/.test(system)) return JSON.stringify(TUTOR_OUTLINE);
+        prompts.push(prompt);
+        const n = Number(/Write milestone (\d+) of/.exec(prompt)?.[1]);
+        if (!n) return '{"fixes": []}';
+        // Milestone 1 comes back first with code that isn't allowed (gutted: it loses its steps), then right.
+        if (n === 1 && part1++ === 0) return JSON.stringify({ milestone: { ...TUTOR_PLAN.milestones[0], steps: TUTOR_PLAN.milestones[0]!.steps.map((s) => ({ ...s, code: s.code ? "import requests" : undefined })) } });
+        return JSON.stringify({ milestone: TUTOR_PLAN.milestones[n - 1] });
+      }),
+    model: () => "m",
+  });
+  const r = await writeCourse(ai, { title: "Iris", pitch: "p", whyItFits: "", skillsTaught: [], estimatedHours: 6, finishedLooksLike: "", stack: "ml" }, { interests: [], dailyApps: [], skills: [], hoursPerWeek: 5 });
+  const parts = prompts.filter((p) => /Write milestone/.test(p));
+  assert.equal(parts.filter((p) => /Write milestone 1 of 2/.test(p)).length, 2, "milestone 1 written again");
+  const second = parts.find((p) => /Write milestone 2 of 2/.test(p))!;
+  assert.match(second, /--- look\.py\n/, "milestone 2 sees milestone 1's files");
+  assert.match(second, /<- THIS ONE/);
+  assert.deepEqual(r.dropped, []);
+  assert.equal(r.milestones.flatMap((m) => m.steps).length, 8);
+  assert.equal(r.gutted, true, "the pretend course is short of a real one");
+  assert.ok(r.short.includes("2 milestones"));
 });
 
 test("the tutor plan's schema can be sent to Gemini", () => {

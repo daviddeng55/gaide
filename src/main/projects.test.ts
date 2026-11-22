@@ -8,7 +8,7 @@ import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 import { GuideDb } from "../core/db.ts";
 import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
-import { TUTOR_PLAN } from "./mock-ai.ts";
+import { TUTOR_OUTLINE, TUTOR_PLAN } from "./mock-ai.ts";
 import { ProjectService } from "./projects.ts";
 
 const idea = (title: string) => ({
@@ -44,6 +44,10 @@ function setup(preview: (title: string) => string = () => "no page") {
       ? preview(/Title: (.*)/.exec(r.messages.at(-1)!.content)![1])
       : /suggest beginner machine learning projects/.test(r.messages[0].content)
       ? JSON.stringify({ ideas: [idea("Send Log"), idea("Roll Counter"), idea("Crag Weather")] })
+      : /You plan the course of a machine learning project/.test(r.messages[0].content)
+      ? JSON.stringify(TUTOR_OUTLINE)
+      : /tutors a beginner through a machine learning project/.test(r.messages[0].content) && /Write milestone (\d+) of/.test(r.messages.at(-1)!.content)
+      ? JSON.stringify({ milestone: TUTOR_PLAN.milestones[Number(/Write milestone (\d+) of/.exec(r.messages.at(-1)!.content)![1]) - 1] })
       : /tutors a beginner through a machine learning project/.test(r.messages[0].content)
       ? JSON.stringify(TUTOR_PLAN)
       : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });

@@ -64,6 +64,8 @@ export type TutorMilestone = z.infer<typeof TutorMilestoneSchema>;
 
 export const TutorPlanSchema = z.object({ milestones: z.array(TutorMilestoneSchema).min(2).max(6) });
 export const TutorReplanSchema = z.object({ milestones: z.array(TutorMilestoneSchema).min(1).max(6) });
+/** One milestone of a course, written on its own (planner.ts writeCourse). */
+export const TutorPartSchema = z.object({ milestone: TutorMilestoneSchema });
 
 // ---------- the line checks, from the code ----------
 
@@ -634,6 +636,15 @@ const REPAIR_ROUNDS = 2;
  * model, a loss, a fit, a score), or more than 1 step in 8: better to write the plan again than to teach half of it.
  */
 export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<TutorPlanResult> {
+  const s = await settleSteps(ai, ms, system, start);
+  return { milestones: toTutorMilestones(s.kept, start, mode, codingAi), dropped: s.lost.map((x) => x.title), gutted: s.gutted || !hasRealData(s.kept, start) };
+}
+
+/** A settled piece of a plan: what is kept (still the AI's shape), what was left out, and whether it lost too much. */
+export type Settled = { kept: TutorMilestone[]; lost: TutorStep[]; total: number; gutted: boolean };
+
+/** settleTutorPlan without the last part: the kept milestones stay in the AI's shape, so more can be settled after them. */
+export async function settleSteps(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map()): Promise<Settled> {
   ms = salvageAll(ms.map((m) => ({ ...m, steps: m.steps.map(tidy) })), start);
   for (let round = 0; round < REPAIR_ROUNDS; round++) {
     const steps = ms.flatMap((m) => m.steps);
@@ -670,8 +681,77 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
       .filter((m) => m.steps.length > 0);
   }
   const lostCore = lost.some((s) => (s.type === "write" || s.type === "given") && s.code && coreIn(s.code));
-  const gutted = kept.length === 0 || lostCore || lost.length > Math.max(1, Math.floor(total / 8)) || !hasRealData(kept, start);
-  return { milestones: toTutorMilestones(kept, start, mode, codingAi), dropped: lost.map((s) => s.title), gutted };
+  const gutted = kept.length === 0 || lostCore || lost.length > Math.max(1, Math.floor(total / 8));
+  return { kept, lost, total, gutted };
+}
+
+/** What every file holds after these milestones (for the milestone written next). */
+export function filesAfter(ms: TutorMilestone[], start: Files = new Map()): Files {
+  const files: Files = new Map(start);
+  for (const s of ms.flatMap((m) => m.steps)) if (!stepProblem(s, files)) apply(s, files);
+  return files;
+}
+
+// ---------- the course ----------
+
+/**
+ * What each milestone of a course is for. A whole plan is a course in this order (some kinds are optional): real
+ * data first, a baseline to beat, a first model, where it goes wrong, better inputs, a neural network, overfitting and
+ * tuning, and last the same ideas on new data with less help.
+ */
+export const MILESTONE_KINDS = ["data", "baseline", "model", "errors", "features", "network", "tuning", "transfer"] as const;
+export type MilestoneKind = (typeof MILESTONE_KINDS)[number];
+
+export const OutlineSchema = z.object({
+  milestones: z
+    .array(
+      z.object({
+        kind: z.enum(MILESTONE_KINDS),
+        title: z.string().min(1).max(120),
+        goal: z.string().max(500),
+        /** The idea it teaches, in plain words. */
+        teaches: z.string().max(400),
+        /** What each step does, in a few words (the milestone's writer gets these). */
+        steps: z.array(z.string().max(200)).min(1).max(12),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type Outline = z.infer<typeof OutlineSchema>;
+export type OutlineMilestone = Outline["milestones"][number];
+
+/** The least a whole course has, so there is enough to learn: about 4 to 8 hours of work. */
+export const COURSE = { minMilestones: 6, minSteps: 35, minChanges: 2, stepsPer: [4, 9] as const };
+/** Kinds every course has: the network only in an "ml" project (a "data" project may use a second classic model). */
+const MUST_HAVE: MilestoneKind[] = ["data", "baseline", "model", "errors", "transfer"];
+
+/** What the outline is missing, as problems to give back to the AI (empty: it's a full course). */
+export function outlineProblems(o: Outline, stack: string): string[] {
+  const out: string[] = [];
+  const kinds = o.milestones.map((m) => m.kind);
+  if (o.milestones.length < COURSE.minMilestones) out.push(`${o.milestones.length} milestones: a course has at least ${COURSE.minMilestones}`);
+  for (const k of [...MUST_HAVE, ...(stack === "ml" ? (["network"] as const) : [])]) if (!kinds.includes(k)) out.push(`no "${k}" milestone`);
+  if (kinds[0] !== "data") out.push(`the first milestone is "data"`);
+  if (kinds.at(-1) !== "transfer") out.push(`the last milestone is "transfer"`);
+  const steps = o.milestones.reduce((n, m) => n + m.steps.length, 0);
+  if (steps < COURSE.minSteps) out.push(`${steps} steps in all: a course has at least ${COURSE.minSteps}`);
+  for (const m of o.milestones)
+    if (m.steps.length < COURSE.stepsPer[0] || m.steps.length > COURSE.stepsPer[1]) out.push(`"${m.title}" has ${m.steps.length} steps: ${COURSE.stepsPer[0]} to ${COURSE.stepsPer[1]}`);
+  return out;
+}
+
+/** What the finished course (its kept steps) is short of. Empty: enough to learn. */
+export function courseProblems(ms: TutorMilestone[], start: Files = new Map()): string[] {
+  const out: string[] = [];
+  const steps = ms.flatMap((m) => m.steps);
+  if (ms.length < COURSE.minMilestones) out.push(`${ms.length} milestones`);
+  if (steps.length < COURSE.minSteps) out.push(`${steps.length} steps`);
+  if (steps.filter((s) => s.type === "change").length < COURSE.minChanges) out.push("fewer than 2 experiments");
+  const typed = steps.filter((s) => s.type === "write").map((s) => s.code ?? "").join("\n");
+  if (!/\b(?:accuracy_score|mean_squared_error|mean_absolute_error|f1_score|r2_score|\.score\s*\()/.test(typed)) out.push("no score the learner types");
+  if (!hasRealData(ms, start)) out.push("no real data");
+  return out;
 }
 
 /** Does the plan (with the files already there) load real data, not data its code makes up? */

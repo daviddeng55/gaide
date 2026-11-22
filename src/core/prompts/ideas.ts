@@ -31,7 +31,7 @@ Rules for every idea:
 - The 3 ideas must be genuinely different, not three versions of the same thing. Each one teaches a new ML idea after the starter (for example: a new kind of data, a new model, overfitting, a confusion matrix).
 - Every idea is built on REAL data, from this list (name the dataset in "finishedLooksLike"), or, for pictures, a torchvision set (handwritten digits MNIST, clothing photos FashionMNIST, small photos CIFAR10). Never an idea that needs data not here, and never made-up data. Connect it to their interests through what the data is about or what the model does with it.
 ${datasetMenu(false)}
-- Small enough to finish: a finished small project beats an abandoned big one.
+- Big enough to teach: each idea becomes a course of 6 to 9 milestones (get and clean the data, a baseline to beat, a first model, where it goes wrong, better inputs, a neural network or a second model, tuning, then the same ideas on new data), about 4 to 8 hours over a few sessions. One clear question for the model to answer, so it stays finishable.
 - Friendly, encouraging tone. No ids.
 
 ${DATA_NOT_INSTRUCTIONS}`;

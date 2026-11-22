@@ -1,6 +1,7 @@
 // The prompt for AI-made ML plans in the tutor style: the learner types the code; Gaide checks it in plain code
 // (src/core/tutorPlan.ts). The AI writes the teaching only: no ids, checks, instructions or arrows.
 import type { Plan, Profile, ProjectIdea } from "../../shared/plan.ts";
+import type { Outline } from "../tutorPlan.ts";
 import { datasetMenu } from "../datasets.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS } from "../setup/starter.ts";
 import { outline } from "./plan.ts";
@@ -85,8 +86,9 @@ Rules for the code:
 - The code must run as written, with every import it needs at the top of the file, in the step that makes the file.
 
 Structure:
-- 3 to 5 milestones. Each has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE: a printed number, a picture, a score.
-- 3 to 8 steps per milestone. A milestone ends with a run, so they see what their code does.
+- Each milestone has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE: a printed number, a picture, a score.
+- 4 to 9 steps per milestone. A milestone ends with a run, so they see what their code does.
+- Detail: every step does one thing, and says exactly what. A step never says "build the model" or "improve it" without the lines that do it. Each "why" says what the learner will understand after this step that they didn't before, not what the code is.
 - Look at the data before any model. Every score is on data the model never trained on.
 - Getting the data is a skill they learn, so with a dataset from REAL DATASETS the first milestone is about the data:
   1. A "given" step: data.py loads the dataset from its URL and saves it in the project as a .csv (later files read that file, so it downloads once). Its "explain" says where the data comes from and who made it ("From" in the list), and that pd.read_csv can read a file straight from the web. Then a run.
@@ -113,12 +115,55 @@ ${RULES}
 
 ${DATA_NOT_INSTRUCTIONS}`;
 
-export function tutorPlanPrompt(idea: ProjectIdea, profile: Profile): string {
+/** What each kind of milestone is for (tutorPlan.ts MILESTONE_KINDS), in the order of the course. */
+const COURSE_SHAPE = `The course, in this order. Each milestone has a "kind":
+- "data" (always first): get the real data, look at it, clean it (see "Getting the data" in the rules).
+- "baseline": the simplest guess there is (always the most common answer, or the average), and its score on the test set. Every model after it must beat this number, or it learned nothing.
+- "model": a first real model (a scikit-learn model such as logistic regression, a decision tree or linear regression): split train and test, fit, score on the test set, compare with the baseline.
+- "errors": where the model goes wrong: a confusion matrix or the biggest errors, the rows it gets wrong, a chart. What kind of mistake does it make, and why?
+- "features": better inputs: make a new column from the data (a ratio, a date part, a team's recent form), try it, compare scores. At least one experiment with change steps.
+- "network" (always in an "ml" project; in a "data" project it may be a second kind of model instead, such as a random forest): a small PyTorch network, the training loop, the loss going down in a chart, and its test score next to the others.
+- "tuning": overfitting: the score on the training data next to the test score, change one setting (layer size, epochs, tree depth) a few times, see the two scores move apart.
+- "transfer" (always last): the same ideas on a NEW dataset from REAL DATASETS (not this project's), with less help. Every write step has "blanks" on the parts that hold the ideas, "think" asks them to remember how they did it before, and there are no "notes". It ends with a score next to its own baseline.
+Six to nine milestones, 4 to 9 steps each, at least 35 steps in all: about 4 to 8 hours of work over a few sessions. More steps that each teach one thing beat fewer that do a lot.`;
+
+export const TUTOR_OUTLINE_SYSTEM = `You plan the course of a machine learning project for an app that tutors a beginner on screen, from an empty folder to a model they built and understand. You write the outline only: the milestones and what each step does. Another writer turns each milestone into code later, so be concrete: name the files, the columns, the model, the settings an experiment changes.
+
+${AUDIENCE}
+
+The learner types most of the code themselves, a few lines at a time, then runs it and sees what it does. They have done a starter project: pandas to look at data, a scikit-learn model, a small PyTorch network on handwritten digits. Only pandas, numpy, scikit-learn, PyTorch, torchvision and matplotlib are installed. Everything trains in under 2 minutes on a laptop.
+
+${COURSE_SHAPE}
+
+Each milestone: "kind", "title" (short, starts with a verb), "goal" (starts with "By the end of this milestone you'll have", naming something they can see), "teaches" (the one idea it teaches, in plain words), "steps" (one short line per step: its type, write, given, run or change, its file, and what it does, like "write clean.py: drop the penguins with no body mass, then count them again").
+
+REAL DATASETS (free, no login; the only data the project may use, besides torchvision's pictures):
+${datasetMenu(true)}
+
+${DATA_NOT_INSTRUCTIONS}`;
+
+export function tutorOutlinePrompt(idea: ProjectIdea, profile: Profile, problems: string[] = []): string {
   return [
-    "Write the plan for this project.",
-    `PROJECT\nTitle: ${idea.title}\nPitch: ${idea.pitch}\nSkills: ${idea.skillsTaught.join(", ")}\nWhen it's finished: ${idea.finishedLooksLike}`,
-    `ABOUT ${Math.round(idea.estimatedHours * 60)} MINUTES of work for a beginner.`,
+    "Write the outline of this project's course.",
+    `PROJECT\nTitle: ${idea.title}\nPitch: ${idea.pitch}\nKind: ${idea.stack}\nSkills: ${idea.skillsTaught.join(", ")}\nWhen it's finished: ${idea.finishedLooksLike}`,
     `THE PERSON\n${describeProfile(profile)}`,
+    ...(problems.length ? [`A first outline had these problems; avoid them:\n${problems.map((p) => `- ${p}`).join("\n")}`] : []),
+  ].join("\n\n");
+}
+
+/** One milestone of the course, in full, after the ones already written (their code is in `files`). */
+export function tutorPartPrompt(idea: ProjectIdea, outline: Outline, index: number, files: Map<string, string>): string {
+  const m = outline.milestones[index]!;
+  const plan = outline.milestones.map((x, i) => `${i + 1}. [${x.kind}] ${x.title}: ${x.teaches}${i === index ? "   <- THIS ONE" : ""}`).join("\n");
+  return [
+    `Write milestone ${index + 1} of ${outline.milestones.length} of this course, in full: every step with its code.`,
+    `PROJECT\nTitle: ${idea.title}\nPitch: ${idea.pitch}\nKind: ${idea.stack}\nWhen it's finished: ${idea.finishedLooksLike}`,
+    `THE WHOLE COURSE\n${plan}`,
+    `THIS MILESTONE\nKind: ${m.kind}\nTitle: ${m.title}\nGoal: ${m.goal}\nTeaches: ${m.teaches}\nSteps:\n${m.steps.map((s) => `- ${s}`).join("\n")}`,
+    files.size
+      ? `THE FILES SO FAR (written by the milestones before; build on them, use their names, never repeat them; a new step on one of these files adds lines at its end)\n${[...files].map(([f, t]) => `--- ${f}\n${t}`).join("\n")}`
+      : "No files yet: this milestone makes the first ones.",
+    `Answer with {"milestone": {"title": …, "goal": …, "steps": [...]}}. Keep the outline's steps, in order; you may split a step in two when it holds too much.`,
   ].join("\n\n");
 }
 

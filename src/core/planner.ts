@@ -21,8 +21,25 @@ import { planPrompt, planSystem, replanPrompt } from "./prompts/plan.ts";
 import { parseTarget } from "./prompts/shared.ts";
 import { completeWording, whereTyped, wordingProblem } from "./stepRules.ts";
 import { ML_STACKS, type StackId } from "../shared/stacks.ts";
-import { TUTOR_PLAN_SYSTEM, tutorPlanPrompt, tutorReplanPrompt } from "./prompts/tutorPlan.ts";
-import { filesSoFar, type Mode, settleTutorPlan, type TutorPlanResult, TutorPlanSchema, TutorReplanSchema } from "./tutorPlan.ts";
+import { TUTOR_OUTLINE_SYSTEM, TUTOR_PLAN_SYSTEM, tutorOutlinePrompt, tutorPartPrompt, tutorReplanPrompt } from "./prompts/tutorPlan.ts";
+import {
+  courseProblems,
+  filesAfter,
+  filesSoFar,
+  type Mode,
+  type Outline,
+  OutlineSchema,
+  outlineProblems,
+  type Settled,
+  settleSteps,
+  settleTutorPlan,
+  type TutorMilestone,
+  type TutorPlanResult,
+  TutorPartSchema,
+  TutorReplanSchema,
+  type TutorStep,
+  toTutorMilestones,
+} from "./tutorPlan.ts";
 import { type CodingAiId, plansCodingAi } from "../shared/codingAi.ts";
 
 /** ML projects are tutor plans: the learner types the code (src/core/tutorPlan.ts). */
@@ -254,6 +271,66 @@ export async function twice(write: () => Promise<TutorPlanResult>): Promise<Tuto
   return first;
 }
 
+/** One milestone in full is far smaller than a whole plan. */
+const PART_MAX_TOKENS = 16_000;
+const OUTLINE_MAX_TOKENS = 8_000;
+
+/** The outline, checked in plain code: one more try with its problems named, and the better of the two is kept. */
+async function writeOutline(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<Outline> {
+  const ask = (problems: string[]) =>
+    ai.json({ label: "plan-outline", system: TUTOR_OUTLINE_SYSTEM, prompt: tutorOutlinePrompt(idea, profile, problems), schema: OutlineSchema, maxTokens: OUTLINE_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
+  const first = await ask([]);
+  const problems = outlineProblems(first, idea.stack);
+  if (!problems.length) return first;
+  try {
+    const second = await ask(problems);
+    if (outlineProblems(second, idea.stack).length < problems.length) return second;
+  } catch {
+    /* keep the first */
+  }
+  return first;
+}
+
+/**
+ * A tutor plan as a course: an outline first (the milestones, in the order of tutorPlan.ts MILESTONE_KINDS), then each
+ * milestone written in full on its own, after the ones before (it sees their files), and settled on its own. A
+ * milestone that lost its ML core or many steps is written once more, and the better one is kept. One call per
+ * milestone keeps each answer small: a whole course in one answer ran out of room, and the plain-code checks then took
+ * out half of it. `gutted`: a milestone is still gutted, or the whole is short of a course (tutorPlan.ts courseProblems).
+ */
+export async function writeCourse(ai: AiClient, idea: ProjectIdea, profile: Profile, mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<TutorPlanResult & { short: string[] }> {
+  const outline = await writeOutline(ai, idea, profile);
+  const kept: TutorMilestone[] = [];
+  const lost: TutorStep[] = [];
+  let gutted = false;
+  for (let i = 0; i < outline.milestones.length; i++) {
+    const files = filesAfter(kept);
+    const part = async (): Promise<Settled> => {
+      const out = await ai.json({ label: "plan-part", system: TUTOR_PLAN_SYSTEM, prompt: tutorPartPrompt(idea, outline, i, files), schema: TutorPartSchema, maxTokens: PART_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
+      return settleSteps(ai, [out.milestone], TUTOR_PLAN_SYSTEM, files);
+    };
+    let s: Settled;
+    try {
+      s = await part();
+    } catch {
+      s = await part(); // one more try; a second failure fails the plan
+    }
+    if (s.gutted) {
+      try {
+        const again = await part();
+        if (!again.gutted || again.lost.length < s.lost.length) s = again;
+      } catch {
+        /* keep the first */
+      }
+    }
+    kept.push(...s.kept);
+    lost.push(...s.lost);
+    gutted ||= s.gutted;
+  }
+  const short = courseProblems(kept);
+  return { milestones: toTutorMilestones(kept, new Map(), mode, codingAi), dropped: lost.map((s) => s.title), gutted: gutted || short.length > 0, short };
+}
+
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
   return out.ideas;
@@ -262,12 +339,8 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 /** The AI's milestones. (The tools milestone for this kind of project is scripted: src/core/setup/tools.ts.) */
 /** `mode`: who writes the code of a tutor plan, the learner or the coding AI `codingAi` (core/tutorPlan.ts Mode). */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile, mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<PlanResult> {
-  if (isTutorStack(idea.stack)) {
-    return twice(async () => {
-      const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
-      return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, new Map(), mode, codingAi);
-    });
-  }
+  // Each milestone already gets a second try in writeCourse: the whole course isn't written twice (16 calls).
+  if (isTutorStack(idea.stack)) return writeCourse(ai, idea, profile, mode, codingAi);
   const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
   return settleChecks(ai, out.milestones, idea.stack);
 }

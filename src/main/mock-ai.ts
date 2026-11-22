@@ -1,7 +1,7 @@
 // A pretend AI for development runs (GAIDE_AI=mock): canned ideas and a canned plan, so the picker and editor can be
 // tried and screenshotted without a key or a network. Never used otherwise.
 import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
-import type { TutorMilestone } from "../core/tutorPlan.ts";
+import type { Outline, TutorMilestone } from "../core/tutorPlan.ts";
 
 const step = (title: string, check: object, target: string, bubble: string, minutes = 20) => ({
   title,
@@ -164,12 +164,21 @@ export const TUTOR_PLAN: { milestones: TutorMilestone[] } = {
   ],
 };
 
+/** The pretend course's outline: the two milestones of TUTOR_PLAN (shorter than a real course: plain code says so). */
+export const TUTOR_OUTLINE: Outline = {
+  milestones: TUTOR_PLAN.milestones.map((m, i) => ({ kind: i === 0 ? "data" : "model", title: m.title, goal: m.goal, teaches: m.goal, steps: m.steps.map((s) => `${s.type} ${s.file}: ${s.title}`) })),
+};
+
 export function mockAi(): MockProvider {
   return new MockProvider((req: ChatRequest) => {
     const system = req.messages[0]?.content ?? "";
     const ml = process.env.GAIDE_MOCK_STACK === "ml";
     // Ideas are ML projects only now (PRD v2), whatever the stand-in plan is.
     if (/suggest beginner machine learning projects/.test(system)) return JSON.stringify(ML_IDEAS);
+    // A course: the outline, then each milestone on its own (planner.ts writeCourse).
+    if (/You plan the course of a machine learning project/.test(system)) return JSON.stringify(TUTOR_OUTLINE);
+    const part = /Write milestone (\d+) of/.exec(req.messages.at(-1)?.content ?? "")?.[1];
+    if (part && /tutors a beginner through a machine learning project/.test(system)) return JSON.stringify({ milestone: TUTOR_PLAN.milestones[Number(part) - 1] ?? TUTOR_PLAN.milestones.at(-1) });
     if (/tutors a beginner through a machine learning project/.test(system)) return JSON.stringify(TUTOR_PLAN);
     if (/write build plans/.test(system)) return JSON.stringify(ml ? ML_PLAN : PLAN);
     if (/preview of a finished beginner project/.test(system)) {

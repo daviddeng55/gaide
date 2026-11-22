@@ -1034,3 +1034,14 @@ A friend's test said the teaching didn't help him learn. The saved AI plans made
 - **Plain code** (`tutorPlan.ts`): a URL not in the list is a step problem (repaired, or the step is left out). A plan with no real data (no listed URL, no `load_`, no torchvision set) is `gutted`, so it is written once more.
 - **`npm run check:datasets`**: each link still downloads, and its first line has the listed columns. Not in `npm test` (it needs the internet). All 11 links pass.
 - **Not yet:** the learner's own exports (Spotify, Strava); scraping, APIs and Kaggle (accounts and keys). A real-Gemini run of the learner check on the new prompts.
+
+## Courses, not short plans (2026-11-22, `feat/real-data`)
+
+David: the AI projects are too simple, done in about 20 minutes, with too few steps to learn from. Causes: the prompt asked for 3 to 5 milestones of 3 to 8 steps (Gemini took the low end), the idea prompt said "small enough to finish", and a whole plan in one answer (24,000 tokens) runs out of room at about 30 steps, after which the checks took out more.
+
+- **Two passes** (`planner.ts writeCourse`). An outline first (`TUTOR_OUTLINE_SYSTEM`, `OutlineSchema`): each milestone has a kind, a title, a goal, the idea it teaches and one line per step. Plain code checks it (`outlineProblems`): at least 6 milestones and 35 steps, 4 to 9 steps each, `data` first, `transfer` last, `baseline`, `model` and `errors` always, `network` in an "ml" project. With problems, it's written once more with them named; the better one is kept. Then one call per milestone (`tutorPartPrompt`, `TutorPartSchema`), which sees the whole outline and every file written so far, settled on its own (`settleSteps`). A gutted milestone is written once more. The whole course isn't written twice (16 calls).
+- **The course shape** (`MILESTONE_KINDS`): real data → a baseline to beat → a first model → where it goes wrong → better inputs → a neural network (or a second model) → overfitting and tuning → transfer: the same ideas on another listed dataset, with ___ on the key parts and no line notes.
+- **The finished course** (`courseProblems`): 6 milestones, 35 steps, 2 experiments, a score the learner types, real data. Short of that is `gutted` (with `short`, the reasons).
+- **Detail rule:** each step does one thing; "why" says what the learner understands after it, not what the code is.
+- **Pretend AI:** `TUTOR_OUTLINE` and one milestone per call. Learner check passes, By Hand and With Claude (8 of 8 steps; the pretend course is short, so it is `gutted`, as it should be).
+- **Not yet:** a real-Gemini run (David's key). A transfer step where the learner writes the code with only the goal shown (now: ___ on the key parts). The learner can't start milestone 1 while the rest is written.
