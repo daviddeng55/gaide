@@ -6,7 +6,8 @@ import { MockProvider } from "./ai/provider.ts";
 import { samePython } from "./checks/run.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
-import { linePattern, linesWanted, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { twice } from "./planner.ts";
+import { cutPoints, linePattern, linesWanted, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
@@ -120,6 +121,66 @@ test("the repair's fixed step is used", async () => {
   const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
   assert.deepEqual(r.dropped, []);
   assert.equal(r.milestones[0]!.steps[0]!.copyText, fixed.code);
+});
+
+const save = 'with open("o.txt", "w") as f:\n    f.write("x")';
+
+test("only the step that is wrong itself goes to the repair, not the run that needs its file", async () => {
+  const bad = ms(write("a.py", `import requests\n${save}`), run("a.py", "o.txt"));
+  const prompts: string[] = [];
+  const ai = new AiClient({ provider: () => new MockProvider((req) => (prompts.push(req.messages.map((m) => m.content).join("\n")), '{"fixes": []}')), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.equal(prompts.length, 2, "two repairs before a step is left out");
+  for (const p of prompts) {
+    assert.match(p, /id 0:/);
+    assert.doesNotMatch(p, /id 1:/);
+  }
+  assert.deepEqual(r.dropped, ["Write a.py", "Run a.py"]);
+});
+
+test("a second repair can fix what the first one didn't", async () => {
+  const bad = ms(write("a.py", `x = input()\n${save}`), run("a.py", "o.txt"));
+  let n = 0;
+  const ai = new AiClient({ provider: () => new MockProvider(() => (n++ === 0 ? '{"fixes": []}' : JSON.stringify({ fixes: [{ id: 0, step: write("a.py", `x = 1\n${save}`) }] }))), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.equal(r.gutted, false);
+});
+
+test("plain code saves steps without the AI: ML in pasted code is typed, bad ___ come out, long code is cut", async () => {
+  const none = new AiClient({ provider: () => new MockProvider(() => { throw new Error("no AI call wanted"); }), model: () => "m" });
+  // A given step with a model: the learner types it instead.
+  const net = `import torch.nn as nn\nnet = nn.Linear(4, 3)\n${save}`;
+  let r = await settleTutorPlan(none, ms({ ...write("a.py", net), type: "given" }, run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.notEqual(r.milestones[0]!.steps[0]!.owner, "ai");
+  // ___ that don't line up with the code: the full lines stay.
+  r = await settleTutorPlan(none, ms(write("a.py", `x = 1\n${save}`, { blanks: "y = ___", think: "?" }), run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  assert.ok(!r.milestones[0]!.steps[0]!.think);
+  // 40 lines in one write step: cut at statement edges, never inside the with block.
+  const long = [...Array.from({ length: 38 }, (_, i) => `x${i} = ${i}`), save].join("\n");
+  r = await settleTutorPlan(none, ms(write("a.py", long), run("a.py", "o.txt")), TUTOR_PLAN_SYSTEM);
+  assert.deepEqual(r.dropped, []);
+  const titles = r.milestones[0]!.steps.map((s) => s.title);
+  assert.deepEqual(titles, ["Write a.py", "Write a.py (part 2)", "Run a.py"]);
+});
+
+test("cut points fall between statements only", () => {
+  assert.deepEqual(cutPoints("a = 1\nb = f(\n    2,\n)\nfor i in x:\n    y()\nelse:\n    z()\n@d\ndef g():\n    pass\nc = 3"), [1, 4, 8, 11]);
+});
+
+test("a plan that lost its model is gutted, and is written once more", async () => {
+  const bad = ms(write("a.py", `import requests\nimport torch.nn as nn\nnet = nn.Linear(4, 3)\n${save}`), run("a.py", "o.txt"), write("b.py", save), run("b.py", "o.txt"));
+  const ai = new AiClient({ provider: () => new MockProvider(() => '{"fixes": []}'), model: () => "m" });
+  const r = await settleTutorPlan(ai, bad, TUTOR_PLAN_SYSTEM);
+  assert.equal(r.gutted, true);
+  const good = { milestones: [], dropped: [], gutted: false };
+  let calls = 0;
+  assert.equal(await twice(async () => (calls++ === 0 ? r : good)), good);
+  assert.equal(calls, 2);
+  calls = 0;
+  assert.equal(await twice(async () => (calls++ === 0 ? r : Promise.reject(new Error("down")))), r, "the first is kept if the second fails");
 });
 
 test("the tutor plan's schema can be sent to Gemini", () => {

@@ -22,7 +22,7 @@ import { parseTarget } from "./prompts/shared.ts";
 import { completeWording, whereTyped, wordingProblem } from "./stepRules.ts";
 import { ML_STACKS, type StackId } from "../shared/stacks.ts";
 import { TUTOR_PLAN_SYSTEM, tutorPlanPrompt, tutorReplanPrompt } from "./prompts/tutorPlan.ts";
-import { filesSoFar, type Mode, settleTutorPlan, TutorPlanSchema, TutorReplanSchema } from "./tutorPlan.ts";
+import { filesSoFar, type Mode, settleTutorPlan, type TutorPlanResult, TutorPlanSchema, TutorReplanSchema } from "./tutorPlan.ts";
 import { type CodingAiId, plansCodingAi } from "../shared/codingAi.ts";
 
 /** ML projects are tutor plans: the learner types the code (src/core/tutorPlan.ts). */
@@ -238,6 +238,22 @@ const PLAN_MAX_TOKENS = 24_000;
  */
 const PLAN_FIRST_PIECE_MS = 120_000;
 
+/**
+ * A tutor plan that lost its ML core (or many steps) to checks is written once more: a learner who never types the
+ * model or the loss doesn't learn them. The better of the two is kept (the first, if the second fails).
+ */
+export async function twice(write: () => Promise<TutorPlanResult>): Promise<TutorPlanResult> {
+  const first = await write();
+  if (!first.gutted) return first;
+  try {
+    const second = await write();
+    if (!second.gutted || second.dropped.length < first.dropped.length) return second;
+  } catch {
+    /* keep the first */
+  }
+  return first;
+}
+
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
   const out = await ai.json({ label: "ideas", system: IDEAS_SYSTEM, prompt: ideasPrompt(profile, opts), schema: IdeasOutputSchema, temperature: 0.8 });
   return out.ideas;
@@ -247,8 +263,10 @@ export async function generateIdeas(ai: AiClient, profile: Profile, opts: { prev
 /** `mode`: who writes the code of a tutor plan, the learner or the coding AI `codingAi` (core/tutorPlan.ts Mode). */
 export async function generatePlan(ai: AiClient, idea: ProjectIdea, profile: Profile, mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<PlanResult> {
   if (isTutorStack(idea.stack)) {
-    const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
-    return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, new Map(), mode, codingAi);
+    return twice(async () => {
+      const out = await ai.json({ label: "plan", system: TUTOR_PLAN_SYSTEM, prompt: tutorPlanPrompt(idea, profile), schema: TutorPlanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
+      return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, new Map(), mode, codingAi);
+    });
   }
   const out = await ai.json({ label: "plan", system: planSystem(idea.stack), prompt: planPrompt(idea, profile), schema: PlanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
   return settleChecks(ai, out.milestones, idea.stack);
@@ -259,8 +277,10 @@ export async function replan(ai: AiClient, plan: Plan, afterIndex: number, note:
   const stack = plan.idea.stack;
   if (isTutorStack(stack)) {
     const files = filesSoFar(plan, afterIndex);
-    const out = await ai.json({ label: "replan", system: TUTOR_PLAN_SYSTEM, prompt: tutorReplanPrompt(plan, afterIndex, note, files), schema: TutorReplanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
-    return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, files, plansCodingAi(plan) ? "claude" : "hand", plan.codingAi);
+    return twice(async () => {
+      const out = await ai.json({ label: "replan", system: TUTOR_PLAN_SYSTEM, prompt: tutorReplanPrompt(plan, afterIndex, note, files), schema: TutorReplanSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
+      return settleTutorPlan(ai, out.milestones, TUTOR_PLAN_SYSTEM, files, plansCodingAi(plan) ? "claude" : "hand", plan.codingAi);
+    });
   }
   const out = await ai.json({ label: "replan", system: planSystem(stack), prompt: replanPrompt(plan, afterIndex, note), schema: ReplanOutputSchema, maxTokens: PLAN_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
   return settleChecks(ai, out.milestones, stack);

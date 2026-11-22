@@ -2,7 +2,8 @@
 // only the teaching: which file, the code, the ___ to work out, why, what shows after. Plain code does the rest, the
 // same way as the starter (src/core/setup/starter.ts): the line checks come from the code itself, the instructions and
 // arrows come from the step's type, and every step is checked against the steps before it (a file is written before
-// it is run or changed; a run writes the file its check waits for). What is still wrong after one repair is left out.
+// it is run or changed; a run writes the file its check waits for). What is wrong is fixed in plain code when it can be,
+// then repaired by the AI; only what is still wrong after that is left out.
 import { z } from "zod";
 import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
 import type { Check, Plan, Recall } from "../shared/plan.ts";
@@ -256,12 +257,16 @@ function apply(s: TutorStep, files: Files) {
   }
 }
 
-/** Every step's problem, in order, given what the earlier ones wrote (a step with a problem writes nothing). */
-export function planProblems(ms: TutorMilestone[], start: Files = new Map()): (string | null)[] {
+/**
+ * Every step's problem, in order, given what the earlier ones wrote. A step with a problem writes nothing, unless
+ * `asWritten`: then its code still goes in the file, so a later step is judged on its own (a run of a file whose write
+ * step is wrong is not wrong itself; only the write step needs a repair).
+ */
+export function planProblems(ms: TutorMilestone[], start: Files = new Map(), asWritten = false): (string | null)[] {
   const files: Files = new Map(start);
   return ms.flatMap((m) => m.steps).map((s) => {
     const p = stepProblem(s, files);
-    if (!p) apply(s, files);
+    if (!p || (asWritten && (s.type === "write" || s.type === "given") && s.code?.trim())) apply(s, files);
     return p;
   });
 }
@@ -501,11 +506,11 @@ export function recallFrom(s: TutorStep): Recall | null {
   };
 }
 
-// ---------- settling: one repair, then what's still wrong is left out ----------
+// ---------- settling: plain-code fixes, repairs, then what's still wrong is left out ----------
 
 const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), step: TutorStepSchema })).max(60) });
 
-export type TutorPlanResult = { milestones: NewMilestone[]; dropped: string[] };
+export type TutorPlanResult = { milestones: NewMilestone[]; dropped: string[]; gutted: boolean };
 
 /**
  * Empty lines at the start or end of a step's code only confuse ("lines 2–4", a gap to type): left out, and the same
@@ -529,17 +534,115 @@ export function tidy(s: TutorStep): TutorStep {
   };
 }
 
+// ---------- saving a step without the AI ----------
+
+/** A line that can't start a new step: it goes on from the line before (else, a closing bracket, a decorated def…). */
+const GOES_ON = /^(?:else\b|elif\b|except\b|finally\b|[)\]}])/;
+
+/** How far a line opens brackets (strings and the comment left out). */
+function depthOf(line: string): number {
+  const t = withoutComment(line).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "");
+  return (t.match(/[([{]/g)?.length ?? 0) - (t.match(/[)\]}]/g)?.length ?? 0);
+}
+
+/** Where code can be cut into two steps: before a line at the left edge that starts a new statement. */
+export function cutPoints(code: string): number[] {
+  const lines = code.split("\n");
+  const out: number[] = [];
+  let depth = 0;
+  let prev = "";
+  lines.forEach((l, i) => {
+    const t = withoutComment(l).trimEnd();
+    if (i > 0 && depth === 0 && t && !/^\s/.test(l) && !GOES_ON.test(t) && !/[:\\,]$/.test(prev) && !prev.startsWith("@")) out.push(i);
+    depth += depthOf(l);
+    if (t) prev = t;
+  });
+  return out;
+}
+
+/** A write step too long to type and check in one go, cut into parts at statement edges (null: no cut fits). */
+export function splitStep(s: TutorStep): TutorStep[] | null {
+  const lines = s.code!.split("\n");
+  const holes = s.blanks?.split("\n");
+  const cuts = [...cutPoints(s.code!), lines.length];
+  const fits = (a: number, b: number) => b - a <= MAX_CODE_LINES && linesWanted(lines.slice(a, b).join("\n"), holes?.slice(a, b).join("\n")).length <= MAX_WANT;
+  const parts: [number, number][] = [];
+  let a = 0;
+  while (a < lines.length) {
+    const b = cuts.filter((c) => c > a && fits(a, c)).at(-1);
+    if (b === undefined) return null;
+    parts.push([a, b]);
+    a = b;
+  }
+  if (parts.length < 2) return null;
+  return parts.map(([a, b], n) => {
+    const blanks = holes?.slice(a, b).join("\n");
+    const last = n === parts.length - 1;
+    const { recall, recallChoices, recallAnswer, recallExplain, ...rest } = s;
+    return {
+      ...rest,
+      title: n === 0 ? s.title : `${s.title} (part ${n + 1})`.slice(0, 120),
+      code: lines.slice(a, b).join("\n"),
+      ...(blanks?.includes(BLANK) ? { blanks, think: s.think } : { blanks: undefined, think: undefined }),
+      ...(s.notes?.length === lines.length ? { notes: s.notes.slice(a, b) } : { notes: undefined }),
+      ...(last ? { recall, recallChoices, recallAnswer, recallExplain } : { expect: `These lines are in ${s.file}, saved: its tab shows no white dot.` }),
+    };
+  });
+}
+
+/**
+ * What plain code can fix in a step, so it is not lost: AI-pasted code that holds the ML becomes the learner's to type
+ * (better for learning, too); ___ parts that don't fit are taken out, and the full lines stay; too many lines are cut
+ * into parts. What is still wrong goes to the AI's repair.
+ */
+export function salvage(s: TutorStep, files: Files): TutorStep[] {
+  if ((s.type !== "write" && s.type !== "given") || !s.code?.trim()) return [s];
+  let t = s;
+  if (t.type === "given" && coreIn(t.code!)) t = { ...t, type: "write" };
+  if (t.blanks || t.think) {
+    const plain: TutorStep = { ...t, blanks: undefined, think: undefined };
+    if (t.type === "given" || (stepProblem(t, files) && !stepProblem(plain, files))) t = plain;
+  }
+  if (t.type === "write" && (t.code!.split("\n").length > MAX_CODE_LINES || linesWanted(t.code!, t.blanks).length > MAX_WANT)) return splitStep(t) ?? [t];
+  return [t];
+}
+
+function salvageAll(ms: TutorMilestone[], start: Files): TutorMilestone[] {
+  const files: Files = new Map(start);
+  return ms.map((m) => ({
+    ...m,
+    steps: m.steps.flatMap((s) => {
+      const out = salvage(s, files);
+      for (const x of out) if (!stepProblem(x, files) || ((x.type === "write" || x.type === "given") && x.code?.trim())) apply(x, files);
+      return out;
+    }),
+  }));
+}
+
+// ---------- settling ----------
+
+/** AI repairs before what's still wrong is left out. */
+const REPAIR_ROUNDS = 2;
+
+/**
+ * Checks the AI's plan in plain code and keeps as much of it as can be kept: plain-code fixes first, then up to
+ * REPAIR_ROUNDS repairs by the AI of the steps that are wrong themselves (not those only wrong because an earlier one
+ * is). Still wrong, it's left out, with the steps that needed it. `gutted`: it lost the ML the learner is there for (a
+ * model, a loss, a fit, a score), or more than 1 step in 8: better to write the plan again than to teach half of it.
+ */
 export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system: string, start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): Promise<TutorPlanResult> {
-  ms = ms.map((m) => ({ ...m, steps: m.steps.map(tidy) }));
-  const steps = ms.flatMap((m) => m.steps);
-  const problems = planProblems(ms, start);
-  const bad = problems.map((p, id) => ({ id, p })).filter((b): b is { id: number; p: string } => b.p !== null);
-  if (bad.length) {
+  ms = salvageAll(ms.map((m) => ({ ...m, steps: m.steps.map(tidy) })), start);
+  for (let round = 0; round < REPAIR_ROUNDS; round++) {
+    const steps = ms.flatMap((m) => m.steps);
+    const bad = planProblems(ms, start, true)
+      .map((p, id) => ({ id, p }))
+      .filter((b): b is { id: number; p: string } => b.p !== null);
+    if (!bad.length) break;
     try {
       const out = await ai.json({
         label: "plan-repair",
         system,
-        prompt: `These steps of the plan have problems. Give each one again, fixed, and change nothing else about it.\n\n${bad
+        prompt: `These steps of the plan have problems. Give each one again, fixed, and change nothing else about it. Keep what it teaches: never fix a step by taking out its model, training or score.\n\n${bad
           .map((b) => `id ${b.id}: ${JSON.stringify(steps[b.id])}\n  problem: ${b.p}`)
           .join("\n\n")}\n\nAnswer with {"fixes": [{"id": …, "step": {…the whole step…}}]}.`,
         schema: RepairSchema,
@@ -547,21 +650,25 @@ export async function settleTutorPlan(ai: AiClient, ms: TutorMilestone[], system
       });
       for (const f of out.fixes) if (bad.some((b) => b.id === f.id) && steps[f.id]) Object.assign(steps[f.id]!, tidy(f.step));
     } catch {
-      /* fall through: what's still wrong is left out below */
+      break; // the AI can't help now: what's still wrong is left out below
     }
+    ms = salvageAll(ms, start);
   }
   // Leave out what's still wrong; that can take away a file a later step needs, so look again until nothing changes.
-  const dropped: string[] = [];
+  const total = ms.reduce((n, m) => n + m.steps.length, 0);
+  const lost: TutorStep[] = [];
   let kept = ms;
   for (;;) {
     const ps = planProblems(kept, start);
     if (ps.every((p) => p === null)) break;
     let i = 0;
     kept = kept
-      .map((m) => ({ ...m, steps: m.steps.filter((s) => (ps[i++] === null ? true : (dropped.push(s.title), false))) }))
+      .map((m) => ({ ...m, steps: m.steps.filter((s) => (ps[i++] === null ? true : (lost.push(s), false))) }))
       .filter((m) => m.steps.length > 0);
   }
-  return { milestones: toTutorMilestones(kept, start, mode, codingAi), dropped };
+  const lostCore = lost.some((s) => (s.type === "write" || s.type === "given") && s.code && coreIn(s.code));
+  const gutted = kept.length === 0 || lostCore || lost.length > Math.max(1, Math.floor(total / 8));
+  return { milestones: toTutorMilestones(kept, start, mode, codingAi), dropped: lost.map((s) => s.title), gutted };
 }
 
 /** What a plan's earlier steps had the learner write, as far as their steps say (for a re-plan of the rest). */
