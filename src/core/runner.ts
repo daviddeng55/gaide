@@ -511,6 +511,19 @@ export class StepRunner {
     this.pollNow();
   }
 
+  /**
+   * Another app came to the front: look for the target again now, not at the next lookup (up to TRACK_MS away).
+   * A switch can cover the target or show it, so the arrow follows it at once.
+   */
+  look() {
+    const step = this.step;
+    if (!step || this.paused || !this.running || !step.target) return;
+    this.activeAt = performance.now();
+    this.followSeq++;
+    clearTimeout(this.relocateTimer);
+    void this.relocate(step, this.epoch);
+  }
+
   /** Checks the current step right now. The regular sweep uses this: it isn't a sign that anything happened. */
   private pollNow() {
     // Not guiding yet (or stopped): a recheck (the user typed their GitHub username) mustn't start the arrow.

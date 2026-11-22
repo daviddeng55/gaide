@@ -60,6 +60,8 @@ const DIAL = "teach.dial";
 const LOOK = "guide.look";
 /** "1" while the learner is being guided: if the app quits, it picks up at the same step next time (PRD §5.6). */
 const GUIDING = "guiding";
+/** How often the guide asks which app is in front (one cheap call, about 1 ms): a switch makes it look at once. */
+const FRONT_MS = 250;
 /** GitHub usernames: letters, digits and single hyphens, up to 39 characters. */
 export const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 
@@ -72,6 +74,10 @@ export class GuideService {
   private path = mergePaths(knownDirs().join(":"), process.env.PATH);
   private pathTimer: NodeJS.Timeout | undefined;
   private permissionTimer: NodeJS.Timeout | undefined;
+  /** Watches which app is in front, so the arrow follows an app switch at once (see FRONT_MS). */
+  private frontTimer: NodeJS.Timeout | undefined;
+  private front = "";
+  private frontAsking = false;
   private accessibility = false;
   /** Where new project folders go (GAIDE_PROJECTS_DIR for development checks). */
   private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
@@ -988,8 +994,26 @@ export class GuideService {
     }, 20_000);
     clearInterval(this.permissionTimer);
     this.permissionTimer = setInterval(() => void this.refreshAccessibility(), 3000);
+    clearInterval(this.frontTimer);
+    this.front = "";
+    this.frontTimer = setInterval(() => void this.watchFront(), FRONT_MS);
     await this.runner!.start();
     this.push();
+  }
+
+  /** One cheap call: which app is in front. A change makes the runner look for the target at once. */
+  private async watchFront() {
+    // The helper answers one request at a time: behind a slow lookup, don't pile up more of these.
+    if (this.frontAsking) return;
+    this.frontAsking = true;
+    const f = await this.ax()?.frontmost().catch(() => null);
+    this.frontAsking = false;
+    if (!f) return;
+    const now = `${f.bundleId} ${f.pid}`;
+    if (now === this.front) return;
+    const first = !this.front;
+    this.front = now;
+    if (!first) this.runner?.look();
   }
 
   async resume() {
@@ -1074,6 +1098,7 @@ export class GuideService {
     this.started = false;
     clearInterval(this.pathTimer);
     clearInterval(this.permissionTimer);
+    clearInterval(this.frontTimer);
     this.db.setState(ACTIVE, null);
     this.db.setState(GUIDING, null);
     this.listener.reset?.();
@@ -1085,6 +1110,7 @@ export class GuideService {
     this.observer.stop();
     clearInterval(this.pathTimer);
     clearInterval(this.permissionTimer);
+    clearInterval(this.frontTimer);
     clearTimeout(this.lendTimer);
   }
 }
