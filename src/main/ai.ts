@@ -88,11 +88,6 @@ export class AiService {
       this.push();
       return false;
     }
-    if (!this.useKeychain) {
-      this.keyNote = "Development run (throwaway database): keys aren't saved.";
-      this.push();
-      return false;
-    }
     try {
       const model = this.geminiModel();
       await new GeminiProvider(key).chat({ model, messages: [{ role: "user", content: "Reply with: OK" }], maxTokens: 5 });
@@ -106,6 +101,14 @@ export class AiService {
       }
       // Offline or rate-limited: the key may well be fine. Save it and say it wasn't checked.
       this.keyNote = `Saved, but not checked yet (${err.message})`;
+    }
+    // A development run (throwaway database) never touches the Keychain: the key is kept in memory for this run only,
+    // so a real-AI check can run (learner-smoke.ts waits for it).
+    if (!this.useKeychain) {
+      this.keyNote += " Development run: kept in memory for this run only, not saved.";
+      this.key = key;
+      this.push();
+      return true;
     }
     try {
       await saveApiKey(key);

@@ -47,7 +47,7 @@ const sh = (cmd: string, cwd: string, ms: number) =>
     ),
   );
 
-export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null }; teach?: TeachService; eventsFile?: string; mode?: Mode }) {
+export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null }; teach?: TeachService; eventsFile?: string; mode?: Mode; aiReady?: () => boolean; navigate?: (route: string) => unknown }) {
   const mode = o.mode ?? "hand";
   const log = (...a: unknown[]) => console.log("LEARNER", ...a);
   mkdirSync(o.dir, { recursive: true });
@@ -159,6 +159,14 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   };
 
   try {
+    // 0. A real-AI run: a development run never reads the Keychain, so the key is pasted in Settings (memory only).
+    if (o.aiReady && !o.aiReady()) {
+      o.navigate?.("settings");
+      log("waiting for a Gemini key: paste it in Settings (up to 3 minutes)");
+      for (let i = 0; i < 180 && !o.aiReady(); i++) await wait(1000);
+      if (!o.aiReady()) return fail("no Gemini key pasted in Settings within 3 minutes");
+      log("key pasted");
+    }
     // 1. Pick an ML idea: the plan comes from the AI.
     const t0 = Date.now();
     await o.projects.ideasFor({ interests: ["machine learning"], dailyApps: [], skills: ["Machine learning"], hoursPerWeek: 3 });
