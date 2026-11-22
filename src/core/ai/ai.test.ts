@@ -170,6 +170,39 @@ test("client reports a call that failed for good (once, after retries), but not 
   assert.equal(errors[1], "ask:bad-key:none");
 });
 
+test("client.json waits out a per-minute rate limit (Google's wait, or its own), but not a daily one", async () => {
+  const Schema = z.object({ ok: z.boolean() });
+  let calls = 0;
+  const p = new MockProvider();
+  p.chat = async () => {
+    calls++;
+    if (calls === 1) throw new AiError("rate-limited", "limit", 17_000);
+    if (calls === 2) throw new AiError("rate-limited", "limit");
+    return '{"ok": true}';
+  };
+  const waits: number[] = [];
+  const ai = new AiClient({ provider: () => p, model: () => "m", sleep: async (ms) => void waits.push(ms) });
+  assert.deepEqual(await ai.json({ label: "plan-part", system: "s", prompt: "x", schema: Schema }), { ok: true });
+  assert.deepEqual(waits, [18_000, 41_000], "Google said 17 s; then the second of its own waits");
+  // A limit that asks for hours: no waiting, a clear error now.
+  calls = 0;
+  waits.length = 0;
+  p.chat = async () => {
+    calls++;
+    throw new AiError("rate-limited", "limit", 3_600_000);
+  };
+  await assert.rejects(ai.json({ label: "t", system: "s", prompt: "x", schema: Schema }), /limit/);
+  assert.deepEqual([calls, waits.length], [1, 0]);
+  // Three waits at most.
+  calls = 0;
+  p.chat = async () => {
+    calls++;
+    throw new AiError("rate-limited", "limit");
+  };
+  await assert.rejects(ai.json({ label: "t", system: "s", prompt: "x", schema: Schema }), /limit/);
+  assert.equal(calls, 4);
+});
+
 test("parseAnswer explains what's wrong", () => {
   const S = z.object({ a: z.array(z.number()) });
   assert.deepEqual(parseAnswer('{"a":[1]}', S), { data: { a: [1] } });

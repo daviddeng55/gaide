@@ -17,8 +17,15 @@ export type AiTiming = {
 
 export type StreamResult = { text: string; timing: AiTiming };
 
-/** Waits before retrying an overloaded model (503). Rate limits (429) aren't retried: the free tier needs a pause. */
+/** Waits before retrying an overloaded model (503). */
 const BUSY_RETRY_MS = [2000, 5000];
+/**
+ * Waits before retrying a structured call after a rate limit (429), when Google doesn't say how long. A course is about
+ * 10 calls in a row (planner.ts writeCourse), more than a free key's calls per minute. Streamed answers (the hotkey's
+ * help) aren't retried: the learner is waiting. A wait longer than RATE_MAX_WAIT_MS (a daily limit) isn't either.
+ */
+const RATE_RETRY_MS = [20_000, 40_000, 60_000];
+const RATE_MAX_WAIT_MS = 90_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -122,7 +129,7 @@ export class AiClient {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const t0 = performance.now();
       let text: string;
-      for (let busy = 0; ; busy++) {
+      for (let busy = 0, limited = 0; ; busy++) {
         try {
           text = await p.chat({
             model: this.model(),
@@ -141,6 +148,15 @@ export class AiClient {
           if (e instanceof AiError && e.code === "busy" && busy < BUSY_RETRY_MS.length) {
             await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[busy]);
             continue;
+          }
+          if (e instanceof AiError && e.code === "rate-limited" && limited < RATE_RETRY_MS.length) {
+            const wait = e.retryAfterMs ?? RATE_RETRY_MS[limited]!;
+            if (wait <= RATE_MAX_WAIT_MS) {
+              limited++;
+              busy--; // a rate limit doesn't use up the busy retries
+              await this.sleep(wait + 1000);
+              continue;
+            }
           }
           throw this.failed(o.label, e, p.name);
         }
