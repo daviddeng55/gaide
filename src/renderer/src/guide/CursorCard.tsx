@@ -60,12 +60,12 @@ function Termed({ text }: { text: string }) {
   );
 }
 
-/** The card's width: 320 px, wider (up to 480) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
-const CHAR_PX = 6.7; // one character of the 11 px code font
+/** The card's width: 336 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
+const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
-  if (!card?.type || card.gaideRuns) return 320;
+  if (!card?.type || card.gaideRuns) return 336;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(480, Math.max(320, longest * CHAR_PX + 40)));
+  return Math.round(Math.min(500, Math.max(336, longest * CHAR_PX + 52)));
 }
 
 /** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
@@ -581,8 +581,10 @@ export function CursorCard({
           onGrip({ x: e.clientX, y: e.clientY });
         }}
       >
-        <span className="cc-fig">{card ? `Step ${card.n}` : "Gaide"}</span>
-        <span className="cc-count">{done ? "Checked" : card ? `of ${card.of}` : ""}</span>
+        <span className="cc-fig">{card ? `Step ${card.n} of ${card.of}` : "Gaide"}</span>
+        <span className="cc-count">{done ? "Done" : ""}</span>
+        {/* How far through the plan: a thin line under the bar. */}
+        {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} aria-hidden />}
         {!all && parts.length > 1 && (
           <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
             {parts.map((p, i) => (
