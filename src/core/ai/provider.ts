@@ -133,7 +133,8 @@ export class GeminiProvider implements ModelProvider {
     const header = Number(res.headers.get("retry-after"));
     if (!retryAfterMs && header > 0) retryAfterMs = header * 1000;
     message = message.replaceAll(this.key, "…").slice(0, 200);
-    if (res.status === 429) return new AiError("rate-limited", "Gemini's rate limit was reached.", retryAfterMs);
+    // Google's words say which limit (per minute or per day, which model): kept, short, without the key.
+    if (res.status === 429) return new AiError("rate-limited", `Gemini's rate limit was reached${message ? ` (${message.replace(/\s+/g, " ").slice(0, 160)})` : ""}.`, retryAfterMs);
     // "High demand": unlike a rate limit, waiting a moment usually fixes it (Buildpath found this in testing).
     if (res.status === 503) return new AiError("busy", "Gemini is overloaded right now.", retryAfterMs);
     if (reason === "ACCESS_TOKEN_TYPE_UNSUPPORTED" || reason === "API_KEY_SERVICE_BLOCKED") {

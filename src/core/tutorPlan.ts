@@ -513,7 +513,9 @@ export function recallFrom(s: TutorStep): Recall | null {
 
 // ---------- settling: plain-code fixes, repairs, then what's still wrong is left out ----------
 
-const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), step: TutorStepSchema })).max(60) });
+/** At most REPAIR_MAX steps per repair: with 60, Gemini refused the schema ("too many states for serving"). */
+const REPAIR_MAX = 10;
+const RepairSchema = z.object({ fixes: z.array(z.object({ id: z.number().int(), step: TutorStepSchema })).max(REPAIR_MAX) });
 
 export type TutorPlanResult = { milestones: NewMilestone[]; dropped: string[]; gutted: boolean };
 
@@ -650,7 +652,8 @@ export async function settleSteps(ai: AiClient, ms: TutorMilestone[], system: st
     const steps = ms.flatMap((m) => m.steps);
     const bad = planProblems(ms, start, true)
       .map((p, id) => ({ id, p }))
-      .filter((b): b is { id: number; p: string } => b.p !== null);
+      .filter((b): b is { id: number; p: string } => b.p !== null)
+      .slice(0, REPAIR_MAX);
     if (!bad.length) break;
     try {
       const out = await ai.json({
