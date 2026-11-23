@@ -1903,14 +1903,21 @@ select:focus {
   margin: 2px 0 0;
 }
 
-/* A hard word (shared/terms.ts): the same text, with a dotted line under it. A click shows what it means. */
+/* A hard word (shared/terms.ts): it looks like a link (accent colour, a solid line under it), not a typo mark. A click
+   shows what it means. */
 .cc-term {
   all: unset;
   cursor: pointer;
-  text-decoration: underline dotted var(--accent);
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline solid color-mix(in srgb, var(--accent) 45%, transparent);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
   border-radius: 3px;
+}
+.cc-term:hover,
+.cc-term:focus-visible {
+  text-decoration-color: var(--accent);
 }
 .cc-term[data-open] {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
