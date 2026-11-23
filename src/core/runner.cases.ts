@@ -176,9 +176,9 @@ test("finishing the last step hides the arrow and reports finished", async () =>
 test("a missing app: the guide points at its Dock icon, then walks to the target once the app opens", async () => {
   const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
   let dock = { x: 600, y: 1000 };
-  const t = setup(["a"], targets, async (app) => ({ tip: dock, text: `Open ${app}: click its icon in the Dock` }));
+  const t = setup(["a"], targets, async (app) => ({ tip: dock, text: `Open ${app}: click the ${app} icon in the Dock` }));
   await t.runner.start();
-  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Open Terminal: click its icon in the Dock" });
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Open Terminal: click the Terminal icon in the Dock" });
   assert.equal(t.runner.view().current?.targetFound, false);
   // The Dock icon moves (another app was added to the Dock): the guide follows it, once a second look agrees.
   dock = { x: 660, y: 1000 };
@@ -251,11 +251,11 @@ test("a target covered by another app's window: point at the way to switch to it
   const asked: string[] = [];
   const t = setup(["a"], targets, async (app, why) => {
     asked.push(why ?? "open");
-    return { tip: { x: 600, y: 1000 }, text: `${why === "switch" ? "Switch to" : "Open"} ${app}: click its icon in the Dock` };
+    return { tip: { x: 600, y: 1000 }, text: `${why === "switch" ? "Switch to" : "Open"} ${app}: click the ${app} icon in the Dock` };
   });
   await t.runner.start();
   assert.deepEqual(asked, ["switch"]);
-  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Switch to Terminal: click its icon in the Dock" });
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 600, y: 1000 }, text: "Switch to Terminal: click the Terminal icon in the Dock" });
   targets.a = { tip: { x: 1, y: 2 } };
   await wait(1400);
   assert.deepEqual(t.calls.at(-1), { tip: { x: 1, y: 2 }, text: "Do a in ~/p" });
@@ -954,7 +954,7 @@ test("Done on the card: a step not done yet says what is missing at once (no pau
 
 test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaide's offer, no arrow to the closed app's Dock icon", async () => {
   const targets: Record<string, Located | "throws"> = { a: { missing: "app", appName: "Terminal" } };
-  const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Open ${app}: click its icon in the Dock` }), {}, {}, undefined, () => ({ say: "a. Gaide can do it for you", button: "do", command: "mkdir x", gaide: true }));
+  const t = setup(["a"], targets, async (app) => ({ tip: { x: 600, y: 1000 }, text: `Open ${app}: click the ${app} icon in the Dock` }), {}, {}, undefined, () => ({ say: "a. Gaide can do it for you", button: "do", command: "mkdir x", gaide: true }));
   await t.runner.start();
   assert.deepEqual(t.calls.at(-1), { tip: null, text: "a. Gaide can do it for you" });
   t.runner.stop();

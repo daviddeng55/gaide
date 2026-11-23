@@ -209,6 +209,6 @@ export function openerText(appName: string, via: "dock" | "spotlight", why: "ope
   const title = APP_TITLES[appName] ?? appName;
   const verb = why === "open" ? "Open" : "Switch to";
   return via === "dock"
-    ? `${verb} ${appName}: click its icon in the Dock`
+    ? `${verb} ${appName}: click the ${appName} icon in the Dock`
     : `${verb} ${appName}: click Spotlight here (or press ⌘ Space), type ${title}, press Return`;
 }

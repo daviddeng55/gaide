@@ -30,8 +30,13 @@ export const isStarter = (p: { idea: Pick<ProjectIdea, "pitch"> }) => p.idea.pit
 
 // ---------- setup: one line, one approval ----------
 
-/** The packages the starter and the next projects use. */
-export const ML_PACKAGES = ["jupyter", "pandas", "scikit-learn", "torch", "torchvision", "matplotlib"];
+/**
+ * The packages the starter and the next projects use. The number libraries are pinned: a tested course's "what you'll
+ * see" numbers come from a real run (npm run check:courses), and another torch or scikit-learn version gives other
+ * numbers (car-mpg's big network: 2.25 mpg with an older torch, 2.14 with this one). Change a pin only with a new
+ * check:courses run, and fix the course texts it shows.
+ */
+export const ML_PACKAGES = ["jupyter", "pandas==3.1.1", "numpy==2.5.5", "scikit-learn==1.9.1", "scipy==1.18.1", "torch==2.15.0", "torchvision==0.29.2", "matplotlib==3.11.2"];
 
 /**
  * Python and the ML tools in one line, run in the project folder. uv comes as a plain archive from its own GitHub

@@ -1,13 +1,13 @@
 // Plays each tested course (src/core/courses) the way a learner would: it types every file, makes every change and
 // runs every run step with a real Python and the real data. A step fails when its script fails, or doesn't write the
-// file its run waits for. This is what "tested" means for a course: run it before a course ships, and after any edit.
+// file its run waits for, or when its "what you'll see" has a number the run didn't print (missingNumbers). This is what "tested" means for a course: run it before a course ships, and after any edit.
 // Run: GAIDE_PYTHON=<a Python with pandas, scikit-learn, PyTorch, matplotlib> npm run check:courses [course id]
 // (A Gaide project's .venv/bin/python works.) It needs the internet: the data is downloaded, as for a learner.
 import { execFile } from "node:child_process";
 import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COURSES } from "../src/core/courses/index.ts";
+import { COURSES, missingNumbers } from "../src/core/courses/index.ts";
 import { courseProblems, planProblems } from "../src/core/tutorPlan.ts";
 
 const python = process.env.GAIDE_PYTHON;
@@ -28,6 +28,7 @@ for (const course of COURSES.filter((c) => !only || c.id === only)) {
   const plain = planProblems(course.milestones).flatMap((p, i) => (p ? [`step ${i + 1}: ${p}`] : []));
   for (const p of [...plain, ...courseProblems(course.milestones)]) (failed++, console.log(`FAIL plan: ${p}`));
   const files = new Map<string, string>();
+  const outs: string[] = [];
   let n = 0;
   for (const m of course.milestones) {
     for (const s of m.steps) {
@@ -51,8 +52,14 @@ for (const course of COURSES.filter((c) => !only || c.id === only)) {
         })();
         const tail = r.out.split("\n").slice(-2).join(" | ").slice(0, 200);
         const secs = ((Date.now() - t0) / 1000).toFixed(1);
-        if (r.ok && made) console.log(`ok   ${n} ${s.title} (${secs} s): ${tail}`);
-        else {
+        // Every decimal and percent the text promises must be in a real output (this run's or an earlier one's).
+        const wrong = r.ok ? missingNumbers(`${s.expect ?? ""} ${s.recall ?? ""}`, r.out, outs) : [];
+        outs.push(r.out);
+        if (r.ok && made && !wrong.length) console.log(`ok   ${n} ${s.title} (${secs} s): ${tail}`);
+        else if (r.ok && made) {
+          failed++;
+          console.log(`FAIL ${n} ${s.title}: the text says ${wrong.join(", ")}, the run didn't print it\n  text: ${s.expect}\n  run:  ${r.out.split("\n").slice(-6).join(" | ")}`);
+        } else {
           failed++;
           console.log(`FAIL ${n} ${s.title}: ${r.ok ? `no new ${s.makes}` : "the script failed"}\n${r.out.split("\n").slice(-12).join("\n")}`);
         }

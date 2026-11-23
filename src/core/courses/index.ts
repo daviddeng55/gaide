@@ -21,3 +21,22 @@ const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.par
 export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages)];
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;
+
+/**
+ * The numbers a run step's "what you'll see" promises that the run didn't print: each decimal (2.25, 0.52) and each
+ * percent (82.6%) in `expect` must be in this run's output, or in an earlier run's (a text may compare with an earlier
+ * score: "worse than the straight line (2.23)"). A percent may be printed as a share (82.6% as 0.826). Used by
+ * npm run check:courses, so a course can't promise numbers that a real run doesn't give.
+ */
+export function missingNumbers(expect: string, out: string, earlier: string[] = []): string[] {
+  const seen = [out, ...earlier].join("\n");
+  const printed = new Set(seen.match(/\d+(?:\.\d+)?/g) ?? []);
+  const has = (n: string) => printed.has(n) || [...printed].some((p) => p.includes(".") && n.includes(".") && p.startsWith(n) && /^\d+$/.test(p.slice(n.length)) && Number(p).toFixed(n.split(".")[1]!.length) === n);
+  const want = [...expect.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/(\d+\.\d+|\d+)(%)?/g)].filter((m) => m[1]!.includes(".") || m[2]);
+  return [...new Set(want.filter((m) => {
+    if (has(m[1]!)) return false;
+    if (!m[2]) return true;
+    const share = (Number(m[1]) / 100).toFixed(m[1]!.split(".")[1]?.length ? m[1]!.split(".")[1]!.length + 2 : 2);
+    return !has(share) && !has(String(Number(share)));
+  }).map((m) => m[0]))];
+}
