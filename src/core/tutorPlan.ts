@@ -157,7 +157,8 @@ const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "
 const FORBIDDEN: [RegExp, string][] = [
   [/\binput\s*\(/, "input() waits for typing: the run never ends"],
   [/\bplt\.show\s*\(/, "plt.show() opens a window: save the picture with plt.savefig instead"],
-  [/\b(?:subprocess|os\.system|os\.remove|shutil|eval|exec)\b/, "no commands, deleting or eval in the learner's code"],
+  // (`model.eval()` is PyTorch's own method, not Python's eval: a name after a dot is allowed.)
+  [/(?<!\.)\b(?:subprocess|os\.system|os\.remove|shutil|eval|exec)\b/, "no commands, deleting or eval in the learner's code"],
   [/\b(?:requests|urllib|http\.client)\b/, "no fetching from the web"],
   [/\bfetch_\w+\s*\(/, "sklearn's fetch_ functions download data: use a load_ dataset or a torchvision one"],
 ];

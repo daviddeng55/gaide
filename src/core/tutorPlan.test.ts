@@ -443,3 +443,10 @@ test("claude mode: the pretend AI's whole plan converts to valid steps", () => {
       assert.ok((s.copyText ?? "").length <= 2000);
     }
 });
+
+test("model.eval() is allowed (PyTorch's method); Python's own eval and exec are not", () => {
+  const step = (code: string) => planProblems([{ title: "M", goal: "G", steps: [write("net.py", code)] }])[0];
+  assert.equal(step("model.eval()\nwith torch.no_grad():\n    out = model(x)"), null);
+  assert.match(step("x = eval(text)") ?? "", /no commands, deleting or eval/);
+  assert.match(step("exec(code)") ?? "", /no commands, deleting or eval/);
+});

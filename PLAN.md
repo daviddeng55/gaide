@@ -1067,7 +1067,7 @@ Still open: more tested courses (one with a neural network); a picture per cours
 - **The path:** clean 398 cars (6 with no horsepower) → a baseline that guesses the average (5.88 mpg) → a linear model (2.50; weight only: 3.46) → its errors curve: light and heavy cars are guessed too low → better inputs: origin as numbers, `1000 / weight` for the curve, scaling with the training cars' numbers (2.23) → a PyTorch network the learner types: layers, loss, optimizer, training loop (1.91; a learning rate of 0.0001: 22.10) → overfitting: 3,000 epochs (test loss lowest near 1,000), 256 units (train 1.3, test 9.6, 2.14 mpg; with the pinned versions, see the tester polish below) → early stopping at 1,000 (1.68) → transfer: the same network on red wine with ___ on the key parts (baseline 0.69, network 0.52).
 - **Honest notes in the text:** better scaling alone doesn't change a line's score; picking the epochs by the test set is a leak, and real work uses a validation set.
 - `npm run check:courses car-mpg`: every step runs, about 30 s in all.
-- `model.eval()` can't be in a course: the `eval` rule (no `eval(`) matches it. Not needed here (no dropout).
+- `model.eval()` couldn't be in a course: the `eval` rule matched it (allowed since the tester polish). Not needed here (no dropout).
 
 ## Third tested course: pictures and a network with filters (2026-11-22, `feat/image-course`)
 
@@ -1075,7 +1075,7 @@ Still open: more tested courses (one with a neural network); a picture per cours
 
 - **The path:** 70,000 clothes pictures as 28 by 28 numbers → a baseline guess (10.0%) → logistic regression, one weight per pixel (82.6%; 1,000 pictures: 78.9%) → a confusion matrix and the wrong pictures: shirts are 56% right, most often guessed as pullovers → a PyTorch network the learner types, batch by batch (86.9%; lr 0.1: 35.2%) → a network with filters: 5 times fewer weights (20,490), 89.8%, shirts 79% → overfitting: 500 pictures, train 96.8% vs test 80.3%; 5,000 pictures close the gap to 9.6% → transfer: the same network on handwritten digits with ___ on the key parts (baseline 11.3%, network 98.1%).
 - `npm run check:courses clothes-images`: every step runs, about 4.5 minutes in all (the filter network and the 5,000-picture run are the slow ones, on CPU).
-- No dropout: it needs `model.eval()`, and the `eval` rule blocks it.
+- No dropout: it needs `model.eval()`, and the `eval` rule blocked it (allowed since the tester polish: a name after a dot is a method).
 
 ## Tester polish (2026-11-22, `fix/tester-polish`)
 
@@ -1086,3 +1086,5 @@ Before the first testers. The tested courses are their path, so each one is chec
 - **The learner check plays a tested course** in the real app: `GAIDE_SMOKE_COURSE=<id>` with `GAIDE_SMOKE_LEARNER` (no AI key needed). Every card, the ___ refused, the learner's own typing style taken, every run, every tick.
 - **TESTING.md rewritten** for today's Gaide (it still described websites and Codex).
 - Home's "Next" names the tested courses. The way-in chip names the app ("click the VS Code icon in the Dock").
+- **Found by playing the courses in the app:** a `___` line that is in the code twice (clothes step 38, two `nn.MaxPool2d(2),`) passed with the `___` left in, since the other copy matched. Now a repeated line must be in the file as often as in the code (`linesWanted`). The card hung off the bottom of the screen above the Dock (placed by its measured height, then it grew): now kept on screen by its real height. A run's card said "No new raw_spotify.csv yet. If it stopped with an error…" before the learner ran anything (the last step's save, seen late, counted as work): a save in a step's first 1.5 s no longer counts (`NEW_STEP_MS`).
+- **Seen once, not again:** the spotify learner check stopped at step 1 with no error (the next run passed all 53 steps); clothes step 22's Next once didn't take the click.
