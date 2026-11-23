@@ -104,6 +104,17 @@ export default function NewProject({
     if (id) go({ page: "project", id, tab: "now" });
   };
 
+  const startCourse = async (courseId: string) => {
+    if (view.busy) return;
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      /* not remembered: fine */
+    }
+    const id = await window.api.plan.pickCourse(courseId, mode);
+    if (id) go({ page: "project", id, tab: "now" });
+  };
+
   if (view.busy === "plan")
     return (
       <>
@@ -144,6 +155,46 @@ export default function NewProject({
           {view.error && <Notice tone="bad">{view.error}</Notice>}
         </div>
 
+        <div className="mb-6 flex flex-col gap-6">
+        <Group title="Who writes the code" footer={MODE_WORDS[mode]}>
+          <FormRow label="Code">
+            {() => (
+              <Segmented
+                label="Who writes the code"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "hand", label: "By Hand" },
+                  { value: "claude", label: "With Claude Code" },
+                ]}
+              />
+            )}
+          </FormRow>
+        </Group>
+          {view.courses.length > 0 && (
+            <Group
+              title="Tested courses"
+              footer="Every step of these was played with real Python and the real data, so each one works. They need no AI to start."
+            >
+              {view.courses.map((c) => (
+                <div key={c.id} className="flex items-center gap-4 px-3.5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-label">{c.title}</p>
+                    <p className="text-[12.5px] leading-snug text-label-2">{c.pitch}</p>
+                    <p className="mt-0.5 text-[11.5px] text-label-2">
+                      {c.parts} parts · {c.steps} steps · about {c.hours} hours · {c.skills.slice(0, 3).join(", ")}
+                    </p>
+                  </div>
+                  <Button variant="primary" disabled={!!view.busy} onClick={() => void startCourse(c.id)}>
+                    {filling ? "Use This Course" : "Start"}
+                  </Button>
+                </div>
+              ))}
+            </Group>
+          )}
+        </div>
+
+        <p className="mb-4 px-1 text-[13px] text-label-2">Or let Gaide make a new project around what you like (needs an AI):</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -217,21 +268,6 @@ export default function NewProject({
                       {hours} {hours === 1 ? "hour" : "hours"}
                     </span>
                   </div>
-                )}
-              </FormRow>
-            </Group>
-            <Group title="Who writes the code" footer={MODE_WORDS[mode]}>
-              <FormRow label="Code">
-                {() => (
-                  <Segmented
-                    label="Who writes the code"
-                    value={mode}
-                    onChange={setMode}
-                    options={[
-                      { value: "hand", label: "By Hand" },
-                      { value: "claude", label: "With Claude Code" },
-                    ]}
-                  />
                 )}
               </FormRow>
             </Group>

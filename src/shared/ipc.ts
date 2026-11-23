@@ -246,6 +246,8 @@ export type PlanView = {
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
+  /** Tested courses (src/core/courses): fixed plans played step by step with real data. They need no AI to start. */
+  courses: CourseCard[];
   /** Wrap-up (PRD §5.7). */
   wrapup: {
     liveUrl: string | null;
@@ -258,6 +260,9 @@ export type PlanView = {
   /** The pictures the learner's code drew, kept when each step was done, in plan order (src/core/pictures.ts). */
   pictures: Picture[];
 };
+
+/** A tested course on the new-project page. */
+export type CourseCard = { id: string; title: string; pitch: string; skills: string[]; parts: number; steps: number; hours: number };
 
 export type StepPatch = Partial<{
   title: string;
@@ -436,6 +441,8 @@ export type Api = {
     /** Picks idea `index`: a new project with its plan. Resolves to its id (null if it failed). */
     /** `mode`: who writes the code, the learner ("hand") or the coding AI ("claude"). */
     pick: (index: number, mode?: "hand" | "claude") => Promise<string | null>;
+    /** Starts tested course `id` (src/core/courses): a new project with its fixed plan. Resolves to its id. */
+    pickCourse: (id: string, mode?: "hand" | "claude") => Promise<string | null>;
     /** Who writes the active project's code from now on: the steps still to do are made again. */
     setMode: (mode: "hand" | "claude") => Promise<void>;
     /** Clears the picker for a fresh start. */

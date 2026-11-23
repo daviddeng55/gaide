@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
 import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
+import { COURSES, courseById } from "../core/courses/index.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
@@ -150,6 +151,10 @@ export class ProjectService {
       mode: plan ? this.modeOf(plan) : null,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
+      courses: COURSES.map((c) => {
+        const steps = c.milestones.reduce((n, m) => n + m.steps.length, 0);
+        return { id: c.id, title: c.idea.title, pitch: c.idea.pitch, skills: c.idea.skillsTaught, parts: c.milestones.length, steps, hours: Math.max(1, Math.round(steps / 9)) };
+      }),
       memory: plan ? memoryFor(this.db, plan.id) : null,
       pictures: plan && this.pictures ? this.pictures.forPlan(plan) : [],
       wrapup: {
@@ -371,6 +376,45 @@ export class ProjectService {
   }
 
   /**
+   * A tutor plan's project. Setup is the starter's (steps already done on this Mac tick off), with the coding AI in
+   * "claude" mode. After a setup done first (`waiting`), only Python and the ML tools are still to come. Returns its id.
+   */
+  private startTutor(idea: ProjectIdea, profile: Profile, milestones: NewMilestone[], mode: Mode, ai: CodingAiId, waiting: string | null): string {
+    const withAi = mode === "claude" ? ai : undefined;
+    let id: string;
+    if (waiting) {
+      const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
+      this.db.setIdea(waiting, idea, profile);
+      this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(withAi), ...milestones]);
+      id = waiting;
+    } else {
+      id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [starterSetup(withAi), ...milestones] });
+      this.db.setState(ACTIVE, id);
+    }
+    this.db.setState(`mode:${id}`, mode);
+    this.ideas = [];
+    this.dropPreviews();
+    this.previousTitles = [];
+    this.changed(id);
+    return id;
+  }
+
+  /** Starts tested course `courseId` (src/core/courses): its fixed plan, no AI needed. Returns the project's id. */
+  async pickCourse(courseId: string, mode: Mode = "hand"): Promise<string | null> {
+    const course = courseById(courseId);
+    if (!course) return null;
+    // A course needs no "About you": the saved profile if there is one, or a blank one.
+    const profile = savedProfile(this.db.getState(PROFILE)) ?? { interests: ["machine learning"], dailyApps: [], skills: [], hoursPerWeek: 3 };
+    let id: string | null = null;
+    await this.job("plan", async () => {
+      const waiting = this.activeSetupOnly();
+      const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
+      id = this.startTutor(course.idea, profile, toTutorMilestones(course.milestones, new Map(), mode, ai), mode, ai, waiting);
+    });
+    return id;
+  }
+
+  /**
    * Picks idea `index`: a new project (setup first, then its plan), now the active one. Returns its id. `mode`: who
    * writes the code, the learner or the coding AI (core/tutorPlan.ts Mode).
    */
@@ -388,22 +432,7 @@ export class ProjectService {
       dropped = plan.dropped;
       const withAi = mode === "claude" ? ai : undefined;
       if (isTutorStack(idea.stack)) {
-        // A tutor plan. Setup is the starter's (steps already done on this Mac tick off), with the coding AI in "claude"
-        // mode. After a setup done first, only Python and the ML tools are still to come.
-        if (waiting) {
-          const setup = this.db.getPlan(waiting)!.milestones.find((m) => m.kind === "setup")!;
-          this.db.setIdea(waiting, idea, profile);
-          this.db.replaceMilestonesAfter(waiting, setup.id, [mlToolsMilestone(withAi), ...plan.milestones]);
-          id = waiting;
-        } else {
-          id = this.db.createPlan({ idea, profile, projectDir: this.freeFolder(idea.title), codingAi: ai, milestones: [starterSetup(withAi), ...plan.milestones] });
-          this.db.setState(ACTIVE, id);
-        }
-        this.db.setState(`mode:${id}`, mode);
-        this.ideas = [];
-        this.dropPreviews();
-        this.previousTitles = [];
-        this.changed(id);
+        id = this.startTutor(idea, profile, plan.milestones, mode, ai, waiting);
         return;
       }
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.

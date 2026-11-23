@@ -13,6 +13,7 @@
     "icons": "swift scripts/make-tray-icons.swift",
     "timings": "node scripts/ai-timings.ts",
     "check:datasets": "node scripts/check-datasets.ts",
+    "check:courses": "node scripts/check-courses.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "node --test --test-force-exit --test-timeout=60000 'src/**/*.test.ts'",
     "dev": "electron-vite dev",

@@ -196,6 +196,21 @@ test("bad picker answers become a message, not an error", async () => {
   assert.equal(await t.svc.pick(5), null);
 });
 
+test("a tested course starts with no AI: setup first, then its fixed plan, in the mode picked", async () => {
+  const { svc, db } = setup();
+  const view = svc.view();
+  assert.ok(view.courses.length > 0);
+  const c = view.courses[0]!;
+  const id = await svc.pickCourse(c.id, "hand");
+  assert.ok(id, svc.view().error);
+  const plan = db.getPlan(id!)!;
+  assert.equal(plan.idea.title, c.title);
+  assert.equal(plan.milestones[0]!.kind, "setup");
+  assert.equal(plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps).length, c.steps);
+  assert.equal(svc.view().plan?.id, id, "the new project is the active one");
+  assert.equal(await svc.pickCourse("no-such-course"), null);
+});
+
 test("setup first (no AI needed): the picked idea then fills in that same project", async () => {
   const t = setup();
   const id = t.svc.startSetupOnly();

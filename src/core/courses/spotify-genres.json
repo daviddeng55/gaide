@@ -1,0 +1,1093 @@
+{
+ "idea": {
+  "title": "Spotify Genre Classifier",
+  "pitch": "Predict whether a song is classical, metal, or hip-hop based on its audio features like tempo and energy.",
+  "whyItFits": "Since you want to level up your machine learning skills, this project introduces multi-class classification on audio metadata from an app you likely interact with daily.",
+  "skillsTaught": [
+   "Multi-class classification",
+   "Feature correlation matrices",
+   "Confusion matrices",
+   "Handling imbalanced tabular data"
+  ],
+  "estimatedHours": 6,
+  "finishedLooksLike": "A Jupyter notebook analyzing 114,000 songs from the Spotify tracks dataset, featuring a confusion matrix heatmap and a scikit-learn Random Forest model that predicts song genres.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Spotify Genre Classifier"
+    },
+    {
+     "kind": "text",
+     "label": "Dataset: Spotify tracks (114k rows)"
+    },
+    {
+     "kind": "chart",
+     "label": "Feature Correlations Heatmap"
+    },
+    {
+     "kind": "chart",
+     "label": "Confusion Matrix (Model vs Actual)"
+    },
+    {
+     "kind": "table",
+     "label": "Genre Prediction Accuracy Scores"
+    }
+   ]
+  },
+  "stack": "data"
+ },
+ "milestones": [
+  {
+   "title": "Load and clean the Spotify audio dataset",
+   "goal": "By the end of this milestone you will have a clean CSV file of classical, metal and hip-hop songs with no copies, and its genre counts on your screen.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Fetch raw Spotify dataset",
+     "file": "fetch_data.py",
+     "why": "Downloading remote data once and saving it locally keeps your code fast and avoids repeated web downloads.",
+     "expect": "A python file fetch_data.py will be created. Running it will download the 20 MB file straight into raw_spotify.csv.",
+     "code": "import pandas as pd\n\nurl = \"https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset/resolve/main/dataset.csv\"\nprint(\"Downloading Spotify dataset...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_spotify.csv\", index=False)\nprint(f\"Saved {len(df)} rows to raw_spotify.csv\")",
+     "explain": "We use `pd.read_csv` directly on a web URL provided by Hugging Face, which downloads 114,000 song tracks. Then `to_csv` saves it locally to raw_spotify.csv so we don't have to wait for the download every time we run a script.",
+     "notes": [
+      "import pandas data manipulation library",
+      "",
+      "URL pointing directly to the dataset file",
+      "print start message to terminal",
+      "load dataset directly from web link",
+      "save raw data locally without index column",
+      "print number of downloaded rows"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Download the raw data",
+     "file": "fetch_data.py",
+     "why": "This downloads the raw data from Hugging Face and saves it as raw_spotify.csv so future scripts run locally and quickly.",
+     "expect": "Prints 'Downloading Spotify dataset...' followed by 'Saved 114000 rows to raw_spotify.csv'. A new file raw_spotify.csv appears.",
+     "makes": "raw_spotify.csv"
+    },
+    {
+     "type": "write",
+     "title": "Inspect raw data structure",
+     "file": "inspect_data.py",
+     "why": "Looking at the data shape, column names, missing values, and target distribution before building any model is essential to spot data quality problems.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of inspect_data.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_spotify.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.isna().sum())\nprint(df[\"track_genre\"].value_counts())\nprint(df[\"track_id\"].duplicated().sum())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_spotify.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.___.sum())\nprint(df[\"track_genre\"].value_counts())\nprint(df[\"track_id\"].duplicated().sum())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
+     "think": "Which pandas method checks for missing values (NaN) across each column before you sum them up?",
+     "explain": "`df.shape` shows total rows and columns; `df.head()` previews the top 5 rows; `df.isna().sum()` counts missing values per column; `df[\"track_genre\"].value_counts()` lists how many songs exist per genre. `duplicated().sum()` counts songs listed more than once; `to_csv` saves the missing counts so you can open them later.",
+     "search": "pandas isna sum",
+     "notes": [
+      "import pandas for tabular data analysis",
+      "",
+      "load the saved local CSV file",
+      "print row count and column count",
+      "print preview of the first five rows",
+      "count missing values in every column",
+      "count number of rows per genre tag",
+      "count songs that appear more than once",
+      "save the missing counts as a file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Check columns and row counts",
+     "file": "inspect_data.py",
+     "why": "Running this script shows you that the dataset has 114,000 rows across 114 genres, along with duplicates and unwanted columns.",
+     "expect": "(114000, 21), the first rows, the missing values per column (artists, album_name and track_name have 1 each), how many songs per genre (1000 each), then about 24,000 songs listed more than once. missing_counts.csv shows in the file list.",
+     "makes": "missing_counts.csv",
+     "recall": "Why must you inspect raw data before feeding it into a machine learning model?",
+     "recallChoices": [
+      "To write the training code faster",
+      "To spot dirty data, missing values, and unexpected column formats",
+      "Because models cannot process CSV files directly"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Inspecting raw data reveals issues like duplicate rows or missing values that cause model errors if not fixed first."
+    },
+    {
+     "type": "write",
+     "title": "Remove duplicate songs",
+     "file": "clean.py",
+     "why": "Duplicate tracks distort your dataset and lead to artificial evaluation scores if the exact same song appears in both training and testing sets.",
+     "expect": "Prepares clean.py to read raw_spotify.csv and drop duplicate track IDs.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_spotify.csv\")\nif \"Unnamed: 0\" in df.columns:\n    df = df.drop(columns=[\"Unnamed: 0\"])\n\ndf = df.drop_duplicates(subset=[\"track_id\"])\nprint(f\"Rows after deduplication: {len(df)}\")",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_spotify.csv\")\nif \"Unnamed: 0\" in df.columns:\n    df = df.drop(columns=[\"Unnamed: 0\"])\n\ndf = df.drop_duplicates(subset=[\"___\"])\nprint(f\"Rows after deduplication: {len(df)}\")",
+     "think": "What unique identifier column names each track and allows us to spot identical repeated songs?",
+     "explain": "We drop the unnecessary `Unnamed: 0` index column if present, then use `df.drop_duplicates(subset=[\"track_id\"])` to keep only the first occurrence of each unique song track ID.",
+     "search": "pandas drop_duplicates subset",
+     "notes": [
+      "import pandas data processing library",
+      "",
+      "load locally stored raw CSV dataset",
+      "check if unnamed index column exists",
+      "drop unneeded extra index column",
+      "",
+      "remove duplicate rows based on unique track id",
+      "print remaining row count after deduplication"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Filter for target genres and save",
+     "file": "clean.py",
+     "why": "Filtering down to three distinct genres (classical, metal, hip-hop) simplifies multi-class classification into a clear 3-way decision problem.",
+     "expect": "Filters the dataset to 3 target genres, drops any missing values, and saves clean_spotify.csv.",
+     "code": "target_genres = [\"classical\", \"metal\", \"hip-hop\"]\ndf = df[df[\"track_genre\"].isin(target_genres)]\ndf = df.dropna()\nprint(df[\"track_genre\"].value_counts())\ndf.to_csv(\"clean_spotify.csv\", index=False)",
+     "blanks": "target_genres = [\"classical\", \"metal\", \"hip-hop\"]\ndf = df[df[\"track_genre\"].___(target_genres)]\ndf = df.dropna()\nprint(df[\"track_genre\"].value_counts())\ndf.to_csv(\"clean_spotify.csv\", index=False)",
+     "think": "Which pandas method tests if each row's `track_genre` value is contained inside the `target_genres` list?",
+     "explain": "`isin(target_genres)` keeps only rows matching classical, metal, or hip-hop. `dropna()` clears any incomplete rows, and `to_csv` writes the clean tabular data for future scripts.",
+     "search": "pandas isin filter",
+     "notes": [
+      "list of three target genres to classify",
+      "keep only rows whose genre is in our target list",
+      "remove any rows containing empty or missing values",
+      "print final count of songs per genre",
+      "save clean filtered dataset to clean_spotify.csv"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Verify clean output dataset",
+     "file": "clean.py",
+     "why": "Running clean.py produces clean_spotify.csv and prints equal representation across classical, metal, and hip-hop songs.",
+     "expect": "classical 867, hip-hop 842, metal 232: not even. Most metal songs were also listed under other genres, so removing the copies took most of them out. clean_spotify.csv shows in the file list.",
+     "makes": "clean_spotify.csv",
+     "recall": "What is the benefit of filtering and saving your cleaned data into a new CSV file?",
+     "recallChoices": [
+      "It automatically fits a scikit-learn model",
+      "It isolates raw data cleanup so downstream model scripts load fast, clean input data",
+      "It compresses numbers into PyTorch tensors automatically"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Saving a cleaned CSV separates data preparation from modeling, ensuring model scripts work with validated, leak-free data."
+    }
+   ]
+  },
+  {
+   "title": "Calculate the majority class baseline score",
+   "goal": "By the end of this milestone you'll have a fixed baseline accuracy percentage that your future models must outperform.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Count genres in dataset",
+     "file": "baseline.py",
+     "why": "Before building a model, you need to know how many songs of each genre exist in your dataset so you can measure simple guessing.",
+     "expect": "baseline.py will be created with code that loads clean_spotify.csv and prints genre counts.",
+     "search": "pandas value_counts",
+     "recall": "Why is it important to check the target class counts before training a model?",
+     "recallChoices": [
+      "To see if any genres are missing or unevenly represented",
+      "To make the code run faster on GPU",
+      "To convert all numbers into text strings"
+     ],
+     "recallAnswer": 0,
+     "recallExplain": "Class counts reveal if your data is balanced or skewed towards one particular genre, which sets expectations for accuracy score benchmarks.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\ngenre_counts = df[\"track_genre\"].value_counts()\nprint(genre_counts)",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\ngenre_counts = df[\"track_genre\"].___\nprint(genre_counts)",
+     "think": "Which pandas method counts how many times each unique value appears in a column?",
+     "explain": "We read `clean_spotify.csv` and call `value_counts()` on `track_genre` to see how many songs belong to each music style.",
+     "notes": [
+      "loads pandas for tabular data work",
+      "",
+      "reads your cleaned dataset into a table",
+      "counts occurrences of each music genre",
+      "prints the counts to terminal screen"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Load data and count target occurrences",
+     "file": "baseline.py",
+     "why": "Counting the frequency of each genre shows us which single genre appears most often.",
+     "expect": "Three lines of code loading clean data and getting class counts.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\ngenre_counts = df[\"track_genre\"].value_counts()\nprint(genre_counts)",
+     "explain": "`pd.read_csv` loads the cleaned dataset, `value_counts()` totals up how many songs belong to each genre, and `print()` outputs the results.",
+     "notes": [
+      "import pandas data processing library",
+      "",
+      "load cleaned spotify tracks data",
+      "count occurrences of each genre category",
+      "print counts of each genre to inspect distribution"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Calculate majority class baseline score",
+     "file": "baseline.py",
+     "why": "If a dummy model always guesses the most common genre, its accuracy is the majority class proportion. Any real ML model must score higher than this baseline to be useful.",
+     "expect": "Additional lines appended to baseline.py calculating the percentage of the top class.",
+     "search": "pandas value_counts normalize",
+     "recall": "What is a baseline score in machine learning?",
+     "recallChoices": [
+      "The highest possible accuracy a deep neural net can achieve",
+      "The score achieved by a naive rule, like always predicting the most common answer",
+      "The time in seconds it takes to train a model"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A baseline gives you a floor for performance: if your ML model gets a lower score than simple guessing, it has learned nothing.",
+     "code": "baseline_acc = genre_counts.iloc[0] / len(df)\nprint(f\"Baseline Accuracy: {baseline_acc:.4f}\")",
+     "blanks": "baseline_acc = genre_counts.iloc[0] / ___\nprint(f\"Baseline Accuracy: {baseline_acc:.4f}\")",
+     "think": "To get the proportion of the most frequent genre, divide its count by the total number of rows in `df`.",
+     "explain": "We pick the highest count with `.iloc[0]` and divide by total songs `len(df)` to calculate naive guessing accuracy.",
+     "notes": [
+      "divides top genre count by total rows",
+      "prints baseline accuracy rounded to 4 decimals"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Compute baseline percentage",
+     "file": "baseline.py",
+     "why": "Calculating the fraction of the top class gives you the baseline accuracy score decimal.",
+     "expect": "Code adding `value_counts(normalize=True)` to convert raw counts into percentages.",
+     "code": "genre_props = df[\"track_genre\"].value_counts(normalize=True)\nmajority_baseline = genre_props.iloc[0]\nprint(f\"Majority Class Baseline Accuracy: {majority_baseline:.2%}\")",
+     "blanks": "genre_props = df[\"track_genre\"].value_counts(normalize=True)\nmajority_baseline = genre_props.iloc[0]\nprint(f\"Majority Class Baseline Accuracy: {majority_baseline:.___}\")",
+     "think": "How do you format a floating point decimal as a percentage with 2 decimal places in Python f-strings?",
+     "explain": "`normalize=True` calculates ratios instead of raw counts. `iloc[0]` grabs the highest ratio (the most frequent genre), representing the naive baseline accuracy.",
+     "notes": [
+      "calculate proportion of each genre relative to total",
+      "extract the proportion of the single most frequent genre",
+      "print formatted baseline accuracy percentage"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Split dataset into train and test sets",
+     "file": "baseline.py",
+     "why": "To evaluate models fairly, you must keep test data separate from training data. We save these splits to verify data proportions.",
+     "expect": "Code using `train_test_split` appended to baseline.py, saving split statistics to a JSON summary file.",
+     "search": "sklearn train_test_split",
+     "recall": "Why do we split data into training and test sets?",
+     "recallChoices": [
+      "To make sure our model trains on half the data and drops the rest",
+      "To evaluate the model on hidden data it has never seen during training",
+      "To fix missing values inside the numerical columns"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Evaluating on unseen test data proves whether your model actually learned patterns or just memorized training rows.",
+     "code": "import json\nfrom sklearn.model_selection import train_test_split\n\nX = df.drop(columns=[\"track_genre\"])\ny = df[\"track_genre\"]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\n\nstats = {\"train_size\": len(X_train), \"test_size\": len(X_test), \"baseline_acc\": float(baseline_acc)}\nwith open(\"baseline_stats.json\", \"w\") as f:\n    json.dump(stats, f)",
+     "blanks": "import json\nfrom sklearn.model_selection import train_test_split\n\nX = df.drop(columns=[\"track_genre\"])\ny = df[\"track_genre\"]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=___, random_state=42)\n\nstats = {\"train_size\": len(X_train), \"test_size\": len(X_test), \"baseline_acc\": float(baseline_acc)}\nwith open(\"baseline_stats.json\", \"w\") as f:\n    json.dump(stats, f)",
+     "think": "What fraction of the dataset should be held out for testing? A common standard split reserves 20 percent (0.2).",
+     "explain": "We separate feature columns `X` from target labels `y`, perform an 80/20 train/test split, and save summary metrics into `baseline_stats.json`.",
+     "notes": [
+      "imports json module to save results",
+      "imports train_test_split from scikit-learn",
+      "",
+      "features: table without target genre column",
+      "labels: target genre column to predict",
+      "splits 80% for training and 20% for testing",
+      "",
+      "creates dictionary of dataset split sizes",
+      "opens output JSON file for writing",
+      "writes split sizes to JSON file"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Implement train_test_split and save metrics",
+     "file": "baseline.py",
+     "why": "Splitting 80/20 ensures enough samples for training while leaving a strict evaluation set.",
+     "expect": "Appending split logic and json dump to baseline.py.",
+     "code": "import json\nfrom sklearn.model_selection import train_test_split\n\ntrain_df, test_df = train_test_split(df, test_size=0.2, random_state=42)\nprint(f\"Train size: {len(train_df)}, Test size: {len(test_df)}\")\n\nmetrics = {\"majority_baseline\": majority_baseline, \"train_samples\": len(train_df), \"test_samples\": len(test_df)}\nwith open(\"baseline_metrics.json\", \"w\") as f:\n    json.dump(metrics, f)",
+     "blanks": "import json\nfrom sklearn.model_selection import train_test_split\n\ntrain_df, test_df = train_test_split(df, test_size=___, random_state=42)\nprint(f\"Train size: {len(train_df)}, Test size: {len(test_df)}\")\n\nmetrics = {\"majority_baseline\": majority_baseline, \"train_samples\": len(train_df), \"test_samples\": len(test_df)}\nwith open(\"baseline_metrics.json\", \"w\") as f:\n    json.dump(metrics, f)",
+     "think": "What floating-point number represents a 20% test set size fraction for `test_size`?",
+     "explain": "`train_test_split` randomly partitions rows into 80% training and 20% testing sets using `random_state=42` for reproducible results. `json.dump` writes our baseline metrics to disk.",
+     "notes": [
+      "import standard python json module",
+      "import train_test_split utility from scikit-learn",
+      "",
+      "split data into 80 percent training and 20 percent testing",
+      "print total number of samples in train and test sets",
+      "",
+      "create dictionary with baseline metrics and split sizes",
+      "open baseline metrics file for writing text",
+      "save metrics dictionary to json file for later comparison"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Run baseline script",
+     "file": "baseline.py",
+     "why": "Executing baseline.py calculates your target baseline score and creates baseline_metrics.json.",
+     "expect": "The genre counts, then Majority Class Baseline Accuracy: about 44.7% (always guessing classical), and Train size: 1552, Test size: 389.",
+     "makes": "baseline_metrics.json"
+    }
+   ]
+  },
+  {
+   "title": "Train a logistic regression classifier",
+   "goal": "By the end of this milestone you'll have your first machine learning model predicting genres with higher accuracy than the baseline score.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Select audio features",
+     "file": "model.py",
+     "why": "Models only work with numbers, so you need to select numeric audio features and split your cleaned dataset into training and testing sets.",
+     "expect": "A new file model.py created with data loading, feature selection, and a train/test split.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)",
+     "explain": "`df[features]` creates a table of numeric inputs, while `y` holds the correct genre labels. `train_test_split` keeps 20% of data hidden for testing.",
+     "search": "pandas column selection",
+     "notes": [
+      "loads the pandas data tool",
+      "loads the split tool from scikit-learn",
+      "",
+      "loads your cleaned song data",
+      "list of audio measurement names",
+      "selects the numeric columns for the model",
+      "selects the genre column to predict",
+      "",
+      "splits data into 80% training and 20% testing"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Scale feature values",
+     "file": "model.py",
+     "why": "Features like tempo (around 120) and danceability (0 to 1) have vastly different scales. Scaling puts them all on an equal footing so no single feature dominates.",
+     "expect": "Three new lines in model.py importing StandardScaler and scaling the training and testing sets.",
+     "code": "from sklearn.preprocessing import StandardScaler\n\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)",
+     "blanks": "from sklearn.preprocessing import StandardScaler\n\nscaler = StandardScaler()\nX_train_scaled = scaler.___(X_train)\nX_test_scaled = scaler.transform(X_test)",
+     "think": "Which method learns the scale parameters (mean and variance) from the training set while transforming the data at the same time?",
+     "explain": "`StandardScaler` rescales inputs so they have a mean of 0 and variance of 1. `fit_transform` learns parameters from training data and applies them, while `transform` uses those saved settings on test data.",
+     "search": "sklearn standardscaler",
+     "recall": "Why must you scale feature numbers like tempo and danceability?",
+     "recallChoices": [
+      "To turn text columns into numbers",
+      "So larger feature numbers don't overpower smaller ones",
+      "To remove missing values from the dataset"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Features on larger scales (like tempo at 120) naturally dominate model parameters unless scaled to share equal range with small values (like danceability under 1).",
+     "notes": [
+      "loads feature scaling tool",
+      "",
+      "creates the feature scaler object",
+      "learns training scale and rescales inputs",
+      "rescales test inputs using training scale"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Fit logistic regression model",
+     "file": "model.py",
+     "why": "Logistic regression finds pattern weights for each scaled audio feature to estimate the probability of each song genre.",
+     "expect": "Lines added to model.py to create and train the LogisticRegression model.",
+     "code": "from sklearn.linear_model import LogisticRegression\n\nmodel = LogisticRegression()\nmodel.fit(X_train_scaled, y_train)",
+     "blanks": "from sklearn.linear_model import LogisticRegression\n\nmodel = LogisticRegression()\nmodel.fit(___, y_train)",
+     "think": "Which set of input features should the model learn from: raw `X_train` or `X_train_scaled`?",
+     "explain": "`LogisticRegression` fits a linear decision boundary between genres. `model.fit()` trains the model by adjusting feature weights to match the true training targets.",
+     "search": "sklearn logistic regression fit",
+     "notes": [
+      "loads logistic regression classification model",
+      "",
+      "creates the classifier instance",
+      "trains model on scaled features and target labels"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Evaluate accuracy and save metrics",
+     "file": "model.py",
+     "why": "You must measure test performance against unseen songs to check if your model learned useful patterns beyond guessing the majority baseline class.",
+     "expect": "Lines ending model.py that calculate test accuracy, print it, and save the results to model_results.json.",
+     "code": "import json\nfrom sklearn.metrics import accuracy_score\n\ny_pred = model.predict(X_test_scaled)\ntest_acc = accuracy_score(y_test, y_pred)\nprint(f\"Test Accuracy: {test_acc:.2%}\")\n\nresults = {\"test_accuracy\": float(test_acc)}\nwith open(\"model_results.json\", \"w\") as f:\n    json.dump(results, f)",
+     "explain": "`model.predict()` predicts genres for scaled test data. `accuracy_score` calculates the percentage of correct answers, which gets saved into a JSON file.",
+     "search": "sklearn accuracy_score",
+     "notes": [
+      "loads json tool to save results",
+      "loads score function for classification accuracy",
+      "",
+      "predicts genres for unseen test tracks",
+      "computes fraction of correct genre predictions",
+      "prints formatted test accuracy score",
+      "",
+      "creates dictionary of output score",
+      "opens output file for writing",
+      "writes evaluation metrics to disk as json"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Evaluate initial model score",
+     "file": "model.py",
+     "why": "Running the code executes training and prints the test accuracy to check progress against the baseline score.",
+     "expect": "Test Accuracy: about 93.8%, far above the 44.7% baseline. model_results.json shows in the file list.",
+     "makes": "model_results.json",
+     "recall": "What does accuracy_score measure?",
+     "recallChoices": [
+      "The percentage of total predictions your model got right",
+      "The average error in dollar amounts",
+      "How fast the model trained on CPU"
+     ],
+     "recallAnswer": 0,
+     "recallExplain": "Accuracy measures the simple ratio of correct guesses divided by total test predictions."
+    },
+    {
+     "type": "change",
+     "title": "Increase max iterations",
+     "file": "model.py",
+     "why": "The default iteration limit (100) may not give the optimization algorithm enough iterations (passes over data) to fully converge to optimal weights.",
+     "expect": "The line `model = LogisticRegression()` in model.py is replaced by `model = LogisticRegression(max_iter=1000)`.",
+     "replaces": "model = LogisticRegression()",
+     "line": "model = LogisticRegression(max_iter=1000)",
+     "search": "logistic regression max_iter"
+    },
+    {
+     "type": "run",
+     "title": "Confirm model convergence",
+     "file": "model.py",
+     "why": "Running the script with increased iterations confirms that the optimization completes cleanly with stable accuracy results.",
+     "expect": "Test Accuracy: about 93.8% again. The same score: the model had already finished learning, so more rounds changed nothing.",
+     "makes": "model_results.json"
+    }
+   ]
+  },
+  {
+   "title": "Analyze model mistakes with a confusion matrix",
+   "goal": "By the end of this milestone you'll have a matplotlib heatmap showing exactly which genres get confused with each other.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load model inputs and predict test genres",
+     "file": "analyze_errors.py",
+     "why": "Before you can see where a model gets confused, you must get its predictions for the test songs it never trained on.",
+     "expect": "A clean start to analyze_errors.py with no errors when typed.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)\n\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(X_train_scaled, y_train)\ny_pred = model.predict(X_test_scaled)",
+     "explain": "You load the clean data, rescale the audio features exactly like in `model.py`, train the `LogisticRegression` model, and call `.predict()` to store its guesses in `y_pred`.",
+     "search": "sklearn predict logisticregression",
+     "notes": [
+      "loads data processing library",
+      "loads tool to split data into train and test sets",
+      "loads tool to scale feature numbers",
+      "loads the logistic regression classifier",
+      "",
+      "reads your cleaned data table",
+      "lists the numeric features to learn from",
+      "extracts feature columns",
+      "extracts genre target column",
+      "",
+      "splits features and labels into 80% train and 20% test",
+      "creates the scaler object",
+      "fits scaler on train data and scales it",
+      "scales test features using train scaling rules",
+      "",
+      "creates logistic regression model with up to 1000 steps",
+      "trains model on scaled train data",
+      "generates predicted genre labels for test songs"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Calculate the confusion matrix",
+     "file": "analyze_errors.py",
+     "why": "Accuracy score only tells you how often the model is right. A confusion matrix shows a grid comparing real labels to predicted labels.",
+     "expect": "New lines added to analyze_errors.py to compute and print the grid of counts.",
+     "code": "from sklearn.metrics import confusion_matrix\n\nlabels = [\"classical\", \"hip-hop\", \"metal\"]\ncm = confusion_matrix(y_test, y_pred, labels=labels)\nprint(\"Confusion Matrix:\")\nprint(cm)",
+     "blanks": "from sklearn.metrics import confusion_matrix\n\nlabels = [\"classical\", \"hip-hop\", \"metal\"]\ncm = confusion_matrix(y_test, ___, labels=labels)\nprint(\"Confusion Matrix:\")\nprint(cm)",
+     "think": "A confusion matrix compares real labels (`y_test`) against what? Pass your variable containing model predictions.",
+     "explain": "The `confusion_matrix` function counts how many songs of each actual genre (rows) were predicted as each genre (columns).",
+     "search": "sklearn confusion_matrix labels",
+     "notes": [
+      "loads confusion matrix calculation function",
+      "",
+      "defines fixed order of genre labels",
+      "builds grid comparing actual test labels to predictions",
+      "prints header label",
+      "displays raw matrix counts"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Plot heatmap of true vs predicted labels",
+     "file": "analyze_errors.py",
+     "why": "Raw numbers in a grid are easy to misread. Displaying them with color makes common mistakes jump out visually.",
+     "expect": "Code added to render a grid with values, clear axis labels, and save the picture.",
+     "code": "import matplotlib.pyplot as plt\n\nfig, ax = plt.subplots()\ncax = ax.matshow(cm, cmap=\"Blues\")\nfig.colorbar(cax)\n\nax.set_xticks(range(len(labels)))\nax.set_yticks(range(len(labels)))\nax.set_xticklabels(labels)\nax.set_yticklabels(labels)\n\nplt.xlabel(\"Predicted\")\nplt.ylabel(\"Actual\")\nplt.savefig(\"confusion_matrix.png\")",
+     "explain": "Matplotlib's `matshow` draws the matrix as a colored grid where darker blue means higher counts. Tick labels and axis descriptions make it readable.",
+     "search": "matplotlib matshow matrix heatmap",
+     "notes": [
+      "loads charting library",
+      "",
+      "creates plot figure and axis objects",
+      "draws color grid of matrix values using blue gradient",
+      "adds side colorbar showing count intensity",
+      "",
+      "sets x-axis tick positions",
+      "sets y-axis tick positions",
+      "labels x ticks with genre names",
+      "labels y ticks with genre names",
+      "",
+      "labels horizontal axis as predicted genre",
+      "labels vertical axis as actual genre",
+      "saves plot image file to disk"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Save and view confusion matrix heatmap",
+     "file": "analyze_errors.py",
+     "why": "Running this generates `confusion_matrix.png`, letting you see which genres the model confuses most.",
+     "expect": "A 3 by 3 grid (rows: the real genre, columns: the guess, in the order classical, hip-hop, metal). Most numbers are on the diagonal. The biggest mistake: about 10 of 48 metal songs called hip-hop. confusion_matrix.png shows in the file list.",
+     "makes": "confusion_matrix.png",
+     "look": "Look at the diagonal from top-left to bottom-right (correct predictions). Which off-diagonal square has the largest number (worst mistake)?",
+     "recall": "What do the numbers off the main diagonal of a confusion matrix represent?",
+     "recallChoices": [
+      "Correct guesses made by the model",
+      "Errors where actual labels differ from predicted labels",
+      "Missing rows dropped during data cleaning"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Off-diagonal cells hold misclassified songs, showing which specific true label was mislabeled as a different predicted label."
+    },
+    {
+     "type": "write",
+     "title": "Print songs where hip-hop was predicted as metal",
+     "file": "analyze_errors.py",
+     "why": "Inspecting specific rows where errors happen helps you understand why audio features tricked the model.",
+     "expect": "Additional lines printing actual song names and audio values for hip-hop songs mislabeled as metal.",
+     "code": "test_df = df.iloc[y_test.index].copy()\ntest_df[\"predicted\"] = y_pred\n\nmistakes = test_df[(test_df[\"track_genre\"] == \"hip-hop\") & (test_df[\"predicted\"] == \"metal\")]\nprint(f\"Hip-hop predicted as metal: {len(mistakes)} songs\")\nprint(mistakes[[\"artists\", \"track_name\", \"loudness\", \"energy\"]].head())",
+     "explain": "You copy the test set rows from your cleaned data, append predicted genres, filter for rows where actual is `hip-hop` and prediction is `metal`, then print track info.",
+     "search": "pandas filter multiple conditions logic",
+     "notes": [
+      "pulls matching test rows from dataframe",
+      "adds predicted genre column",
+      "",
+      "filters rows where true genre is hip-hop but predicted is metal",
+      "prints total count of this specific mistake",
+      "shows first few misclassified song details and audio values"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Inspect mistaken song rows",
+     "file": "analyze_errors.py",
+     "why": "Seeing real track titles and high loudness/energy scores explains why hip-hop songs were mistaken for metal tracks.",
+     "expect": "Hip-hop predicted as metal: 3 songs, with their artists and energy. Their energy is high (about 0.66 to 0.91), like metal.",
+     "makes": "confusion_matrix.png",
+     "recall": "Why is inspecting individual misclassified sample rows useful after plotting a confusion matrix?",
+     "recallChoices": [
+      "It proves your model achieved 100% test accuracy",
+      "It reveals patterns in features (like high energy) that caused specific mistakes",
+      "It automatically fixes the errors in your dataset"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Looking at specific misclassified rows lets you see feature values that caused the model to pick the wrong class."
+    }
+   ]
+  },
+  {
+   "title": "Engineer new audio feature ratios",
+   "goal": "By the end of this milestone you will have tried two new columns made from the data, and seen with your own scores whether they help.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Write correlation logic in features.py",
+     "file": "features.py",
+     "why": "Computing the correlation matrix prints a grid of scores from -1 to 1 between all numeric features.",
+     "expect": "Eight lines in colour in features.py. The tab shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\ncorr_matrix = df[features].corr()\nprint(\"Feature Correlations:\")\nprint(corr_matrix.round(2))\ncorr_matrix.to_json(\"feature_correlations.json\")",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\ncorr_matrix = df[features].___()\nprint(\"Feature Correlations:\")\nprint(corr_matrix.round(2))\ncorr_matrix.to_json(\"feature_correlations.json\")",
+     "think": "What pandas method calculates linear relationship coefficients between numeric columns in a DataFrame?",
+     "explain": "`df[features].corr()` calculates Pearson correlation coefficients between all pairs of numeric columns, ranging from -1 (opposite movement) to +1 (identical movement).",
+     "notes": [
+      "import pandas for tabular data processing",
+      "",
+      "load the cleaned 3-genre Spotify dataset",
+      "list of numerical audio feature column names",
+      "compute correlation matrix across all pairs of audio features",
+      "label printed correlation table output",
+      "print rounded correlation values to 2 decimal places",
+      "saves the grid as a file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "View feature correlation matrix",
+     "file": "features.py",
+     "why": "Seeing the exact numbers reveals strong pairs, like energy and loudness, which often vary together in music.",
+     "expect": "A 6 by 6 grid of numbers from -1 to 1. Energy and loudness: about 0.90, so they say almost the same thing. Acousticness and energy: about -0.87, so loud songs are rarely acoustic.",
+     "makes": "feature_correlations.json"
+    },
+    {
+     "type": "write",
+     "title": "Save correlation stats and create ratio",
+     "file": "features.py",
+     "why": "Combining energy and loudness into a ratio creates a synthetic feature representing relative intensity.",
+     "expect": "Code added to features.py that computes energy_to_loudness, trains LogisticRegression, and saves test accuracy.",
+     "code": "import json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\n\ndf[\"energy_to_loudness\"] = df[\"energy\"] / (df[\"loudness\"].abs() + 1e-5)\ndf[\"acoustic_dance_ratio\"] = df[\"acousticness\"] / (df[\"danceability\"] + 1e-5)\nX = df[features + [\"energy_to_loudness\"]]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)\n\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(X_train_scaled, y_train)\nacc = accuracy_score(y_test, model.predict(X_test_scaled))\nprint(f\"Accuracy with energy_to_loudness: {acc:.2%}\")\n\nwith open(\"feature_results.json\", \"w\") as f:\n    json.dump({\"acc_with_ratio\": float(acc)}, f)",
+     "blanks": "import json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\n\ndf[\"energy_to_loudness\"] = df[\"energy\"] / (df[\"loudness\"].abs() + 1e-5)\ndf[\"acoustic_dance_ratio\"] = df[\"acousticness\"] / (df[\"danceability\"] + 1e-5)\nX = df[features + [\"energy_to_loudness\"]]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)\n\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(X_train_scaled, y_train)\nacc = ___(y_test, model.predict(X_test_scaled))\nprint(f\"Accuracy with energy_to_loudness: {acc:.2%}\")\n\nwith open(\"feature_results.json\", \"w\") as f:\n    json.dump({\"acc_with_ratio\": float(acc)}, f)",
+     "think": "What evaluation function from scikit-learn metrics compares actual test labels (`y_test`) against predicted labels to return a score between 0 and 1?",
+     "explain": "We divide `energy` by absolute `loudness` to craft a synthetic ratio feature, then standard scale inputs and evaluate model accuracy on test data.",
+     "notes": [
+      "import built-in json utility",
+      "import train_test_split function for data splitting",
+      "import StandardScaler to normalize feature values",
+      "import LogisticRegression classifier model",
+      "import accuracy_score to evaluate predictions",
+      "",
+      "",
+      "create new ratio feature dividing energy by absolute loudness",
+      "a second ratio, kept for an experiment later",
+      "include the new engineered ratio feature in X inputs",
+      "set y target variable to track genre labels",
+      "",
+      "split data into 80% training and 20% testing sets",
+      "create standard scaler object to normalize features",
+      "fit scaler on train set and transform training features",
+      "transform test set features using fitted train scaler",
+      "",
+      "initialize logistic regression classifier with max iterations",
+      "train logistic regression model on scaled train data",
+      "calculate accuracy comparing true labels to model predictions",
+      "print test accuracy with engineered ratio feature included",
+      "",
+      "open JSON file for saving engineered feature score",
+      "dump model test accuracy score into JSON file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Evaluate model with energy-to-loudness ratio",
+     "file": "features.py",
+     "why": "A new column only helps if it tells the model something the other columns do not. Energy and loudness already move together (0.90), so their ratio may add little.",
+     "expect": "Accuracy with energy_to_loudness: about 93.8%, the same as without it. The ratio told the model nothing new.",
+     "makes": "feature_results.json",
+     "recall": "Why did we take the absolute value of loudness before dividing?",
+     "recallChoices": [
+      "Because Spotify loudness values are measured in negative decibels",
+      "Because scikit-learn models cannot fit negative feature values",
+      "Because division by negative numbers is undefined in Python"
+     ],
+     "recallAnswer": 0,
+     "recallExplain": "Spotify's loudness values are given in negative decibels (dB), so taking `.abs()` avoids dividing by a negative number when making a positive ratio."
+    },
+    {
+     "type": "change",
+     "title": "Add acoustic-dance ratio feature",
+     "file": "features.py",
+     "why": "Classical music has high acousticness and low danceability, while hip-hop has high danceability. Combining them can aid genre separation.",
+     "expect": "features.py uses both ratios in X. The tab shows no white dot.",
+     "replaces": "X = df[features + [\"energy_to_loudness\"]]",
+     "line": "X = df[features + [\"energy_to_loudness\", \"acoustic_dance_ratio\"]]",
+     "search": "feature engineering ratios"
+    },
+    {
+     "type": "run",
+     "title": "Compare test score after adding second ratio",
+     "file": "features.py",
+     "why": "Compare with the last run. A score that does not go up, or goes down, is a real result: more columns are not always better, and an extra column can add noise.",
+     "expect": "Accuracy with energy_to_loudness: about 93.6%, a little lower than 93.8%. (The label still says energy_to_loudness: the score is for both ratios.)",
+     "makes": "feature_results.json",
+     "recall": "Why can adding a new column to the inputs make the test score lower?",
+     "recallChoices": [
+      "The model always needs fewer columns",
+      "The column can add noise that does not help with new songs",
+      "The test set gets smaller"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A column that says nothing new about the genre can still change the model, and the change does not carry over to new songs."
+    }
+   ]
+  },
+  {
+   "title": "Build a Random Forest classifier",
+   "goal": "By the end of this milestone you'll have a Random Forest model outperforming linear classification accuracy.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load data and split into train and test sets",
+     "file": "forest_model.py",
+     "why": "Before creating a forest model, we set up our audio features and separate our test data so we evaluate fairly.",
+     "expect": "forest_model.py is created with dataset loading and train/test splitting code.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)",
+     "blanks": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=___)",
+     "think": "What random seed integer did we use in previous steps to keep our data split reproducible across files?",
+     "explain": "We read `clean_spotify.csv` and extract numeric audio features along with target genres, then split 20% of the dataset for testing.",
+     "search": "train_test_split sklearn",
+     "notes": [
+      "loads pandas library for table manipulation",
+      "imports function to split data into subsets",
+      "",
+      "reads cleaned audio track dataset into dataframe",
+      "defines list of input feature column names",
+      "extracts audio measurements table",
+      "extracts genre answers column",
+      "",
+      "splits features and labels into training and testing sets"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Import and initialize RandomForestClassifier",
+     "file": "forest_model.py",
+     "why": "Random Forests combine many decision trees, allowing the model to capture non-linear relationships without needing manual feature scaling.",
+     "expect": "Random forest imports and instantiation added to forest_model.py.",
+     "code": "from sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=100, random_state=42)\nmodel.fit(X_train, y_train)",
+     "blanks": "from sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=___, random_state=42)\nmodel.fit(X_train, y_train)",
+     "think": "How many individual decision trees (`n_estimators`) should we create in our random forest ensemble?",
+     "explain": "We import `RandomForestClassifier` from `sklearn.ensemble`, create an ensemble of 100 decision trees, and train (`fit`) them on unscaled training data.",
+     "search": "RandomForestClassifier sklearn",
+     "notes": [
+      "imports random forest classifier from ensemble package",
+      "",
+      "creates random forest model with 100 decision trees",
+      "trains forest model on training examples"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Evaluate Forest model and save accuracy score",
+     "file": "forest_model.py",
+     "why": "Calculating accuracy on unseen test data proves whether decision tree combinations beat our previous linear logistic model.",
+     "expect": "Accuracy calculation and JSON output logic added to forest_model.py.",
+     "code": "import json\nfrom sklearn.metrics import accuracy_score\n\ny_pred = model.predict(X_test)\nacc = accuracy_score(y_test, y_pred)\nprint(f\"Random Forest Test Accuracy: {acc:.2%}\")\n\nwith open(\"forest_results.json\", \"w\") as f:\n    json.dump({\"test_accuracy\": float(acc)}, f)",
+     "blanks": "import json\nfrom sklearn.metrics import accuracy_score\n\ny_pred = model.predict(X_test)\nacc = accuracy_score(y_test, ___)\nprint(f\"Random Forest Test Accuracy: {acc:.2%}\")\n\nwith open(\"forest_results.json\", \"w\") as f:\n    json.dump({\"test_accuracy\": float(acc)}, f)",
+     "think": "Which variable holds the true correct genre labels for the testing set to compare against `y_pred`?",
+     "explain": "We predict genres for unseen test songs, compare predictions with true values to calculate test accuracy, and save the result into `forest_results.json`.",
+     "search": "accuracy_score sklearn",
+     "notes": [
+      "imports json module for saving results",
+      "imports accuracy score evaluation function",
+      "",
+      "generates predictions for test set audio features",
+      "calculates proportion of correct genre predictions",
+      "prints formatted accuracy score to console",
+      "",
+      "opens output file for writing json data",
+      "writes accuracy result dictionary to file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Run forest_model.py to check accuracy",
+     "file": "forest_model.py",
+     "why": "Executing the training script measures how much accurate decision trees are over single linear boundaries.",
+     "expect": "Random Forest Test Accuracy: about 95.6%, above the 93.8% of logistic regression. forest_results.json shows in the file list.",
+     "makes": "forest_results.json",
+     "recall": "Why does Random Forest often outperform Logistic Regression on tabular audio data?",
+     "recallChoices": [
+      "It scales numeric values automatically to be between 0 and 1",
+      "It combines decision trees that learn non-linear feature combinations",
+      "It predicts genres using only text names instead of audio numbers"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Decision tree ensembles can split data along non-linear decisions, capturing complex feature patterns without needing linear scaling."
+    },
+    {
+     "type": "write",
+     "title": "Extract and plot feature importances",
+     "file": "forest_model.py",
+     "why": "Tree ensembles automatically calculate feature importances, showing which audio properties were most helpful in identifying genres.",
+     "expect": "Feature importance extraction, console output, and chart saving added to forest_model.py.",
+     "code": "import matplotlib.pyplot as plt\n\nimportances = pd.Series(model.feature_importances_, index=features).sort_values()\nprint(\"Feature Importances:\")\nprint(importances)\n\nfig, ax = plt.subplots()\nimportances.plot(kind=\"barh\", ax=ax)\nplt.title(\"Random Forest Feature Importances\")\nplt.xlabel(\"Importance Score\")\nplt.tight_layout()\nplt.savefig(\"feature_importance.png\")",
+     "explain": "We wrap `model.feature_importances_` inside a pandas Series matched with feature names, sort them, and save a horizontal bar plot as `feature_importance.png`.",
+     "search": "feature_importances_ random forest sklearn",
+     "notes": [
+      "imports plotting module",
+      "",
+      "creates sorted series matching importance scores to names",
+      "prints header label to output stream",
+      "prints relative importance value for each feature",
+      "",
+      "creates figure canvas and axis for plotting",
+      "draws horizontal bar graph of feature importances",
+      "sets chart title text",
+      "labels horizontal axis with measure name",
+      "adjusts margins so label text fits comfortably",
+      "saves finished visualization chart file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Run forest_model.py to generate importance chart",
+     "file": "forest_model.py",
+     "why": "Running the complete script produces the saved visualization so we can inspect which features mattered most to our trees.",
+     "expect": "A image file `feature_importance.png` is generated in your project folder.",
+     "makes": "feature_importance.png",
+     "look": "Notice which features have the longest bars (e.g., acousticness or energy). They contributed the most splits when classifying genres."
+    }
+   ]
+  },
+  {
+   "title": "Tune hyperparameters to fix overfitting",
+   "goal": "By the end of this milestone you'll have a chart comparing training score against test score across different tree depths.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Set up search for tree depths in tune.py",
+     "file": "tune.py",
+     "why": "Deep trees memorize the training data completely, leading to overfitting. Testing different values for max_depth shows where the model balances training memory and general rules.",
+     "expect": "tune.py is created with imports and data splitting, ready to evaluate tree depths.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\nimport matplotlib.pyplot as plt\nimport json\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\n\ndepths = range(1, 16)\ntrain_scores = []\ntest_scores = []",
+     "blanks": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\nimport matplotlib.pyplot as plt\nimport json\n\ndf = pd.read_csv(\"clean_spotify.csv\")\nfeatures = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"tempo\"]\nX = df[features]\ny = df[\"track_genre\"]\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\n\ndepths = range(1, ___)\ntrain_scores = []\ntest_scores = []",
+     "think": "We want to check tree max_depth settings from 1 up to 15. What end boundary integer should `range(1, ...)` use so it stops after 15?",
+     "explain": "We prepare a range of values for `max_depth` (from 1 to 15) and empty lists to collect training and test scores for each setting.",
+     "search": "sklearn random forest max_depth",
+     "notes": [
+      "table manipulation tools",
+      "splits dataset into train and test sets",
+      "the decision tree ensemble model",
+      "measures prediction accuracy",
+      "plotting library to draw visual graphs",
+      "saves benchmark results to a file",
+      "",
+      "loads clean spotify track dataset",
+      "list of audio numeric input columns",
+      "extracts input feature columns",
+      "extracts target genre label column",
+      "",
+      "splits 80 percent train and 20 percent test data",
+      "",
+      "creates a sequence of depths from 1 to 15",
+      "empty list for training accuracy scores",
+      "empty list for testing accuracy scores"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Train models across depth settings",
+     "file": "tune.py",
+     "why": "Comparing accuracy on both training data and unseen test data across different tree depths reveals how over-complex models perform poorly on new examples.",
+     "expect": "tune.py loops through depths 1 to 15, storing both train and test accuracy for each step.",
+     "code": "for d in depths:\n    model = RandomForestClassifier(max_depth=d, n_estimators=50, random_state=42)\n    model.fit(X_train, y_train)\n    train_acc = accuracy_score(y_train, model.predict(X_train))\n    test_acc = accuracy_score(y_test, model.predict(X_test))\n    train_scores.append(train_acc)\n    test_scores.append(test_acc)\n    print(f\"Depth {d:2d} | Train Acc: {train_acc:.2%} | Test Acc: {test_acc:.2%}\")",
+     "blanks": "for d in depths:\n    model = RandomForestClassifier(max_depth=d, n_estimators=50, random_state=42)\n    model.fit(X_train, y_train)\n    train_acc = accuracy_score(y_train, model.predict(X_train))\n    test_acc = accuracy_score(y_test, model.predict(X_test))\n    train_scores.append(train_acc)\n    test_scores.append(test_acc)\n    print(f\"Depth {d:2d} | Train Acc: {train_acc:.2%} | Test Acc: {___:.2%}\")",
+     "think": "We want to display the accuracy on unseen data. Which variable holds the test set accuracy score for the current depth?",
+     "explain": "For each depth `d`, we fit a tree ensemble capped at `max_depth=d`. We then score it against both the training subset and the test subset.",
+     "search": "random forest hyperparameters tuning",
+     "notes": [
+      "loops over each depth setting",
+      "creates random forest capped at current depth d",
+      "trains model on the training features and labels",
+      "calculates accuracy on training dataset",
+      "calculates accuracy on test dataset",
+      "appends training accuracy to history list",
+      "appends testing accuracy to history list",
+      "prints progress for current depth setting"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Plot hyperparameter tuning curve",
+     "file": "tune.py",
+     "why": "A graph of training vs test accuracy visualizes overfitting: as depth grows, train accuracy keeps rising while test accuracy levels off or drops.",
+     "expect": "tune.py appends plotting logic and saves validation_curve.png.",
+     "code": "plt.figure(figsize=(8, 5))\nplt.plot(depths, train_scores, label=\"Train Accuracy\", marker=\"o\")\nplt.plot(depths, test_scores, label=\"Test Accuracy\", marker=\"s\")\nplt.xlabel(\"max_depth\")\nplt.ylabel(\"Accuracy\")\nplt.title(\"Random Forest Overfitting Curve\")\nplt.legend()\nplt.grid(True)\nplt.tight_layout()\nplt.savefig(\"validation_curve.png\")",
+     "explain": "We plot the train and test scores against `max_depth` to visualize where test accuracy peaks before overfitting dominates, saving the plot as `validation_curve.png`.",
+     "notes": [
+      "sets up figure window dimensions",
+      "draws blue line for train accuracy",
+      "draws orange line for test accuracy",
+      "labels x axis as max depth setting",
+      "labels y axis as prediction accuracy",
+      "titles the comparison chart",
+      "adds label key for train and test lines",
+      "adds background grid lines",
+      "adjusts layout padding cleanly",
+      "saves visual graph to file"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Generate validation curve graph",
+     "file": "tune.py",
+     "why": "Running the tuning script trains 15 forests and plots their accuracy curves to locate the optimal `max_depth` parameter.",
+     "expect": "Terminal prints accuracy for depths 1 to 15, and `validation_curve.png` appears in your project folder.",
+     "makes": "validation_curve.png",
+     "look": "Notice how training accuracy keeps climbing toward 100%, while test accuracy reaches a plateau around depth 8 to 10.",
+     "recall": "What happens when a decision tree model is allowed to grow unlimited in depth (overfitting)?",
+     "recallChoices": [
+      "It learns simple rules that generalize perfectly to test data",
+      "It memorizes training data noise, getting 100% train accuracy but lower test accuracy",
+      "Its accuracy drops to zero on both training and testing datasets"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "An unrestricted tree memorizes every detail of the training set. This gives perfect training score but fails on unseen test data."
+    },
+    {
+     "type": "write",
+     "title": "Evaluate final tuned model",
+     "file": "tune.py",
+     "why": "After analyzing the depth trade-off, we build a final model using a tuned depth setting and export its final test metrics.",
+     "expect": "tune.py trains a tuned model with `max_depth=8` and saves results to `tuned_results.json`.",
+     "code": "best_depth = 8\ntuned_model = RandomForestClassifier(max_depth=best_depth, n_estimators=100, random_state=42)\ntuned_model.fit(X_train, y_train)\nfinal_test_acc = accuracy_score(y_test, tuned_model.predict(X_test))\nprint(f\"Tuned Model (max_depth={best_depth}) Test Accuracy: {final_test_acc:.2%}\")\n\nwith open(\"tuned_results.json\", \"w\") as f:\n    json.dump({\"best_depth\": best_depth, \"test_accuracy\": float(final_test_acc)}, f)",
+     "explain": "We train a final tuned Random Forest with `max_depth=8` where test performance is strong without excessive overfitting, and save the result to `tuned_results.json`.",
+     "notes": [
+      "selects optimal depth parameter value",
+      "initializes tuned forest with selected max depth",
+      "fits tuned model on training dataset",
+      "calculates test accuracy for tuned model",
+      "prints final accuracy for tuned model",
+      "",
+      "opens output json file for writing",
+      "saves selected best depth and test score to json"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Save final tuned model performance",
+     "file": "tune.py",
+     "why": "Running the complete script produces `tuned_results.json`, recording the final performance of the hyperparameter-tuned model.",
+     "expect": "The depths again, then Tuned Model (max_depth=8) Test Accuracy: about 94.9%. tuned_results.json shows in the file list.",
+     "makes": "tuned_results.json",
+     "recall": "Why do we pick `max_depth=8` instead of `max_depth=15`?",
+     "recallChoices": [
+      "At depth 8, the gap between training and testing accuracy is smaller while maintaining strong test score",
+      "Depth 15 runs too slowly to calculate accuracy",
+      "Depth 8 produces higher training score than depth 15"
+     ],
+     "recallAnswer": 0,
+     "recallExplain": "Depth 8 balances model capacity and generalization, keeping test score high while avoiding the heavy overfitting seen at depth 15."
+    },
+    {
+     "type": "change",
+     "title": "Make the trees very shallow",
+     "file": "tune.py",
+     "why": "Trees that may ask only one yes/no question each are too simple to tell three genres apart. Seeing the score fall shows underfitting: a model too simple to learn the pattern.",
+     "expect": "tune.py shows best_depth = 1. The tab shows no white dot.",
+     "replaces": "best_depth = 8",
+     "line": "best_depth = 1"
+    },
+    {
+     "type": "run",
+     "title": "Observe underfitting with low max_depth",
+     "file": "tune.py",
+     "why": "Running with a smaller max_depth demonstrates underfitting, where the model is too simple to capture complex relationships in the audio features.",
+     "expect": "Tuned Model (max_depth=1) Test Accuracy: about 85%, well below the 95% at depth 8. Too simple a model misses the pattern.",
+     "makes": "tuned_results.json",
+     "recall": "What is underfitting in a machine learning model?",
+     "recallChoices": [
+      "When the model is too simple to capture patterns in both train and test data",
+      "When the model gets 100% test accuracy easily",
+      "When the model memorizes the training data perfectly"
+     ],
+     "recallAnswer": 0,
+     "recallExplain": "Underfitting happens when model constraints (like tiny max_depth) prevent it from learning patterns, leading to low accuracy on both training and test sets."
+    }
+   ]
+  },
+  {
+   "title": "Transfer classification workflow to Palmer penguins",
+   "goal": "By the end of this milestone you'll have independently built a complete species classification pipeline on a brand-new real dataset.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Fetch Palmer penguins data",
+     "file": "transfer.py",
+     "why": "Before you can apply your workflow to a new problem, you need to download the raw data straight into Python.",
+     "expect": "A python file transfer.py is created that downloads the Palmer penguins dataset and saves raw_penguins.csv.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv\"\nprint(\"Downloading penguins dataset...\")\ndf_raw = pd.read_csv(url)\ndf_raw.to_csv(\"raw_penguins.csv\", index=False)\nprint(f\"Saved {len(df_raw)} rows to raw_penguins.csv\")",
+     "explain": "This uses `pd.read_csv` to fetch the 344 Palmer penguins records directly from GitHub and saves them locally so you don't need to re-download them each time.",
+     "notes": [
+      "loads pandas library for table tools",
+      "",
+      "URL to raw Palmer penguins CSV file",
+      "prints downloading notification",
+      "reads raw CSV straight from web link",
+      "saves copy locally as raw_penguins.csv",
+      "prints number of saved rows"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Clean penguins data and separate features",
+     "file": "transfer.py",
+     "why": "Real datasets contain missing missing values (NaNs). You must drop missing values and separate the target labels from the numeric measurements.",
+     "expect": "transfer.py grows by loading raw_penguins.csv, dropping missing values, and separating features from target.",
+     "code": "df = pd.read_csv(\"raw_penguins.csv\")\ndf = df.dropna()\nfeatures = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\nX = df[features]\ny = df[\"species\"]",
+     "blanks": "df = pd.read_csv(\"raw_penguins.csv\")\ndf = df.___\nfeatures = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\nX = df[features]\ny = df[\"species\"]",
+     "think": "Which pandas method removes all rows with missing (NaN) measurements?",
+     "explain": "`dropna()` strips missing rows, while `features` selects only the numeric measurements for `X`, leaving `species` as your prediction target `y`.",
+     "search": "pandas dropna",
+     "notes": [
+      "loads raw penguins CSV from disk",
+      "drops rows containing missing values",
+      "list of four numeric body measurements",
+      "filters inputs to numeric feature columns",
+      "sets species column as target label"
+     ]
+    },
+    {
+     "type": "write",
+     "title": "Calculate baseline accuracy",
+     "file": "transfer.py",
+     "why": "A baseline tells you how well a trivial strategy (guessing the most frequent species) performs, so you can measure model success.",
+     "expect": "transfer.py now computes the proportion of the most common penguin species in the clean dataset.",
+     "code": "species_counts = df[\"species\"].value_counts()\nmajority_baseline = species_counts.iloc[0] / len(df)\nprint(f\"Clean rows: {len(df)}\")\nprint(f\"Majority Class Baseline: {majority_baseline:.2%}\")",
+     "blanks": "species_counts = df[\"species\"].value_counts()\nmajority_baseline = species_counts.iloc[0] / ___\nprint(f\"Clean rows: {len(df)}\")\nprint(f\"Majority Class Baseline: {majority_baseline:.2%}\")",
+     "think": "To get the fraction of the most common species, what variable holds the total number of rows in your clean dataframe?",
+     "explain": "`value_counts()` lists row counts per species; `.iloc[0]` picks the highest count and divides by `len(df)` to calculate the baseline percentage.",
+     "search": "pandas value_counts iloc",
+     "notes": [
+      "counts rows per species in order",
+      "calculates proportion of majority species",
+      "prints total cleaned row count",
+      "prints formatted baseline accuracy score"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Check baseline accuracy",
+     "file": "transfer.py",
+     "why": "Running the code checks that raw data downloads, cleans properly, and shows the benchmark accuracy to beat.",
+     "expect": "Saved 344 rows to raw_penguins.csv, Clean rows: 333, and Majority Class Baseline: about 43.8% (always guessing Adelie).",
+     "makes": "raw_penguins.csv",
+     "recall": "Why do we calculate a majority class baseline before training a model?",
+     "recallChoices": [
+      "To teach the model which class to predict",
+      "To know the minimum accuracy score any useful model must beat",
+      "To replace missing NaN values in the dataset"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A baseline gives a minimum benchmark. If a machine learning model scores worse than just guessing the top category, it isn't useful."
+    },
+    {
+     "type": "write",
+     "title": "Train Random Forest on penguin measurements",
+     "file": "transfer.py",
+     "why": "Now you split the clean data, fit a Random Forest classifier, evaluate its accuracy, and save final metrics to disk.",
+     "expect": "transfer.py splits data, fits RandomForestClassifier, prints test accuracy vs baseline, and saves transfer_results.json.",
+     "code": "import json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nmodel = RandomForestClassifier(n_estimators=100, max_depth=4, random_state=42)\nmodel.fit(X_train, y_train)\n\ntest_acc = accuracy_score(y_test, model.predict(X_test))\nprint(f\"Random Forest Test Accuracy: {test_acc:.2%}\")\n\nwith open(\"transfer_results.json\", \"w\") as f:\n    json.dump({\"baseline\": float(majority_baseline), \"test_accuracy\": float(test_acc)}, f)",
+     "blanks": "import json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nmodel = RandomForestClassifier(n_estimators=100, max_depth=4, random_state=42)\nmodel.fit(X_train, y_train)\n\ntest_acc = ___(y_test, model.predict(X_test))\nprint(f\"Random Forest Test Accuracy: {test_acc:.2%}\")\n\nwith open(\"transfer_results.json\", \"w\") as f:\n    json.dump({\"baseline\": float(majority_baseline), \"test_accuracy\": float(test_acc)}, f)",
+     "think": "What scikit-learn function calculates how many predictions matched the real y_test targets?",
+     "explain": "This splits data into train/test sets, fits a tuned `RandomForestClassifier` on penguin measurements, evaluates its test accuracy against the baseline, and dumps results to `transfer_results.json`.",
+     "search": "sklearn accuracy_score",
+     "notes": [
+      "imports json module for saving results",
+      "imports dataset splitting helper function",
+      "imports decision tree forest classifier",
+      "imports classification evaluation score",
+      "",
+      "splits features and labels 80/20",
+      "creates Random Forest model with 100 trees",
+      "trains forest model on penguin measurements",
+      "",
+      "calculates accuracy on unseen test set",
+      "prints final test accuracy percentage",
+      "",
+      "opens output JSON result file",
+      "saves baseline and test performance metrics"
+     ]
+    },
+    {
+     "type": "run",
+     "title": "Evaluate penguins model score",
+     "file": "transfer.py",
+     "why": "Running this final script proves that your classification workflow transfers to new tabular datasets and achieves high accuracy.",
+     "expect": "Random Forest Test Accuracy: about 100%, far above the 43.8% baseline: the body measurements tell the species apart very well. transfer_results.json shows in the file list.",
+     "makes": "transfer_results.json",
+     "recall": "When transferring your ML workflow to a new tabular dataset, what remains identical?",
+     "recallChoices": [
+      "The exact column names and feature values",
+      "The step-by-step pipeline: load, clean, baseline, split, train, and evaluate",
+      "The baseline accuracy score"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "While column names and exact scores change, the core pipeline (cleaning, setting a baseline, splitting data, fitting, and scoring on test data) stays identical across tabular ML projects."
+    }
+   ]
+  }
+ ]
+}
