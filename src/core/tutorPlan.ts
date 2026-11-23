@@ -135,15 +135,16 @@ export function linesWanted(code: string, blanks?: string): Line[] {
   full.forEach((l, i) => {
     if (!withoutComment(l).trim()) return;
     const hole = holes?.[i];
+    // A line that is in the code more than once (two `nn.MaxPool2d(2),`): one copy must not pass for both (or for the
+    // one with the ___ left in), so the file must have it as often as the code does.
+    const times = full.filter((x) => linePattern(x) === linePattern(l)).length;
+    const pattern = Array(times).fill(linePattern(l)).join("[\\s\\S]*?");
     if (hole?.includes(BLANK)) {
       // First that the line is there at all, then that the ___ holds the right thing.
       const skeleton = linePattern(hole.split(BLANK).join("\u0000")).split(esc("\u0000")).join(".+?");
       want.push([skeleton, `The line ${shown(hole)} isn't there yet.`]);
-      // A line that is in the code more than once (two `nn.MaxPool2d(2),`): one copy without its ___ must not pass for
-      // the one with it, so the file must have it as often as the code does.
-      const times = full.filter((x) => linePattern(x) === linePattern(l)).length;
-      want.push([Array(times).fill(linePattern(l)).join("[\\s\\S]*?"), `Look again at what you put in place of the ___ in: ${shown(hole)}`]);
-    } else want.push([linePattern(l), `The line ${shown(l)} isn't there yet.`]);
+      want.push([pattern, `Look again at what you put in place of the ___ in: ${shown(hole)}`]);
+    } else want.push([pattern, `The line ${shown(l)} isn't there yet.`]);
   });
   return want;
 }
