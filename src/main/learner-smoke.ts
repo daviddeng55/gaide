@@ -216,10 +216,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       await answerGuess(step.title);
       if (i === 0) {
         // Gaide's own window too: the Now page for the first step (its short instruction first, the rest folded).
-        o.navigate?.(`project/${planId}`);
+        // Without bringing the window forward: Gaide in front moves the card (it follows the front app).
+        const main = webContents.getAllWebContents().find((w) => !w.getURL().includes("#/overlay") && /index\.html|localhost/.test(w.getURL()));
+        await main?.executeJavaScript(`location.hash = "#/project/${planId}"`);
         await wait(1500);
-        const main = webContents.getAllWebContents().find((w) => w.getURL().includes(`#/project/${planId}`));
-        const png = main && (await main.capturePage()).toPNG();
+        const png = main?.getURL().includes(`#/project/${planId}`) && (await main.capturePage()).toPNG();
         if (png) writeFileSync(join(o.dir, "00-now-page.png"), png);
         else log("  no picture of the Now page (Gaide's window isn't on it)");
       }
