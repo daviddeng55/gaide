@@ -240,7 +240,7 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
   if (text === undefined) return `${s.file} isn't written by an earlier step: a write step makes it first`;
   if (s.type === "run") {
     if (!s.makes || !MADE_FILE.test(s.makes)) return `a run step needs "makes": the file the script writes last, like results.json or loss.png`;
-    if (!text.includes(s.makes)) return `${s.file} never writes ${s.makes}: its code must save it (to_csv, json.dump, plt.savefig, open)`;
+    if (!writes(text, s.makes)) return `${s.file} never writes ${s.makes}: its code must save it (to_csv, json.dump, plt.savefig, open with "w")`;
     if (s.look && !s.makes.endsWith(".png")) return `"look" is only for a run that makes a .png`;
     return null;
   }
@@ -251,6 +251,18 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
   const p = linePattern(s.line);
   if (new RegExp(p, "m").test(samePython(text))) return `${s.file} already has "${s.line.trim()}": the change would be done before it starts`;
   return null;
+}
+
+/**
+ * Does this code write `name` (not only read it)? A save call with the name, or with a variable that holds it:
+ * to_csv, to_json, savefig, write_text, or open with "w", "a" or "x". A real plan's run waited for raw_spotify.csv
+ * from a script that only read it (read_csv), and the step could never tick off.
+ */
+export function writes(code: string, name: string): boolean {
+  const names = [`f?["']${esc(name)}["']`, ...[...code.matchAll(new RegExp(`^\\s*([A-Za-z_]\\w*)\\s*=\\s*f?["']${esc(name)}["']`, "gm"))].map((m) => `${m[1]}\\b`)];
+  return names.some(
+    (n) => new RegExp(`\\b(?:to_csv|to_json|savefig|write_text)\\s*\\(\\s*${n}`).test(code) || new RegExp(`\\bopen\\s*\\(\\s*${n}\\s*,\\s*(?:mode\\s*=\\s*)?["'][wax]`).test(code),
+  );
 }
 
 /** The file's text after the step (for the steps after it). */

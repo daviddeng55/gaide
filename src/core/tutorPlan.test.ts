@@ -8,7 +8,7 @@ import { DATASETS, loadsRealData, urlsIn } from "./datasets.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
 import { twice, writeCourse } from "./planner.ts";
-import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, writes, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
@@ -67,6 +67,18 @@ test("plain-code rules: files in order, what is installed, runs that save a file
   assert.match(planProblems(ms(write("a.py", ok), change("x = 1", "x = 1")))[1]!, /already has/);
   // A step after a change sees the changed file.
   assert.match(planProblems(ms(write("a.py", ok), change("x = 1", "x = 2"), change("x = 1", "x = 3")))[2]!, /no line "x = 1"/);
+});
+
+test("a run waits only for a file its script writes, not one it reads", () => {
+  assert.ok(writes('df.to_csv("a.csv", index=False)', "a.csv"));
+  assert.ok(writes('plt.savefig("loss.png")', "loss.png"));
+  assert.ok(writes('with open("m.json", "w") as f:\n    json.dump(m, f)', "m.json"));
+  assert.ok(writes('OUT = "m.json"\nwith open(OUT, mode="w") as f:\n    f.write("x")', "m.json"), "through a variable");
+  assert.ok(!writes('df = pd.read_csv("raw.csv")\nprint(df.shape)', "raw.csv"), "read, not written: the Spotify plan's bug");
+  assert.ok(!writes('with open("m.json") as f:\n    m = json.load(f)', "m.json"));
+  // The real case: inspect_data.py reads raw_spotify.csv; its run can't wait for it.
+  const inspect = 'import pandas as pd\n\ndf = pd.read_csv("raw_spotify.csv")\nprint(df.shape)';
+  assert.match(planProblems(ms(write("inspect_data.py", inspect), run("inspect_data.py", "raw_spotify.csv")))[1]!, /never writes raw_spotify\.csv/);
 });
 
 test("given steps: the AI's lines may not hold the ML the learner is there to learn", () => {
