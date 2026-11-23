@@ -6,6 +6,7 @@ import { ProjectIdeaSchema, type ProjectIdea } from "../../shared/plan.ts";
 import { type TutorMilestone, TutorStepSchema } from "../tutorPlan.ts";
 import { z } from "zod";
 import carMpg from "./car-mpg.json" with { type: "json" };
+import clothesImages from "./clothes-images.json" with { type: "json" };
 import spotifyGenres from "./spotify-genres.json" with { type: "json" };
 
 export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[] };
@@ -17,6 +18,6 @@ const CourseSchema = z.object({
 
 const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.parse(data) });
 
-export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg)];
+export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages)];
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;

@@ -1068,3 +1068,11 @@ Still open: more tested courses (one with a neural network); a picture per cours
 - **Honest notes in the text:** better scaling alone doesn't change a line's score; picking the epochs by the test set is a leak, and real work uses a validation set.
 - `npm run check:courses car-mpg`: every step runs, about 30 s in all.
 - `model.eval()` can't be in a course: the `eval` rule (no `eval(`) matches it. Not needed here (no dropout).
+
+## Third tested course: pictures and a network with filters (2026-11-22, `feat/image-course`)
+
+"Clothes Picture Classifier" (`src/core/courses/clothes-images.json`, stack `ml`): written by hand, each script run first, every number in "what you'll see" from the real run. 8 parts, 49 steps, 5 experiments. Data: Fashion-MNIST and MNIST from torchvision (no listed URL needed).
+
+- **The path:** 70,000 clothes pictures as 28 by 28 numbers → a baseline guess (10.0%) → logistic regression, one weight per pixel (82.6%; 1,000 pictures: 78.9%) → a confusion matrix and the wrong pictures: shirts are 56% right, most often guessed as pullovers → a PyTorch network the learner types, batch by batch (86.9%; lr 0.1: 35.2%) → a network with filters: 5 times fewer weights (20,490), 89.8%, shirts 79% → overfitting: 500 pictures, train 96.8% vs test 80.3%; 5,000 pictures close the gap to 9.6% → transfer: the same network on handwritten digits with ___ on the key parts (baseline 11.3%, network 98.1%).
+- `npm run check:courses clothes-images`: every step runs, about 4.5 minutes in all (the filter network and the 5,000-picture run are the slow ones, on CPU).
+- No dropout: it needs `model.eval()`, and the `eval` rule blocks it.

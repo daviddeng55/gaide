@@ -1,0 +1,650 @@
+{
+  "idea": {
+    "title": "Clothes Picture Classifier",
+    "pitch": "Teach a computer to tell a shirt from a sneaker from a picture, from a 10% guess to a PyTorch network with filters that you write.",
+    "whyItFits": "70,000 real, small pictures that train in seconds to a minute on a Mac: pixels as numbers, a baseline, a model, its mistakes, a network, filters, overfitting.",
+    "skillsTaught": [
+      "Pictures as numbers",
+      "Baselines and accuracy",
+      "Logistic regression",
+      "Reading a confusion matrix",
+      "A neural network in PyTorch",
+      "Convolutional networks",
+      "Learning rate and overfitting"
+    ],
+    "estimatedHours": 4,
+    "finishedLooksLike": "Python scripts that classify 10,000 clothes pictures they never saw, from a 10.0% guess to an 89.8% network with filters, with pictures of the mistakes and the overfitting, and the same network on handwritten digits.",
+    "mock": {
+      "blocks": [
+        {
+          "kind": "header",
+          "label": "Clothes Picture Classifier"
+        },
+        {
+          "kind": "text",
+          "label": "Data: 70,000 pictures, 10 types"
+        },
+        {
+          "kind": "chart",
+          "label": "Confusion matrix: shirts vs pullovers"
+        },
+        {
+          "kind": "chart",
+          "label": "Overfitting: train vs test"
+        },
+        {
+          "kind": "table",
+          "label": "Accuracy: 10.0% to 89.8%"
+        }
+      ]
+    },
+    "stack": "ml"
+  },
+  "milestones": [
+    {
+      "title": "Get the clothes pictures and look at them",
+      "goal": "By the end of this part you will have 70,000 real pictures of clothes on your Mac, and you will know what one picture is to a computer: a grid of 28 by 28 numbers.",
+      "steps": [
+        {
+          "type": "given",
+          "title": "Write the download script",
+          "file": "download.py",
+          "why": "A model learns only from data. Fashion-MNIST is 70,000 small grey pictures of clothes from the shop Zalando, each with its type: shirt, sneaker, bag and 7 more.",
+          "expect": "Nine lines in download.py. Nothing runs yet.",
+          "code": "from torchvision import datasets\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True, download=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False, download=True)\nprint(f\"Training images: {len(train)}\")\nprint(f\"Test images: {len(test)}\")\nprint(train.classes)\njson.dump(train.classes, open(\"classes.json\", \"w\"))",
+          "explain": "`torchvision` (PyTorch's picture library) has this dataset built in. `download=True` gets it into a folder named data, once. `train=True` is the 60,000 pictures to learn from; `train=False` is 10,000 kept apart to test on. `classes` is the names of the 10 types, saved to classes.json for later scripts."
+        },
+        {
+          "type": "run",
+          "title": "Download the pictures",
+          "file": "download.py",
+          "why": "About 30 MB comes down from the web, one time. After this, every script reads the pictures from the data folder.",
+          "expect": "Lines of percents as 4 files download, then: Training images: 60000. Test images: 10000. The 10 names: T-shirt/top, Trouser, Pullover, Dress, Coat, Sandal, Shirt, Sneaker, Bag, Ankle boot. A data folder and classes.json show in the file list.",
+          "makes": "classes.json"
+        },
+        {
+          "type": "write",
+          "title": "Look at one picture as numbers",
+          "file": "look.py",
+          "why": "Before you train on data, look at it. A model never sees a picture: it sees numbers. Here you find out what those numbers are.",
+          "expect": "Ten lines in colour, with a word in place of the ___.",
+          "code": "from torchvision import datasets\nimport numpy as np\nimport json\nfrom collections import Counter\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\nimage, label = train[0]\npixels = np.array(image)\nprint(f\"One image: {pixels.shape}, pixels from {pixels.min()} to {pixels.max()}\")\nprint(f\"Its label: {label} ({train.classes[label]})\")",
+          "explain": "No `download` now: the files are there. `train[0]` is the first picture and its label, a number from 0 to 9. `np.array` turns the picture into a grid of numbers. `shape` is its size, and `min` and `max` are its darkest and brightest pixels.",
+          "blanks": "from torchvision import datasets\nimport numpy as np\nimport json\nfrom collections import Counter\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\nimage, label = train[0]\npixels = np.array(image)\nprint(f\"One image: {pixels.shape}, pixels from {pixels.min()} to {pixels.___()}\")\nprint(f\"Its label: {label} ({train.classes[label]})\")",
+          "think": "min() gives the darkest pixel. Which word gives the brightest?",
+          "search": "numpy array shape"
+        },
+        {
+          "type": "write",
+          "title": "Count each type",
+          "file": "look.py",
+          "why": "A model that sees many shirts and few bags learns shirts best. So count how many pictures each type has before you train.",
+          "expect": "Four more lines at the end of look.py.",
+          "code": "counts = Counter(int(y) for y in train.targets)\nfor k in sorted(counts):\n    print(f\"{train.classes[k]}: {counts[k]}\")\njson.dump({train.classes[k]: counts[k] for k in sorted(counts)}, open(\"look.json\", \"w\"))",
+          "explain": "`train.targets` is the label of every training picture. `Counter` counts how many times each label is there. The loop prints each type's name and count, and `json.dump` saves them.",
+          "search": "python Counter"
+        },
+        {
+          "type": "run",
+          "title": "Find out what a picture is",
+          "file": "look.py",
+          "why": "Read the numbers: they tell you how to get the pictures ready for a model.",
+          "expect": "One image: (28, 28), pixels from 0 to 255. Its label: 9 (Ankle boot). Then 6000 for each of the 10 types: the data is balanced. look.json shows in the file list.",
+          "makes": "look.json",
+          "recall": "A picture here is (28, 28) with pixels from 0 to 255. What is it to the model?",
+          "recallChoices": [
+            "A file name",
+            "784 numbers, one per pixel, from black (0) to white (255)",
+            "A list of colours"
+          ],
+          "recallAnswer": 1,
+          "recallExplain": "28 times 28 is 784 pixels. Each is one number for how bright it is. Every model in this course starts from those 784 numbers."
+        },
+        {
+          "type": "given",
+          "title": "Draw the first 18 pictures",
+          "file": "show.py",
+          "why": "Numbers alone don't show what the model must tell apart. Look at the pictures with your own eyes.",
+          "expect": "Thirteen lines in show.py.",
+          "code": "from torchvision import datasets\nimport matplotlib.pyplot as plt\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\nfig, axes = plt.subplots(3, 6, figsize=(9, 5))\nfor i, ax in enumerate(axes.flat):\n    image, label = train[i]\n    ax.imshow(image, cmap=\"gray\")\n    ax.set_title(train.classes[label], fontsize=8)\n    ax.axis(\"off\")\nplt.tight_layout()\nplt.savefig(\"samples.png\")\nprint(\"Saved samples.png\")",
+          "explain": "`subplots(3, 6)` makes a grid of 18 small pictures. `imshow` draws each picture in greys, with its type above it. `savefig` saves the grid as samples.png."
+        },
+        {
+          "type": "run",
+          "title": "See the pictures",
+          "file": "show.py",
+          "why": "Ask yourself which types look the same. The model will find those the hardest.",
+          "expect": "Saved samples.png. Open it: 18 small clothes on black.",
+          "makes": "samples.png",
+          "look": "Look at the shirts, T-shirts, pullovers and coats. At 28 by 28 pixels, can you always tell them apart? Then look at a sneaker and a bag: those are easy."
+        }
+      ]
+    },
+    {
+      "title": "A baseline score to beat",
+      "goal": "By the end of this part you will know the score of a guess with no model at all: 10.0%. Every model after this must do better.",
+      "steps": [
+        {
+          "type": "write",
+          "title": "Find the most common type",
+          "file": "baseline.py",
+          "why": "The simplest guess is the type you see most. Any model must beat it, or it learned nothing.",
+          "expect": "Nine lines in colour.",
+          "code": "from torchvision import datasets\nfrom collections import Counter\nfrom sklearn.metrics import accuracy_score\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nmost = Counter(int(y) for y in train.targets).most_common(1)[0][0]\nprint(f\"Most common class: {train.classes[most]}\")",
+          "explain": "`most_common(1)` gives the label seen most, with its count: `[0][0]` takes the label. All 10 types have 6,000 pictures, so it gives the first one it counted.",
+          "search": "Counter most_common"
+        },
+        {
+          "type": "write",
+          "title": "Guess it for every test picture",
+          "file": "baseline.py",
+          "why": "Accuracy is the share of right guesses. It is the score of every model in this course.",
+          "expect": "Four more lines at the end, with a word in place of the ___.",
+          "code": "guesses = [most] * len(test)\nacc = accuracy_score(test.targets, guesses)\nprint(f\"Baseline accuracy: {acc:.1%}\")\njson.dump({\"baseline\": round(acc, 3)}, open(\"baseline.json\", \"w\"))",
+          "explain": "`[most] * len(test)` is a list of the same guess, once per test picture. `accuracy_score` compares the real types with the guesses and gives the share that match.",
+          "blanks": "guesses = [most] * len(test)\nacc = ___(test.targets, guesses)\nprint(f\"Baseline accuracy: {acc:.1%}\")\njson.dump({\"baseline\": round(acc, 3)}, open(\"baseline.json\", \"w\"))",
+          "think": "Which function did you import from sklearn.metrics?",
+          "search": "sklearn accuracy_score"
+        },
+        {
+          "type": "run",
+          "title": "Get the baseline score",
+          "file": "baseline.py",
+          "why": "Remember this number. It is the floor.",
+          "expect": "Most common class: Ankle boot. Baseline accuracy: 10.0%. With 10 types of the same size, one fixed guess is right 1 time in 10.",
+          "makes": "baseline.json",
+          "recall": "Why get a baseline before any model?",
+          "recallChoices": [
+            "To know what score means the model learned something",
+            "To make training faster",
+            "Because sklearn needs it"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "A model at 10% here learned nothing. Without the baseline, 10% or even 50% has no meaning."
+        }
+      ]
+    },
+    {
+      "title": "Your first model: one weight per pixel",
+      "goal": "By the end of this part you will have a model that is right 82.6% of the time, and you will know how much more data helps it.",
+      "steps": [
+        {
+          "type": "write",
+          "title": "Turn each picture into one row of numbers",
+          "file": "linear.py",
+          "why": "This model takes a row of numbers per picture. So the 28 by 28 grid becomes one row of 784.",
+          "expect": "Fifteen lines in colour, with a number in place of the ___.",
+          "code": "from torchvision import datasets\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\nimport pandas as pd\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nn = 10000\ntrain_x = train.data[:n].reshape(n, -1).numpy() / 255\ntrain_y = train.targets[:n].numpy()\ntest_x = test.data.reshape(len(test), -1).numpy() / 255\ntest_y = test.targets.numpy()\nprint(f\"Inputs: {train_x.shape}\")",
+          "explain": "`train.data` is all 60,000 pictures as one block of numbers. `[:n]` takes the first 10,000, so the model trains in seconds. `reshape(n, -1)` lays each picture out flat: one row of 784. Divide by 255 so every pixel is from 0 to 1. The test uses all 10,000 test pictures.",
+          "blanks": "from torchvision import datasets\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\nimport pandas as pd\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nn = 10000\ntrain_x = train.data[:n].reshape(n, -1).numpy() / ___\ntrain_y = train.targets[:n].numpy()\ntest_x = test.data.reshape(len(test), -1).numpy() / 255\ntest_y = test.targets.numpy()\nprint(f\"Inputs: {train_x.shape}\")",
+          "think": "The pixels go from 0 to 255. What do you divide by, so they go from 0 to 1?",
+          "search": "numpy reshape"
+        },
+        {
+          "type": "write",
+          "title": "Train the model and score it",
+          "file": "linear.py",
+          "why": "Logistic regression gives each type one weight per pixel. A picture's score for a type is its pixels times those weights, added up; the type with the top score wins.",
+          "expect": "Seven more lines at the end, with a word in place of the ___.",
+          "code": "model = LogisticRegression(max_iter=1000)\nmodel.fit(train_x, train_y)\npred = model.predict(test_x)\nacc = accuracy_score(test_y, pred)\nprint(f\"Linear accuracy with {n} images: {acc:.1%}\")\npd.DataFrame({\"real\": test_y, \"guess\": pred}).to_csv(\"linear_guesses.csv\", index=False)\njson.dump({\"linear\": round(acc, 3), \"n\": n}, open(\"linear.json\", \"w\"))",
+          "explain": "`fit` learns the weights from the training pictures. `max_iter=1000` lets it take enough steps to finish. `predict` guesses a type for each test picture. Each real type and guess is saved to linear_guesses.csv, to study the mistakes in the next part.",
+          "blanks": "model = LogisticRegression(max_iter=1000)\nmodel.___(train_x, train_y)\npred = model.predict(test_x)\nacc = accuracy_score(test_y, pred)\nprint(f\"Linear accuracy with {n} images: {acc:.1%}\")\npd.DataFrame({\"real\": test_y, \"guess\": pred}).to_csv(\"linear_guesses.csv\", index=False)\njson.dump({\"linear\": round(acc, 3), \"n\": n}, open(\"linear.json\", \"w\"))",
+          "think": "Which sklearn word makes a model learn from the training data?",
+          "search": "sklearn LogisticRegression"
+        },
+        {
+          "type": "run",
+          "title": "Train on 10,000 pictures",
+          "file": "linear.py",
+          "why": "Compare with the baseline of 10.0%.",
+          "expect": "Inputs: (10000, 784). After a few seconds: Linear accuracy with 10000 images: 82.6%. Eight times the baseline.",
+          "makes": "linear.json"
+        },
+        {
+          "type": "change",
+          "title": "Use only 1,000 pictures",
+          "file": "linear.py",
+          "why": "How much does the amount of data matter? Train on a tenth of it and find out.",
+          "expect": "The line now says n = 1000.",
+          "replaces": "n = 10000",
+          "line": "n = 1000"
+        },
+        {
+          "type": "run",
+          "title": "Train on 1,000 pictures",
+          "file": "linear.py",
+          "why": "Guess first: does the score drop a lot or a little?",
+          "expect": "Inputs: (1000, 784). Linear accuracy with 1000 images: 78.9%. Ten times less data costs 3.7 points.",
+          "makes": "linear.json",
+          "recall": "With 1,000 pictures in place of 10,000, the score fell from 82.6% to 78.9%. What does that tell you?",
+          "recallChoices": [
+            "More data helps, but this model is close to the most it can do",
+            "Data doesn't matter",
+            "The test is broken"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "Ten times more data gave under 4 points. To go much higher, the model itself must change: that is the network later in this course."
+        },
+        {
+          "type": "change",
+          "title": "Go back to 10,000 pictures",
+          "file": "linear.py",
+          "why": "The next part studies this model's mistakes, so train it on all 10,000 again.",
+          "expect": "The line says n = 10000 again.",
+          "replaces": "n = 1000",
+          "line": "n = 10000"
+        },
+        {
+          "type": "run",
+          "title": "Train the full model again",
+          "file": "linear.py",
+          "why": "This writes linear_guesses.csv from the better model.",
+          "expect": "Linear accuracy with 10000 images: 82.6%.",
+          "makes": "linear.json"
+        }
+      ]
+    },
+    {
+      "title": "Where the model goes wrong",
+      "goal": "By the end of this part you will have a confusion matrix of the model's guesses, and you will know which types it mixes up, and why.",
+      "steps": [
+        {
+          "type": "write",
+          "title": "Score each type",
+          "file": "errors.py",
+          "why": "82.6% is one number for 10 types. Some types may be easy and some hard: find out which.",
+          "expect": "Nine lines in colour, with a number in place of the ___.",
+          "code": "import pandas as pd\nimport json\nfrom sklearn.metrics import confusion_matrix\n\nclasses = json.load(open(\"classes.json\"))\ndf = pd.read_csv(\"linear_guesses.csv\")\ncm = confusion_matrix(df[\"real\"], df[\"guess\"])\nfor i, name in enumerate(classes):\n    print(f\"{name}: {cm[i, i] / cm[i].sum():.0%} right\")",
+          "explain": "A confusion matrix has one row per real type and one column per guess. `cm[i, j]` counts the pictures of type i guessed as type j. The square `cm[i, i]` is the right guesses, and `cm[i].sum()` is all the pictures of that type.",
+          "blanks": "import pandas as pd\nimport json\nfrom sklearn.metrics import confusion_matrix\n\nclasses = json.load(open(\"classes.json\"))\ndf = pd.read_csv(\"linear_guesses.csv\")\ncm = confusion_matrix(df[\"real\"], df[\"guess\"])\nfor i, name in enumerate(classes):\n    print(f\"{name}: {cm[i, ___] / cm[i].sum():.0%} right\")",
+          "think": "Row i is the real type. Which column holds the guesses that were right?",
+          "search": "confusion matrix"
+        },
+        {
+          "type": "write",
+          "title": "Find the worst mix-up",
+          "file": "errors.py",
+          "why": "The biggest number off the diagonal is the mistake the model makes most.",
+          "expect": "Three more lines at the end.",
+          "code": "worst = max((cm[i, j], i, j) for i in range(10) for j in range(10) if i != j)\nprint(f\"Most often wrong: {classes[worst[1]]} guessed as {classes[worst[2]]}, {worst[0]} times\")\njson.dump({\"real\": classes[worst[1]], \"guess\": classes[worst[2]], \"times\": int(worst[0])}, open(\"errors.json\", \"w\"))",
+          "explain": "The first line looks at every square where the real type (i) and the guess (j) differ, and keeps the biggest count with its i and j. `max` compares the count first."
+        },
+        {
+          "type": "given",
+          "title": "Draw the matrix and the wrong pictures",
+          "file": "errors.py",
+          "why": "See the mistakes: the whole matrix, and six pictures from the worst mix-up.",
+          "expect": "Twenty-one more lines at the end.",
+          "code": "from torchvision import datasets\nimport matplotlib.pyplot as plt\n\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nwrong = df[(df[\"real\"] == worst[1]) & (df[\"guess\"] == worst[2])].index[:6]\nfig = plt.figure(figsize=(12, 4.5))\nax = fig.add_subplot(1, 2, 1)\nax.imshow(cm, cmap=\"Blues\")\nax.set_xticks(range(10), classes, rotation=90, fontsize=7)\nax.set_yticks(range(10), classes, fontsize=7)\nax.set_xlabel(\"The model's guess\")\nax.set_ylabel(\"The real class\")\nfor i in range(10):\n    for j in range(10):\n        ax.text(j, i, cm[i, j], ha=\"center\", va=\"center\", fontsize=6, color=\"white\" if cm[i, j] > 400 else \"black\")\nfor k, row in enumerate(wrong):\n    ax = fig.add_subplot(2, 6, 4 + (k // 3) * 6 + k % 3)\n    ax.imshow(test[row][0], cmap=\"gray\")\n    ax.set_title(f\"{classes[worst[1]]}, guessed {classes[worst[2]]}\", fontsize=7)\n    ax.axis(\"off\")\nplt.tight_layout()\nplt.savefig(\"errors.png\")\nprint(\"Saved errors.png\")",
+          "explain": "The left half draws the matrix: darker blue is more pictures, with each count written in its square. The test pictures are in the same order as the rows of linear_guesses.csv, so `wrong` finds the rows of the worst mix-up, and the right half draws six of them."
+        },
+        {
+          "type": "run",
+          "title": "Read the mistakes",
+          "file": "errors.py",
+          "why": "The numbers say which types are hard. The pictures say why.",
+          "expect": "Trouser 96%, Sneaker 94%, Ankle boot 94%, Bag 92%, down to Shirt: 56% right. Most often wrong: Shirt guessed as Pullover, 140 times. Saved errors.png.",
+          "makes": "errors.png",
+          "look": "In the matrix, find the light squares off the diagonal: shirts, T-shirts, pullovers and coats mix with each other. Then look at the six shirts on the right. Would you have called them shirts?",
+          "recall": "This model gives each pixel a fixed weight. Why does it mix up shirts and pullovers?",
+          "recallChoices": [
+            "Too few shirts in the data",
+            "Both fill the same pixels: it can't see shapes like a collar or buttons, only where the light is",
+            "The pictures are in colour"
+          ],
+          "recallAnswer": 1,
+          "recallExplain": "One weight per pixel scores where the light is, not shapes. A shirt and a pullover cover the same pixels. A model that sees small shapes, like the network in part 6, can do better."
+        }
+      ]
+    },
+    {
+      "title": "A neural network in PyTorch",
+      "goal": "By the end of this part you will have trained your own neural network in PyTorch, batch by batch, to 86.9%, and seen what too big a learning rate does to it.",
+      "steps": [
+        {
+          "type": "given",
+          "title": "Load the pictures in batches",
+          "file": "mlp.py",
+          "why": "A network learns from small batches of pictures, not all 60,000 at once: each batch is one small step.",
+          "expect": "Fifteen lines in mlp.py.",
+          "code": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader\nfrom torchvision import datasets, transforms\nimport matplotlib.pyplot as plt\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.FashionMNIST(root=\"data\", train=True, transform=to_tensor)\ntest = datasets.FashionMNIST(root=\"data\", train=False, transform=to_tensor)\ntrain_loader = DataLoader(train, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nimages, labels = next(iter(train_loader))\nprint(f\"One batch: {tuple(images.shape)} images, {tuple(labels.shape)} labels\")",
+          "explain": "The same images as before, but `ToTensor` turns each one into a tensor (PyTorch's array) with pixels from 0 to 1. A `DataLoader` hands them out in batches of 64, in a new random order each epoch (`shuffle`). The test images come in batches of 1,000: they are only scored, so the order doesn't matter. `manual_seed(0)` makes the random start the same each run, so your numbers match these."
+        },
+        {
+          "type": "write",
+          "title": "Build the network",
+          "file": "mlp.py",
+          "why": "Between the pixels and the 10 scores, a hidden layer of 128 units can learn its own mix of pixels. That is what a line can't do.",
+          "expect": "Eight lines in colour, with a number in place of the ___.",
+          "code": "model = nn.Sequential(\n    nn.Flatten(),\n    nn.Linear(28 * 28, 128),\n    nn.ReLU(),\n    nn.Linear(128, 10),\n)\nsize = sum(p.numel() for p in model.parameters())\nprint(f\"Weights to learn: {size}\")",
+          "explain": "`Sequential` runs the layers in order. `Flatten` lays the 28 by 28 picture out as 784 numbers. `Linear(784, 128)` makes 128 units, each a weighted sum of all pixels. `ReLU` keeps a unit's value if it is above 0 and puts 0 if not: that bend lets the network learn more than a line. The last `Linear` gives one score per type. `numel` counts the numbers in each weight block.",
+          "blanks": "model = nn.Sequential(\n    nn.Flatten(),\n    nn.Linear(28 * 28, 128),\n    nn.ReLU(),\n    nn.Linear(128, ___),\n)\nsize = sum(p.numel() for p in model.parameters())\nprint(f\"Weights to learn: {size}\")",
+          "think": "The last layer gives one score per type of clothes. How many types are there?",
+          "search": "pytorch nn.Sequential"
+        },
+        {
+          "type": "write",
+          "title": "Write the training loop",
+          "file": "mlp.py",
+          "why": "This is how every network learns: guess, measure the error, find which way to move each weight, move it a little. Again and again.",
+          "expect": "Thirteen more lines at the end, with words in place of the ___.",
+          "code": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nlosses = []\nfor epoch in range(5):\n    total = 0\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n        total += loss.item()\n    losses.append(total / len(train_loader))\n    print(f\"Epoch {epoch + 1}: loss {losses[-1]:.3f}\")",
+          "explain": "`CrossEntropyLoss` measures how wrong the 10 scores are for the real type. `Adam` moves the weights, with steps of size `lr` (the learning rate). One epoch is one pass over all 60,000 pictures, in batches of 64. Per batch: `zero_grad` clears the last batch's directions, `backward` works out the new ones, and `step` moves the weights. `losses` keeps each epoch's average loss.",
+          "blanks": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nlosses = []\nfor epoch in range(5):\n    total = 0\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.___()\n        optimizer.___()\n        total += loss.item()\n    losses.append(total / len(train_loader))\n    print(f\"Epoch {epoch + 1}: loss {losses[-1]:.3f}\")",
+          "think": "Two calls: one works out which way each weight should move; the next moves them.",
+          "search": "pytorch training loop"
+        },
+        {
+          "type": "write",
+          "title": "Score the network",
+          "file": "mlp.py",
+          "why": "The same test pictures and the same score as the line, so the two can be compared.",
+          "expect": "Ten more lines at the end.",
+          "code": "from sklearn.metrics import accuracy_score\n\nguesses, real = [], []\nwith torch.no_grad():\n    for images, labels in test_loader:\n        guesses += model(images).argmax(dim=1).tolist()\n        real += labels.tolist()\nacc = accuracy_score(real, guesses)\nprint(f\"Network accuracy: {acc:.1%}\")\njson.dump({\"mlp\": round(acc, 3)}, open(\"mlp.json\", \"w\"))",
+          "explain": "`no_grad` turns off the learning while scoring: faster, and the test can't change the weights. `argmax(dim=1)` takes the type with the top score for each picture. The guesses and real types are collected batch by batch, then scored with `accuracy_score`.",
+          "search": "torch argmax"
+        },
+        {
+          "type": "given",
+          "title": "Draw the loss curve",
+          "file": "mlp.py",
+          "why": "The loss each epoch shows if the network is still learning.",
+          "expect": "Five more lines at the end.",
+          "code": "plt.plot(range(1, 6), losses, marker=\"o\")\nplt.xlabel(\"Epoch\")\nplt.ylabel(\"Training loss\")\nplt.title(f\"Test accuracy: {acc:.1%}\")\nplt.savefig(\"mlp_loss.png\")",
+          "explain": "One point per epoch: the average loss over all the batches. The test accuracy goes in the title."
+        },
+        {
+          "type": "run",
+          "title": "Train your network",
+          "file": "mlp.py",
+          "why": "About 15 seconds. Compare with the line's 82.6%.",
+          "expect": "One batch: (64, 1, 28, 28) images, (64,) labels. Weights to learn: 101770. The loss for 5 epochs: 0.548, 0.400, 0.359, 0.333, 0.314. Network accuracy: 86.9%. mlp_loss.png shows in the file list.",
+          "makes": "mlp_loss.png",
+          "look": "The loss drops fast in epoch 1, then slower. It is still going down at epoch 5: more epochs could help a little.",
+          "recall": "What does loss.backward() do?",
+          "recallChoices": [
+            "It moves the weights",
+            "It works out, for each weight, which way to move it to lower the loss",
+            "It goes back one epoch"
+          ],
+          "recallAnswer": 1,
+          "recallExplain": "backward finds the directions (the gradients). optimizer.step() then moves each weight a small step that way."
+        },
+        {
+          "type": "change",
+          "title": "Make the learning rate 100 times bigger",
+          "file": "mlp.py",
+          "why": "The learning rate is the size of each step. Bigger steps: faster learning? Find out.",
+          "expect": "The optimizer line now has lr=0.1.",
+          "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.001)",
+          "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.1)"
+        },
+        {
+          "type": "run",
+          "title": "Train with big steps",
+          "file": "mlp.py",
+          "why": "Guess first: better, worse, or the same as 86.9%?",
+          "expect": "The loss starts at 1.931 and stays near 1.6: it doesn't come down. Network accuracy: 35.2%. The steps jump over the low point of the loss, again and again.",
+          "makes": "mlp_loss.png",
+          "recall": "With lr=0.1 the loss stayed near 1.6 and accuracy fell to 35.2%. Why?",
+          "recallChoices": [
+            "The steps are so big that they jump past the low point of the loss",
+            "The network is too small",
+            "There are too few epochs"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "Each step goes too far, so the weights bounce around the low point and never settle. Too small a rate is slow; too big never gets there."
+        },
+        {
+          "type": "change",
+          "title": "Put the learning rate back",
+          "file": "mlp.py",
+          "why": "0.001 is Adam's usual rate. It worked, so keep it.",
+          "expect": "The optimizer line has lr=0.001 again.",
+          "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.1)",
+          "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.001)"
+        }
+      ]
+    },
+    {
+      "title": "A network that sees shapes",
+      "goal": "By the end of this part you will have a convolutional network: five times fewer weights than the last one, and the best score of the course, 89.8%.",
+      "steps": [
+        {
+          "type": "given",
+          "title": "Load the pictures in batches",
+          "file": "cnn.py",
+          "why": "The same pictures and batches as the last network, so only the model changes.",
+          "expect": "Fifteen lines in cnn.py.",
+          "code": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader\nfrom torchvision import datasets, transforms\nimport matplotlib.pyplot as plt\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.FashionMNIST(root=\"data\", train=True, transform=to_tensor)\ntest = datasets.FashionMNIST(root=\"data\", train=False, transform=to_tensor)\ntrain_loader = DataLoader(train, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nimages, labels = next(iter(train_loader))\nprint(f\"One batch: {tuple(images.shape)} images, {tuple(labels.shape)} labels\")",
+          "explain": "The same images as before, but `ToTensor` turns each one into a tensor (PyTorch's array) with pixels from 0 to 1. A `DataLoader` hands them out in batches of 64, in a new random order each epoch (`shuffle`). The test images come in batches of 1,000: they are only scored, so the order doesn't matter. `manual_seed(0)` makes the random start the same each run, so your numbers match these."
+        },
+        {
+          "type": "write",
+          "title": "Build a network with filters",
+          "file": "cnn.py",
+          "why": "A shirt is a shirt wherever its collar is. A filter is a small 3 by 3 pattern that slides over the whole picture and lights up where it finds its shape: an edge, a corner, a button.",
+          "expect": "Twelve lines in colour, with numbers in place of the ___.",
+          "code": "model = nn.Sequential(\n    nn.Conv2d(1, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 7 * 7, 10),\n)\nsize = sum(p.numel() for p in model.parameters())\nprint(f\"Weights to learn: {size}\")",
+          "explain": "`Conv2d(1, 16, ...)` learns 16 filters on the 1 grey channel; `padding=1` keeps the picture 28 by 28. `MaxPool2d(2)` keeps the biggest of each 2 by 2 block, so the picture becomes 14 by 14. The second layer learns 32 filters made of the first 16 (shapes made of edges), and the pool makes it 7 by 7. So the last `Linear` takes 32 maps of 7 by 7 and gives the 10 scores.",
+          "blanks": "model = nn.Sequential(\n    nn.Conv2d(1, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * ___ * ___, 10),\n)\nsize = sum(p.numel() for p in model.parameters())\nprint(f\"Weights to learn: {size}\")",
+          "think": "Each MaxPool2d(2) halves the size: 28, then 14, then what?",
+          "search": "pytorch Conv2d"
+        },
+        {
+          "type": "write",
+          "title": "Train it, the same way",
+          "file": "cnn.py",
+          "why": "The training loop doesn't care what the model is: the same loop trains any network.",
+          "expect": "Thirteen more lines at the end, with words in place of the ___.",
+          "code": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nlosses = []\nfor epoch in range(5):\n    total = 0\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n        total += loss.item()\n    losses.append(total / len(train_loader))\n    print(f\"Epoch {epoch + 1}: loss {losses[-1]:.3f}\")",
+          "explain": "The same loss, optimizer and loop as in mlp.py. Only `model` is new.",
+          "blanks": "loss_fn = nn.___()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nlosses = []\nfor epoch in range(5):\n    total = 0\n    for images, labels in train_loader:\n        optimizer.___()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n        total += loss.item()\n    losses.append(total / len(train_loader))\n    print(f\"Epoch {epoch + 1}: loss {losses[-1]:.3f}\")",
+          "think": "Which loss scores 10 types? And what must you clear before each batch's backward?",
+          "search": "pytorch zero_grad"
+        },
+        {
+          "type": "write",
+          "title": "Score it, and check the shirts",
+          "file": "cnn.py",
+          "why": "The line got only 56% of the shirts right. Does a model that sees shapes do better there?",
+          "expect": "Fourteen more lines at the end.",
+          "code": "from sklearn.metrics import accuracy_score\n\nguesses, real = [], []\nwith torch.no_grad():\n    for images, labels in test_loader:\n        guesses += model(images).argmax(dim=1).tolist()\n        real += labels.tolist()\nacc = accuracy_score(real, guesses)\nprint(f\"Network accuracy: {acc:.1%}\")\nshirt = 6\nright = sum(1 for r, g in zip(real, guesses) if r == shirt and g == shirt)\nprint(f\"Shirts right: {right / real.count(shirt):.0%}\")\njson.dump({\"cnn\": round(acc, 3), \"shirts\": round(right / real.count(shirt), 3)}, open(\"cnn.json\", \"w\"))",
+          "explain": "The score is the same as before. Shirt is type 6 (count from 0 in classes.json). `zip` pairs each real type with its guess, and the sum counts the shirts guessed as shirts."
+        },
+        {
+          "type": "given",
+          "title": "Draw the loss curve",
+          "file": "cnn.py",
+          "why": "Compare its shape with the last network's.",
+          "expect": "Five more lines at the end.",
+          "code": "plt.plot(range(1, 6), losses, marker=\"o\")\nplt.xlabel(\"Epoch\")\nplt.ylabel(\"Training loss\")\nplt.title(f\"Test accuracy: {acc:.1%}\")\nplt.savefig(\"cnn_loss.png\")",
+          "explain": "The same picture as mlp_loss.png, for this network."
+        },
+        {
+          "type": "run",
+          "title": "Train the network with filters",
+          "file": "cnn.py",
+          "why": "About a minute: filters take more sums than the last network. Compare with 86.9% and the line's 82.6%.",
+          "expect": "Weights to learn: 20490 (the last network had 101770). Loss: 0.524, 0.332, 0.297, 0.273, 0.254. Network accuracy: 89.8%. Shirts right: 79% (the line got 56%).",
+          "makes": "cnn_loss.png",
+          "recall": "This network has 5 times fewer weights, but a better score. Why?",
+          "recallChoices": [
+            "Filters use the same small weights at every place in the picture, so they learn shapes, not pixels",
+            "It trained for longer",
+            "It saw more pictures"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "One 3 by 3 filter has 9 weights but looks at every spot. A shape learned in one corner is found in all of them. Fewer weights, and the right ones."
+        }
+      ]
+    },
+    {
+      "title": "Overfitting: learning the pictures by heart",
+      "goal": "By the end of this part you will have seen a network learn its training pictures much better than new ones, and seen more data close that gap.",
+      "steps": [
+        {
+          "type": "given",
+          "title": "Load only 500 training pictures",
+          "file": "overfit.py",
+          "why": "With few pictures, a network can learn each one by heart and not the idea of a shirt. Make that happen on purpose, to see it.",
+          "expect": "Seventeen lines in overfit.py.",
+          "code": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader, Subset\nfrom torchvision import datasets, transforms\nimport matplotlib.pyplot as plt\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.FashionMNIST(root=\"data\", train=True, transform=to_tensor)\ntest = datasets.FashionMNIST(root=\"data\", train=False, transform=to_tensor)\nn = 500\nsmall = Subset(train, range(n))\ntrain_loader = DataLoader(small, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nprint(f\"Training on {len(small)} images\")",
+          "explain": "The same loading as cnn.py, but `Subset(train, range(n))` keeps only the first 500 training pictures. The test is still all 10,000."
+        },
+        {
+          "type": "write",
+          "title": "Build the same network",
+          "file": "overfit.py",
+          "why": "The same filters as in cnn.py, so only the amount of data changes.",
+          "expect": "Ten lines in colour, with a word in place of the ___.",
+          "code": "model = nn.Sequential(\n    nn.Conv2d(1, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 7 * 7, 10),\n)",
+          "explain": "The network of part 6, typed again.",
+          "blanks": "model = nn.Sequential(\n    nn.Conv2d(1, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.___(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 7 * 7, 10),\n)",
+          "think": "Which layer halves the picture's size after each filter layer?"
+        },
+        {
+          "type": "write",
+          "title": "Score both sets each epoch",
+          "file": "overfit.py",
+          "why": "To see overfitting, score the training pictures and the test pictures after every epoch, side by side.",
+          "expect": "Twenty-two more lines at the end, with a word in place of the ___.",
+          "code": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfrom sklearn.metrics import accuracy_score\n\ndef accuracy(loader):\n    guesses, real = [], []\n    with torch.no_grad():\n        for images, labels in loader:\n            guesses += model(images).argmax(dim=1).tolist()\n            real += labels.tolist()\n    return accuracy_score(real, guesses)\ntrain_acc, test_acc = [], []\nfor epoch in range(40):\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n    train_acc.append(accuracy(train_loader))\n    test_acc.append(accuracy(test_loader))\n    print(f\"Epoch {epoch + 1}: train {train_acc[-1]:.1%}, test {test_acc[-1]:.1%}\")",
+          "explain": "`accuracy` is the scoring from cnn.py, made a function so it can score any loader. Each epoch trains on the 500 pictures, then scores them and the 10,000 test pictures. 40 epochs: each picture is seen 40 times.",
+          "blanks": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfrom sklearn.metrics import accuracy_score\n\ndef accuracy(loader):\n    guesses, real = [], []\n    with torch.no_grad():\n        for images, labels in loader:\n            guesses += model(images).argmax(dim=1).tolist()\n            real += labels.tolist()\n    return accuracy_score(real, guesses)\ntrain_acc, test_acc = [], []\nfor epoch in range(40):\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n    train_acc.append(accuracy(train_loader))\n    test_acc.append(accuracy(___))\n    print(f\"Epoch {epoch + 1}: train {train_acc[-1]:.1%}, test {test_acc[-1]:.1%}\")",
+          "think": "Which loader holds the pictures the network never trains on?",
+          "search": "overfitting"
+        },
+        {
+          "type": "given",
+          "title": "Draw both scores",
+          "file": "overfit.py",
+          "why": "The gap between the two lines is the overfitting.",
+          "expect": "Ten more lines at the end.",
+          "code": "plt.plot(range(1, 41), train_acc, label=\"training images\")\nplt.plot(range(1, 41), test_acc, label=\"test images\")\nplt.xlabel(\"Epoch\")\nplt.ylabel(\"Accuracy\")\nplt.title(f\"Trained on {n} images\")\nplt.legend()\nplt.savefig(\"overfit.png\")\nbest = max(range(40), key=lambda e: test_acc[e])\nprint(f\"Best test accuracy: {test_acc[best]:.1%} at epoch {best + 1}\")\nprint(f\"Gap at the end: {train_acc[-1] - test_acc[-1]:.1%}\")",
+          "explain": "Two lines on one chart: the score on the pictures it trains on, and on new ones. `best` finds the epoch with the top test score. The gap is training minus test at the end."
+        },
+        {
+          "type": "run",
+          "title": "Watch it overfit",
+          "file": "overfit.py",
+          "why": "About 35 seconds. Watch the two scores as the epochs go by.",
+          "expect": "Training on 500 images. Epoch 1: train 32.2%, test 28.5%. By epoch 40: train 96.8%, test 80.3%. Best test accuracy: 80.5% at epoch 39. Gap at the end: 16.5%.",
+          "makes": "overfit.png",
+          "look": "The training line climbs to near 97%. The test line flattens near 80%. The space between them is what the network learned by heart: true for these 500 pictures, not for clothes.",
+          "recall": "Train 96.8%, test 80.3%. What does that gap mean?",
+          "recallChoices": [
+            "The network learned things true only of its training pictures",
+            "The test pictures are wrong",
+            "It needs a bigger learning rate"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "The training score says how well it knows the pictures it saw. Only the test score says how well it knows clothes."
+        },
+        {
+          "type": "change",
+          "title": "Train on ten times more pictures",
+          "file": "overfit.py",
+          "why": "The first fix for overfitting is more data: it is harder to learn 5,000 pictures by heart.",
+          "expect": "The line now says n = 5000.",
+          "replaces": "n = 500",
+          "line": "n = 5000"
+        },
+        {
+          "type": "run",
+          "title": "Watch the gap close",
+          "file": "overfit.py",
+          "why": "About a minute and a half. Guess first: does the gap get bigger or smaller?",
+          "expect": "Training on 5000 images. By epoch 40: train 96.4%, test 86.9%. Best test accuracy: 86.9% at epoch 40. Gap at the end: 9.6%: more data cut the gap almost in half.",
+          "makes": "overfit.png",
+          "look": "The two lines are closer together, and the test line is higher. The network learned more of what all clothes share.",
+          "recall": "Why does more data make the gap smaller?",
+          "recallChoices": [
+            "With more pictures, what is true only of a few counts for less, and what all clothes share counts for more",
+            "More data trains faster",
+            "The test gets easier"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "A rule that fits 500 pictures can be luck. A rule that fits 5,000 is much more likely to be true of clothes in general."
+        }
+      ]
+    },
+    {
+      "title": "Do it again on new pictures: handwritten digits",
+      "goal": "By the end of this part you will have used the ideas of this course on new pictures, with less help: 70,000 handwritten digits, from a baseline of 11.3% to a network of 98.1%.",
+      "steps": [
+        {
+          "type": "write",
+          "title": "Get the digits",
+          "file": "digits.py",
+          "why": "MNIST: 70,000 handwritten digits, 0 to 9, also 28 by 28 grey pixels. The same shape of data, so the same tools work.",
+          "expect": "Fifteen lines in digits.py, with a word in place of the ___.",
+          "code": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader\nfrom torchvision import datasets, transforms\nfrom collections import Counter\nfrom sklearn.metrics import accuracy_score\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.MNIST(root=\"data\", train=True, download=True, transform=to_tensor)\ntest = datasets.MNIST(root=\"data\", train=False, download=True, transform=to_tensor)\ntrain_loader = DataLoader(train, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nprint(f\"{len(train)} training digits, {len(test)} test digits\")",
+          "explain": "The loading from part 5, with `datasets.MNIST` in place of Fashion-MNIST, and `download=True` because these files aren't there yet.",
+          "blanks": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader\nfrom torchvision import datasets, transforms\nfrom collections import Counter\nfrom sklearn.metrics import accuracy_score\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.___(root=\"data\", train=True, download=True, transform=to_tensor)\ntest = datasets.MNIST(root=\"data\", train=False, download=True, transform=to_tensor)\ntrain_loader = DataLoader(train, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nprint(f\"{len(train)} training digits, {len(test)} test digits\")",
+          "think": "The test line below names the dataset. The training line uses the same one."
+        },
+        {
+          "type": "write",
+          "title": "A baseline first",
+          "file": "digits.py",
+          "why": "Always know the score of a plain guess before a model.",
+          "expect": "Three more lines, with parts to work out.",
+          "code": "most = Counter(train.targets.tolist()).most_common(1)[0][0]\nbaseline = accuracy_score(test.targets, [most] * len(test))\nprint(f\"Baseline: always {most}, {baseline:.1%}\")",
+          "explain": "The most common digit, guessed for every test picture.",
+          "blanks": "most = Counter(train.targets.tolist()).___(1)[0][0]\nbaseline = accuracy_score(test.targets, [most] * ___(test))\nprint(f\"Baseline: always {most}, {baseline:.1%}\")",
+          "think": "Which Counter function gives the most common label? And how many test pictures need a guess?"
+        },
+        {
+          "type": "write",
+          "title": "Build the network",
+          "file": "digits.py",
+          "why": "Digits are made of strokes and loops: shapes, so filters fit.",
+          "expect": "Ten more lines, with parts to work out.",
+          "code": "model = nn.Sequential(\n    nn.Conv2d(1, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 7 * 7, 10),\n)",
+          "explain": "The filter network from part 6.",
+          "blanks": "model = nn.Sequential(\n    nn.Conv2d(___, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(___, 10),\n)",
+          "think": "How many colour channels does a grey picture have? And what size comes out of the last pool, for 32 filters?"
+        },
+        {
+          "type": "write",
+          "title": "Train it",
+          "file": "digits.py",
+          "why": "Two epochs are enough here: digits are easier than clothes.",
+          "expect": "Nine more lines, with parts to work out.",
+          "code": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfor epoch in range(2):\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n    print(f\"Epoch {epoch + 1} done\")",
+          "explain": "The training loop from part 5, without the loss list.",
+          "blanks": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfor epoch in range(2):\n    for images, labels in train_loader:\n        optimizer.___()\n        loss = loss_fn(model(images), labels)\n        loss.___()\n        optimizer.___()\n    print(f\"Epoch {epoch + 1} done\")",
+          "think": "The three calls of every training step: clear, work out the directions, move."
+        },
+        {
+          "type": "write",
+          "title": "Score it",
+          "file": "digits.py",
+          "why": "The same test score as every model in this course.",
+          "expect": "Eight more lines, with parts to work out.",
+          "code": "guesses, real = [], []\nwith torch.no_grad():\n    for images, labels in test_loader:\n        guesses += model(images).argmax(dim=1).tolist()\n        real += labels.tolist()\nacc = accuracy_score(real, guesses)\nprint(f\"Network accuracy: {acc:.1%}\")\njson.dump({\"baseline\": round(baseline, 3), \"network\": round(acc, 3)}, open(\"digits.json\", \"w\"))",
+          "explain": "The scoring from part 5, saved with the baseline in digits.json.",
+          "blanks": "guesses, real = [], []\nwith torch.no_grad():\n    for images, labels in test_loader:\n        guesses += model(images).___(dim=1).tolist()\n        real += labels.tolist()\nacc = accuracy_score(real, guesses)\nprint(f\"Network accuracy: {acc:.1%}\")\njson.dump({\"baseline\": round(baseline, 3), \"network\": round(acc, 3)}, open(\"digits.json\", \"w\"))",
+          "think": "Which function picks the type with the top score?"
+        },
+        {
+          "type": "run",
+          "title": "Run the whole digit model",
+          "file": "digits.py",
+          "why": "About 11 MB to download, then about 30 seconds of training.",
+          "expect": "Lines of percents as 4 files download. 60000 training digits, 10000 test digits. Baseline: always 1, 11.3%. Epoch 1 done, Epoch 2 done. Network accuracy: 98.1%.",
+          "makes": "digits.json",
+          "recall": "You trained the same network on clothes and on digits. What changed in the code?",
+          "recallChoices": [
+            "Almost nothing: the dataset's name",
+            "The whole training loop",
+            "The loss function"
+          ],
+          "recallAnswer": 0,
+          "recallExplain": "The same ideas work on any pictures of the same shape: a baseline, a network with filters, the same loop and score. That is what you take away from this course."
+        }
+      ]
+    }
+  ]
+}
