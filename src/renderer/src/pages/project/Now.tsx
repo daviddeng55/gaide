@@ -249,12 +249,6 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
         {milestone && <> · {milestone}</>}
       </p>
       <h2 className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{cur.title}</h2>
-      {cur.why && (
-        <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">
-          <span className="font-semibold">Why:</span> {inline(cur.why)}
-        </p>
-      )}
-      <SeeIt texts={[cur.title, cur.why, cur.copyText, cur.expect, cur.instructions]} />
       {help && (
         <div className="mt-3 max-w-[640px]">
           <Notice
@@ -275,12 +269,8 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
           <Guess v={coach.predict} />
         </div>
       )}
+      {/* One short instruction first (polish item 4); the why and what to expect are a click away, under the command. */}
       {!fromMemory && <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>}
-      {cur.expect && (
-        <p className="selectable mt-2 max-w-[640px] text-[13px] leading-relaxed text-label-2">
-          <span className="font-semibold text-label">You should see:</span> {inline(cur.expect)}
-        </p>
-      )}
 
       {guiding && coach.setup && (
         <SetupOffer setup={coach.setup} auto={coach.autoSetup} minutes={minutes} />
@@ -302,6 +292,22 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
           <PromptBox v={teach.prompt} ai={ai} />
         </div>
       )}
+      {(cur.why || cur.expect) && (
+        <details className="mt-4 max-w-[640px]" id="step-more">
+          <summary className="cursor-default text-[12.5px] font-semibold text-label-2">{cur.why && cur.expect ? "Why, and what you’ll see" : cur.why ? "Why this step" : "What you’ll see"}</summary>
+          {cur.why && (
+            <p className="selectable mt-2 text-[13.5px] leading-relaxed">
+              <span className="font-semibold">Why:</span> {inline(cur.why)}
+            </p>
+          )}
+          {cur.expect && (
+            <p className="selectable mt-2 text-[13px] leading-relaxed text-label-2">
+              <span className="font-semibold text-label">You should see:</span> {inline(cur.expect)}
+            </p>
+          )}
+        </details>
+      )}
+      <SeeIt texts={[cur.title, cur.why, cur.copyText, cur.expect, cur.instructions]} />
       {cur.needs === "githubUser" && <GithubUser initial={guide.githubUser ?? ""} />}
       {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} stack={stack} />}
 

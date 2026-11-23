@@ -214,6 +214,15 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       log(tag);
       await wait(1500); // the card has slid in (and a guess, if the step has one)
       await answerGuess(step.title);
+      if (i === 0) {
+        // Gaide's own window too: the Now page for the first step (its short instruction first, the rest folded).
+        o.navigate?.(`project/${planId}`);
+        await wait(1500);
+        const main = webContents.getAllWebContents().find((w) => w.getURL().includes(`#/project/${planId}`));
+        const png = main && (await main.capturePage()).toPNG();
+        if (png) writeFileSync(join(o.dir, "00-now-page.png"), png);
+        else log("  no picture of the Now page (Gaide's window isn't on it)");
+      }
       if (i === 1) {
         await dragCard(tag);
         await undrag();
