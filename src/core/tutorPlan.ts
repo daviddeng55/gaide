@@ -241,6 +241,8 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
   if (s.type === "run") {
     if (!s.makes || !MADE_FILE.test(s.makes)) return `a run step needs "makes": the file the script writes last, like results.json or loss.png`;
     if (!writes(text, s.makes)) return `${s.file} never writes ${s.makes}: its code must save it (to_csv, json.dump, plt.savefig, open with "w")`;
+    const missing = readsIn(text).find((name) => ![...files.values()].some((t) => writes(t, name)));
+    if (missing) return `${s.file} reads ${missing}, but no file written before saves it: use the name an earlier step saved`;
     if (s.look && !s.makes.endsWith(".png")) return `"look" is only for a run that makes a .png`;
     return null;
   }
@@ -263,6 +265,16 @@ export function writes(code: string, name: string): boolean {
   return names.some(
     (n) => new RegExp(`\\b(?:to_csv|to_json|savefig|write_text)\\s*\\(\\s*${n}`).test(code) || new RegExp(`\\bopen\\s*\\(\\s*${n}\\s*,\\s*(?:mode\\s*=\\s*)?["'][wax]`).test(code),
   );
+}
+
+/** The files a script reads by name (read_csv, read_json, open without "w", np.load, torch.load). */
+export function readsIn(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/\b(?:read_csv|read_json|np\.load|torch\.load|open)\s*\(\s*f?["']([\w.-]+\.[a-z]{2,4})["']([^)\n]*)/g)) {
+    if (/^\s*,\s*(?:mode\s*=\s*)?["'][wax]/.test(m[2]!)) continue; // open(..., "w"): a write
+    out.add(m[1]!);
+  }
+  return [...out];
 }
 
 /** The file's text after the step (for the steps after it). */

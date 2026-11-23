@@ -8,7 +8,7 @@ import { DATASETS, loadsRealData, urlsIn } from "./datasets.ts";
 import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
 import { twice, writeCourse } from "./planner.ts";
-import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, writes, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
+import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, readsIn, writes, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 
@@ -79,6 +79,14 @@ test("a run waits only for a file its script writes, not one it reads", () => {
   // The real case: inspect_data.py reads raw_spotify.csv; its run can't wait for it.
   const inspect = 'import pandas as pd\n\ndf = pd.read_csv("raw_spotify.csv")\nprint(df.shape)';
   assert.match(planProblems(ms(write("inspect_data.py", inspect), run("inspect_data.py", "raw_spotify.csv")))[1]!, /never writes raw_spotify\.csv/);
+});
+
+test("a run fails when its script reads a file no earlier step saves (a real course's cleaned_spotify.csv)", () => {
+  const clean = 'import pandas as pd\ndf = pd.DataFrame({"a": [1]})\ndf.to_csv("clean_spotify.csv", index=False)';
+  const use = (name: string) => `import pandas as pd\ndf = pd.read_csv("${name}")\ndf.to_csv("out.csv")`;
+  assert.deepEqual(planProblems(ms(write("clean.py", clean), run("clean.py", "clean_spotify.csv"), write("f.py", use("clean_spotify.csv")), run("f.py", "out.csv"))), [null, null, null, null]);
+  assert.match(planProblems(ms(write("clean.py", clean), run("clean.py", "clean_spotify.csv"), write("f.py", use("cleaned_spotify.csv")), run("f.py", "out.csv")))[3]!, /reads cleaned_spotify\.csv/);
+  assert.deepEqual(readsIn('with open("m.json") as f:\n    m = json.load(f)\nwith open("o.json", "w") as g:\n    g.write("x")'), ["m.json"]);
 });
 
 test("given steps: the AI's lines may not hold the ML the learner is there to learn", () => {
