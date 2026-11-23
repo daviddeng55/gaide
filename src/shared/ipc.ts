@@ -76,7 +76,8 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 
 /** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
 /** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line"] as const;
+/** `see`: bring Gaide's window forward at the step, where its interactive picture is (shared/concepts.ts). */
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**

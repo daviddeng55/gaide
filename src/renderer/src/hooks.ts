@@ -46,12 +46,14 @@ export type Route =
   | { page: "home" }
   | { page: "new" }
   | { page: "project"; id: string; tab: "now" | "plan" | "finish" }
-  | { page: "settings" };
+  | { page: "settings" }
+  | { page: "ideas" };
 
 export function parseRoute(hash: string): Route {
   const [page, id, tab] = hash.replace(/^#\/?/, "").split("/");
   if (page === "new") return { page: "new" };
   if (page === "settings") return { page: "settings" };
+  if (page === "ideas") return { page: "ideas" };
   if (page === "project" && id) return { page: "project", id, tab: tab === "plan" || tab === "finish" ? tab : "now" };
   return { page: "home" };
 }

@@ -440,7 +440,15 @@ else {
     overlay.onAction = (action) => void (action === "show" ? guide.reveal() : guide.doSetup());
     overlay.onGuess = (choice) => guide.guess(choice);
     overlay.onDone = () => void guide.doneClicked();
-    overlay.onTutor = (action) => (action === "line" ? void guide.showLine() : teach?.tutorAction(action));
+    overlay.onTutor = (action) => {
+      if (action === "line") return void guide.showLine();
+      // "See it": Gaide's window, at the active project's step, where the interactive picture is.
+      if (action === "see") {
+        const id = projects?.view().plan?.id;
+        return void showMain(id ? `project/${id}/now` : undefined);
+      }
+      teach?.tutorAction(action);
+    };
     ai = new AiService(db, !!throwawayDb, (v) => {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker

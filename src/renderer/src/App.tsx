@@ -1,8 +1,9 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { House, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
+import { House, Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 import Home from "./pages/Home.tsx";
+import Ideas from "./pages/Ideas.tsx";
 import NewProject from "./pages/NewProject.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
@@ -25,6 +26,7 @@ export default function App() {
           {route.page === "new" && <NewProject go={go} />}
           {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
           {route.page === "settings" && <Settings />}
+          {route.page === "ideas" && <Ideas />}
         </div>
       </main>
     </div>
@@ -109,6 +111,9 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
             )}
           </div>
         )}
+        <SidebarItem active={route.page === "ideas"} icon={<Lightbulb size={14} strokeWidth={1.75} />} onClick={() => go("ideas")}>
+          Ideas
+        </SidebarItem>
         <SidebarItem active={route.page === "settings"} icon={<SettingsIcon size={14} strokeWidth={1.75} />} onClick={() => go("settings")}>
           Settings
         </SidebarItem>

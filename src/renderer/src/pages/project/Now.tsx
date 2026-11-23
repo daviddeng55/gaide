@@ -1,4 +1,6 @@
 // "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
+import { conceptIn } from "../../../../shared/concepts.ts";
+import { Explore } from "../../explore/Explore.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { codeSplit, codeSplitSentence } from "../../../../shared/codeSplit.ts";
 import AccessibilityHelp from "../../AccessibilityHelp.tsx";
@@ -209,6 +211,20 @@ function GuideOff({ started }: { started: boolean }) {
 const STARTERS = /^(The|A|An|Your|You|There|It|Its|This|That|These|Every|Everything|Each|All|Some|One|Running|Opening)\b/;
 const midSentence = (s: string) => (STARTERS.test(s) ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
 
+/** A hard idea in this step (shared/concepts.ts): its interactive picture, open, under the step's why. */
+function SeeIt({ texts }: { texts: (string | undefined)[] }) {
+  const concept = conceptIn(...texts);
+  if (!concept) return null;
+  return (
+    <details open className="glass mt-4 max-w-[640px] rounded-[9px] px-4 py-3" id="see-it">
+      <summary className="cursor-default text-[13px] font-semibold">See it: {concept.label}</summary>
+      <div className="mt-2">
+        <Explore id={concept.id} />
+      </div>
+    </details>
+  );
+}
+
 function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId; ai: string; minutes?: number }) {
   const cur = run.current!;
   const teach = useTeach();
@@ -238,6 +254,7 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
           <span className="font-semibold">Why:</span> {inline(cur.why)}
         </p>
       )}
+      <SeeIt texts={[cur.title, cur.why, cur.copyText, cur.expect, cur.instructions]} />
       {help && (
         <div className="mt-3 max-w-[640px]">
           <Notice

@@ -47,7 +47,8 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_PICTURES ||
   env.GAIDE_SMOKE_TUTOR ||
   env.GAIDE_SMOKE_LEARNER ||
-  env.GAIDE_SMOKE_STARTER
+  env.GAIDE_SMOKE_STARTER ||
+  env.GAIDE_SMOKE_SHOT
 );
 
 /** Throwaway data: GAIDE_DB, or a fresh temporary database for any development run. Null = the real one. */
@@ -82,6 +83,23 @@ const done = (tag: string, p: Promise<unknown>) =>
 export function runDevChecks(c: DevContext) {
   const mock = env.GAIDE_AI === "mock";
   const projects = env.GAIDE_PROJECTS_DIR;
+  // GAIDE_SMOKE_SHOT=<route>=<file.png>: a picture of one page (to look at a page while building it).
+  if (env.GAIDE_SMOKE_SHOT) {
+    const [route, file] = env.GAIDE_SMOKE_SHOT.split("=");
+    done("SHOT", (async () => {
+      await wait(1500); // the window loads first, or the page change is lost
+      const win = c.navigate(route!);
+      await wait(1500);
+      writeFileSync(file!, (await win.webContents.capturePage()).toPNG());
+      // And the page scrolled halfway and to its end, for what is below the fold.
+      for (const [part, where] of [["middle", 0.5], ["end", 1]] as const) {
+        await win.webContents.executeJavaScript(`document.querySelectorAll(".overflow-y-auto").forEach((e) => (e.scrollTop = (e.scrollHeight - e.clientHeight) * ${where}))`);
+        await wait(400);
+        writeFileSync(file!.replace(/\.png$/, `-${part}.png`), (await win.webContents.capturePage()).toPNG());
+      }
+      console.log("SHOT", file);
+    })());
+  }
   if (env.GAIDE_SMOKE) done("SMOKE", smoke(c, env.GAIDE_SMOKE));
   if (env.GAIDE_SMOKE_COPY) done("COPY", smokeCopy(c, env.GAIDE_SMOKE_COPY));
   if (env.GAIDE_SMOKE_SPACE) done("SPACE", smokeSpace(c));

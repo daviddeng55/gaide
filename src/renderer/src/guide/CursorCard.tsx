@@ -27,6 +27,7 @@ import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorActio
 import { codePieces } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
+import { conceptIn } from "../../../shared/concepts.ts";
 
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
@@ -521,6 +522,7 @@ export function CursorCard({
   const onLast = all || shown === parts.length - 1;
   // A hard word's meaning stays open until clicked again, or the learner moves to another part or step.
   const [meaning, setMeaning] = useState<Meaning | null>(null);
+  const see = card ? conceptIn(card.title, card.why, card.explain, card.type) : null;
   useEffect(() => setMeaning(null), [stepId, shown]);
   const terms = { seen: new Set<string>(), open: meaning, toggle: (m: Meaning) => setMeaning((o) => (o?.word === m.word ? null : m)) };
   // A guess picked: on to doing the step.
@@ -607,6 +609,12 @@ export function CursorCard({
         <p className="cc-why">
           <Termed text={card.why} />
         </p>
+      )}
+      {/* A hard idea in this step: its interactive picture is in Gaide's window. */}
+      {see && (all || shown === 0) && (
+        <div className="cc-tutor-row">
+          <TutorButton action="see">See it: {see.label}</TutorButton>
+        </div>
       )}
       {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
       {meaning && (
