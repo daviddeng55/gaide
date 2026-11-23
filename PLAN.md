@@ -1045,3 +1045,7 @@ David: the AI projects are too simple, done in about 20 minutes, with too few st
 - **Detail rule:** each step does one thing; "why" says what the learner understands after it, not what the code is.
 - **Pretend AI:** `TUTOR_OUTLINE` and one milestone per call. Learner check passes, By Hand and With Claude (8 of 8 steps; the pretend course is short, so it is `gutted`, as it should be).
 - **Not yet:** a real-Gemini run (David's key). A transfer step where the learner writes the code with only the goal shown (now: ___ on the key parts). The learner can't start milestone 1 while the rest is written.
+
+### First real-Gemini course (2026-11-22)
+
+The learner check with real Gemini (key pasted in the dev Settings, memory only) wrote "Spotify Genre Classifier": 8 milestones, 54 steps, in 282 s (outline, 8 parts, 5 repairs). Real data cleaned for its real problems (duplicates, the unnamed column), a baseline, logistic regression, a confusion matrix and the wrong rows, two ratio features, a random forest (a "data" idea: no network), a depth curve for overfitting, then a transfer to penguins. It failed at step 4: a run waited for raw_spotify.csv from a script that only read it. Fixed (`writes`). Found on the way: no retry on a 429 (added), repairs refused by Gemini at 60 steps (now 10), and a free key's daily quota runs out after about one or two courses (~15 to 20 calls each, previews included).
