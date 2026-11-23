@@ -87,7 +87,7 @@ Rules for the code:
 
 Structure:
 - Each milestone has a "title" and a "goal" starting with "By the end of this milestone you'll have" naming something they can SEE: a printed number, a picture, a score.
-- 4 to 9 steps per milestone. A milestone ends with a run, so they see what their code does.
+- 4 to 9 steps per milestone, about 30 minutes of work: one sitting. A milestone ends with a run, so they see what their code does.
 - Detail: every step does one thing, and says exactly what. A step never says "build the model" or "improve it" without the lines that do it. Each "why" says what the learner will understand after this step that they didn't before, not what the code is.
 - Look at the data before any model. Every score is on data the model never trained on.
 - Getting the data is a skill they learn, so with a dataset from REAL DATASETS the first milestone is about the data:
@@ -125,7 +125,7 @@ const COURSE_SHAPE = `The course, in this order. Each milestone has a "kind":
 - "network" (always in an "ml" project; in a "data" project it may be a second kind of model instead, such as a random forest): a small PyTorch network, the training loop, the loss going down in a chart, and its test score next to the others.
 - "tuning": overfitting: the score on the training data next to the test score, change one setting (layer size, epochs, tree depth) a few times, see the two scores move apart.
 - "transfer" (always last): the same ideas on a NEW dataset from REAL DATASETS (not this project's), with less help. Every write step has "blanks" on the parts that hold the ideas, "think" asks them to remember how they did it before, and there are no "notes". It ends with a score next to its own baseline.
-Six to nine milestones, 4 to 9 steps each, at least 35 steps in all: about 4 to 8 hours of work over a few sessions. More steps that each teach one thing beat fewer that do a lot.`;
+Six to nine milestones, 4 to 9 steps each, at least 35 steps in all: about 4 to 8 hours of work over a few sessions. Each milestone is one sitting of about 30 minutes that ends in a win they can see (a number, a picture, a score that beat the last one), so stopping after any milestone feels like a good place to stop. More steps that each teach one thing beat fewer that do a lot.`;
 
 export const TUTOR_OUTLINE_SYSTEM = `You plan the course of a machine learning project for an app that tutors a beginner on screen, from an empty folder to a model they built and understand. You write the outline only: the milestones and what each step does. Another writer turns each milestone into code later, so be concrete: name the files, the columns, the model, the settings an experiment changes.
 

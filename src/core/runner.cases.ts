@@ -1123,7 +1123,11 @@ test("a part's first step says what the part is for; the first build part also s
   assert.equal(b2.text, "Do b2");
   done.add("b2");
   runner.recheck();
-  assert.deepEqual((await at("c1")).card!.intro, { part: "Part 2 of 2 · Train", goal: "By the end of this part you'll have a model." });
+  assert.deepEqual(
+    (await at("c1")).card!.intro,
+    { part: "Part 2 of 2 · Train", goal: "By the end of this part you'll have a model.", pause: { done: "Look", minutes: 10 } },
+    "after a whole part: a good place to stop, and how long the next part takes",
+  );
   runner.stop();
 });
 

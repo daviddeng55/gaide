@@ -457,7 +457,12 @@ export class StepRunner {
     const project = i === 0 && this.plan.idea.pitch.trim() ? fillText(this.plan.idea.pitch, vars) : undefined;
     // Plans say "milestone"; the card says "part", as in its label.
     const goal = fillText(m.goal, vars).replace(/^By the end of this milestone\b/, "By the end of this part");
-    return { part, goal, ...(project ? { project } : {}) };
+    // Short sessions: after a whole part, a good place to stop, with how long the next one takes (Gaide keeps the place).
+    const before = i > 0 ? builds[i - 1] : undefined;
+    const finished = before && before.steps.length > 0 && before.steps.every((x) => x.status !== "todo");
+    const minutes = Math.max(5, Math.round(m.steps.reduce((n, x) => n + x.estimatedMinutes, 0) / 5) * 5);
+    const pause = finished ? { done: before.title, minutes } : undefined;
+    return { part, goal, ...(project ? { project } : {}), ...(pause ? { pause } : {}) };
   }
 
   /** The saved list of steps seen failing, without steps that are gone from the plan. */

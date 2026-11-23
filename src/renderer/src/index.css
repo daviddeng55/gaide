@@ -755,6 +755,14 @@ select:focus {
   display: block;
   margin-bottom: 2px;
 }
+/* A part just finished: a good place to stop for today (short sessions). Same soft box, the green of done. */
+.cc-intro-pause {
+  margin: 0 0 9px;
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  color: var(--bubble-ink);
+}
 .cc-intro-project {
   margin-bottom: 3px;
   font-weight: 600;

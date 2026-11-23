@@ -214,6 +214,11 @@ function ResultBlock({ r }: { r: GuessResult }) {
 function IntroBlock({ i }: { i: CardIntro }) {
   return (
     <div className="cc-intro">
+      {i.pause && (
+        <p className="cc-intro-pause">
+          You finished {i.pause.done}. A good place to stop for today: Gaide keeps your place. The next part takes about {i.pause.minutes} minutes.
+        </p>
+      )}
       <span className="cc-label">{i.part}</span>
       {i.project && <p className="cc-intro-project">{i.project}</p>}
       <p>

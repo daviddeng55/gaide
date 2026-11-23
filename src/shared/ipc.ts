@@ -71,7 +71,8 @@ export type StepCard = {
   canAsk?: boolean;
 };
 
-export type CardIntro = { part: string; goal: string; project?: string };
+/** `pause`: the part before was just finished: a good place to stop for today, and how long this part takes. */
+export type CardIntro = { part: string; goal: string; project?: string; pause?: { done: string; minutes: number } };
 
 /** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
 /** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
