@@ -1076,3 +1076,13 @@ Still open: more tested courses (one with a neural network); a picture per cours
 - **The path:** 70,000 clothes pictures as 28 by 28 numbers → a baseline guess (10.0%) → logistic regression, one weight per pixel (82.6%; 1,000 pictures: 78.9%) → a confusion matrix and the wrong pictures: shirts are 56% right, most often guessed as pullovers → a PyTorch network the learner types, batch by batch (86.9%; lr 0.1: 35.2%) → a network with filters: 5 times fewer weights (20,490), 89.8%, shirts 79% → overfitting: 500 pictures, train 96.8% vs test 80.3%; 5,000 pictures close the gap to 9.6% → transfer: the same network on handwritten digits with ___ on the key parts (baseline 11.3%, network 98.1%).
 - `npm run check:courses clothes-images`: every step runs, about 4.5 minutes in all (the filter network and the 5,000-picture run are the slow ones, on CPU).
 - No dropout: it needs `model.eval()`, and the `eval` rule blocks it.
+
+## Tester polish (2026-11-22, `fix/tester-polish`)
+
+Before the first testers. The tested courses are their path, so each one is checked twice: its Python (`check:courses`) and in the real app (the learner check).
+
+- **Pinned ML versions** (`starter.ts ML_PACKAGES`): torch 2.15.0, torchvision 0.29.2, scikit-learn 1.9.1, scipy 1.18.1, pandas 3.1.1, numpy 2.5.5, matplotlib 3.11.2. Without pins, each tester got the newest versions, and the numbers changed: the car course's big network gave 2.14 mpg where the text said 2.25 and "worse than the straight line (2.23)", which was then false. Change a pin only with a new `check:courses` run.
+- **`check:courses` checks the numbers** (`courses/index.ts missingNumbers`): each decimal and percent in a run's "what you'll see" must be in that run's output or an earlier one's (rounding allowed). Quizzes aren't checked (they may use a made-up number). All three courses pass. Car texts fixed (1.86; big network 2.14, test 9.6).
+- **The learner check plays a tested course** in the real app: `GAIDE_SMOKE_COURSE=<id>` with `GAIDE_SMOKE_LEARNER` (no AI key needed). Every card, the ___ refused, the learner's own typing style taken, every run, every tick.
+- **TESTING.md rewritten** for today's Gaide (it still described websites and Codex).
+- Home's "Next" names the tested courses. The way-in chip names the app ("click the VS Code icon in the Dock").

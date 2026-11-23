@@ -46,6 +46,14 @@ test("a line with ___ is checked twice: there at all, then the right answer", ()
   assert.ok(!new RegExp(n[1]![0], "m").test("n = 999"));
 });
 
+test("a ___ line that is in the code twice: the other copy doesn't pass for it (clothes course, nn.MaxPool2d)", () => {
+  const code = "nn.ReLU(),\nnn.MaxPool2d(2),\nnn.ReLU(),\nnn.MaxPool2d(2),";
+  const want = linesWanted(code, code.replace("nn.MaxPool2d(2),", "nn.___(2),"));
+  const answer = want.find(([, hint]) => hint.startsWith("Look again"))![0];
+  assert.ok(!new RegExp(answer, "m").test("nn.ReLU(),\nnn.___(2),\nnn.ReLU(),\nnn.MaxPool2d(2),"), "the ___ left in");
+  assert.ok(new RegExp(answer, "m").test("nn.ReLU(),\nnn.MaxPool2d(2),\nnn.ReLU(),\nnn.MaxPool2d(2),"));
+});
+
 const write = (file: string, code: string, extra: Partial<TutorStep> = {}): TutorStep => ({ type: "write", title: `Write ${file}`, file, code, explain: "What it does.", why: "Why.", expect: "Saved.", ...extra });
 const run = (file: string, makes: string): TutorStep => ({ type: "run", title: `Run ${file}`, file, makes, why: "Why.", expect: "It prints." });
 const ms = (...steps: TutorStep[]): TutorMilestone[] => [{ title: "M", goal: "By the end…", steps }];
