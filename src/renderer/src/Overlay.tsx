@@ -543,7 +543,12 @@ export default function Overlay() {
   }, [C, fig, figH]);
 
   // Tell the main process where the bubble, its Copy button and the character's body are, whenever that changes.
-  const bubbleAt = { x: Math.round(bubble.at.x), y: Math.round(bubble.at.y) };
+  // The card is placed by its measured height, but it can grow after that (a "Gaide sees" box, the next part): kept on
+  // the screen by its real height, so its buttons never hang off the bottom (it was placed above the Dock).
+  const bubbleAt = {
+    x: Math.round(bubble.at.x),
+    y: Math.round(bubble.cursor ? Math.max(8, Math.min(window.innerHeight - bubble.h - 8, bubble.at.y)) : bubble.at.y),
+  };
   const cb = bubble.shown && bubble.copy ? bubble.copyBox : null;
   const zones = JSON.stringify({
     bubble: bubble.shown ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
@@ -583,7 +588,7 @@ export default function Overlay() {
 
   // Dragging the card by its top bar: the overlay takes the mouse until the button is let go (main process: drag).
   const startDrag = (from: { x: number; y: number }) => {
-    const start = { ...bubble.at };
+    const start = { ...bubbleAt };
     window.api.overlayDrag(true);
     const move = (e: MouseEvent) => setBubble((b) => ({ ...b, at: { x: start.x + e.clientX - from.x, y: start.y + e.clientY - from.y } }));
     const up = (e: MouseEvent) => {

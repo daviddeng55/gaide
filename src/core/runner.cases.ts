@@ -907,6 +907,9 @@ test("a check's hint goes on the card once the learner stops working, not while 
   });
   await runner.start();
   assert.equal(cards.at(-1)?.hint, undefined, "not before they worked on it");
+  runner.recheck(); // the last step's save, seen late: not work on this step
+  await wait(HINT_QUIET_MS + 200);
+  assert.equal(cards.at(-1)?.hint, undefined, "a save in the step's first moment isn't work on it");
   runner.recheck(); // they saved the file
   await wait(100);
   assert.equal(cards.at(-1)?.hint, undefined, "not while they work");

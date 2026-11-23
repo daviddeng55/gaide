@@ -152,6 +152,8 @@ const CLICK_MARGIN = 16;
  * (a line not typed yet isn't a mistake), but soon after they save and look up.
  */
 export const HINT_QUIET_MS = 2500;
+/** A step's first moment: a file change then is the step before's save, seen late (StepRunner.recheck). */
+export const NEW_STEP_MS = 1500;
 /**
  * A click on Done or Skip this soon after the step changed is the second half of a double click meant for the step
  * before: ignored. Without it, a double click on Done passed one step and confirmed (or skipped) the next, unseen.
@@ -495,7 +497,10 @@ export class StepRunner {
 
   /** Something happened (a file changed, the user typed their GitHub username or pressed Check): check again right now, and keep checking fast. */
   recheck() {
-    this.activeAt = this.workedAt = performance.now();
+    this.activeAt = performance.now();
+    // A file change in a step's first moment is the last step's save, seen late: it isn't work on this step. (It
+    // put "No new raw_spotify.csv yet. If it stopped with an error…" on a run's card before the learner ran anything.)
+    if (performance.now() - this.stepSince >= NEW_STEP_MS) this.workedAt = this.activeAt;
     this.pollNow();
     // Once they stop, look again: a check that still fails then puts its hint on the card.
     clearTimeout(this.hintTimer);

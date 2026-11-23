@@ -125,23 +125,25 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     const before = o.overlay.peeking.zones.bubble;
     if (!g || !before) return fail(`${tag}: the card has no top bar to drag by`);
     const d = screen.getPrimaryDisplay().bounds;
+    // Toward the middle of the screen: a card at an edge is kept on the screen, so it can't move past it.
+    const dy = before.y > d.height / 2 ? -100 : 100;
     const from = { x: Math.round(g.x + 40), y: Math.round(g.y + g.h / 2) };
     fake = { x: d.x + from.x, y: d.y + from.y };
     await wait(300);
     if (!o.overlay.peeking.clickable) fail(`${tag}: the card's top bar didn't take the press`);
     page()?.sendInputEvent({ type: "mouseDown", x: from.x, y: from.y, button: "left", clickCount: 1 });
     for (let k = 1; k <= 5; k++) {
-      const p = { x: from.x - 30 * k, y: from.y + 20 * k };
+      const p = { x: from.x - 30 * k, y: from.y + (dy / 5) * k };
       fake = { x: d.x + p.x, y: d.y + p.y };
       page()?.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y, button: "left" });
       await wait(60);
     }
-    page()?.sendInputEvent({ type: "mouseUp", x: from.x - 150, y: from.y + 100, button: "left", clickCount: 1 });
+    page()?.sendInputEvent({ type: "mouseUp", x: from.x - 150, y: from.y + dy, button: "left", clickCount: 1 });
     fake = { x: d.x + 5, y: d.y + d.height - 5 }; // away from the card
     await wait(500);
     const after = o.overlay.peeking.zones.bubble;
     const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
-    if (!moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - 100) > 4) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, 100)`);
+    if (!moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
     if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
     log(`  dragged the card by ${JSON.stringify(moved)}`);
     fake = null;
@@ -218,6 +220,10 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       }
       const parts = await pageThrough(`${String(i + 1).padStart(2, "0")}-${step.title.replace(/\W+/g, "-").toLowerCase()}`, tag);
       log(`  the card in ${parts} part(s)`);
+      // The whole card is on the screen (its buttons too).
+      const box = o.overlay.peeking.zones.bubble;
+      const screenH = screen.getPrimaryDisplay().bounds.height;
+      if (box && (box.y < 0 || box.y + box.h > screenH)) fail(`${tag}: the card goes off the screen (top ${box.y}, bottom ${box.y + box.h}, screen ${screenH})`);
       // The AI's lines: the card says the AI wrote them and gives a Copy button. The learner's own: neither.
       if (/ has the lines, saved\.$/.test(step.doneWhen)) {
         // The Copy button comes once the app is in front (while the card says "Open VS Code", there is none): wait for it.
