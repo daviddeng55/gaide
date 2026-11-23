@@ -512,7 +512,7 @@
      "title": "Train for 3,000 epochs",
      "file": "net.py",
      "why": "Longer training isn't always better. The two curves show when to stop.",
-     "expect": "Network error: 1.87 mpg: only a little better than 1.91. The test loss was lowest (5.8) near epoch 1,000.",
+     "expect": "Network error: 1.86 mpg: only a little better than 1.91. The test loss was lowest (5.8) near epoch 1,000.",
      "makes": "loss.png",
      "look": "The train line keeps falling to the end. The test line stops falling near epoch 1,000, then slowly rises. From there on, the network learns things about the training cars that aren't true for other cars."
     },
@@ -530,10 +530,10 @@
      "title": "Watch the big network overfit",
      "file": "net.py",
      "why": "This is overfitting: a model that learns the training data by heart and does worse on new data.",
-     "expect": "Near the end, epoch 2950: train 1.3, test 10.2. Network error: 2.25 mpg: worse than the small network, and worse than the straight line (2.23).",
+     "expect": "Near the end, epoch 2950: train 1.3, test 9.6. Network error: 2.14 mpg: worse than the small network (1.86), though its train loss is far lower (1.3 against 4.5).",
      "makes": "loss.png",
      "look": "The two lines split apart: train goes very low, test goes up. The gap between them is overfitting. The big network learns each training car, noise and all.",
-     "recall": "Train loss 1.3, test loss 10.2. What is happening?",
+     "recall": "Train loss 1.3, test loss 9.6. What is happening?",
      "recallChoices": [
       "Underfitting: the model is too simple",
       "Overfitting: the model learned the training cars by heart and does badly on new ones",

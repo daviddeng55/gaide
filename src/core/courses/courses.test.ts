@@ -25,5 +25,7 @@ test("missingNumbers: a run's text may promise only the decimals and percents th
   // A percent printed as a share, or rounded from a longer number.
   assert.deepEqual(missingNumbers("82.6% right, shirts 56%", "accuracy 0.826\nshirt 0.56"), []);
   assert.deepEqual(missingNumbers("1.9 mpg", "error 1.91"), []);
+  assert.deepEqual(missingNumbers("about 44.7%, then 85%, energy 0.66 to 0.91", "44.67%\n85.35%\n0.657 0.907"), []);
   assert.deepEqual(missingNumbers("90%", "accuracy 0.826"), ["90%"]);
+  assert.deepEqual(missingNumbers("2.25 mpg", "2.14 mpg"), ["2.25"]);
 });

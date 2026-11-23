@@ -25,13 +25,16 @@ export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? nu
 /**
  * The numbers a run step's "what you'll see" promises that the run didn't print: each decimal (2.25, 0.52) and each
  * percent (82.6%) in `expect` must be in this run's output, or in an earlier run's (a text may compare with an earlier
- * score: "worse than the straight line (2.23)"). A percent may be printed as a share (82.6% as 0.826). Used by
+ * score: "worse than the straight line (2.23)"). The text may round, and a percent may be printed as a share (82.6%
+ * as 0.826). Used by
  * npm run check:courses, so a course can't promise numbers that a real run doesn't give.
  */
 export function missingNumbers(expect: string, out: string, earlier: string[] = []): string[] {
   const seen = [out, ...earlier].join("\n");
   const printed = new Set(seen.match(/\d+(?:\.\d+)?/g) ?? []);
-  const has = (n: string) => printed.has(n) || [...printed].some((p) => p.includes(".") && n.includes(".") && p.startsWith(n) && /^\d+$/.test(p.slice(n.length)) && Number(p).toFixed(n.split(".")[1]!.length) === n);
+  // The text may round: 44.7% for a printed 44.67, 85% for 85.35.
+  const places = (n: string) => n.split(".")[1]?.length ?? 0;
+  const has = (n: string) => printed.has(n) || [...printed].some((p) => places(p) > places(n) && Number(p).toFixed(places(n)) === n);
   const want = [...expect.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/(\d+\.\d+|\d+)(%)?/g)].filter((m) => m[1]!.includes(".") || m[2]);
   return [...new Set(want.filter((m) => {
     if (has(m[1]!)) return false;
