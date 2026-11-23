@@ -1,0 +1,650 @@
+{
+ "idea": {
+  "title": "Car Fuel Use Predictor",
+  "pitch": "Predict how many miles per gallon a car goes from its weight, engine and year, from a guess to a neural network you write in PyTorch.",
+  "whyItFits": "A small real dataset (392 cars) where every idea of machine learning shows clearly and each run takes seconds: cleaning, a baseline, a line, its errors, better inputs, a network, overfitting.",
+  "skillsTaught": [
+   "Cleaning real data",
+   "Baselines and mean absolute error",
+   "Linear regression",
+   "Reading a model's errors",
+   "Scaling inputs",
+   "A neural network in PyTorch",
+   "Learning rate and overfitting"
+  ],
+  "estimatedHours": 4,
+  "finishedLooksLike": "Python scripts that clean 392 real cars and train four models on them, from a 5.88 mpg guess to a 1.68 mpg PyTorch network, with loss curves that show overfitting, and the same network on 1,599 red wines.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Car Fuel Use Predictor"
+    },
+    {
+     "kind": "text",
+     "label": "Data: 392 cars, 1970 to 1982"
+    },
+    {
+     "kind": "chart",
+     "label": "Predicted vs real mpg"
+    },
+    {
+     "kind": "chart",
+     "label": "Loss curves: train vs test"
+    },
+    {
+     "kind": "table",
+     "label": "Error: 5.88 to 1.68 mpg"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the car data and clean it",
+   "goal": "By the end of this part you will have clean_cars.csv: 392 real cars from the 1970s and 1980s, with no gaps, ready for a model.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy in your folder. Then every later script reads the copy, with no wait and no internet.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/mpg.csv\"\nprint(\"Downloading the car data...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_cars.csv\", index=False)\nprint(f\"Saved {len(df)} cars to raw_cars.csv\")",
+     "explain": "`pd.read_csv` can read a web address, not only a file. This one is a list of 398 cars, measured in the 1970s and 1980s and kept by Carnegie Mellon University. `to_csv` saves it as raw_cars.csv. `index=False` leaves out pandas' own row numbers."
+    },
+    {
+     "type": "run",
+     "title": "Download the cars",
+     "file": "fetch_data.py",
+     "why": "Now the real data is on your Mac. 'Raw' means nobody has checked it yet: that is your next job.",
+     "expect": "Downloading the car data... then Saved 398 cars to raw_cars.csv. raw_cars.csv shows in the file list.",
+     "makes": "raw_cars.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the data before you use it",
+     "file": "inspect_data.py",
+     "why": "A model believes every number you give it. Before you train one, you look for gaps, words where numbers should be, and odd values.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of inspect_data.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_cars.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.dtypes)\nprint(df.isna().sum())\nprint(df[\"origin\"].value_counts())\nprint(df[\"mpg\"].describe())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
+     "explain": "`shape` is (rows, columns). `head()` shows the first 5 rows. `dtypes` says if each column holds numbers (int64, float64) or words (object). `isna().sum()` counts the empty cells in each column. `value_counts()` counts each word in origin. `describe()` gives the smallest, largest and average mpg. The last line saves the gap counts as a file.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_cars.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.dtypes)\nprint(df.___().sum())\nprint(df[\"origin\"].value_counts())\nprint(df[\"mpg\"].describe())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
+     "think": "Which pandas method marks each empty cell (NaN) as True, so that .sum() can count them?",
+     "search": "pandas isna"
+    },
+    {
+     "type": "run",
+     "title": "Find the problems",
+     "file": "inspect_data.py",
+     "why": "This run tells you what to clean. Each line of output is a question you answer in the next steps.",
+     "expect": "(398, 9), then the first cars, then the types: origin and name are object (words). horsepower has 6 empty cells. 249 cars are from the usa, 79 japan, 70 europe. mpg goes from 9.0 to 46.6, 23.5 on average.",
+     "makes": "missing_counts.csv",
+     "recall": "Why do you look at a dataset before you train a model on it?",
+     "recallChoices": [
+      "A model can't open CSV files",
+      "To find gaps, wrong types and odd values the model would take as true",
+      "It makes training faster"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A model learns from every number you give it, the wrong ones too. Looking first shows you what to fix: here, 6 cars with no horsepower."
+    },
+    {
+     "type": "write",
+     "title": "See which cars have gaps",
+     "file": "clean.py",
+     "why": "Before you remove rows, you look at them. Then you know what you lose.",
+     "expect": "Four lines in colour. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_cars.csv\")\nprint(df[df[\"horsepower\"].isna()][[\"name\", \"mpg\"]])",
+     "explain": "`df[\"horsepower\"].isna()` is True for each car with no horsepower. `df[...]` keeps only those rows, and `[[\"name\", \"mpg\"]]` shows two columns of them.",
+     "search": "pandas filter rows"
+    },
+    {
+     "type": "write",
+     "title": "Remove the gaps and the name column",
+     "file": "clean.py",
+     "why": "6 cars of 398 is few, so you can drop them. A car's name doesn't tell a model how far it goes on a gallon, so that column goes too.",
+     "expect": "Four more lines at the end of clean.py, with a word in place of the ___.",
+     "code": "df = df.dropna(subset=[\"horsepower\"])\ndf = df.drop(columns=[\"name\"])\nprint(f\"Cars left: {len(df)}\")\ndf.to_csv(\"clean_cars.csv\", index=False)",
+     "explain": "`dropna(subset=[...])` removes each row with an empty cell in that column only. `drop(columns=[...])` removes a whole column. `to_csv` saves the result for the next parts.",
+     "blanks": "df = df.dropna(subset=[\"___\"])\ndf = df.drop(columns=[\"name\"])\nprint(f\"Cars left: {len(df)}\")\ndf.to_csv(\"clean_cars.csv\", index=False)",
+     "think": "Only one column has empty cells. Which one did the last run show?",
+     "search": "pandas dropna subset"
+    },
+    {
+     "type": "run",
+     "title": "Save the clean data",
+     "file": "clean.py",
+     "why": "clean_cars.csv is the data every model in this course learns from.",
+     "expect": "Six cars with no horsepower: ford pinto, ford maverick, renault lecar deluxe, ford mustang cobra, renault 18i, amc concord dl. Then Cars left: 392. clean_cars.csv shows in the file list.",
+     "makes": "clean_cars.csv",
+     "recall": "You dropped 6 cars with no horsepower. When is dropping rows a bad idea?",
+     "recallChoices": [
+      "Never: gaps must always go",
+      "When many rows have gaps, or the gaps are mostly one kind of car",
+      "When the file is a CSV"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Here 6 of 398 is small and the cars are of many kinds. If half the rows had gaps, or only fast cars did, dropping them would change what the model learns."
+    }
+   ]
+  },
+  {
+   "title": "A baseline score to beat",
+   "goal": "By the end of this part you will know the error of a guess with no model at all: 5.88 mpg. Every model after this must do better.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Keep some cars for the test",
+     "file": "baseline.py",
+     "why": "A model is tested on cars it never saw. That is the only fair test: it shows how it will do on a new car.",
+     "expect": "Eight lines in colour, with a number in place of the ___.",
+     "code": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ntrain, test = train_test_split(df, test_size=0.2, random_state=42)\nprint(f\"Train cars: {len(train)}, test cars: {len(test)}\")",
+     "explain": "`train_test_split` shuffles the rows and cuts them in two. `test_size` is the part kept for the test. `random_state=42` makes the shuffle the same each run, so your numbers match the ones here. Every script in this course splits the same way.",
+     "blanks": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ntrain, test = train_test_split(df, test_size=___, random_state=42)\nprint(f\"Train cars: {len(train)}, test cars: {len(test)}\")",
+     "think": "Keep one car in five for the test. Write that as a number from 0 to 1.",
+     "search": "train_test_split"
+    },
+    {
+     "type": "write",
+     "title": "Guess the average for every car",
+     "file": "baseline.py",
+     "why": "The simplest 'model' says the same number for every car: the average of the training cars. If a real model can't beat that, it learned nothing.",
+     "expect": "Six more lines at the end of baseline.py, with a word in place of the ___.",
+     "code": "guess = train[\"mpg\"].mean()\nprint(f\"Every guess: {guess:.1f} mpg\")\npredictions = [guess] * len(test)\nmae = mean_absolute_error(test[\"mpg\"], predictions)\nprint(f\"Baseline error: {mae:.2f} mpg\")\njson.dump({\"baseline_mae\": round(mae, 2)}, open(\"baseline.json\", \"w\"))",
+     "explain": "`[guess] * len(test)` is a list with the same guess once per test car. `mean_absolute_error` is the average distance between the real mpg and the guess: an error of 5 means 'about 5 mpg off'. `json.dump` saves the score, to compare later.",
+     "blanks": "guess = train[\"mpg\"].___()\nprint(f\"Every guess: {guess:.1f} mpg\")\npredictions = [guess] * len(test)\nmae = mean_absolute_error(test[\"mpg\"], predictions)\nprint(f\"Baseline error: {mae:.2f} mpg\")\njson.dump({\"baseline_mae\": round(mae, 2)}, open(\"baseline.json\", \"w\"))",
+     "think": "Which pandas method gives the average of a column?",
+     "search": "mean absolute error"
+    },
+    {
+     "type": "run",
+     "title": "Get the baseline score",
+     "file": "baseline.py",
+     "why": "Write this number down. It is the line each model must beat.",
+     "expect": "Train cars: 313, test cars: 79. Every guess: 23.6 mpg. Baseline error: 5.88 mpg. baseline.json shows in the file list.",
+     "makes": "baseline.json",
+     "recall": "A model's error is 6.1 mpg. The baseline is 5.88 mpg. What does that tell you?",
+     "recallChoices": [
+      "The model is good: 6.1 is close",
+      "The model is worse than guessing the average: it learned nothing useful",
+      "The test set is too small"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A baseline is the score of a guess with no learning. A model that doesn't beat it is no use, however clever it is."
+    }
+   ]
+  },
+  {
+   "title": "Your first model: a straight-line fit",
+   "goal": "By the end of this part you will have a linear model with an error of 2.50 mpg, less than half the baseline, and you will know which inputs it leans on.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the data and choose the inputs",
+     "file": "linear.py",
+     "why": "A model learns from the columns you give it, the inputs. Here: six numbers about each car. origin is a word, so it waits for a later part.",
+     "expect": "Nine lines in colour. The tab of linear.py shows no white dot.",
+     "code": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ntrain, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [\"cylinders\", \"displacement\", \"horsepower\", \"weight\", \"acceleration\", \"model_year\"]",
+     "explain": "The same split as the baseline (`random_state=42`), so both are tested on the same 79 cars. `features` is the list of input columns.",
+     "search": "sklearn LinearRegression"
+    },
+    {
+     "type": "write",
+     "title": "Train the model and score it",
+     "file": "linear.py",
+     "why": "Training means: find the numbers that make the model's guesses closest to the real mpg of the training cars. Then you score it on the test cars.",
+     "expect": "Five more lines at the end of linear.py, with a word in place of the ___.",
+     "code": "model = LinearRegression()\nmodel.fit(train[features], train[\"mpg\"])\npredictions = model.predict(test[features])\nmae = mean_absolute_error(test[\"mpg\"], predictions)\nprint(f\"Linear model error: {mae:.2f} mpg\")",
+     "explain": "A linear model gives each input a weight and adds them up: mpg = w1 × cylinders + w2 × weight + ... + a constant. `fit` finds the weights from the training cars. `predict` uses them on the test cars.",
+     "blanks": "model = LinearRegression()\nmodel.___(train[features], train[\"mpg\"])\npredictions = model.predict(test[features])\nmae = mean_absolute_error(test[\"mpg\"], predictions)\nprint(f\"Linear model error: {mae:.2f} mpg\")",
+     "think": "Which method makes a scikit-learn model learn from the training data?",
+     "search": "sklearn fit predict"
+    },
+    {
+     "type": "write",
+     "title": "Print what it learned",
+     "file": "linear.py",
+     "why": "A model's weights are what it learned. Reading them is the first way to see inside a model.",
+     "expect": "Three more lines at the end of linear.py.",
+     "code": "for name, weight in zip(features, model.coef_):\n    print(f\"{name}: {weight:.3f}\")\njson.dump({\"linear_mae\": round(mae, 2)}, open(\"linear.json\", \"w\"))",
+     "explain": "`model.coef_` holds one weight per input, in the order of `features`. `zip` walks the two lists side by side.",
+     "search": "python zip"
+    },
+    {
+     "type": "run",
+     "title": "Train the line",
+     "file": "linear.py",
+     "why": "Your first real model. Compare its error with the baseline of 5.88 mpg.",
+     "expect": "Linear model error: 2.50 mpg, less than half the baseline's 5.88. Then the weights: model_year 0.761 (each year newer: about 0.76 mpg more), weight -0.007 (each pound more: a little less mpg).",
+     "makes": "linear.json",
+     "recall": "weight's weight is -0.007 and model_year's is 0.761. Does that mean model_year matters 100 times more?",
+     "recallChoices": [
+      "Yes: a bigger weight is a more important input",
+      "No: weight is in pounds (thousands) and model_year in years, so the weights can't be compared",
+      "No: negative weights don't count"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A weight is 'per unit'. 1,000 pounds × -0.007 is -7 mpg: weight matters a lot. In part 5 you put all inputs on the same scale, so the weights can be compared."
+    },
+    {
+     "type": "change",
+     "title": "Try the model with weight only",
+     "file": "linear.py",
+     "why": "An experiment: is one input enough? Heavy cars use more fuel, so weight alone may do most of the work.",
+     "expect": "The features line now has only \"weight\". The tab shows no white dot.",
+     "replaces": "features = [\"cylinders\", \"displacement\", \"horsepower\", \"weight\", \"acceleration\", \"model_year\"]",
+     "line": "features = [\"weight\"]"
+    },
+    {
+     "type": "run",
+     "title": "Score the weight-only model",
+     "file": "linear.py",
+     "why": "You see what the other five inputs add.",
+     "expect": "Linear model error: 3.46 mpg, against 2.50 with all six. Weight alone beats the baseline (5.88) by far, but the other inputs take off almost 1 mpg more.",
+     "makes": "linear.json",
+     "recall": "Weight alone: 3.46 mpg. All six inputs: 2.50 mpg. What did the experiment show?",
+     "recallChoices": [
+      "Weight is no use",
+      "Weight does most of the work, and the other inputs still help",
+      "More inputs always make a model better"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "One input took the error from 5.88 to 3.46. Five more took it to 2.50. More inputs are not always better, but here they help."
+    },
+    {
+     "type": "change",
+     "title": "Put all six inputs back",
+     "file": "linear.py",
+     "why": "The next parts build on the model with all six inputs.",
+     "expect": "The features line has the six columns again.",
+     "replaces": "features = [\"weight\"]",
+     "line": "features = [\"cylinders\", \"displacement\", \"horsepower\", \"weight\", \"acceleration\", \"model_year\"]"
+    },
+    {
+     "type": "run",
+     "title": "Check the full model again",
+     "file": "linear.py",
+     "why": "linear.json holds the score of the full model again, for the comparison at the end.",
+     "expect": "Linear model error: 2.50 mpg again, with the same weights as before.",
+     "makes": "linear.json"
+    }
+   ]
+  },
+  {
+   "title": "Where the line goes wrong",
+   "goal": "By the end of this part you will have a picture of the model's guesses against the real mpg, and you will know which cars it gets wrong and why.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Add each test car's error",
+     "file": "errors.py",
+     "why": "One score hides a lot. To make a model better, you look at the cars it got most wrong.",
+     "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of errors.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\n\ndf = pd.read_csv(\"clean_cars.csv\")\ntrain, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [\"cylinders\", \"displacement\", \"horsepower\", \"weight\", \"acceleration\", \"model_year\"]\nmodel = LinearRegression()\nmodel.fit(train[features], train[\"mpg\"])\ntest = test.copy()\ntest[\"predicted\"] = model.predict(test[features])\ntest[\"error\"] = test[\"predicted\"] - test[\"mpg\"]",
+     "explain": "The same model as linear.py. `test.copy()` makes a table of its own, so new columns can be added. `error` is guess minus real: below 0, the model guessed too low; above 0, too high.",
+     "blanks": "import pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\n\ndf = pd.read_csv(\"clean_cars.csv\")\ntrain, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [\"cylinders\", \"displacement\", \"horsepower\", \"weight\", \"acceleration\", \"model_year\"]\nmodel = LinearRegression()\nmodel.fit(train[features], train[\"mpg\"])\ntest = test.copy()\ntest[\"predicted\"] = model.predict(test[features])\ntest[\"error\"] = test[\"predicted\"] - test[\"___\"]",
+     "think": "The error is the guess minus the real value. Which column holds the real value?",
+     "search": "pandas new column"
+    },
+    {
+     "type": "write",
+     "title": "Show the worst guesses",
+     "file": "errors.py",
+     "why": "The worst cars and the average error by country show if the model gets one kind of car wrong again and again.",
+     "expect": "Two more lines at the end of errors.py, with a word in place of the ___.",
+     "code": "print(test.sort_values(\"error\")[[\"mpg\", \"predicted\", \"weight\", \"origin\"]].head(5))\nprint(test.groupby(\"origin\")[\"error\"].mean())",
+     "explain": "`sort_values(\"error\")` puts the most negative errors (guesses far too low) first, and `head(5)` keeps 5. `groupby(\"origin\")` makes one group per country, and `.mean()` gives each group's average error.",
+     "blanks": "print(test.sort_values(\"error\")[[\"mpg\", \"predicted\", \"weight\", \"origin\"]].head(5))\nprint(test.___(\"origin\")[\"error\"].mean())",
+     "think": "Which pandas method splits the rows into groups by the values of one column?",
+     "search": "pandas groupby mean"
+    },
+    {
+     "type": "given",
+     "title": "Draw guess against real",
+     "file": "errors.py",
+     "why": "A picture shows a pattern in the errors that a list of numbers hides.",
+     "expect": "Five more lines at the end of errors.py.",
+     "code": "plt.scatter(test[\"mpg\"], test[\"predicted\"])\nplt.plot([10, 45], [10, 45], color=\"red\")\nplt.xlabel(\"real mpg\")\nplt.ylabel(\"predicted mpg\")\nplt.savefig(\"errors.png\")",
+     "explain": "Each dot is one test car: across is its real mpg, up is the model's guess. The red line is where a perfect guess would be. `savefig` saves the picture as errors.png."
+    },
+    {
+     "type": "run",
+     "title": "Find the pattern in the errors",
+     "file": "errors.py",
+     "why": "This is where you find what the model can't do. The next parts fix it.",
+     "expect": "The worst five were all guessed too low: two light European cars (2,130 pounds: 44.0 real, 34.4 guessed) and two heavy US cars (15.0 real, 9.4 guessed). By country, the average error is small: europe 0.18, japan 0.88, usa -0.08.",
+     "makes": "errors.png",
+     "look": "Look at the two ends of the red line. The lightest and the heaviest cars sit under it: their guesses are too low. The real pattern curves, and a straight line can't bend.",
+     "recall": "The model guesses too low for very light and for very heavy cars. What does that say?",
+     "recallChoices": [
+      "The test set is wrong",
+      "mpg doesn't change in a straight line with weight: the real pattern curves",
+      "The model needs more training time"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A linear model can only draw straight lines. When the errors make a curve like this, the model is too simple for the data. Two fixes: give it better inputs (part 5), or a model that can bend (part 6)."
+    }
+   ]
+  },
+  {
+   "title": "Better inputs",
+   "goal": "By the end of this part you will turn origin into numbers, add an input that lets the line bend, put every input on the same scale, and bring the error down to 2.23 mpg.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Turn origin into numbers, and add one input",
+     "file": "features.py",
+     "why": "A model takes only numbers, so the word in origin must become numbers. And the errors curved: an input built for that curve can help a straight-line model.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of features.py shows no white dot.",
+     "code": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ndf = pd.get_dummies(df, columns=[\"origin\"], dtype=float)\ndf[\"inv_weight\"] = 1000 / df[\"weight\"]",
+     "explain": "`get_dummies` makes one column per country (origin_europe, origin_japan, origin_usa), with 1 where the car is from there and 0 where not. mpg is miles per gallon, so the fuel a car uses per mile goes up with weight: mpg goes down like 1 divided by weight. `inv_weight` gives the model that curve.",
+     "blanks": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ndf = pd.get_dummies(df, columns=[\"___\"], dtype=float)\ndf[\"inv_weight\"] = 1000 / df[\"weight\"]",
+     "think": "Which column holds words, not numbers? The inspect run showed it as 'object'.",
+     "search": "pandas get_dummies"
+    },
+    {
+     "type": "write",
+     "title": "Put every input on the same scale",
+     "file": "features.py",
+     "why": "Weight is in thousands and cylinders in single numbers. On one scale, the weights can be compared, and a neural network (the next part) learns much better.",
+     "expect": "Seven more lines at the end of features.py, with a word in place of the ___.",
+     "code": "train, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [c for c in df.columns if c != \"mpg\"]\nprint(features)\nmean = train[features].mean()\nstd = train[features].std()\ntrain_x = (train[features] - mean) / std\ntest_x = (test[features] - mean) / std",
+     "explain": "`features` is every column but mpg. For each input, minus its average and divide by its spread (`std`, standard deviation): after that, each input has an average of 0 and a spread of 1. The test cars use the training cars' mean and std: a model may not learn anything from the test.",
+     "blanks": "train, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [c for c in df.columns if c != \"mpg\"]\nprint(features)\nmean = train[features].mean()\nstd = train[features].std()\ntrain_x = (train[features] - mean) / ___\ntest_x = (test[features] - mean) / std",
+     "think": "You took away the average. What do you divide by, so the spread of each input becomes 1?",
+     "search": "standardize features"
+    },
+    {
+     "type": "write",
+     "title": "Score the line with the new inputs and save them",
+     "file": "features.py",
+     "why": "The same kind of model as before, so any change in the score comes from the inputs. The ready data is saved for the network.",
+     "expect": "Seven more lines at the end of features.py.",
+     "code": "model = LinearRegression()\nmodel.fit(train_x, train[\"mpg\"])\nmae = mean_absolute_error(test[\"mpg\"], model.predict(test_x))\nprint(f\"Better inputs error: {mae:.2f} mpg\")\njson.dump({\"features_mae\": round(mae, 2)}, open(\"features.json\", \"w\"))\ntrain_x.assign(mpg=train[\"mpg\"]).to_csv(\"train_ready.csv\", index=False)\ntest_x.assign(mpg=test[\"mpg\"]).to_csv(\"test_ready.csv\", index=False)",
+     "explain": "The model is trained on the scaled inputs. `assign(mpg=...)` puts the real mpg back as a column, and `to_csv` saves the training and test cars, ready for the network.",
+     "search": "pandas assign"
+    },
+    {
+     "type": "run",
+     "title": "Score the better inputs",
+     "file": "features.py",
+     "why": "Compare with 2.50 mpg from part 3. Same model, new inputs.",
+     "expect": "The 10 inputs: cylinders, displacement, horsepower, weight, acceleration, model_year, origin_europe, origin_japan, origin_usa, inv_weight. Better inputs error: 2.23 mpg (it was 2.50). train_ready.csv and test_ready.csv show in the file list.",
+     "makes": "test_ready.csv",
+     "recall": "Why do the test cars use the training cars' mean and std, not their own?",
+     "recallChoices": [
+      "It is faster",
+      "The test must stay unseen: nothing about the test cars may shape the model",
+      "The test cars have no mean"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The test copies a car the model has never met. With the test's own numbers, a little of the test leaks into the model, and the score looks better than it is."
+    }
+   ]
+  },
+  {
+   "title": "A neural network in PyTorch",
+   "goal": "By the end of this part you will have trained your own neural network, watched its loss come down, and seen what a bad learning rate does to it.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Load the ready data as tensors",
+     "file": "net.py",
+     "why": "PyTorch works on tensors: tables of numbers it can do maths on fast. This turns your ready CSVs into tensors.",
+     "expect": "net.py is in your folder, with 14 lines.",
+     "code": "import pandas as pd\nimport torch\nfrom torch import nn\nimport json\nimport matplotlib.pyplot as plt\n\ntorch.manual_seed(0)\ntrain = pd.read_csv(\"train_ready.csv\")\ntest = pd.read_csv(\"test_ready.csv\")\ntrain_x = torch.tensor(train.drop(columns=[\"mpg\"]).values, dtype=torch.float32)\ntrain_y = torch.tensor(train[[\"mpg\"]].values, dtype=torch.float32)\ntest_x = torch.tensor(test.drop(columns=[\"mpg\"]).values, dtype=torch.float32)\ntest_y = torch.tensor(test[[\"mpg\"]].values, dtype=torch.float32)\nprint(train_x.shape, train_y.shape)",
+     "explain": "`torch.manual_seed(0)` makes the network start the same each run, so your numbers match these. `train_x` holds the 10 inputs of each car, `train_y` the real mpg. `float32` is the kind of number PyTorch uses."
+    },
+    {
+     "type": "write",
+     "title": "Build the network",
+     "file": "net.py",
+     "why": "This is the model that can bend. A layer of 32 small units, each one a line with a bend in it (ReLU). Added together, they can follow a curve.",
+     "expect": "Three more lines at the end of net.py, with a word in place of the ___.",
+     "code": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.ReLU(), nn.Linear(32, 1))\nloss_fn = nn.MSELoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+     "explain": "`nn.Linear(10, 32)` makes 32 weighted sums of the 10 inputs. `nn.ReLU()` turns each negative sum to 0: that is the bend. `nn.Linear(32, 1)` adds the 32 up into one mpg. `MSELoss` is the average squared error. The optimizer (`Adam`) changes the weights a little each step; `lr`, the learning rate, is how big each change is.",
+     "blanks": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.___(), nn.Linear(32, 1))\nloss_fn = nn.MSELoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+     "think": "Which PyTorch layer turns negative numbers into 0, so the network can bend?",
+     "search": "pytorch nn.Sequential"
+    },
+    {
+     "type": "write",
+     "title": "Write the training loop",
+     "file": "net.py",
+     "why": "scikit-learn did this inside fit(). In PyTorch you write it yourself, so you see each part of learning.",
+     "expect": "Fourteen more lines at the end of net.py, with a word in place of the ___.",
+     "code": "EPOCHS = 300\ntrain_losses = []\ntest_losses = []\nfor epoch in range(EPOCHS):\n    loss = loss_fn(model(train_x), train_y)\n    optimizer.zero_grad()\n    loss.backward()\n    optimizer.step()\n    with torch.no_grad():\n        test_loss = loss_fn(model(test_x), test_y)\n    train_losses.append(loss.item())\n    test_losses.append(test_loss.item())\n    if epoch % 50 == 0:\n        print(f\"epoch {epoch}: train {loss.item():.1f}, test {test_loss.item():.1f}\")",
+     "explain": "One epoch is one pass over the training cars. Each pass: guess, measure the loss, `zero_grad` clears the last step's slopes, `backward` works out how each weight changed the loss (the slope, or gradient), `step` moves each weight a little downhill. `no_grad` scores the test cars without learning from them. Both losses are kept for a picture.",
+     "blanks": "EPOCHS = 300\ntrain_losses = []\ntest_losses = []\nfor epoch in range(EPOCHS):\n    loss = loss_fn(model(train_x), train_y)\n    optimizer.zero_grad()\n    loss.___()\n    optimizer.step()\n    with torch.no_grad():\n        test_loss = loss_fn(model(test_x), test_y)\n    train_losses.append(loss.item())\n    test_losses.append(test_loss.item())\n    if epoch % 50 == 0:\n        print(f\"epoch {epoch}: train {loss.item():.1f}, test {test_loss.item():.1f}\")",
+     "think": "Which method on the loss works out the gradient of every weight?",
+     "search": "pytorch training loop"
+    },
+    {
+     "type": "write",
+     "title": "Score the network",
+     "file": "net.py",
+     "why": "The same score as every model before (mean absolute error), so you can compare them.",
+     "expect": "Four more lines at the end of net.py.",
+     "code": "with torch.no_grad():\n    mae = (model(test_x) - test_y).abs().mean().item()\nprint(f\"Network error: {mae:.2f} mpg\")\njson.dump({\"net_mae\": round(mae, 2)}, open(\"net.json\", \"w\"))",
+     "explain": "`model(test_x) - test_y` is each test car's error. `abs()` drops the minus signs, `mean()` takes the average, and `item()` turns the one-number tensor into a plain Python number.",
+     "search": "pytorch no_grad"
+    },
+    {
+     "type": "given",
+     "title": "Draw the loss curves",
+     "file": "net.py",
+     "why": "A loss curve shows how learning went, epoch by epoch. It is the first picture to look at for any network.",
+     "expect": "Seven more lines at the end of net.py.",
+     "code": "plt.plot(train_losses, label=\"train\")\nplt.plot(test_losses, label=\"test\")\nplt.yscale(\"log\")\nplt.xlabel(\"epoch\")\nplt.ylabel(\"loss (mean squared error)\")\nplt.legend()\nplt.savefig(\"loss.png\")",
+     "explain": "One line for the training loss and one for the test loss. `yscale(\"log\")` makes the drop from 600 and the small changes near 10 both easy to see."
+    },
+    {
+     "type": "run",
+     "title": "Train your network",
+     "file": "net.py",
+     "why": "Your first network. Compare it with the line's 2.23 mpg.",
+     "expect": "torch.Size([313, 10]) torch.Size([313, 1]), then the loss every 50 epochs: epoch 0: train 614.9, test 558.6, down to epoch 250: train 8.3, test 8.6. Network error: 1.91 mpg: better than the best line (2.23).",
+     "makes": "loss.png",
+     "look": "Both lines fall fast, then slowly, and stay close together: the network learns rules that work on cars it hasn't seen too.",
+     "recall": "What does loss.backward() do?",
+     "recallChoices": [
+      "It moves the weights",
+      "It works out how much each weight changed the loss (its gradient)",
+      "It undoes the last step"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "backward() finds the slope for each weight. optimizer.step() then moves each weight a little against its slope, so the loss goes down."
+    },
+    {
+     "type": "change",
+     "title": "Make the learning rate very small",
+     "file": "net.py",
+     "why": "An experiment: the learning rate is how far each weight moves per step. What if the steps are 100 times smaller?",
+     "expect": "The optimizer line now has lr=0.0001.",
+     "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+     "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)"
+    },
+    {
+     "type": "run",
+     "title": "Train with tiny steps",
+     "file": "net.py",
+     "why": "You see the learning rate's effect on the same network, the same data and the same 300 epochs.",
+     "expect": "The loss hardly moves: epoch 250: train 592.4, test 545.1. Network error: 22.10 mpg: far worse than the baseline's 5.88. The network barely started to learn.",
+     "makes": "loss.png",
+     "look": "Both lines stay near the top, almost flat. With steps this small, 300 epochs get only a little way down the hill.",
+     "recall": "A learning rate 100 times smaller gave 22.10 mpg in 300 epochs. Why?",
+     "recallChoices": [
+      "The network was too small",
+      "Each step moved the weights so little that 300 steps were far from enough",
+      "The data was not scaled"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The learning rate sets the step size. Too small: learning crawls. Too big: the steps jump past the lowest point. You pick one by trying a few, as you just did."
+    },
+    {
+     "type": "change",
+     "title": "Put the learning rate back",
+     "file": "net.py",
+     "why": "0.01 worked well. The next part starts from there.",
+     "expect": "The optimizer line has lr=0.01 again.",
+     "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)",
+     "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.01)"
+    }
+   ]
+  },
+  {
+   "title": "Overfitting and how long to train",
+   "goal": "By the end of this part you will have seen a network learn the training cars by heart, and found the training length that gives the best score of the course: 1.68 mpg.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Train ten times longer",
+     "file": "net.py",
+     "why": "If 300 epochs gave 1.91 mpg, do 3,000 give even better? Try it and look at both curves.",
+     "expect": "The line now says EPOCHS = 3000.",
+     "replaces": "EPOCHS = 300",
+     "line": "EPOCHS = 3000"
+    },
+    {
+     "type": "run",
+     "title": "Train for 3,000 epochs",
+     "file": "net.py",
+     "why": "Longer training isn't always better. The two curves show when to stop.",
+     "expect": "Network error: 1.87 mpg: only a little better than 1.91. The test loss was lowest (5.8) near epoch 1,000.",
+     "makes": "loss.png",
+     "look": "The train line keeps falling to the end. The test line stops falling near epoch 1,000, then slowly rises. From there on, the network learns things about the training cars that aren't true for other cars."
+    },
+    {
+     "type": "change",
+     "title": "Make the network much bigger",
+     "file": "net.py",
+     "why": "A bigger network can learn more. With 313 cars, is more always good? 256 units instead of 32.",
+     "expect": "The model line now has 256 in both places.",
+     "replaces": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.ReLU(), nn.Linear(32, 1))",
+     "line": "model = nn.Sequential(nn.Linear(train_x.shape[1], 256), nn.ReLU(), nn.Linear(256, 1))"
+    },
+    {
+     "type": "run",
+     "title": "Watch the big network overfit",
+     "file": "net.py",
+     "why": "This is overfitting: a model that learns the training data by heart and does worse on new data.",
+     "expect": "Near the end, epoch 2950: train 1.3, test 10.2. Network error: 2.25 mpg: worse than the small network, and worse than the straight line (2.23).",
+     "makes": "loss.png",
+     "look": "The two lines split apart: train goes very low, test goes up. The gap between them is overfitting. The big network learns each training car, noise and all.",
+     "recall": "Train loss 1.3, test loss 10.2. What is happening?",
+     "recallChoices": [
+      "Underfitting: the model is too simple",
+      "Overfitting: the model learned the training cars by heart and does badly on new ones",
+      "The learning rate is too small"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A big gap between train and test is the sign of overfitting. Fixes: a smaller model, less training, or more data."
+    },
+    {
+     "type": "change",
+     "title": "Go back to the small network",
+     "file": "net.py",
+     "why": "32 units overfit much less on 313 cars.",
+     "expect": "The model line has 32 in both places again.",
+     "replaces": "model = nn.Sequential(nn.Linear(train_x.shape[1], 256), nn.ReLU(), nn.Linear(256, 1))",
+     "line": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.ReLU(), nn.Linear(32, 1))"
+    },
+    {
+     "type": "change",
+     "title": "Stop near the best epoch",
+     "file": "net.py",
+     "why": "The test loss was lowest near epoch 1,000. Stopping there is called early stopping.",
+     "expect": "The line now says EPOCHS = 1000.",
+     "replaces": "EPOCHS = 3000",
+     "line": "EPOCHS = 1000"
+    },
+    {
+     "type": "run",
+     "title": "Train the best network",
+     "file": "net.py",
+     "why": "The last score of the car course. Put all of them side by side.",
+     "expect": "epoch 950: train 5.8, test 5.8. Network error: 1.68 mpg. The whole course: baseline 5.88, line 2.50, better inputs 2.23, network 1.68. One more thing: you chose 1,000 by looking at the test cars. In real work a third set (a validation set) is used for that, so the test stays unseen.",
+     "makes": "loss.png",
+     "look": "The two lines end close together, at the bottom: the network learned the pattern and stopped before it learned the noise.",
+     "recall": "Why did you stop at 1,000 epochs and not 3,000?",
+     "recallChoices": [
+      "To save time",
+      "After about 1,000 the test loss went up: more training was overfitting",
+      "1,000 is a rule for every network"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The best length is where the test (better: validation) loss is lowest. That number is different for each model and dataset, so you find it from the curves."
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: red wine",
+   "goal": "By the end of this part you will have used every idea of this course on a new dataset, red wine tests and taste scores, with less help: a baseline of 0.69 points, and a network of 0.52.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the wine data",
+     "file": "wine.py",
+     "why": "New data, the same first job: load it and look. This file is 1,599 red wines from Portugal: 11 lab tests each, and a taste score.",
+     "expect": "Twelve lines in colour, with the ___ filled in. The tab of wine.py shows no white dot.",
+     "code": "import pandas as pd\nimport torch\nfrom torch import nn\nimport json\nfrom sklearn.model_selection import train_test_split\n\ntorch.manual_seed(0)\nurl = \"https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv\"\ndf = pd.read_csv(url, sep=\";\")\nprint(df.shape)\nprint(df.isna().sum().sum())\nprint(df[\"quality\"].value_counts().sort_index())",
+     "explain": "This file puts a ; between values, not a comma. `isna().sum().sum()` adds the gaps of every column into one number. `sort_index()` lists the scores in order.",
+     "blanks": "import pandas as pd\nimport torch\nfrom torch import nn\nimport json\nfrom sklearn.model_selection import train_test_split\n\ntorch.manual_seed(0)\nurl = \"https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv\"\ndf = pd.read_csv(url, sep=\"___\")\nprint(df.shape)\nprint(df.___().sum().sum())\nprint(df[\"quality\"].value_counts().sort_index())",
+     "think": "The wine file uses a semicolon between values. And which method finds the gaps? You used it in part 1.",
+     "search": "read_csv sep"
+    },
+    {
+     "type": "write",
+     "title": "Split, scale and get a baseline",
+     "file": "wine.py",
+     "why": "Every model needs a fair test and a score to beat. Here you set up both yourself, as in parts 2 and 5.",
+     "expect": "Ten more lines at the end of wine.py, with the ___ filled in.",
+     "code": "train, test = train_test_split(df, test_size=0.2, random_state=42)\nfeatures = [c for c in df.columns if c != \"quality\"]\nmean = train[features].mean()\nstd = train[features].std()\ntrain_x = torch.tensor(((train[features] - mean) / std).values, dtype=torch.float32)\ntest_x = torch.tensor(((test[features] - mean) / std).values, dtype=torch.float32)\ntrain_y = torch.tensor(train[[\"quality\"]].values, dtype=torch.float32)\ntest_y = torch.tensor(test[[\"quality\"]].values, dtype=torch.float32)\nbaseline = (test_y - train_y.mean()).abs().mean().item()\nprint(f\"Baseline error: {baseline:.2f} points\")",
+     "explain": "The same split, the same scaling with the training wines' numbers, then tensors. The baseline guesses the training wines' average score for every test wine.",
+     "blanks": "train, test = train_test_split(df, test_size=___, random_state=42)\nfeatures = [c for c in df.columns if c != \"quality\"]\nmean = train[features].mean()\nstd = train[features].std()\ntrain_x = torch.tensor(((train[features] - mean) / std).values, dtype=torch.float32)\ntest_x = torch.tensor(((test[features] - ___) / ___).values, dtype=torch.float32)\ntrain_y = torch.tensor(train[[\"quality\"]].values, dtype=torch.float32)\ntest_y = torch.tensor(test[[\"quality\"]].values, dtype=torch.float32)\nbaseline = (test_y - train_y.___()).abs().mean().item()\nprint(f\"Baseline error: {baseline:.2f} points\")",
+     "think": "Keep one wine in five for the test. Scale the test wines with which numbers? And what does the baseline guess for every wine?"
+    },
+    {
+     "type": "write",
+     "title": "Build and train the network",
+     "file": "wine.py",
+     "why": "The same network and loop as the cars. Only the data changed: that is the point of learning the parts, not one script.",
+     "expect": "Ten more lines at the end of wine.py, with the ___ filled in.",
+     "code": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.ReLU(), nn.Linear(32, 1))\nloss_fn = nn.MSELoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)\nfor epoch in range(300):\n    loss = loss_fn(model(train_x), train_y)\n    optimizer.zero_grad()\n    loss.backward()\n    optimizer.step()\n    if epoch % 50 == 0:\n        print(f\"epoch {epoch}: train loss {loss.item():.2f}\")",
+     "explain": "The network sees 11 inputs now (`train_x.shape[1]`), with no change to the line. The four lines in the loop are the four steps of learning.",
+     "blanks": "model = nn.Sequential(nn.Linear(train_x.shape[1], 32), nn.___(), nn.Linear(32, 1))\nloss_fn = nn.MSELoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)\nfor epoch in range(300):\n    loss = loss_fn(model(train_x), train_y)\n    optimizer.___()\n    loss.___()\n    optimizer.___()\n    if epoch % 50 == 0:\n        print(f\"epoch {epoch}: train loss {loss.item():.2f}\")",
+     "think": "The bend layer. Then the three lines of a training step: clear the old slopes, work out the new ones, move the weights."
+    },
+    {
+     "type": "write",
+     "title": "Score it",
+     "file": "wine.py",
+     "why": "The last step of any model: score it on data it never saw, and compare with the baseline.",
+     "expect": "Four more lines at the end of wine.py, with the ___ filled in.",
+     "code": "with torch.no_grad():\n    mae = (model(test_x) - test_y).abs().mean().item()\nprint(f\"Network error: {mae:.2f} points\")\njson.dump({\"baseline_mae\": round(baseline, 2), \"net_mae\": round(mae, 2)}, open(\"wine.json\", \"w\"))",
+     "explain": "The test wines' average error, in taste points.",
+     "blanks": "with torch.no_grad():\n    mae = (model(test_x) - test_y).___().mean().item()\nprint(f\"Network error: {mae:.2f} points\")\njson.dump({\"baseline_mae\": round(baseline, 2), \"net_mae\": round(mae, 2)}, open(\"wine.json\", \"w\"))",
+     "think": "An error of -1 and an error of +1 are both 1 point off. Which method drops the minus sign?"
+    },
+    {
+     "type": "run",
+     "title": "Run the whole wine model",
+     "file": "wine.py",
+     "why": "You built a full model on new data with only the goal and a few clues. That is what this course was for.",
+     "expect": "(1599, 12), then 0 gaps, then the scores: most wines are 5 (681) or 6 (638), only 18 are 8. Baseline error: 0.69 points. The train loss falls from 30.91 to 0.45. Network error: 0.52 points: better than the baseline.",
+     "makes": "wine.json",
+     "recall": "Very few wines score 3 or 8. What will the model likely do with them?",
+     "recallChoices": [
+      "Get them right: the network is strong",
+      "Guess them too close to 5 or 6, as it saw few such wines",
+      "Leave them out"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A model learns from the examples it has. With 18 wines at 8, it learns little about great wines. The next things to try: look at the errors by score, as in part 4."
+    }
+   ]
+  }
+ ]
+}

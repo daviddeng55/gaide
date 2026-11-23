@@ -1059,3 +1059,12 @@ Gaide is the step after Brilliant: you understand the ideas, now build a real th
 3. **Short sessions:** each milestone is one sitting of about 30 minutes that ends in a win (course rules), and the next part's first card says the last part is done, that this is a good place to stop, and how long the next part takes (`CardIntro.pause`).
 
 Still open: more tested courses (one with a neural network); a picture per course from the learner's own numbers (the confusion matrix shows the Spotify course's); streaks or a "come back tomorrow" reminder. A runner timing test ("how long the current step has been current") failed once under load and passed 3 times after: flaky, not from this work.
+
+## Second tested course: a neural network (2026-11-22, `feat/nn-course`)
+
+"Car Fuel Use Predictor" (`src/core/courses/car-mpg.json`, stack `ml`): written by hand (no Gemini quota needed), each script first run for real, and every number in "what you'll see" copied from the run. 8 parts, 47 steps, 7 experiments.
+
+- **The path:** clean 398 cars (6 with no horsepower) → a baseline that guesses the average (5.88 mpg) → a linear model (2.50; weight only: 3.46) → its errors curve: light and heavy cars are guessed too low → better inputs: origin as numbers, `1000 / weight` for the curve, scaling with the training cars' numbers (2.23) → a PyTorch network the learner types: layers, loss, optimizer, training loop (1.91; a learning rate of 0.0001: 22.10) → overfitting: 3,000 epochs (test loss lowest near 1,000), 256 units (train 1.3, test 10.2, 2.25 mpg) → early stopping at 1,000 (1.68) → transfer: the same network on red wine with ___ on the key parts (baseline 0.69, network 0.52).
+- **Honest notes in the text:** better scaling alone doesn't change a line's score; picking the epochs by the test set is a leak, and real work uses a validation set.
+- `npm run check:courses car-mpg`: every step runs, about 30 s in all.
+- `model.eval()` can't be in a course: the `eval` rule (no `eval(`) matches it. Not needed here (no dropout).
