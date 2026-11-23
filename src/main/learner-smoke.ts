@@ -7,6 +7,7 @@
 //     learner might (no spaces around =, single quotes): Gaide's line checks must take it;
 //   - run: really runs the command (the AI's code must run, and save the file its step waits for);
 //   - change: changes the line.
+// GAIDE_SMOKE_COURSE=<id>: tested course <id> (src/core/courses) in place of an AI idea; no AI key needed.
 // GAIDE_SMOKE_MODE=claude: the same plan With Claude Code. Each piece Claude writes is played as Claude Code's hooks
 // (its turn starts, it writes the step's code, it stops): the card must say what it will write before the request, the
 // step must not tick while Claude is still writing, a live card must come while it writes the ML, and a guess after
@@ -47,7 +48,7 @@ const sh = (cmd: string, cwd: string, ms: number) =>
     ),
   );
 
-export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null }; teach?: TeachService; eventsFile?: string; mode?: Mode; aiReady?: () => boolean; navigate?: (route: string) => unknown }) {
+export async function smokeLearner(o: { dir: string; db: GuideDb; projects: ProjectService; guide: GuideService; overlay: Overlay; views: { latest: GuideView | null }; teach?: TeachService; eventsFile?: string; mode?: Mode; aiReady?: () => boolean; navigate?: (route: string) => unknown; course?: string }) {
   const mode = o.mode ?? "hand";
   const log = (...a: unknown[]) => console.log("LEARNER", ...a);
   mkdirSync(o.dir, { recursive: true });
@@ -160,20 +161,27 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
 
   try {
     // 0. A real-AI run: a development run never reads the Keychain, so the key is pasted in Settings (memory only).
-    if (o.aiReady && !o.aiReady()) {
+    // A tested course needs no AI to start.
+    if (!o.course && o.aiReady && !o.aiReady()) {
       o.navigate?.("settings");
       log("waiting for a Gemini key: paste it in Settings (up to 5 minutes)");
       for (let i = 0; i < 300 && !o.aiReady(); i++) await wait(1000);
       if (!o.aiReady()) return fail("no Gemini key pasted in Settings within 5 minutes");
       log("key pasted");
     }
-    // 1. Pick an ML idea: the plan comes from the AI.
+    // 1. Pick an ML idea (the plan comes from the AI), or start tested course `o.course` (GAIDE_SMOKE_COURSE).
     const t0 = Date.now();
-    await o.projects.ideasFor({ interests: ["machine learning"], dailyApps: [], skills: ["Machine learning"], hoursPerWeek: 3 });
-    const ideas = o.projects.view().ideas;
-    if (!ideas.length) return fail(`no ideas: ${o.projects.view().error}`);
-    const id = await o.projects.pick(0, mode);
-    if (!id) return fail(`no plan: ${o.projects.view().error}`);
+    let id: string | null;
+    if (o.course) {
+      id = await o.projects.pickCourse(o.course, mode);
+      if (!id) return fail(`no tested course "${o.course}"`);
+    } else {
+      await o.projects.ideasFor({ interests: ["machine learning"], dailyApps: [], skills: ["Machine learning"], hoursPerWeek: 3 });
+      const ideas = o.projects.view().ideas;
+      if (!ideas.length) return fail(`no ideas: ${o.projects.view().error}`);
+      id = await o.projects.pick(0, mode);
+      if (!id) return fail(`no plan: ${o.projects.view().error}`);
+    }
     planId = id;
     const plan = o.db.getPlan(id)!;
     const project = plan.projectDir!;

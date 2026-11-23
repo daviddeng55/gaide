@@ -323,7 +323,7 @@ function Welcome({ go }: { go: Go }) {
     {
       title: "Next",
       steps: todo(2),
-      what: "Pick your next ML project. Gaide plans it with you and guides each step.",
+      what: "Pick a tested course: song genres, car fuel use or clothes pictures. Or let Gaide plan one around what you like.",
     },
   ];
   return (
