@@ -116,6 +116,17 @@ export const DATASETS: Dataset[] = [
     messy: "the first column has no name (an old row number: drop it); the same song can appear more than once, in different genres (drop_duplicates on track_id)",
   },
   {
+    id: "boston-marathon",
+    title: "Boston Marathon 2014 results, with each runner's split times",
+    source: "the Boston Athletic Association's official results, collected by Bill Mill on GitHub",
+    urls: ["https://raw.githubusercontent.com/llimllib/bostonmarathon/master/results/2014/results.csv"],
+    rows: "about 32,000 runners",
+    columns: ["bib", "name", "age", "gender", "country", "state", "city", "5k", "10k", "20k", "half", "25k", "30k", "35k", "40k", "official", "pace", "overall", "genderdiv", "division"],
+    predict: "official, the finish time in minutes, from age, gender and the early split times (5k, 10k, half), like a running app's race-time predictor",
+    messy:
+      "times are minutes as numbers (168.28 = 2 h 48 min); a missed split is \"-\", not empty, so the split columns load as text (pd.to_numeric with errors=\"coerce\"); pace is minutes per mile; 53 bibs start with W (wheelchair racers, much faster: drop them); and a trap: the 35k and 40k splits almost give away the finish time, so a fair model uses only the early ones",
+  },
+  {
     id: "co2",
     title: "CO2 emissions by country and year",
     source: "Our World in Data, at the University of Oxford",
