@@ -23,7 +23,7 @@ import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
-import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, isWritingStep, ProfileSchema, WRITING_PATH, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
@@ -679,8 +679,6 @@ function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
 const WRITING = "writing:";
 type Writing = { idea: ProjectIdea; outline: Outline; ids: string[] };
 
-/** Where the steps of a part still being written will be: the one step it has meanwhile. Its check never passes. */
-const WRITING_PATH = "{project}/.gaide-writing-part";
 
 function writingStep(n: number, total: number): NewStep {
   return {
@@ -694,5 +692,3 @@ function writingStep(n: number, total: number): NewStep {
     bubble: "Gaide is still writing this part. Its steps show up here soon.",
   };
 }
-
-const isWritingStep = (s: { check: { kind: string; path?: string } }) => s.check.kind === "file" && s.check.path === WRITING_PATH;
