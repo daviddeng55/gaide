@@ -525,6 +525,7 @@ export class ProjectService {
     const saved = this.writingState(id);
     if (!saved || (this.writing && !this.writing.error)) return;
     const w = (this.writing = { projectId: id, done: 0, total: saved.ids.length, error: "" });
+    this.sayOnWaiting(id, null);
     this.push();
     const lost: string[] = [];
     try {
@@ -563,8 +564,22 @@ export class ProjectService {
     } catch (e) {
       w.error = e instanceof ZodError ? "Gaide wrote a part it couldn't save (a bug on our side)." : (e as Error).message;
       if (e instanceof ZodError) console.error("writing a part", e.issues);
+      this.sayOnWaiting(id, w.error);
     }
     this.push();
+  }
+
+  /**
+   * The card of a part still to write says what goes on: it's being written, or Gaide stopped (`error`) and Try Again
+   * is in Gaide's window. The learner looks at the card, not at the project page.
+   */
+  private sayOnWaiting(id: string, error: string | null) {
+    const plan = this.db.getPlan(id);
+    const bubble = error ? STOPPED_BUBBLE : WAITING_BUBBLE;
+    const hint = (error ? `Gaide stopped writing this part: ${error.replace(/[.\s]+$/, "")}. Try Again is on this project's page.` : WAITING_HINT).slice(0, 200);
+    const waiting = plan?.milestones.flatMap((m) => m.steps).filter((s) => isWritingStep(s) && s.bubble !== bubble) ?? [];
+    for (const step of waiting) this.db.updateStep(step.id, { bubble, check: { ...step.check, hint } as typeof step.check });
+    if (waiting.length) this.changed(id);
   }
 
   /** Steps the AI couldn't give a valid check, named so the learner can add them back by hand. */
@@ -680,6 +695,10 @@ const WRITING = "writing:";
 type Writing = { idea: ProjectIdea; outline: Outline; ids: string[] };
 
 
+const WAITING_HINT = "This part is still being written. Its steps show up here when they're ready.";
+const WAITING_BUBBLE = "Gaide is still writing this part. Its steps show up here soon.";
+const STOPPED_BUBBLE = "Gaide stopped writing this part. In Gaide's window, open this project and click Try Again.";
+
 function writingStep(n: number, total: number): NewStep {
   return {
     title: "Wait while Gaide writes this part",
@@ -688,7 +707,7 @@ function writingStep(n: number, total: number): NewStep {
     doneWhen: "The steps of this part are here.",
     estimatedMinutes: 2,
     searchTerms: [],
-    check: { kind: "file", path: WRITING_PATH, hint: "This part is still being written. Its steps show up here when they're ready." },
-    bubble: "Gaide is still writing this part. Its steps show up here soon.",
+    check: { kind: "file", path: WRITING_PATH, hint: WAITING_HINT },
+    bubble: WAITING_BUBBLE,
   };
 }
