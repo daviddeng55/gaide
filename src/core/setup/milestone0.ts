@@ -44,9 +44,32 @@ export const GIT_IDENTITY: NewStep = {
   copyText: 'git config --global user.name "{gitName}" && git config --global user.email "{gitEmail}"',
 };
 
-/** What a finished download of VS Code is called in ~/Downloads: the zip (Chrome), or the app itself (Safari opens the zip). */
-const VSCODE_DOWNLOAD = "^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$";
 const EDITORS = ["Visual Studio Code", "Cursor"];
+
+/**
+ * VS Code in one line, from Microsoft's own link (Gaide runs on Apple silicon only: the arm64 build). curl shows its
+ * progress in Terminal. The app goes into Applications, or into the user's own Applications folder when the Mac's one
+ * can't be written to (a standard user). A download with curl isn't quarantined, so VS Code opens with no question.
+ * Before: two steps in the browser and Finder (a button to find, a zip to open, a drag), the slowest part of setup.
+ */
+const VSCODE_ZIP = "~/Downloads/VSCode-darwin-arm64.zip";
+export const VSCODE_LINE =
+  `curl -fL -o ${VSCODE_ZIP} https://update.code.visualstudio.com/latest/darwin-arm64/stable && ` +
+  `(ditto -xk ${VSCODE_ZIP} /Applications || (mkdir -p ~/Applications && ditto -xk ${VSCODE_ZIP} ~/Applications)) && rm ${VSCODE_ZIP}`;
+
+export const INSTALL_VSCODE: NewStep = {
+  title: "Install VS Code",
+  instructions: `Gaide can do this for you: click **Do it for me**. Or in Terminal, ${PASTE}. It downloads VS Code from Microsoft (about 400 MB: 1 to 5 minutes) and puts it in Applications. (If you already use Cursor, that works too.)`,
+  whyItMatters: "VS Code is the editor: the app where you write and read your project's files.",
+  doneWhen: "Visual Studio Code (or Cursor) is in Applications.",
+  expect: "A line that counts up to 100% while it downloads. Then a few quiet seconds while it unpacks, and Terminal shows a new empty line.",
+  estimatedMinutes: 4,
+  searchTerms: ["install VS Code mac"],
+  check: { kind: "app", names: EDITORS },
+  target: { name: "terminal.input" },
+  bubble: "Gaide can install VS Code for you. Or paste this here and press Return: it downloads for a few minutes",
+  copyText: VSCODE_LINE,
+};
 
 export const BEFORE_AI: NewStep[] = [
   {
@@ -64,33 +87,7 @@ export const BEFORE_AI: NewStep[] = [
     bubble: "Paste this here and press Return. A window opens: click Install, then Agree. It takes about 10 minutes",
     copyText: "xcode-select --install",
   },
-  {
-    title: "Download VS Code",
-    instructions:
-      "In your browser, click the address bar at the top, paste the address (press ⌘V) and press Return. On the page that opens, click the big blue **Mac** button. (If you already use Cursor, that works too.)",
-    whyItMatters: "VS Code is the editor: the app where you see and read your project's files.",
-    doneWhen: "The VS Code download is in your Downloads folder.",
-    expect: "A file named VSCode-darwin-universal.zip arrives in your Downloads folder. Safari opens it for you, so there it is named Visual Studio Code.",
-    estimatedMinutes: 3,
-    searchTerms: ["download VS Code mac"],
-    check: { kind: "any", checks: [{ kind: "app", names: EDITORS }, { kind: "download", name: VSCODE_DOWNLOAD }] },
-    target: { name: "chrome.address" },
-    bubble: "Click here, paste this address and press Return. Then click the big blue Mac button on the page",
-    copyText: "https://code.visualstudio.com/download",
-  },
-  {
-    title: "Move VS Code to Applications",
-    instructions:
-      "In Finder, click **Downloads** in the left sidebar. If you see VSCode-darwin-universal.zip, double-click it: it turns into **Visual Studio Code**. Then drag **Visual Studio Code** onto **Applications** in the same sidebar.",
-    whyItMatters: "Apps live in the Applications folder. From there your Mac (and Gaide) can find VS Code.",
-    doneWhen: "Visual Studio Code (or Cursor) is in Applications.",
-    expect: "Visual Studio Code is gone from Downloads. Click **Applications** in the sidebar: it is in that list now.",
-    estimatedMinutes: 2,
-    searchTerms: ["install app drag to Applications mac"],
-    check: { kind: "app", names: EDITORS },
-    target: { name: "finder.window" },
-    bubble: "Click Downloads. Double-click the VSCode zip if it's there, then drag Visual Studio Code onto Applications",
-  },
+  INSTALL_VSCODE,
   {
     title: "Create a GitHub account",
     instructions:

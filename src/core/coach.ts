@@ -8,7 +8,7 @@ import { CODING_AIS } from "../shared/codingAi.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { NAMES_CODING_AI } from "../shared/codingAi.ts";
 import { fillText, type FillVars, type Step } from "../shared/plan.ts";
-import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN } from "./setup/milestone0.ts";
+import { codingAiStepRole, GIT_IDENTITY, LOCAL_BIN, VSCODE_LINE } from "./setup/milestone0.ts";
 import { ML_TOOLS_LINE, PLANT_BUG, PLANT_BUG_PY } from "./setup/starter.ts";
 import { DOCKER_INSTALL_LINE } from "./setup/tools.ts";
 
@@ -56,9 +56,10 @@ export function doable(step: Pick<Step, "copyText"> & Partial<Pick<Step, "check"
   const done = (runs: Run[], shown = command): Doable => ({ command: shown, runs });
   const ext = extensionOf(step.check);
   const cli = EDITOR_CLI[vars.editor ?? "Visual Studio Code"];
-  if (ext && cli) return done([{ argv: [cli, "--install-extension", ext], cwd: "home" }], `${vars.editor === "Cursor" ? "cursor" : "code"} --install-extension ${ext}`);
+  // The editor is in /Applications, or in the user's own Applications folder (Install VS Code's fallback).
+  if (ext && cli) return done([sh(`"${cli}" --install-extension ${ext} || "$HOME${cli}" --install-extension ${ext}`, "home")], `${vars.editor === "Cursor" ? "cursor" : "code"} --install-extension ${ext}`);
   if (c === "xcode-select --install") return done([{ argv: ["xcode-select", "--install"], cwd: "home" }]);
-  if (INSTALL_LINES.has(c)) return done([sh(c, "home")]);
+  if (INSTALL_LINES.has(c) || c === VSCODE_LINE) return done([sh(c, "home")]);
   if (c === GIT_IDENTITY.copyText) {
     const { gitName, gitEmail } = vars;
     if (!gitName || !gitEmail) return null; // not known yet: the learner fills them in

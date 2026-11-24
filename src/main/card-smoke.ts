@@ -3,7 +3,7 @@
 // one-approval setup step (which it doesn't run: it would install Python). Saves pictures of the overlay alone.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BEFORE_AI, GIT_IDENTITY } from "../core/setup/milestone0.ts";
+import { GIT_IDENTITY } from "../core/setup/milestone0.ts";
 import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
 import { predictionFor } from "../core/predict.ts";
 import { LOOK_PY, NET_MODEL_BLANKS } from "../core/setup/starter.ts";
@@ -72,7 +72,8 @@ export async function smokeCard(c: DevContext, dir: string) {
   });
   await wait(1600);
   await shot("card-open.png");
-  const move = BEFORE_AI.find((s) => s.title === "Move VS Code to Applications")!;
+  // A Finder step (none is pre-written any more: VS Code is installed from Terminal).
+  const move = { title: "Move the app to Applications", bubble: "Click Downloads, then drag the app onto Applications" };
   await c.overlay.point({ x: 420, y: 300 }, move.bubble, { card: { title: move.title, n: 3, of: 19, say: move.bubble, app: "Finder", at: "Downloads" } });
   await wait(1600);
   await shot("card-finder.png");
