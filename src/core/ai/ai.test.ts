@@ -5,7 +5,7 @@ import { z } from "zod";
 import { looksLikeApiKey } from "../keychain.ts";
 import { AiClient, parseAnswer, type AiTiming } from "./client.ts";
 import { toGeminiSchema } from "./gemini-schema.ts";
-import { AiError, GeminiProvider, MockProvider, type ChatRequest } from "./provider.ts";
+import { AiError, GeminiProvider, MockProvider, quotaWords, type ChatRequest } from "./provider.ts";
 import { redact } from "./redact.ts";
 
 type Handler = (req: IncomingMessage & { body: string }, res: ServerResponse) => void;
@@ -89,6 +89,13 @@ test("Gemini: errors become clear AiErrors and never contain the key", async () 
     const limited = await fail();
     assert.equal(limited.code, "rate-limited");
     assert.equal(limited.retryAfterMs, 17_000);
+    const violation = (quotaId: string, quotaValue: string) =>
+      JSON.stringify({ error: { message: "You exceeded your current quota…", details: [{ violations: [{ quotaId, quotaValue, quotaDimensions: { model: "gemini-3.5-flash" } }] }] } });
+    Object.assign(reply, { status: 429, body: JSON.parse(violation("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "20")) });
+    assert.match((await fail()).message, /used up its free requests for today on gemini-3\.5-flash \(20 a day\)/);
+    assert.match(quotaWords(violation("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "5"), "m") ?? "", /limit of 5 requests a minute/);
+    assert.match(quotaWords(violation("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "0"), "m") ?? "", /no free use of gemini-3\.5-flash/);
+    assert.equal(quotaWords("not json", "m"), null);
     Object.assign(reply, { status: 503, body: { error: { message: "high demand" } } });
     assert.equal((await fail()).code, "busy");
     Object.assign(reply, { status: 404, body: { error: { message: "no such model" } } });
