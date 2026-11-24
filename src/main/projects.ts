@@ -508,7 +508,9 @@ export class ProjectService {
   /** Writes the active project's parts still to write: after "Try Again", or when Gaide starts again. */
   resumeWriting() {
     const id = this.activeId();
-    if (id && this.writingState(id) && this.aiReady()) this.written = this.writeRest(id);
+    if (!id || !this.writingState(id)) return;
+    if (this.aiReady()) this.written = this.writeRest(id);
+    else this.sayOnWaiting(id, "Gaide's AI isn't set up. Add your key in Settings → AI first");
   }
 
   /** Settles when the course being written is done, or stopped with an error. */
@@ -577,7 +579,7 @@ export class ProjectService {
     const plan = this.db.getPlan(id);
     const bubble = error ? STOPPED_BUBBLE : WAITING_BUBBLE;
     const hint = (error ? `Gaide stopped writing this part: ${error.replace(/[.\s]+$/, "")}. Try Again is on this project's page.` : WAITING_HINT).slice(0, 200);
-    const waiting = plan?.milestones.flatMap((m) => m.steps).filter((s) => isWritingStep(s) && s.bubble !== bubble) ?? [];
+    const waiting = plan?.milestones.flatMap((m) => m.steps).filter((s) => isWritingStep(s) && (s.bubble !== bubble || (s.check as { hint?: string }).hint !== hint)) ?? [];
     for (const step of waiting) this.db.updateStep(step.id, { bubble, check: { ...step.check, hint } as typeof step.check });
     if (waiting.length) this.changed(id);
   }
