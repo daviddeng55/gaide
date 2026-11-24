@@ -276,7 +276,7 @@ const PART_MAX_TOKENS = 16_000;
 const OUTLINE_MAX_TOKENS = 8_000;
 
 /** The outline, checked in plain code: one more try with its problems named, and the better of the two is kept. */
-async function writeOutline(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<Outline> {
+export async function writeOutline(ai: AiClient, idea: ProjectIdea, profile: Profile): Promise<Outline> {
   const ask = (problems: string[]) =>
     ai.json({ label: "plan-outline", system: TUTOR_OUTLINE_SYSTEM, prompt: tutorOutlinePrompt(idea, profile, problems), schema: OutlineSchema, maxTokens: OUTLINE_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
   const first = await ask([]);
@@ -304,31 +304,41 @@ export async function writeCourse(ai: AiClient, idea: ProjectIdea, profile: Prof
   const lost: TutorStep[] = [];
   let gutted = false;
   for (let i = 0; i < outline.milestones.length; i++) {
-    const files = filesAfter(kept);
-    const part = async (): Promise<Settled> => {
-      const out = await ai.json({ label: "plan-part", system: TUTOR_PLAN_SYSTEM, prompt: tutorPartPrompt(idea, outline, i, files), schema: TutorPartSchema, maxTokens: PART_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
-      return settleSteps(ai, [out.milestone], TUTOR_PLAN_SYSTEM, files);
-    };
-    let s: Settled;
-    try {
-      s = await part();
-    } catch {
-      s = await part(); // one more try; a second failure fails the plan
-    }
-    if (s.gutted) {
-      try {
-        const again = await part();
-        if (!again.gutted || again.lost.length < s.lost.length) s = again;
-      } catch {
-        /* keep the first */
-      }
-    }
+    const s = await writePart(ai, idea, outline, i, kept);
     kept.push(...s.kept);
     lost.push(...s.lost);
     gutted ||= s.gutted;
   }
   const short = courseProblems(kept);
   return { milestones: toTutorMilestones(kept, new Map(), mode, codingAi), dropped: lost.map((s) => s.title), gutted: gutted || short.length > 0, short };
+}
+
+/**
+ * Milestone `i` of the outline, written in full after the ones before (`before`: it sees their files) and settled on
+ * its own. One more try if the call fails (a second failure throws). A milestone that lost its ML core or many steps
+ * is written once more, and the better one is kept. Used one part at a time while the learner already works (projects.ts).
+ */
+export async function writePart(ai: AiClient, idea: ProjectIdea, outline: Outline, i: number, before: TutorMilestone[]): Promise<Settled> {
+  const files = filesAfter(before);
+  const part = async (): Promise<Settled> => {
+    const out = await ai.json({ label: "plan-part", system: TUTOR_PLAN_SYSTEM, prompt: tutorPartPrompt(idea, outline, i, files), schema: TutorPartSchema, maxTokens: PART_MAX_TOKENS, timeoutMs: PLAN_TIMEOUT_MS, firstPieceMs: PLAN_FIRST_PIECE_MS });
+    return settleSteps(ai, [out.milestone], TUTOR_PLAN_SYSTEM, files);
+  };
+  let s: Settled;
+  try {
+    s = await part();
+  } catch {
+    s = await part();
+  }
+  if (s.gutted) {
+    try {
+      const again = await part();
+      if (!again.gutted || again.lost.length < s.lost.length) s = again;
+    } catch {
+      /* keep the first */
+    }
+  }
+  return s;
 }
 
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {

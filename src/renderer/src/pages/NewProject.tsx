@@ -83,6 +83,23 @@ export default function NewProject({
   // New suggestions clear the choice.
   const ideasKey = view?.ideas.map((i) => i.title).join("\n") ?? "";
   useEffect(() => setChosen(null), [ideasKey]);
+  // The clicked card's preview is drawn now (one AI call), not every card's up front.
+  useEffect(() => {
+    if (chosen !== null) void window.api.plan.preview(chosen);
+  }, [chosen]);
+
+  // The wait and the new cards appear below the form, often off screen: scroll them into view, so the
+  // learner sees that Gaide is working (a tester saw nothing happen until they scrolled).
+  const waitRef = useRef<HTMLDivElement>(null);
+  const ideasRef = useRef<HTMLElement>(null);
+  const waiting = view?.busy === "ideas";
+  const waited = useRef(false);
+  useEffect(() => {
+    if (waiting) (waitRef.current ?? ideasRef.current)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // The wait just ended with cards: show them (not when the page opens with last time's cards).
+    else if (waited.current && ideasKey) ideasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    waited.current = waiting;
+  }, [waiting]);
 
   const toolbar = <Toolbar title="New Project" />;
   if (!view) return toolbar;
@@ -123,7 +140,7 @@ export default function NewProject({
           <div className="mt-20">
             <WaitShow
               title="Writing your plan…"
-              note="Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. Gaide writes one milestone at a time, so this takes a few minutes."
+              note="First the outline: every part of the course, about half a minute. Then your project opens and you start setting up, while Gaide writes the parts one by one."
             />
           </div>
         </Page>
@@ -287,13 +304,13 @@ export default function NewProject({
         </form>
 
         {view.busy === "ideas" && !hasIdeas && (
-          <div className="mt-12">
+          <div ref={waitRef} className="mt-12">
             <WaitShow title="Thinking of projects that fit…" />
           </div>
         )}
 
         {hasIdeas && (
-          <section className="mt-8" aria-busy={view.busy === "ideas"}>
+          <section ref={ideasRef} className="mt-8 scroll-mt-4" aria-busy={view.busy === "ideas"}>
             <h2 className="glass-title mb-2 px-1">Suggestions</h2>
             <div
               role="radiogroup"

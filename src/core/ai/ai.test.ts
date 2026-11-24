@@ -5,7 +5,8 @@ import { z } from "zod";
 import { looksLikeApiKey } from "../keychain.ts";
 import { AiClient, parseAnswer, type AiTiming } from "./client.ts";
 import { toGeminiSchema } from "./gemini-schema.ts";
-import { AiError, GeminiProvider, MockProvider, type ChatRequest } from "./provider.ts";
+import { fallbackOrder } from "../../main/ai.ts";
+import { AiError, GeminiProvider, MockProvider, quotaWords, type ChatRequest } from "./provider.ts";
 import { redact } from "./redact.ts";
 
 type Handler = (req: IncomingMessage & { body: string }, res: ServerResponse) => void;
@@ -89,6 +90,13 @@ test("Gemini: errors become clear AiErrors and never contain the key", async () 
     const limited = await fail();
     assert.equal(limited.code, "rate-limited");
     assert.equal(limited.retryAfterMs, 17_000);
+    const violation = (quotaId: string, quotaValue: string) =>
+      JSON.stringify({ error: { message: "You exceeded your current quota…", details: [{ violations: [{ quotaId, quotaValue, quotaDimensions: { model: "gemini-3.5-flash" } }] }] } });
+    Object.assign(reply, { status: 429, body: JSON.parse(violation("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "20")) });
+    assert.match((await fail()).message, /used up its free requests for today on gemini-3\.5-flash \(20 a day\)/);
+    assert.match(quotaWords(violation("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "5"), "m") ?? "", /limit of 5 requests a minute/);
+    assert.match(quotaWords(violation("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "0"), "m") ?? "", /no free use of gemini-3\.5-flash/);
+    assert.equal(quotaWords("not json", "m"), null);
     Object.assign(reply, { status: 503, body: { error: { message: "high demand" } } });
     assert.equal((await fail()).code, "busy");
     Object.assign(reply, { status: 404, body: { error: { message: "no such model" } } });
@@ -201,6 +209,44 @@ test("client.json waits out a per-minute rate limit (Google's wait, or its own),
   };
   await assert.rejects(ai.json({ label: "t", system: "s", prompt: "x", schema: Schema }), /limit/);
   assert.equal(calls, 4);
+});
+
+test("a model whose daily quota is used up hands the call to the next model, at once (a free key has few calls a day)", async () => {
+  const Schema = z.object({ ok: z.boolean() });
+  const asked: string[] = [];
+  const p = new MockProvider();
+  p.chat = async (req) => {
+    asked.push(req.model);
+    if (req.model === "big") throw new AiError("rate-limited", "used up today", 30_000, "day");
+    if (req.model === "lite") throw new AiError("rate-limited", "limit 0", undefined, "none");
+    return '{"ok": true}';
+  };
+  const switches: string[] = [];
+  const waits: number[] = [];
+  const ai = new AiClient({
+    provider: () => p,
+    model: () => "big",
+    sleep: async (ms) => void waits.push(ms),
+    fallbacks: async () => ["lite", "other"],
+    onSwitch: (from, to) => void switches.push(`${from}→${to}`),
+  });
+  assert.deepEqual(await ai.json({ label: "ideas", system: "s", prompt: "x", schema: Schema }), { ok: true });
+  assert.deepEqual(asked, ["big", "lite", "other"]);
+  assert.deepEqual(switches, ["big→lite", "lite→other"]);
+  assert.equal(waits.length, 0, "no waiting on a daily limit");
+  // The next call goes straight to the model that works.
+  asked.length = 0;
+  await ai.json({ label: "plan", system: "s", prompt: "x", schema: Schema });
+  assert.deepEqual(asked, ["other"]);
+  // With no model left, the clear error comes at once.
+  const alone = new AiClient({ provider: () => p, model: () => "big", sleep: async (ms) => void waits.push(ms) });
+  await assert.rejects(alone.json({ label: "t", system: "s", prompt: "x", schema: Schema }), /used up today/);
+  assert.deepEqual(waits, []);
+});
+
+test("fallback models: plain flash and flash-lite the key can use, lite first, newest first", () => {
+  const list = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-pro", "gemini-3.5-flash-preview-09", "gemma-3-27b-it"];
+  assert.deepEqual(fallbackOrder("gemini-3.5-flash", list), ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]);
 });
 
 test("parseAnswer explains what's wrong", () => {

@@ -31,6 +31,7 @@ Rules for every idea:
 - The 3 ideas must be genuinely different, not three versions of the same thing. Each one teaches a new ML idea after the starter (for example: a new kind of data, a new model, overfitting, a confusion matrix).
 - Every idea is built on REAL data, from this list (name the dataset in "finishedLooksLike"), or, for pictures, a torchvision set (handwritten digits MNIST, clothing photos FashionMNIST, small photos CIFAR10). Never an idea that needs data not here, and never made-up data. Connect it to their interests through what the data is about or what the model does with it.
 ${datasetMenu(false)}
+- Their interests and apps come first. If a dataset is about their interest (running → the marathon results), at least 2 of the 3 ideas use it, each asking a different question. If none is, pick the data whose question is closest to what their app does (Strava predicts times; Spotify sorts songs) and say so plainly in "whyItFits". Never an idea about a topic they did not name when a dataset on their own topic is in the list.
 - Big enough to teach: each idea becomes a course of 6 to 9 milestones (get and clean the data, a baseline to beat, a first model, where it goes wrong, better inputs, a neural network or a second model, tuning, then the same ideas on new data), about 4 to 8 hours over a few sessions. One clear question for the model to answer, so it stays finishable.
 - Friendly, encouraging tone. No ids.
 

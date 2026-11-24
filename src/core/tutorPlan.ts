@@ -307,6 +307,8 @@ export function planProblems(ms: TutorMilestone[], start: Files = new Map(), asW
 
 // ---------- to steps ----------
 
+/** A check's hint: the first that fits the 200 characters a hint may have (a long file name made one too long). */
+const hintFit = (...options: string[]) => options.find((o) => o.length <= 200) ?? options.at(-1)!.slice(0, 200);
 const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? options.at(-1)!.slice(0, 140);
 
 /**
@@ -357,7 +359,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           file: s.file,
           why: s.why,
           expect: s.expect,
-          done: { kind: "file", path: `{project}/${s.makes}`, newerThan: `{project}/${s.file}`, hint: `No new ${s.makes} yet. ${RUN_ERROR}` },
+          done: { kind: "file", path: `{project}/${s.makes}`, newerThan: `{project}/${s.file}`, hint: hintFit(`No new ${s.makes} yet. ${RUN_ERROR}`, `No new ${s.makes} yet. If it stopped with an error, read its last lines.`) },
           doneWhen: `${s.makes} is in your project, from your last run of ${s.file}.`,
           ...(png ? { instructions: `${TYPE_IN_VSCODE} Then click **${s.makes}** in the file list: VS Code shows the picture.`, ...(s.look ? { look: s.look } : {}) } : {}),
         });
@@ -455,10 +457,10 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const wait = `Wait until ${ai} stops; if it asks for permission, press Return.`;
   const checks: Check[] = [
     { kind: "codingAi", open: "idle" },
-    { kind: "file", path, hint: `No ${s.file} yet. ${wait}` },
-    ...(calls.length ? [{ kind: "file" as const, path, contains: `\\b(${calls.map(esc).join("|")})\\s*\\(`, hint: `${s.file} doesn't have the new piece yet. ${wait}` }] : []),
-    ...makes.map((m): Check => ({ kind: "file", path, contains: esc(m), hint: `${s.file} doesn't save ${m} yet. Ask ${ai}: "Make ${s.file} save ${m} at the end."` })),
-    ...keep.map((l): Check => ({ kind: "file", path, contains: linePattern(l), hint: `Ask ${ai}: "Put the line ${l} on its own line in ${s.file}." A later step changes it.`.slice(0, 200) })),
+    { kind: "file", path, hint: hintFit(`No ${s.file} yet. ${wait}`) },
+    ...(calls.length ? [{ kind: "file" as const, path, contains: `\\b(${calls.map(esc).join("|")})\\s*\\(`, hint: hintFit(`${s.file} doesn't have the new piece yet. ${wait}`) }] : []),
+    ...makes.map((m): Check => ({ kind: "file", path, contains: esc(m), hint: hintFit(`${s.file} doesn't save ${m} yet. Ask ${ai}: "Make ${s.file} save ${m} at the end."`, `${s.file} doesn't save ${m} yet.`) })),
+    ...keep.map((l): Check => ({ kind: "file", path, contains: linePattern(l), hint: hintFit(`Ask ${ai}: "Put the line ${l} on its own line in ${s.file}." A later step changes it.`) })),
     compiles(s.file),
     // Nothing new to look for in a file that was there already: the learner says when Claude is done.
     ...(!fresh && !calls.length && !makes.length && !keep.length ? [{ kind: "confirm" as const }] : []),

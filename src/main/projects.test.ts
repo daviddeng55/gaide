@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { AiClient } from "../core/ai/client.ts";
-import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
+import { AiError, MockProvider, type ChatRequest } from "../core/ai/provider.ts";
 import { GuideDb } from "../core/db.ts";
 import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
@@ -35,7 +35,14 @@ const step = (title: string) => ({
 });
 const milestone = (t: string) => ({ title: t, goal: "g", steps: [step(`${t} 1`), step(`${t} 2`), step(`${t} 3`)] });
 
-function setup(preview: (title: string) => string = () => "no page") {
+/** Picks an idea and waits until the course's parts are written (they come after the project opens). */
+async function pickWritten(t: { svc: ProjectService }, i: number, mode?: "hand" | "claude") {
+  const id = await t.svc.pick(i, mode);
+  await t.svc.whenWritten();
+  return id;
+}
+
+function setup(preview: (title: string) => string = () => "no page", o: { partFails?: (n: number) => boolean } = {}) {
   const projectsDir = mkdtempSync(join(tmpdir(), "gaide-proj-"));
   process.env.GAIDE_PROJECTS_DIR = projectsDir;
   const db = new GuideDb(":memory:");
@@ -47,7 +54,11 @@ function setup(preview: (title: string) => string = () => "no page") {
       : /You plan the course of a machine learning project/.test(r.messages[0].content)
       ? JSON.stringify(TUTOR_OUTLINE)
       : /tutors a beginner through a machine learning project/.test(r.messages[0].content) && /Write milestone (\d+) of/.test(r.messages.at(-1)!.content)
-      ? JSON.stringify({ milestone: TUTOR_PLAN.milestones[Number(/Write milestone (\d+) of/.exec(r.messages.at(-1)!.content)![1]) - 1] })
+      ? o.partFails?.(Number(/Write milestone (\d+) of/.exec(r.messages.at(-1)!.content)![1]))
+        ? (() => {
+            throw new AiError("offline", "No internet.");
+          })()
+        : JSON.stringify({ milestone: TUTOR_PLAN.milestones[Number(/Write milestone (\d+) of/.exec(r.messages.at(-1)!.content)![1]) - 1] })
       : /tutors a beginner through a machine learning project/.test(r.messages[0].content)
       ? JSON.stringify(TUTOR_PLAN)
       : JSON.stringify({ milestones: [milestone("A"), milestone("B"), milestone("C")] });
@@ -83,7 +94,7 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   const t = setup();
   await t.svc.ideasFor(profile);
   assert.deepEqual(t.plan().ideas.map((i) => i.title), ["Send Log", "Roll Counter", "Crag Weather"]);
-  const id = await t.svc.pick(0);
+  const id = await pickWritten(t, 0);
   assert.ok(id);
   const plan = t.db.getPlan(id!)!;
   // An ML idea is a tutor plan: the starter's setup (Python and the ML tools in it), then the AI's milestones.
@@ -92,7 +103,7 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   assert.equal(plan.milestones[1].steps[0].title, "Write look.py");
   assert.match(plan.milestones[1].steps[0].instructions, /New File/, "the learner types the code");
   assert.equal(plan.projectDir, join(t.projectsDir, "send-log"));
-  assert.deepEqual(t.changed, [id]);
+  assert.deepEqual(t.changed, [id, id, id], "when it opens, then as each of the 2 parts arrives");
   assert.equal(t.plan().ideas.length, 0, "the picker is cleared");
   assert.equal(t.home().projects[0].active, true);
   assert.equal(t.home().projects[0].currentStep, "Install Apple's command line tools");
@@ -101,10 +112,36 @@ test("picking an idea makes a new project (setup first, then the plan) and makes
   assert.deepEqual([...new Set(steps.map((s) => s.milestone))], plan.milestones.map((m) => m.title), "one plate per milestone, in order");
 });
 
+test("the project opens after the outline, with every part named; the parts are written after, and Try Again goes on after a failure", async () => {
+  let failing = true;
+  const t = setup(undefined, { partFails: (n) => n === 2 && failing });
+  await t.svc.ideasFor(profile);
+  const id = (await t.svc.pick(0))!;
+  // Open at once: setup, then every part of the outline, each waiting for its steps.
+  let plan = t.db.getPlan(id)!;
+  assert.deepEqual(plan.milestones.map((m) => m.title).slice(1), TUTOR_OUTLINE.milestones.map((m) => m.title));
+  assert.equal(plan.milestones[2]!.steps[0]!.title, "Wait while Gaide writes this part");
+  await t.svc.whenWritten();
+  // Part 1 is in; part 2 failed (twice: it's tried once more), and says so.
+  plan = t.db.getPlan(id)!;
+  assert.equal(plan.milestones[1]!.steps[0]!.title, "Write look.py");
+  assert.equal(plan.milestones[2]!.steps[0]!.title, "Wait while Gaide writes this part");
+  assert.deepEqual(t.plan().writing, { projectId: id, done: 1, total: 2, error: "No internet." });
+  // Another AI course can't start while one is being written… but it can after a failure. Try Again goes on from part 2.
+  failing = false;
+  t.svc.resumeWriting();
+  await t.svc.whenWritten();
+  plan = t.db.getPlan(id)!;
+  assert.ok(!plan.milestones.some((m) => m.steps.some((s) => s.title === "Wait while Gaide writes this part")));
+  assert.equal(plan.milestones[1]!.steps[0]!.title, "Write look.py", "part 1 is kept, not written twice");
+  assert.equal(t.plan().writing, null);
+  assert.equal(t.db.getState(`writing:${id}`), null);
+});
+
 test("With Claude Code: the same plan, with Claude installed and started in setup, and its pieces for Claude to write", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);
-  const id = await t.svc.pick(0, "claude");
+  const id = await pickWritten(t, 0, "claude");
   const plan = t.db.getPlan(id!)!;
   assert.ok(plansCodingAi(plan), "a plan with a coding AI: its turns are explained, with live cards");
   const setupTitles = plan.milestones[0].steps.map((s) => s.title);
@@ -116,13 +153,13 @@ test("With Claude Code: the same plan, with Claude installed and started in setu
   assert.ok(plan.milestones[1].steps.some((s) => !s.owner), "the learner still runs the code");
   // By hand: no coding AI anywhere.
   await t.svc.ideasFor(profile);
-  assert.ok(!plansCodingAi(t.db.getPlan((await t.svc.pick(0, "hand"))!)!));
+  assert.ok(!plansCodingAi(t.db.getPlan((await pickWritten(t, 0, "hand"))!)!));
 });
 
 test("switching who writes the code later: the steps still to do are made again, done ones stay", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);
-  const id = (await t.svc.pick(0, "hand"))!;
+  const id = (await pickWritten(t, 0, "hand"))!;
   assert.equal(t.plan().mode, "hand");
   const first = t.db.getPlan(id)!.milestones[1].steps[0];
   t.db.setStepStatus(first.id, "done");
@@ -150,10 +187,10 @@ test("switching who writes the code later: the steps still to do are made again,
 test("a second project with the same name gets its own folder, also when the folder already exists on disk", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);
-  await t.svc.pick(0);
+  await pickWritten(t, 0);
   mkdirSync(join(t.projectsDir, "send-log-2")); // someone else's folder
   await t.svc.ideasFor(profile);
-  const id2 = await t.svc.pick(0);
+  const id2 = await pickWritten(t, 0);
   assert.equal(t.db.getPlan(id2!)!.projectDir, join(t.projectsDir, "send-log-3"));
   assert.equal(t.home().projects.length, 2);
 });
@@ -161,9 +198,9 @@ test("a second project with the same name gets its own folder, also when the fol
 test("opening switches the active project; removing the active one lets the guide go; removing never touches folders", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);
-  const a = (await t.svc.pick(0))!;
+  const a = (await pickWritten(t, 0))!;
   await t.svc.ideasFor(profile);
-  const b = (await t.svc.pick(1))!;
+  const b = (await pickWritten(t, 1))!;
   t.svc.open(a);
   assert.equal(t.home().projects.find((p) => p.active)?.id, a);
   t.svc.open("no-such-project");
@@ -179,11 +216,11 @@ test("opening switches the active project; removing the active one lets the guid
 test("the finish line is kept per project (a README draft never shows up in another project)", async () => {
   const t = setup();
   await t.svc.ideasFor(profile);
-  const a = (await t.svc.pick(0))!;
+  const a = (await pickWritten(t, 0))!;
   assert.equal(await t.svc.setLiveUrl("not a url"), false);
   assert.match(t.plan().wrapup.liveNote, /isn't a web address/);
   await t.svc.ideasFor(profile);
-  await t.svc.pick(1);
+  await pickWritten(t, 1);
   assert.equal(t.plan().wrapup.liveNote, "", "the new project starts clean");
   t.svc.open(a);
   assert.match(t.plan().wrapup.liveNote, /isn't a web address/, "and the first one kept its own");
@@ -193,7 +230,7 @@ test("bad picker answers become a message, not an error", async () => {
   const t = setup();
   await t.svc.ideasFor({ interests: [], dailyApps: [], skills: [], hoursPerWeek: 5 });
   assert.match(t.plan().error, /at least one interest/);
-  assert.equal(await t.svc.pick(5), null);
+  assert.equal(await pickWritten(t, 5), null);
 });
 
 test("a tested course starts with no AI: setup first, then its fixed plan, in the mode picked", async () => {
@@ -220,7 +257,7 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
   assert.equal(plan.projectDir, join(t.projectsDir, "my-first-project"));
   t.db.setStepStatus(plan.milestones[0].steps[0].id, "done"); // some setup done already
   await t.svc.ideasFor(profile);
-  const picked = await t.svc.pick(0);
+  const picked = await pickWritten(t, 0);
   assert.equal(picked, id, "same project");
   const after = t.db.getPlan(id)!;
   assert.equal(after.idea.title, "Send Log");
@@ -230,29 +267,36 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
   assert.equal(t.home().projects.length, 1);
   // The next pick is a new project as usual.
   await t.svc.ideasFor(profile);
-  assert.notEqual(await t.svc.pick(1), id);
+  assert.notEqual(await pickWritten(t, 1), id);
 });
 
 
-test("each idea gets a preview after the cards are shown; a page that fails the checks leaves the sketch", async () => {
+test("only a clicked card gets a preview (one AI call, not three); a page that fails the checks leaves the sketch", async () => {
   const t = setup((title) => (title === "Roll Counter" ? "Sorry, I can't draw that." : `<div>${title}<script>alert(1)</script></div>`));
   await t.svc.ideasFor(profile);
-  // The cards are there at once, their pictures still coming.
   assert.deepEqual(
     t.plan().ideas.map((i) => i.title),
     ["Send Log", "Roll Counter", "Crag Weather"],
   );
+  // No preview calls up front: a free Gemini key has only a few calls a day.
+  assert.deepEqual(t.plan().previews, [{ state: "none" }, { state: "none" }, { state: "none" }]);
+  t.svc.previewFor(0);
+  t.svc.previewFor(1);
+  assert.equal(t.plan().previews[0]!.state, "loading");
   await new Promise((r) => setTimeout(r, 0));
   const [a, b, c] = t.plan().previews;
-  assert.equal(a.state, "ready");
-  assert.ok(a.state === "ready" && a.html.includes("Send Log") && !a.html.includes("<script"));
+  assert.ok(a!.state === "ready" && a!.html.includes("Send Log") && !a!.html.includes("<script"));
   assert.deepEqual(b, { state: "none" });
-  assert.equal(c.state, "ready");
+  assert.deepEqual(c, { state: "none" });
+  // A failed one isn't asked again.
+  t.svc.previewFor(1);
+  assert.deepEqual(t.plan().previews[1], { state: "none" });
 });
 
 test("previews that arrive after the ideas were cleared are dropped", async () => {
   const t = setup((title) => `<div>${title}</div>`);
   await t.svc.ideasFor(profile);
+  t.svc.previewFor(0);
   t.svc.newIdeas();
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(t.plan().previews, []);

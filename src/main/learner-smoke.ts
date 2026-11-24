@@ -182,6 +182,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       const ideas = o.projects.view().ideas;
       if (!ideas.length) return fail(`no ideas: ${o.projects.view().error}`);
       id = await o.projects.pick(0, mode);
+      await o.projects.whenWritten();
       if (!id) return fail(`no plan: ${o.projects.view().error}`);
     }
     planId = id;

@@ -31,6 +31,7 @@ export async function smokeTeach(o: { dir: string; db: GuideDb; projects: Projec
   // A picked project with setup already done.
   await o.projects.ideasFor({ interests: ["climbing"], dailyApps: ["Strava"], skills: [], hoursPerWeek: 5 });
   await o.projects.pick(0);
+  await o.projects.whenWritten();
   const plan = o.guide.activePlan()!;
   const project = plan.projectDir!;
   mkdirSync(project, { recursive: true });
