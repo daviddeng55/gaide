@@ -1970,3 +1970,44 @@ select:focus {
 .cc-change p {
   margin: 2px 0 0;
 }
+
+/* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
+.holo-courses {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.holo-courses li + li {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.holo-courses button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.holo-courses button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.holo-courses button:disabled {
+  opacity: 0.6;
+}
+.holo-courses b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.holo-courses b + span {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--label-2);
+}

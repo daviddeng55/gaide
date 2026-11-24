@@ -5,7 +5,7 @@
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
-import { useGuide, useHome, type Route } from "../hooks.ts";
+import { useGuide, useHome, usePlan, type Route } from "../hooks.ts";
 import { Button, Confirm, cx, Dot, MoreMenu, Toolbar } from "../ui.tsx";
 import { CoreFigure } from "./CoreFigure.tsx";
 
@@ -69,9 +69,9 @@ export default function Home({ go }: { go: Go }) {
           role="status"
           className="flex flex-wrap items-center justify-center gap-x-1.5 border-b border-sep px-6 py-2.5 text-center text-[12.5px] text-label-2"
         >
-          The starter project needs no AI. Later, an AI gives project ideas and answers your questions.
-          <button className="sheet-link" onClick={() => go("settings")}>
-            Open Settings
+          The tested courses need no AI to start. The free AI helps when you’re stuck, and plans projects around what you like.
+          <button className="sheet-link" onClick={() => go("new")}>
+            Connect It
           </button>
         </div>
       )}
@@ -305,6 +305,42 @@ function Brand() {
   );
 }
 
+/** The tested courses, each with its Start (By Hand, or the way the learner picked last on New Project). */
+function Courses({ go }: { go: Go }) {
+  const plan = usePlan();
+  const [starting, setStarting] = useState<string | null>(null);
+  if (!plan?.courses.length) return null;
+  const start = async (id: string) => {
+    if (starting) return;
+    setStarting(id);
+    let mode: "hand" | "claude" = "hand";
+    try {
+      mode = localStorage.getItem("gaide.mode") === "claude" ? "claude" : "hand";
+    } catch {
+      /* By Hand */
+    }
+    const project = await window.api.plan.pickCourse(id, mode).finally(() => setStarting(null));
+    if (project) go({ page: "project", id: project, tab: "now" });
+  };
+  return (
+    <ul className="holo-courses">
+      {plan.courses.map((c) => (
+        <li key={c.id}>
+          <button onClick={() => void start(c.id)} disabled={!!starting} title={c.pitch}>
+            <span className="min-w-0 flex-1">
+              <b>{c.title}</b>
+              <span>
+                {c.parts} parts · about {c.hours} hours
+              </span>
+            </span>
+            {starting === c.id ? "Starting…" : <ArrowRight size={15} strokeWidth={2.25} aria-hidden />}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** No projects yet: what Gaide does, the two ways in, and how it goes from there. */
 function Welcome({ go }: { go: Go }) {
   const todo = (n: number) =>
@@ -313,17 +349,17 @@ function Welcome({ go }: { go: Go }) {
     {
       title: "Set up",
       steps: todo(3),
-      what: "One approval installs Python, Jupyter, pandas, scikit-learn and PyTorch. No password.",
+      what: "Click Always Do Setup for Me: Gaide installs VS Code, Python and the ML tools. No password.",
     },
     {
-      title: "Starter",
+      title: "Your course",
       steps: todo(5),
-      what: "Read handwritten digits. You type every line; Gaide says what to type, what you should see, and checks it.",
+      what: "Real data, from a first look to a neural network. You type every line; Gaide says what to type and checks it.",
     },
     {
       title: "Next",
       steps: todo(2),
-      what: "Pick a tested course: song genres, car fuel use or clothes pictures. Or let Gaide plan one around what you like.",
+      what: "Another course, or a project Gaide plans around what you like (with the free AI).",
     },
   ];
   return (
@@ -334,37 +370,30 @@ function Welcome({ go }: { go: Go }) {
         <header className="holo-panel-bar">
           <span className="caps">Start here</span>
         </header>
-        <h2 className="sheet-title sheet-title-m">Your first ML project</h2>
+        <h2 className="sheet-title sheet-title-m">Pick a course</h2>
         <p className="holo-pitch">
-          Teach your Mac to read handwritten digits. About an hour, every step
-          written out.
+          Every step was run with real data. Stop after any part: Gaide remembers.
         </p>
-        <button
-          className="sheet-go holo-go"
-          onClick={async () =>
-            go({
-              page: "project",
-              id: await window.api.projects.startStarter(),
-              tab: "now",
-            })
-          }
-        >
-          Start the Starter Project
-          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-        </button>
+        <Courses go={go} />
         <button className="sheet-go sheet-go-2 holo-go" onClick={() => go("new")}>
-          New Project
+          Your Own Idea
         </button>
         <p className="holo-meta">
-          The starter needs no AI and no account. Setup checks for Git and VS
-          Code, and installs Python and the ML tools after one approval.
+          New to code? Try the{" "}
+          <button
+            className="sheet-link"
+            onClick={async () => go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })}
+          >
+            one-hour starter
+          </button>{" "}
+          first: handwritten digits, every line given.
         </p>
       </section>
 
       <div className="holo-stage">
         <Figure
           parts={stages}
-          label="Three parts: set up, the starter project, your next project"
+          label="Three parts: set up, your course, your next project"
         />
       </div>
 
