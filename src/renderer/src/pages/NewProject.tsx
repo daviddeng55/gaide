@@ -83,6 +83,10 @@ export default function NewProject({
   // New suggestions clear the choice.
   const ideasKey = view?.ideas.map((i) => i.title).join("\n") ?? "";
   useEffect(() => setChosen(null), [ideasKey]);
+  // The clicked card's preview is drawn now (one AI call), not every card's up front.
+  useEffect(() => {
+    if (chosen !== null) void window.api.plan.preview(chosen);
+  }, [chosen]);
 
   // The wait and the new cards appear below the form, often off screen: scroll them into view, so the
   // learner sees that Gaide is working (a tester saw nothing happen until they scrolled).

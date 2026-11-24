@@ -444,6 +444,8 @@ export type Api = {
     pick: (index: number, mode?: "hand" | "claude") => Promise<string | null>;
     /** Starts tested course `id` (src/core/courses): a new project with its fixed plan. Resolves to its id. */
     pickCourse: (id: string, mode?: "hand" | "claude") => Promise<string | null>;
+    /** Draws the preview of one suggestion (the card that was clicked): one AI call, not one per card. */
+    preview: (index: number) => Promise<void>;
     /** Who writes the active project's code from now on: the steps still to do are made again. */
     setMode: (mode: "hand" | "claude") => Promise<void>;
     /** Clears the picker for a fresh start. */

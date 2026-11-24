@@ -234,25 +234,32 @@ test("setup first (no AI needed): the picked idea then fills in that same projec
 });
 
 
-test("each idea gets a preview after the cards are shown; a page that fails the checks leaves the sketch", async () => {
+test("only a clicked card gets a preview (one AI call, not three); a page that fails the checks leaves the sketch", async () => {
   const t = setup((title) => (title === "Roll Counter" ? "Sorry, I can't draw that." : `<div>${title}<script>alert(1)</script></div>`));
   await t.svc.ideasFor(profile);
-  // The cards are there at once, their pictures still coming.
   assert.deepEqual(
     t.plan().ideas.map((i) => i.title),
     ["Send Log", "Roll Counter", "Crag Weather"],
   );
+  // No preview calls up front: a free Gemini key has only a few calls a day.
+  assert.deepEqual(t.plan().previews, [{ state: "none" }, { state: "none" }, { state: "none" }]);
+  t.svc.previewFor(0);
+  t.svc.previewFor(1);
+  assert.equal(t.plan().previews[0]!.state, "loading");
   await new Promise((r) => setTimeout(r, 0));
   const [a, b, c] = t.plan().previews;
-  assert.equal(a.state, "ready");
-  assert.ok(a.state === "ready" && a.html.includes("Send Log") && !a.html.includes("<script"));
+  assert.ok(a!.state === "ready" && a!.html.includes("Send Log") && !a!.html.includes("<script"));
   assert.deepEqual(b, { state: "none" });
-  assert.equal(c.state, "ready");
+  assert.deepEqual(c, { state: "none" });
+  // A failed one isn't asked again.
+  t.svc.previewFor(1);
+  assert.deepEqual(t.plan().previews[1], { state: "none" });
 });
 
 test("previews that arrive after the ideas were cleared are dropped", async () => {
   const t = setup((title) => `<div>${title}</div>`);
   await t.svc.ideasFor(profile);
+  t.svc.previewFor(0);
   t.svc.newIdeas();
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(t.plan().previews, []);

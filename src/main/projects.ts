@@ -66,6 +66,8 @@ export class ProjectService {
   private previousTitles: string[] = [];
   private busy: PlanView["busy"] = null;
   private error = "";
+  /** Ideas whose preview was asked for once already (a failed one isn't asked again). */
+  private previewAsked = new Set<string>();
   private finish = new Map<string, Finish>();
   private projectsDir = process.env.GAIDE_PROJECTS_DIR ?? join(homedir(), "Projects");
   /** Copies of the pictures the learner's code drew. None without a folder for them (tests). */
@@ -354,23 +356,25 @@ export class ProjectService {
   }
 
   /**
-   * One preview call per idea, all at the same time, after the cards are shown: nobody waits for them. Each card
-   * gets its picture when its call is done. With no AI there are no previews: the cards keep the sketch.
+   * Previews are drawn only for a card the learner clicks: one AI call each, not three for every suggestion. A free
+   * Gemini key allows only a few calls a day, and the plan needs them. Until then the cards keep the sketch.
    */
   private startPreviews() {
-    const round = ++this.previewRound;
-    const ideas = this.ideas;
-    if (!this.ai.providerName()) {
-      this.previews = ideas.map(() => ({ state: "none" }));
-      return;
-    }
-    this.previews = ideas.map(() => ({ state: "loading" }));
-    ideas.forEach((idea, i) => {
-      void generatePreview(this.ai, idea).then((html) => {
-        if (round !== this.previewRound) return;
-        this.previews[i] = html ? { state: "ready", html } : { state: "none" };
-        this.push();
-      });
+    this.previewRound++;
+    this.previews = this.ideas.map(() => ({ state: "none" }));
+  }
+
+  previewFor(i: number) {
+    const idea = this.ideas[i];
+    if (!idea || !this.ai.providerName() || this.busy || this.previews[i]?.state !== "none" || this.previewAsked.has(idea.title)) return;
+    this.previewAsked.add(idea.title);
+    const round = this.previewRound;
+    this.previews[i] = { state: "loading" };
+    this.push();
+    void generatePreview(this.ai, idea).then((html) => {
+      if (round !== this.previewRound) return;
+      this.previews[i] = html ? { state: "ready", html } : { state: "none" };
+      this.push();
     });
   }
 
