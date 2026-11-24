@@ -1109,3 +1109,11 @@ Before the first testers. The tested courses are their path, so each one is chec
   - VS Code is one setup step Gaide can do: Microsoft's link (arm64, about 400 MB) into Applications, or the user's own Applications folder on a standard account. Before: two steps in the browser and Finder.
   - New Project with no key: the key box is right there, with the three steps to get a free key.
   - With "Always Do Setup for Me", Gaide installs VS Code and Python's ML tools ahead, while Apple's command line tools install. Dev check: `GAIDE_SMOKE_AHEAD` (passes: the tools were installed once, ahead, in 60 s). Note: it opens a VS Code window for its throwaway project.
+
+## Car Fuel, the flagship course (2026-11-24, `feat/pitch-path`)
+
+David chose one great course over many average ones; Car Fuel is it (the shortest path to a neural network). Pitch: "a tutor that lives on your Mac's screen and takes you from zero to real machine learning projects, one checked line of code at a time."
+
+- **Guess before you run:** 11 guesses before the course's key runs (baseline, the line, weight only, better inputs, the network, tiny learning rate, 3,000 epochs, the big network, early stopping, wine). A course step's `guess` (tutorPlan.ts `guessFrom`) uses the guide's prediction card. "What you'll see" stays hidden until the guess. `check:courses` checks the numbers in each guess's explanation too: all 15 runs pass.
+- **Fitting a line, an interactive picture** (Explore.tsx `FitLine`): 40 real cars, drag the line's height and tilt, watch the error against guessing the average, then "Let the Computer Fit It". It shows on the baseline and straight-line steps and in Ideas.
+- **Your scores, run by run** (core/scores.ts, Scores.tsx): each run step's saved error goes into the project's record with the step's name, so the story stays when a later run overwrites net.json. Shown on Now (last 6) and Finish.

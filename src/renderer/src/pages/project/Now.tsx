@@ -9,6 +9,7 @@ import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../..
 import type { Plan } from "../../../../shared/plan.ts";
 import { MODE_WORDS, type Mode } from "../../../../shared/mode.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
+import { Scores } from "./Scores.tsx";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
 import Pictures from "./Pictures.tsx";
@@ -126,6 +127,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach?.predict && <Predict v={teach.predict} />}
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
+        {planView && <Scores scores={planView.scores} last={6} />}
         <Skills skills={guide.coach.skills} />
         {mode && <WhoWrites value={mode} />}
         {/* The starter has no coding AI: the learner types every line. */}

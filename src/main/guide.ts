@@ -3,7 +3,7 @@
 import { isTutorStack } from "../core/planner.ts";
 import { screen, shell } from "electron";
 import { changeOf, lineOf, missedLine, whatChanges } from "../core/changeLine.ts";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { AxHelper } from "../core/ax.ts";
@@ -20,6 +20,7 @@ import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predi
 import { guessFrom, TutorStepSchema } from "../core/tutorPlan.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
+import { newScores, readScores, scoresIn, scoresKey, seenKey } from "../core/scores.ts";
 import { isStarter, nextAhead, PLANT_BUG } from "../core/setup/starter.ts";
 import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, REVIEW_GAP_MS, REVIEW_SIZE, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
@@ -254,6 +255,7 @@ export class GuideService {
       onPassed: (step, o) => {
         this.judgeGuess(step);
         this.noteRun(step);
+        this.noteScores(step);
         this.learnerDid(step, o.revealed);
       },
       // Where the learner clicks, so the arrow moves on to the next spot after they clicked the one it points at.
@@ -280,6 +282,12 @@ export class GuideService {
   private lastGuess: CoachView["lastGuess"] = null;
   /** How many steps have come up since `lastGuess` was set (its own count: a step done later mustn't keep it up). */
   private guessAge = 0;
+  /**
+   * The step whose card shows the last guess's and run's results: the first card drawn after them. Without it, the
+   * results showed on that card and on the next one too, then went away while it was read (the card got shorter under
+   * the learner's click).
+   */
+  private resultsOn: string | null = null;
 
   /** The pre-written questions are about the starter's own steps: an AI plan's step with the same title is another step. */
   private prediction(step: Step): Prediction | null {
@@ -337,6 +345,7 @@ export class GuideService {
     const r = judge(p, g.choice, { before: g.before, after: this.accuracyNow() });
     this.lastGuess = { title: step.title, text: r.text, right: r.right };
     this.guessAge = 0;
+    this.resultsOn = null;
     this.db.logEvent({ projectId: this.db.getState(ACTIVE), stepId: step.id, kind: "understanding", text: r.text.slice(0, 200), data: { kind: "guess_result", right: r.right } });
   }
 
@@ -410,10 +419,14 @@ export class GuideService {
     // A review question from last time comes before the step's own guess.
     const q = this.reviewQuestion();
     if (q) h = { ...(h ?? { button: "copy" }), guess: { label: "From last time", about: q.about, question: q.q.question, options: q.q.options, picked: null } };
-    const r = this.lastGuess;
+    // Only on one card: the first drawn after the results (see resultsOn).
+    const about = step.title === this.lastGuess?.title || step.title === this.lastRun?.title; // the run they are about
+    if ((this.lastGuess || this.lastRun) && this.resultsOn === null && !about) this.resultsOn = step.id;
+    const mine = this.resultsOn === step.id;
+    const r = mine ? this.lastGuess : null;
     if (r && r.title !== step.title) h = { ...(h ?? { button: "copy" }), result: r };
     // The guess's result already gives the score: with one, the run adds only how the loss moved.
-    const ran = this.lastRun;
+    const ran = mine ? this.lastRun : null;
     const sameRun = !!r && !!ran && r.title === ran.title;
     // (Its first sentence: what the loss did. The guess's result already says why.)
     const ranText = ran && (sameRun ? (ran.story && (/^(.*?\.)\s+[A-Z]/.exec(ran.story)?.[1] ?? ran.story)) : ran.text);
@@ -621,6 +634,40 @@ export class GuideService {
     return this.doctor.hintFor(step.id, files);
   }
 
+  /**
+   * A run step just passed: the scores it saved (baseline.json, net.json…) go into the project's record with the step's
+   * name, so the story stays when a later run overwrites the file (core/scores.ts).
+   */
+  private noteScores(step: Step) {
+    const dir = this.vars().project;
+    const projectId = this.db.getState(ACTIVE);
+    if (!dir || !projectId || !this.runsOf(step).length) return;
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir).filter((n) => n.endsWith(".json")).slice(0, 40);
+    } catch {
+      return;
+    }
+    const files = names.flatMap((name) => {
+      try {
+        const path = join(dir, name);
+        return statSync(path).size < 50_000 ? [{ name, text: readFileSync(path, "utf8") }] : [];
+      } catch {
+        return [];
+      }
+    });
+    const now = scoresIn(files);
+    let before = new Map<string, { value: number }>();
+    try {
+      before = new Map(Object.entries(JSON.parse(this.db.getState(seenKey(projectId)) ?? "{}") as Record<string, { value: number }>));
+    } catch {
+      /* none seen yet */
+    }
+    const added = newScores(step.title, before, now);
+    this.db.setState(seenKey(projectId), JSON.stringify(Object.fromEntries(now)));
+    if (added.length) this.db.setState(scoresKey(projectId), JSON.stringify([...readScores(this.db.getState(scoresKey(projectId))), ...added].slice(-100)));
+  }
+
   /** A run step just passed: what it showed, in the learner's numbers, against the run before (kept per project). */
   private noteRun(step: Step) {
     const dir = this.vars().project;
@@ -641,6 +688,7 @@ export class GuideService {
     if (!said) return;
     this.lastRun = { title: step.title, text: said, story: now?.losses ? lossStory(now.losses) : null };
     this.runAge = 0;
+    this.resultsOn = null;
     this.db.logEvent({ projectId, stepId: step.id, kind: "understanding", text: said.slice(0, 200), data: { kind: "run" } });
   }
 

@@ -6,6 +6,7 @@ import { SHARE } from "../../../../shared/stacks.ts";
 import { Button, Dot, EmptyState, Group, Input, Lead, Notice, Row } from "../../ui.tsx";
 import { plansCodingAi } from "../../../../shared/codingAi.ts";
 import Pictures from "./Pictures.tsx";
+import { Scores } from "./Scores.tsx";
 
 export default function Finish({ view }: { view: PlanView }) {
   const w = view.wrapup;
@@ -40,7 +41,7 @@ export default function Finish({ view }: { view: PlanView }) {
       <div className="-mb-6">
         <Lead>
           {left
-            ? `${left} of ${all.length} steps to go. When they’re done, this page shows what you made: ${share.host || usesAi ? "your link, " : ""}the pictures your code drew, and what you learned.`
+            ? `${left} of ${all.length} steps to go. When they’re done, this page shows what you made: ${share.host || usesAi ? "your link, " : ""}your scores, the pictures your code drew, and what you learned.`
             : `You finished ${plan.idea.title}. Here is what you made.`}
         </Lead>
         {left > 0 && (
@@ -92,6 +93,7 @@ export default function Finish({ view }: { view: PlanView }) {
       </Group>
       )}
 
+      <Scores scores={view.scores} />
       <Pictures pictures={view.pictures} />
       {view.memory && <Remembered m={view.memory} />}
 
