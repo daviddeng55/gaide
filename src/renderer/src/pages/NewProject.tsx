@@ -16,7 +16,8 @@ import {
   type ProjectIdea,
 } from "../../../shared/plan.ts";
 import { STACK_LABEL } from "../../../shared/stacks.ts";
-import { usePlan, type Route } from "../hooks.ts";
+import { useAi, usePlan, type Route } from "../hooks.ts";
+import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import { WaitShow } from "./WaitShow.tsx";
 import {
   arrowKeys,
@@ -152,17 +153,7 @@ export default function NewProject({
       {toolbar}
       <Page className="new-project max-w-[880px]">
         <div className="mb-6 flex flex-col gap-2 empty:hidden">
-          {!view.aiReady && (
-            <Notice
-              action={
-                <Button size="small" onClick={() => go("settings")}>
-                  Open Settings
-                </Button>
-              }
-            >
-              Suggestions need an AI: connect one in Settings. New to ML? Do the starter project from Home first: it needs no AI.
-            </Notice>
-          )}
+          {!view.aiReady && <ConnectAi />}
           {filling && (
             <Notice>
               The project you choose goes into “{filling.idea.title}”, after its
@@ -550,5 +541,41 @@ function Wireframe({ mock }: { mock: IdeaMock }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The free Gemini key, right here: Gaide's own ideas, the help on the card and ⌥G need it. Three short steps, the
+ * page to get it from, and the box to paste it in (a tester lost time finding the box in Settings).
+ */
+function ConnectAi() {
+  const ai = useAi();
+  return (
+    <Group
+      title="Connect the AI (free, about 2 minutes)"
+      footer={
+        <>
+          {ai?.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
+          Your own project ideas, the help on the card and ⌥G need it. The tested courses below start without it. Gaide keeps the key in your Mac’s Keychain.
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 px-3.5 py-3 text-[13px] text-label">
+        <ol className="flex list-decimal flex-col gap-1 pl-5 text-label-2">
+          <li>
+            Open{" "}
+            <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+              Google AI Studio
+            </a>{" "}
+            and sign in with your Google account.
+          </li>
+          <li>
+            Click <b className="text-label">Create API key</b>, then <b className="text-label">Copy</b>.
+          </li>
+          <li>Paste it here and click Save.</li>
+        </ol>
+        <KeyForm />
+      </div>
+    </Group>
   );
 }

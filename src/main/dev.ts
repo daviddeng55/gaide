@@ -87,7 +87,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_SHOT) {
     const [route, file] = env.GAIDE_SMOKE_SHOT.split("=");
     done("SHOT", (async () => {
-      await wait(1500); // the window loads first, or the page change is lost
+      await wait(3500); // the window loads first, or the page change is lost (1.5 s was too short on a first start)
       const win = c.navigate(route!);
       await wait(1500);
       writeFileSync(file!, (await win.webContents.capturePage()).toPNG());
