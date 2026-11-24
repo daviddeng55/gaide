@@ -36,6 +36,12 @@ export class AiService {
       onTiming: (label, t, provider) => db.logEvent({ kind: "ai_call", data: { label, provider, ...t } }),
       // The message never holds the key (provider.ts keeps it out of errors).
       onError: (label, code, message, provider) => db.logEvent({ kind: "ai_error", text: message, data: { label, provider, code } }),
+      fallbacks: (current) => this.fallbackModels(current),
+      onSwitch: (from, to, why) => {
+        this.modelNote = `${why} For now Gaide uses ${to} instead of ${from}.`;
+        db.logEvent({ kind: "ai_error", text: `switched ${from} → ${to}`, data: { label: "model-switch", provider: "gemini", code: "rate-limited" } });
+        this.push();
+      },
       codingAi: () => {
         const active = db.getState("activeProject");
         return (active && db.codingAi(active)) || DEFAULT_CODING_AI;
@@ -51,6 +57,19 @@ export class AiService {
   /** Something can answer: a Gemini key (or the pretend AI in a development run). */
   ready(): boolean {
     return !!this.mock || !!this.key;
+  }
+
+  private known: { key: string; models: Promise<string[] | null> } | null = null;
+
+  /**
+   * Models to use when `current` has used up its quota for the day: each Gemini model has its own. Only plain
+   * "gemini-<version>-flash" and "-flash-lite" names this key can use (no previews): lite first (the biggest free
+   * quota), newest first.
+   */
+  private async fallbackModels(current: string): Promise<string[]> {
+    if (!this.key || this.mock) return [];
+    if (this.known?.key !== this.key) this.known = { key: this.key, models: new GeminiProvider(this.key).models() };
+    return fallbackOrder(current, (await this.known.models) ?? []);
   }
 
   /** The Gemini model in use: the one set in Settings, or the default. A saved name that isn't one any more → the default. */
@@ -152,4 +171,12 @@ export class AiService {
     this.push();
     return true;
   }
+}
+
+/** The models to fall back to, from the key's list: plain flash and flash-lite only, lite first, newest first. */
+export function fallbackOrder(current: string, models: string[]): string[] {
+  const version = (m: string) => Number(/^gemini-(\d+(?:\.\d+)?)-/.exec(m)?.[1] ?? 0);
+  return models
+    .filter((m) => m !== current && /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(m))
+    .sort((a, b) => Number(b.endsWith("-lite")) - Number(a.endsWith("-lite")) || version(b) - version(a));
 }

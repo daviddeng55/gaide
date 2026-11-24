@@ -39,6 +39,12 @@ export class AiClient {
   private sleep: (ms: number) => Promise<unknown>;
   /** The coding AI of the project being worked on: the prompts name it (they're written saying "Claude Code"). */
   private codingAi: () => CodingAiId;
+  /** Other models to try, best first, when one has used up its calls for the day (each model has its own quota). */
+  private fallbacks?: (current: string) => Promise<string[]>;
+  /** Told when calls move to another model, so Settings can say so. */
+  private onSwitch?: (from: string, to: string, why: string) => void;
+  /** Models whose quota is used up, and until when. */
+  private spent = new Map<string, number>();
 
   constructor(o: {
     provider: () => ModelProvider | null;
@@ -47,13 +53,40 @@ export class AiClient {
     onError?: (label: string, code: AiError["code"], message: string, provider: string) => void;
     sleep?: (ms: number) => Promise<unknown>;
     codingAi?: () => CodingAiId;
+    fallbacks?: (current: string) => Promise<string[]>;
+    onSwitch?: (from: string, to: string, why: string) => void;
   }) {
+    this.fallbacks = o.fallbacks;
+    this.onSwitch = o.onSwitch;
     this.provider = o.provider;
     this.model = o.model;
     this.codingAi = o.codingAi ?? (() => DEFAULT_CODING_AI);
     this.onTiming = o.onTiming;
     this.onError = o.onError;
     this.sleep = o.sleep ?? sleep;
+  }
+
+  /** The model to call: the chosen one, or, while its quota is used up, the first fallback that isn't. */
+  private async pick(): Promise<string> {
+    const now = Date.now();
+    for (const [m, until] of this.spent) if (until <= now) this.spent.delete(m);
+    const main = this.model();
+    if (!this.spent.has(main)) return main;
+    for (const m of (await this.fallbacks?.(main).catch(() => [])) ?? []) if (!this.spent.has(m)) return m;
+    return main;
+  }
+
+  /**
+   * A daily limit, or a limit of 0, doesn't pass by waiting: mark the model used up (for 6 hours; Google resets daily
+   * quotas at midnight Pacific time) and say whether another model can take the call.
+   */
+  private async switched(model: string, e: unknown): Promise<boolean> {
+    if (!(e instanceof AiError) || e.code !== "rate-limited" || (e.quota !== "day" && e.quota !== "none")) return false;
+    this.spent.set(model, Date.now() + 6 * 3600_000);
+    const next = await this.pick();
+    if (next === model || this.spent.has(next)) return false;
+    this.onSwitch?.(model, next, e.message);
+    return true;
   }
 
   /** Plain code: "Claude Code" in a prompt becomes the project's own coding AI. */
@@ -93,10 +126,11 @@ export class AiClient {
     for (let attempt = 0; ; attempt++) {
       const t0 = performance.now();
       let first: number | null = null;
+      const model = await this.pick();
       try {
         const text = await p.stream(
           {
-            model: this.model(),
+            model,
             messages: [{ role: "system" as const, content: o.system }, ...o.messages].map((m): ChatMessage => ({ ...m, content: this.named(m.content) })),
             maxTokens: o.maxTokens,
             temperature: o.temperature,
@@ -115,6 +149,10 @@ export class AiClient {
           await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[attempt]);
           continue;
         }
+        if (first === null && (await this.switched(model, e))) {
+          attempt--;
+          continue;
+        }
         throw this.failed(o.label, e, p.name);
       }
     }
@@ -130,9 +168,10 @@ export class AiClient {
       const t0 = performance.now();
       let text: string;
       for (let busy = 0, limited = 0; ; busy++) {
+        const model = await this.pick();
         try {
           text = await p.chat({
-            model: this.model(),
+            model,
             messages: [
               { role: "system", content: this.named(o.system) },
               { role: "user", content: this.named(prompt) },
@@ -149,7 +188,11 @@ export class AiClient {
             await this.sleep(e.retryAfterMs ?? BUSY_RETRY_MS[busy]);
             continue;
           }
-          if (e instanceof AiError && e.code === "rate-limited" && limited < RATE_RETRY_MS.length) {
+          if (await this.switched(model, e)) {
+            busy--;
+            continue;
+          }
+          if (e instanceof AiError && e.code === "rate-limited" && e.quota !== "day" && e.quota !== "none" && limited < RATE_RETRY_MS.length) {
             const wait = e.retryAfterMs ?? RATE_RETRY_MS[limited]!;
             if (wait <= RATE_MAX_WAIT_MS) {
               limited++;

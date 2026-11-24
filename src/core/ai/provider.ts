@@ -25,10 +25,13 @@ export class AiError extends Error {
   readonly code: "model-missing" | "bad-output" | "failed" | "offline" | "rate-limited" | "bad-key" | "busy";
   /** For "rate-limited": how long the provider asked us to wait, if it said. */
   readonly retryAfterMs?: number;
-  constructor(code: AiError["code"], message: string, retryAfterMs?: number) {
+  /** For "rate-limited": which limit, when Google said. "day" and "none" (a limit of 0) don't pass by waiting. */
+  readonly quota?: "minute" | "day" | "none";
+  constructor(code: AiError["code"], message: string, retryAfterMs?: number, quota?: AiError["quota"]) {
     super(message);
     this.code = code;
     this.retryAfterMs = retryAfterMs;
+    this.quota = quota;
   }
 }
 
@@ -60,13 +63,16 @@ const STALL_MS = 15_000;
 /** Longest reply we'll accept (a model stuck repeating itself shouldn't run until the timeout). */
 const MAX_REPLY_CHARS = 120_000;
 
-/** JPEG or PNG, from the first bytes of the base64 text. */
 /**
  * Google's 429 reply names the limit that was hit (a QuotaFailure with an id like
  * "GenerateRequestsPerDayPerProjectPerModel-FreeTier" and its size), after a long sentence that says nothing.
  * Plain words for it, or null when the reply doesn't say.
  */
 export function quotaWords(body: string, model: string): string | null {
+  return quotaInfo(body, model)?.words ?? null;
+}
+
+function quotaInfo(body: string, model: string): { words: string; per?: AiError["quota"] } | null {
   let v: { quotaId?: string; quotaValue?: string; quotaDimensions?: { model?: string } } | undefined;
   try {
     const details = (JSON.parse(body) as { error?: { details?: { violations?: (typeof v)[] }[] } }).error?.details ?? [];
@@ -79,16 +85,16 @@ export function quotaWords(body: string, model: string): string | null {
   const which = v.quotaDimensions?.model ?? model;
   const free = /FreeTier/i.test(id) ? "free " : "";
   const what = /Token/i.test(id) ? "words (tokens)" : "requests";
-  const per = /PerDay/i.test(id) ? "day" : /PerMinute/i.test(id) ? "minute" : "";
   const size = Number(v.quotaValue);
   if (v.quotaValue !== undefined && size === 0)
-    return `Google gives this key no ${free}use of ${which} (its limit is 0). Pick another model in Settings, or turn on billing for the key in Google AI Studio.`;
-  if (per === "day")
-    return `This key used up its ${free}${what} for today on ${which}${size ? ` (${size} a day)` : ""}. It resets tomorrow. Or pick another model in Settings, or turn on billing for the key in Google AI Studio.`;
-  if (per === "minute") return `Gemini's ${free}limit of ${size || "a few"} ${what} a minute on ${which} was reached. Wait a minute and try again.`;
+    return { per: "none", words: `Google gives this key no ${free}use of ${which} (its limit is 0). Pick another model in Settings, or turn on billing for the key in Google AI Studio.` };
+  if (/PerDay/i.test(id))
+    return { per: "day", words: `This key used up its ${free}${what} for today on ${which}${size ? ` (${size} a day)` : ""}. It resets tomorrow. Or pick another model in Settings, or turn on billing for the key in Google AI Studio.` };
+  if (/PerMinute/i.test(id)) return { per: "minute", words: `Gemini's ${free}limit of ${size || "a few"} ${what} a minute on ${which} was reached. Wait a minute and try again.` };
   return null;
 }
 
+/** JPEG or PNG, from the first bytes of the base64 text. */
 function imageType(base64: string): string {
   return base64.startsWith("iVBOR") ? "image/png" : "image/jpeg";
 }
@@ -162,7 +168,10 @@ export class GeminiProvider implements ModelProvider {
     if (!retryAfterMs && header > 0) retryAfterMs = header * 1000;
     message = message.replaceAll(this.key, "…").slice(0, 200);
     // Google's words say which limit (per minute or per day, which model): kept, short, without the key.
-    if (res.status === 429) return new AiError("rate-limited", quotaWords(text, model) ?? `Gemini's rate limit was reached${message ? ` (${message.replace(/\s+/g, " ").slice(0, 160)})` : ""}.`, retryAfterMs);
+    if (res.status === 429) {
+      const q = quotaInfo(text, model);
+      return new AiError("rate-limited", q?.words ?? `Gemini's rate limit was reached${message ? ` (${message.replace(/\s+/g, " ").slice(0, 160)})` : ""}.`, retryAfterMs, q?.per);
+    }
     // "High demand": unlike a rate limit, waiting a moment usually fixes it (Buildpath found this in testing).
     if (res.status === 503) return new AiError("busy", "Gemini is overloaded right now.", retryAfterMs);
     if (reason === "ACCESS_TOKEN_TYPE_UNSUPPORTED" || reason === "API_KEY_SERVICE_BLOCKED") {
