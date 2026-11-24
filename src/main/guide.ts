@@ -17,6 +17,7 @@ import { AxLocator } from "../core/locator.ts";
 import { DOUBLE_CLICK_MS, StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
+import { guessFrom, TutorStepSchema } from "../core/tutorPlan.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { isStarter, nextAhead, PLANT_BUG } from "../core/setup/starter.ts";
@@ -283,7 +284,15 @@ export class GuideService {
   /** The pre-written questions are about the starter's own steps: an AI plan's step with the same title is another step. */
   private prediction(step: Step): Prediction | null {
     const plan = this.activePlan();
-    return plan && isStarter(plan) ? predictionFor(plan.idea.stack, step.title) : null;
+    if (plan && isStarter(plan)) return predictionFor(plan.idea.stack, step.title);
+    // A course's own guess before a run (tutorPlan.ts guessFrom), kept in the step's course data.
+    if (!step.tutor) return null;
+    try {
+      const t = TutorStepSchema.safeParse(JSON.parse(step.tutor));
+      return t.success ? guessFrom(t.data) : null;
+    } catch {
+      return null;
+    }
   }
 
   /** The test accuracy in the project's metrics.json now (the ML project writes it on every run). */
@@ -371,7 +380,13 @@ export class GuideService {
     if (setup && step.copyText === PLANT_BUG) return { say: "Gaide hides one bug in a copy of your network. Click Do it for me", button: "do", command: setup.command, gaide: true };
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
-    if (!c) return null;
+    if (!c) {
+      // No skill to coach ("Just Ship It", or nothing to practise): a course's guess before a run is still asked.
+      const p = this.prediction(step);
+      if (!p) return null;
+      const picked = this.savedGuess(step.id)?.choice ?? null;
+      return { button: "copy", ...(picked === null ? { why: "Before you start: make a guess in Gaide's window" } : {}), guess: { about: p.about, question: p.question, options: p.options, picked } };
+    }
     // From memory, or a request in their own words: the cursor guide's card doesn't show the answer either.
     const hideType = !revealed && (c.level === "recall" || (c.skill.kind === "prompt" && c.level !== "show"));
     // A question before the step: on the cursor guide's card, with what's about to happen and the choices to click.

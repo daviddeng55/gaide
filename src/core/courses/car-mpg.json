@@ -88,7 +88,17 @@
       "It makes training faster"
      ],
      "recallAnswer": 1,
-     "recallExplain": "A model learns from every number you give it, the wrong ones too. Looking first shows you what to fix: here, 6 cars with no horsepower."
+     "recallExplain": "A model learns from every number you give it, the wrong ones too. Looking first shows you what to fix: here, 6 cars with no horsepower.",
+     "guess": {
+      "question": "Real data is rarely clean. How many of the 398 cars do you think have a gap somewhere?",
+      "choices": [
+       "None: it's a well-known dataset",
+       "A few, about 6",
+       "Many, about 100"
+      ],
+      "answer": 1,
+      "explain": "Only 6, all in horsepower. Even well-known datasets have holes, so you always look before you train."
+     }
     },
     {
      "type": "write",
@@ -172,7 +182,17 @@
       "The test set is too small"
      ],
      "recallAnswer": 1,
-     "recallExplain": "A baseline is the score of a guess with no learning. A model that doesn't beat it is no use, however clever it is."
+     "recallExplain": "A baseline is the score of a guess with no learning. A model that doesn't beat it is no use, however clever it is.",
+     "guess": {
+      "question": "Every car gets the same guess: the average of the training cars. How far off will that be, on average?",
+      "choices": [
+       "About 1 mpg",
+       "About 6 mpg",
+       "About 15 mpg"
+      ],
+      "answer": 1,
+      "explain": "5.88 mpg. Cars go from 9 to 46.6 mpg, so one number for all of them misses a lot. This is the score every model must beat."
+     }
     }
    ]
   },
@@ -226,7 +246,17 @@
       "No: negative weights don't count"
      ],
      "recallAnswer": 1,
-     "recallExplain": "A weight is 'per unit'. 1,000 pounds × -0.007 is -7 mpg: weight matters a lot. In part 5 you put all inputs on the same scale, so the weights can be compared."
+     "recallExplain": "A weight is 'per unit'. 1,000 pounds × -0.007 is -7 mpg: weight matters a lot. In part 5 you put all inputs on the same scale, so the weights can be compared.",
+     "guess": {
+      "question": "The line knows six things about each car. The baseline missed by 5.88 mpg. What will the line miss by?",
+      "choices": [
+       "About 5.5: a little better",
+       "About 2.5: less than half",
+       "About 0.5: almost perfect"
+      ],
+      "answer": 1,
+      "explain": "2.50 mpg. Weight, year and engine say a lot about fuel use, but a straight line can't follow every car."
+     }
     },
     {
      "type": "change",
@@ -251,7 +281,17 @@
       "More inputs always make a model better"
      ],
      "recallAnswer": 1,
-     "recallExplain": "One input took the error from 5.88 to 3.46. Five more took it to 2.50. More inputs are not always better, but here they help."
+     "recallExplain": "One input took the error from 5.88 to 3.46. Five more took it to 2.50. More inputs are not always better, but here they help.",
+     "guess": {
+      "question": "Only weight now. With all six inputs the line missed by 2.50 mpg. With weight alone?",
+      "choices": [
+       "About 2.5: weight is all that matters",
+       "About 3.5: weight does most of the work",
+       "About 6: no better than the baseline"
+      ],
+      "answer": 1,
+      "explain": "3.46 mpg. Heavy cars use more fuel, so weight alone gets most of the way. The other five inputs take off about 1 mpg more."
+     }
     },
     {
      "type": "change",
@@ -380,7 +420,17 @@
       "The test cars have no mean"
      ],
      "recallAnswer": 1,
-     "recallExplain": "The test copies a car the model has never met. With the test's own numbers, a little of the test leaks into the model, and the score looks better than it is."
+     "recallExplain": "The test copies a car the model has never met. With the test's own numbers, a little of the test leaks into the model, and the score looks better than it is.",
+     "guess": {
+      "question": "The same straight-line model, with better inputs. It missed by 2.50 mpg before. Now?",
+      "choices": [
+       "Worse than 2.50",
+       "About the same",
+       "Better, about 2.2"
+      ],
+      "answer": 2,
+      "explain": "2.23 mpg. The model didn't change, only its inputs did. Good inputs often help more than a fancier model."
+     }
     }
    ]
   },
@@ -455,7 +505,17 @@
       "It undoes the last step"
      ],
      "recallAnswer": 1,
-     "recallExplain": "backward() finds the slope for each weight. optimizer.step() then moves each weight a little against its slope, so the loss goes down."
+     "recallExplain": "backward() finds the slope for each weight. optimizer.step() then moves each weight a little against its slope, so the loss goes down.",
+     "guess": {
+      "question": "Your network trains for 300 epochs. The best line missed by 2.23 mpg. And the network?",
+      "choices": [
+       "Worse, about 3",
+       "About the same",
+       "Better, about 1.9"
+      ],
+      "answer": 2,
+      "explain": "1.91 mpg. Its hidden layer can bend where a line can't: for the light and the heavy cars the line guessed too low."
+     }
     },
     {
      "type": "change",
@@ -481,7 +541,17 @@
       "The data was not scaled"
      ],
      "recallAnswer": 1,
-     "recallExplain": "The learning rate sets the step size. Too small: learning crawls. Too big: the steps jump past the lowest point. You pick one by trying a few, as you just did."
+     "recallExplain": "The learning rate sets the step size. Too small: learning crawls. Too big: the steps jump past the lowest point. You pick one by trying a few, as you just did.",
+     "guess": {
+      "question": "The learning rate is now 100 times smaller, with the same 300 epochs. What happens to the error?",
+      "choices": [
+       "A little better: small steps are careful",
+       "About the same",
+       "Far worse: it hardly learns"
+      ],
+      "answer": 2,
+      "explain": "22.10 mpg, worse than the baseline. Each step is so small that 300 epochs only start the way down."
+     }
     },
     {
      "type": "change",
@@ -514,7 +584,17 @@
      "why": "Longer training isn't always better. The two curves show when to stop.",
      "expect": "Network error: 1.86 mpg: only a little better than 1.91. The test loss was lowest (5.8) near epoch 1,000.",
      "makes": "loss.png",
-     "look": "The train line keeps falling to the end. The test line stops falling near epoch 1,000, then slowly rises. From there on, the network learns things about the training cars that aren't true for other cars."
+     "look": "The train line keeps falling to the end. The test line stops falling near epoch 1,000, then slowly rises. From there on, the network learns things about the training cars that aren't true for other cars.",
+     "guess": {
+      "question": "Ten times longer: 3,000 epochs in place of 300. The error was 1.91 mpg. Now?",
+      "choices": [
+       "Much better, about 1.0",
+       "A little better, about 1.9",
+       "Much worse, about 4"
+      ],
+      "answer": 1,
+      "explain": "1.86 mpg, only a little better. The test loss was lowest near epoch 1,000: after that, more training didn't help on new cars."
+     }
     },
     {
      "type": "change",
@@ -540,7 +620,17 @@
       "The learning rate is too small"
      ],
      "recallAnswer": 1,
-     "recallExplain": "A big gap between train and test is the sign of overfitting. Fixes: a smaller model, less training, or more data."
+     "recallExplain": "A big gap between train and test is the sign of overfitting. Fixes: a smaller model, less training, or more data.",
+     "guess": {
+      "question": "A much bigger network: its train loss will fall far lower. And its error on the test cars?",
+      "choices": [
+       "Better than 1.86 mpg",
+       "About the same",
+       "Worse than 1.86 mpg"
+      ],
+      "answer": 2,
+      "explain": "2.14 mpg: worse. It learned the training cars by heart (train loss 1.3) and does worse on new ones (test loss 9.6). That is overfitting."
+     }
     },
     {
      "type": "change",
@@ -575,7 +665,17 @@
       "1,000 is a rule for every network"
      ],
      "recallAnswer": 1,
-     "recallExplain": "The best length is where the test (better: validation) loss is lowest. That number is different for each model and dataset, so you find it from the curves."
+     "recallExplain": "The best length is where the test (better: validation) loss is lowest. That number is different for each model and dataset, so you find it from the curves.",
+     "guess": {
+      "question": "The small network again, stopped at 1,000 epochs. The best so far is 1.86 mpg. Now?",
+      "choices": [
+       "Better, about 1.7",
+       "About the same",
+       "Worse, about 2.2"
+      ],
+      "answer": 0,
+      "explain": "1.68 mpg, the best of the course. You stopped where the test loss was lowest, before the network learned the training cars by heart."
+     }
     }
    ]
   },
@@ -642,7 +742,17 @@
       "Leave them out"
      ],
      "recallAnswer": 1,
-     "recallExplain": "A model learns from the examples it has. With 18 wines at 8, it learns little about great wines. The next things to try: look at the errors by score, as in part 4."
+     "recallExplain": "A model learns from the examples it has. With 18 wines at 8, it learns little about great wines. The next things to try: look at the errors by score, as in part 4.",
+     "guess": {
+      "question": "Most wines score 5 or 6. Will your network beat guessing the average score?",
+      "choices": [
+       "No: taste can't be guessed",
+       "Yes, by a little",
+       "Yes, it gets almost every wine right"
+      ],
+      "answer": 1,
+      "explain": "0.52 points against the baseline's 0.69: better, but not by much. Taste is harder to guess from chemistry than fuel use from weight."
+     }
     }
    ]
   }

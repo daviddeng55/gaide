@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
 import type { Check, Plan, Recall } from "../shared/plan.ts";
+import type { Prediction } from "./predict.ts";
 import type { AiClient } from "./ai/client.ts";
 import { samePython } from "./checks/run.ts";
 import { DATASET_URLS, loadsRealData, urlsIn } from "./datasets.ts";
@@ -52,6 +53,19 @@ export const TutorStepSchema = z.object({
   recallAnswer: z.number().int().optional(),
   /** Said after the answer, right or not. */
   recallExplain: z.string().max(400).optional(),
+  /**
+   * run: a guess before the run ("How far off will the average be?"). The learner picks before running; the output
+   * then shows who was right, and `explain` says why. Guessing first makes the answer stick (it is not a test).
+   * Only with numbers a real run gives: npm run check:courses runs every course.
+   */
+  guess: z
+    .object({
+      question: z.string().max(200),
+      choices: z.array(z.string().max(120)).max(4),
+      answer: z.number().int(),
+      explain: z.string().max(300),
+    })
+    .optional(),
 });
 export type TutorStep = z.infer<typeof TutorStepSchema>;
 
@@ -518,6 +532,26 @@ function given(s: TutorStep, fresh: boolean, search: string): NewStep {
  * The answers are turned round by a number from the question, so the right one isn't always in the same place (AI
  * models put it first most of the time).
  */
+/**
+ * A run step's guess, as the guide asks it (predict.ts Prediction): before the run, with what is about to happen above
+ * it. Null when it isn't a run, or the guess isn't sound: 2 to 4 short choices, a question that doesn't give the answer
+ * away, and an explanation. The choices keep their order (numbers go from small to big).
+ */
+export function guessFrom(s: TutorStep): Prediction | null {
+  const g = s.guess;
+  if (s.type !== "run" || !g) return null;
+  const question = g.question.trim();
+  const options = g.choices.map((c) => c.trim());
+  const explain = g.explain.trim();
+  if (question.length < 10 || !question.endsWith("?") || !explain) return null;
+  if (options.length < 2 || options.length > 4 || options.some((o) => !o)) return null;
+  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
+  if (g.answer < 0 || g.answer >= options.length) return null;
+  const right = options[g.answer]!.toLowerCase();
+  if (right.length >= 4 && question.toLowerCase().includes(right)) return null;
+  return { about: s.why.trim(), question, options, answer: { kind: "fixed", index: g.answer }, explain };
+}
+
 export function recallFrom(s: TutorStep): Recall | null {
   if (s.type === "given" || !s.recall) return null;
   const question = s.recall.trim();
