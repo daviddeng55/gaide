@@ -450,3 +450,12 @@ test("model.eval() is allowed (PyTorch's method); Python's own eval and exec are
   assert.match(step("x = eval(text)") ?? "", /no commands, deleting or eval/);
   assert.match(step("exec(code)") ?? "", /no commands, deleting or eval/);
 });
+
+test("a long file name never makes a check's hint too long (a tester's plan failed on a 40-character chart name)", () => {
+  const name = "predicted_vs_actual_marathon_finishes.png".slice(0, 40);
+  const code = `import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.savefig("${name}")`;
+  for (const mode of ["hand", "claude"] as const) {
+    const out = toTutorMilestones(ms(write("a_rather_long_file_name_for_charts.py", code), run("a_rather_long_file_name_for_charts.py", name)), new Map(), mode, "claude");
+    for (const s of out.flatMap((m) => m.steps)) assert.doesNotThrow(() => CheckSchema.parse(s.check), s.title);
+  }
+});

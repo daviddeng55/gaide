@@ -181,7 +181,11 @@ export class ProjectService {
       await fn();
       return true;
     } catch (e) {
-      this.error = (e as Error).message;
+      // A shape error is Gaide's own bug, not something the learner can act on: plain words, the detail to the log.
+      if (e instanceof ZodError) {
+        console.error(`plan ${kind}: a part didn't fit`, e.issues);
+        this.error = "Gaide wrote a part of the plan it couldn't save (a bug on our side). Please try again.";
+      } else this.error = (e as Error).message;
       return false;
     } finally {
       this.busy = null;
