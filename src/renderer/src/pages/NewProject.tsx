@@ -140,7 +140,7 @@ export default function NewProject({
           <div className="mt-20">
             <WaitShow
               title="Writing your plan…"
-              note="Milestones that each end in something you can see working, and a check for every step so Gaide knows when it’s done. Gaide writes one milestone at a time, so this takes a few minutes."
+              note="First the outline: every part of the course, about half a minute. Then your project opens and you start setting up, while Gaide writes the parts one by one."
             />
           </div>
         </Page>

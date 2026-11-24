@@ -1,7 +1,7 @@
 // A project: what to do now (with the guide and the teaching layer), the plan, and the finish line.
 import { useEffect, useRef } from "react";
 import { useHome, usePlan, type Route } from "../hooks.ts";
-import { Button, EmptyState, Page, Pie, Segmented, Toolbar } from "../ui.tsx";
+import { Button, EmptyState, Notice, Page, Pie, Segmented, Toolbar } from "../ui.tsx";
 import Finish from "./project/Finish.tsx";
 import Now from "./project/Now.tsx";
 import PlanEditor from "./project/PlanEditor.tsx";
@@ -90,11 +90,30 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
     );
 
   if (!ready) return toolbar;
+  const writing = view.writing?.projectId === id ? view.writing : null;
 
   return (
     <>
       {toolbar}
       <Page className={tab === "now" ? "max-w-[1100px]" : "max-w-[800px]"} key={tab}>
+        {writing && (
+          <div className="mb-4" role="status">
+            <Notice
+              tone={writing.error ? "bad" : "neutral"}
+              action={
+                writing.error ? (
+                  <Button variant="primary" onClick={() => void window.api.plan.resumeWriting()}>
+                    Try Again
+                  </Button>
+                ) : undefined
+              }
+            >
+              {writing.error
+                ? `${writing.error} ${writing.done} of ${writing.total} parts are ready. Try again to write the rest.`
+                : `Gaide is writing the rest of your course: part ${Math.min(writing.done + 1, writing.total)} of ${writing.total}. Start with the steps that are here. Each part shows up when it’s ready.`}
+            </Notice>
+          </div>
+        )}
         {tab === "now" && <Now plan={plan} goTab={setTab} />}
         {tab === "plan" && <PlanEditor view={view} />}
         {tab === "finish" && <Finish view={view} />}

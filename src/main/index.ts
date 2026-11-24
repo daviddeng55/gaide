@@ -355,6 +355,7 @@ function registerIpc() {
   ipcMain.handle("plan:ideas", (_e, profile, tweak: unknown) => projects.ideasFor(profile, typeof tweak === "string" ? tweak.slice(0, 300) : undefined));
   ipcMain.handle("plan:set-mode", (_e, mode: unknown) => projects.setMode(mode));
   ipcMain.handle("plan:pick", (_e, index: unknown, mode: unknown) => projects.pick(Number(index), mode === "claude" ? "claude" : "hand"));
+  ipcMain.handle("plan:resumeWriting", () => projects.resumeWriting());
   ipcMain.handle("plan:preview", (_e, i: unknown) => projects.previewFor(Number(i)));
   ipcMain.handle("plan:pickCourse", (_e, id: unknown, mode: unknown) => projects.pickCourse(String(id), mode === "claude" ? "claude" : "hand"));
   ipcMain.handle("plan:new-ideas", () => projects.newIdeas());
@@ -454,7 +455,8 @@ else {
       broadcast("ai:view", v);
       if (projects) projects.push(); // "AI ready" shows on the home page and in the picker
     });
-    void ai.init();
+    // Once the key is read: a course left half-written when Gaide quit goes on being written.
+    void ai.init().then(() => projects?.resumeWriting());
     projects = new ProjectService({
       db,
       ai: ai.client,

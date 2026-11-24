@@ -11,8 +11,8 @@ import { COURSES, courseById } from "../core/courses/index.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
-import { generateIdeas, generatePlan, isTutorStack, replan } from "../core/planner.ts";
-import { toTutorMilestones, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
+import { generateIdeas, generatePlan, isTutorStack, replan, writeOutline, writePart } from "../core/planner.ts";
+import { OutlineSchema, toTutorMilestones, type Outline, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
 import { codingAiStepRole, codingAiSteps, type CodingAiRole } from "../core/setup/milestone0.ts";
 import { isMode, type Mode } from "../shared/mode.ts";
 import { generatePreview } from "../core/preview.ts";
@@ -66,6 +66,10 @@ export class ProjectService {
   private previousTitles: string[] = [];
   private busy: PlanView["busy"] = null;
   private error = "";
+  /** The course being written part by part while the learner works (one at a time). */
+  private writing: { projectId: string; done: number; total: number; error: string } | null = null;
+  /** Settles when the writing started last is done or stopped (tests and checks wait on it). */
+  private written: Promise<void> = Promise.resolve();
   /** Ideas whose preview was asked for once already (a failed one isn't asked again). */
   private previewAsked = new Set<string>();
   private finish = new Map<string, Finish>();
@@ -149,6 +153,7 @@ export class ProjectService {
       previews: this.previews,
       busy: this.busy,
       error: this.error,
+      writing: id ? this.writingView(id) : null,
       plan,
       mode: plan ? this.modeOf(plan) : null,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
@@ -430,19 +435,32 @@ export class ProjectService {
     const idea = this.ideas[index];
     const profile = savedProfile(this.db.getState(PROFILE));
     if (!idea || !profile) return null;
+    // One course written at a time: they would share the key's few calls a minute.
+    if (this.writing && !this.writing.error) {
+      this.error = "Gaide is still writing your other course. Make this one when that is done, or start a tested course now.";
+      this.push();
+      return null;
+    }
     let id: string | null = null;
     let dropped: string[] = [];
     const ok = await this.job("plan", async () => {
       const waiting = this.activeSetupOnly();
       // The plan was written while another project was open, maybe for another coding AI: name this one's.
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
+      if (isTutorStack(idea.stack)) {
+        // Only the outline now (about half a minute): the project opens with every part named, and the parts are
+        // written one by one while the learner does setup (writeRest). Writing them all first took 5 to 10 minutes.
+        const outline = await writeOutline(this.ai, idea, profile);
+        const total = outline.milestones.length;
+        const parts: NewMilestone[] = outline.milestones.map((m, i) => ({ title: m.title, goal: m.goal, kind: "build", steps: [writingStep(i + 1, total)] }));
+        id = this.startTutor(idea, profile, parts, mode, ai, waiting);
+        const ids = this.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").slice(-total).map((m) => m.id);
+        this.db.setState(`${WRITING}${id}`, JSON.stringify({ idea, outline, ids } satisfies Writing));
+        return;
+      }
       const plan = await generatePlan(this.ai, idea, profile, mode, ai);
       dropped = plan.dropped;
       const withAi = mode === "claude" ? ai : undefined;
-      if (isTutorStack(idea.stack)) {
-        id = this.startTutor(idea, profile, plan.milestones, mode, ai, waiting);
-        return;
-      }
       // Pre-written: the tools this kind of project needs, then the project's start. After them, the AI's plan.
       const practice = practiceMilestone(idea.stack);
       // No optional Docker milestone any more (PRD v2: no Docker).
@@ -464,7 +482,89 @@ export class ProjectService {
     });
     if (ok) this.droppedNote(dropped);
     this.push();
+    if (ok && id && this.db.getState(`${WRITING}${id}`)) this.written = this.writeRest(id);
     return ok ? id : null;
+  }
+
+  /** How the course's writing goes, for the project page: running, stopped with an error, or paused (Gaide quit). */
+  private writingView(id: string): PlanView["writing"] {
+    if (this.writing?.projectId === id) return this.writing;
+    const saved = this.writingState(id);
+    if (!saved) return null;
+    const plan = this.db.getPlan(id);
+    const done = saved.ids.filter((m) => plan?.milestones.some((x) => x.id === m && !x.steps.some(isWritingStep))).length;
+    return { projectId: id, done, total: saved.ids.length, error: "Gaide stopped writing the rest of this course." };
+  }
+
+  private writingState(id: string): Writing | null {
+    try {
+      const raw = JSON.parse(this.db.getState(`${WRITING}${id}`) ?? "null") as Writing | null;
+      return raw && OutlineSchema.safeParse(raw.outline).success && Array.isArray(raw.ids) ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Writes the active project's parts still to write: after "Try Again", or when Gaide starts again. */
+  resumeWriting() {
+    const id = this.activeId();
+    if (id && this.writingState(id) && this.aiReady()) this.written = this.writeRest(id);
+  }
+
+  /** Settles when the course being written is done, or stopped with an error. */
+  whenWritten(): Promise<void> {
+    return this.written;
+  }
+
+  /**
+   * Writes the course's parts one by one, each after the ones before (it sees their files), and puts each in its
+   * place in the project as soon as it's done: the learner can start before the whole course is written. A part
+   * already written (Gaide quit halfway) is kept. A failure stops here: "Try Again" goes on from this part.
+   */
+  private async writeRest(id: string) {
+    const saved = this.writingState(id);
+    if (!saved || (this.writing && !this.writing.error)) return;
+    const w = (this.writing = { projectId: id, done: 0, total: saved.ids.length, error: "" });
+    this.push();
+    const lost: string[] = [];
+    try {
+      const kept: TutorMilestone[] = [];
+      for (let i = 0; i < saved.ids.length; i++) {
+        const plan = this.db.getPlan(id);
+        if (!plan) {
+          this.writing = null;
+          return;
+        }
+        const m = plan.milestones.find((x) => x.id === saved.ids[i]);
+        if (m && !m.steps.some(isWritingStep)) {
+          kept.push({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) });
+          w.done = i + 1;
+          continue;
+        }
+        const s = await writePart(this.ai, saved.idea, saved.outline, i, kept);
+        if (!s.kept.length) throw new Error(`Gaide couldn't write part ${i + 1} (${saved.outline.milestones[i]!.title}) so that every step can be checked.`);
+        const mode = this.db.getState(`mode:${id}`);
+        const made = toTutorMilestones([...kept, ...s.kept], new Map(), isMode(mode) ? mode : "hand", plan.codingAi).slice(kept.length);
+        kept.push(...s.kept);
+        lost.push(...s.lost.map((x) => x.title));
+        // Put the steps in the part's place (it may have been deleted meanwhile: then it's only kept for the next ones).
+        const target = this.db.getPlan(id)?.milestones.find((x) => x.id === saved.ids[i]);
+        if (target) {
+          for (const step of made.flatMap((x) => x.steps)) this.db.addStep(target.id, step);
+          for (const step of target.steps) if (isWritingStep(step)) this.db.deleteStep(step.id);
+        }
+        w.done = i + 1;
+        this.db.logEvent({ projectId: id, kind: "gaide_did", text: `Wrote part ${i + 1} of ${saved.ids.length}: ${saved.outline.milestones[i]!.title}` });
+        this.changed(id);
+      }
+      this.db.setState(`${WRITING}${id}`, null);
+      this.writing = null;
+      this.droppedNote(lost);
+    } catch (e) {
+      w.error = e instanceof ZodError ? "Gaide wrote a part it couldn't save (a bug on our side)." : (e as Error).message;
+      if (e instanceof ZodError) console.error("writing a part", e.issues);
+    }
+    this.push();
   }
 
   /** Steps the AI couldn't give a valid check, named so the learner can add them back by hand. */
@@ -574,3 +674,25 @@ function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
     steps: m.steps.map((s) => ({ ...s, title: n(s.title), instructions: n(s.instructions), whyItMatters: n(s.whyItMatters), doneWhen: n(s.doneWhen), bubble: n(s.bubble), copyText: s.copyText && n(s.copyText), expect: s.expect && n(s.expect) })),
   }));
 }
+
+/** app_state key prefix: the course still being written (its outline and the ids of its parts). */
+const WRITING = "writing:";
+type Writing = { idea: ProjectIdea; outline: Outline; ids: string[] };
+
+/** Where the steps of a part still being written will be: the one step it has meanwhile. Its check never passes. */
+const WRITING_PATH = "{project}/.gaide-writing-part";
+
+function writingStep(n: number, total: number): NewStep {
+  return {
+    title: "Wait while Gaide writes this part",
+    instructions: `Gaide is still writing part ${n} of ${total}: its steps, code and checks. This takes a minute or two. The steps show up here by themselves when they're ready.`,
+    whyItMatters: "Gaide writes each part after the ones before, so the code of every part fits together.",
+    doneWhen: "The steps of this part are here.",
+    estimatedMinutes: 2,
+    searchTerms: [],
+    check: { kind: "file", path: WRITING_PATH, hint: "This part is still being written. Its steps show up here when they're ready." },
+    bubble: "Gaide is still writing this part. Its steps show up here soon.",
+  };
+}
+
+const isWritingStep = (s: { check: { kind: string; path?: string } }) => s.check.kind === "file" && s.check.path === WRITING_PATH;

@@ -240,6 +240,8 @@ export type PlanView = {
   previews: IdeaPreview[];
   busy: "ideas" | "plan" | "replan" | null;
   error: string;
+  /** The active project's course while Gaide writes its parts (the learner already works on the first ones). */
+  writing: { projectId: string; done: number; total: number; error: string } | null;
   /** The active project's plan (setup milestone included). */
   plan: Plan | null;
   /** Who writes the active project's code (shared/mode.ts), or null: it can't switch (the starter, older plans). */
@@ -446,6 +448,8 @@ export type Api = {
     pickCourse: (id: string, mode?: "hand" | "claude") => Promise<string | null>;
     /** Draws the preview of one suggestion (the card that was clicked): one AI call, not one per card. */
     preview: (index: number) => Promise<void>;
+    /** Goes on writing the course's parts after a failure or a restart. */
+    resumeWriting: () => Promise<void>;
     /** Who writes the active project's code from now on: the steps still to do are made again. */
     setMode: (mode: "hand" | "claude") => Promise<void>;
     /** Clears the picker for a fresh start. */

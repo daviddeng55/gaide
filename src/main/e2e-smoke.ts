@@ -148,6 +148,7 @@ export async function smokeE2E(o: {
   log(`ideas in ${Math.round(performance.now() - t)} ms:`, projects.view().ideas.map((i) => i.title).join(" | "));
   t = performance.now();
   const id = await projects.pick(0);
+  await projects.whenWritten();
   if (!id) throw new Error(`pick failed: ${projects.view().error}`);
   const plan = projects.view().plan!;
   const project = plan.projectDir!;

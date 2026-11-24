@@ -64,6 +64,7 @@ const api: Api = {
     pick: (index, mode) => ipcRenderer.invoke("plan:pick", index, mode),
     pickCourse: (id, mode) => ipcRenderer.invoke("plan:pickCourse", id, mode),
     preview: (index) => ipcRenderer.invoke("plan:preview", index),
+    resumeWriting: () => ipcRenderer.invoke("plan:resumeWriting"),
     setMode: (mode) => ipcRenderer.invoke("plan:set-mode", mode),
     newIdeas: () => ipcRenderer.invoke("plan:new-ideas"),
     replanAfter: (milestoneId, note) => ipcRenderer.invoke("plan:replan", milestoneId, note),
