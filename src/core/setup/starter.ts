@@ -6,9 +6,9 @@
 // Setup is one approval: one line installs Python 3.12 and the ML tools in the project's .venv, with uv (no password,
 // no admin rights). The numbers in the steps come from real runs of this exact code (PLAN.md, "The starter project").
 import type { CodingAiId } from "../../shared/codingAi.ts";
-import type { Check, ProjectIdea, Profile } from "../../shared/plan.ts";
+import type { Check, Plan, ProjectIdea, Profile, Step } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";
-import { AFTER_AI, BEFORE_AI, codingAiSteps, PASTE, withTools } from "./milestone0.ts";
+import { AFTER_AI, BEFORE_AI, codingAiSteps, PASTE, VSCODE_LINE, withTools } from "./milestone0.ts";
 import { compiles, OPEN_IN_EDITOR } from "./start.ts";
 import { PYTHON_EXTENSION } from "./tools.ts";
 
@@ -89,6 +89,18 @@ export const ML_TOOLS: NewStep = {
   bubble: "One-time setup: Python and the ML tools in one go. Gaide can run it for you, or paste it here and press Return",
   copyText: `cd {project} && ${ML_TOOLS_LINE}`,
 };
+
+/**
+ * The next setup step Gaide may do ahead, beside the step on screen (with "Always Do Setup for Me"): VS Code, or Python
+ * and the ML tools. They need nothing from the steps before them, while Apple's command line tools take 5 to 15
+ * minutes. Only later steps of the same setup milestone, still to do, and not tried ahead before (`tried`).
+ */
+export function nextAhead(plan: Pick<Plan, "milestones">, currentId: string | undefined, tried: ReadonlySet<string>): Step | null {
+  const setup = plan.milestones.find((m) => m.kind === "setup" && m.steps.some((s) => s.id === currentId));
+  if (!setup) return null;
+  const later = setup.steps.slice(setup.steps.findIndex((s) => s.id === currentId) + 1);
+  return later.find((s) => s.status === "todo" && (s.copyText === VSCODE_LINE || s.copyText === ML_TOOLS.copyText) && !tried.has(s.id)) ?? null;
+}
 
 /** Milestone 0 for the starter: no coding AI and no GitHub account. Steps whose tool is there already tick off by themselves. */
 /**

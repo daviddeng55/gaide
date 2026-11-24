@@ -19,7 +19,7 @@ import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
-import { isStarter, PLANT_BUG } from "../core/setup/starter.ts";
+import { isStarter, nextAhead, PLANT_BUG } from "../core/setup/starter.ts";
 import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, REVIEW_GAP_MS, REVIEW_SIZE, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -264,6 +264,12 @@ export class GuideService {
 
   private skills: SkillBook | null = null;
   private agent = new SetupAgent();
+  /**
+   * Setup steps done ahead, while the learner is on an earlier one (Apple's command line tools take 5 to 15 minutes,
+   * and VS Code and Python's tools need nothing from them). Only with "Always Do Setup for Me". Each is tried once.
+   */
+  private ahead = new SetupAgent();
+  private aheadTried = new Set<string>();
   private lastWin: CoachView["lastWin"] = null;
   /** How many steps have come up since `lastWin` was set. */
   private winAge = 0;
@@ -355,7 +361,7 @@ export class GuideService {
   /** For the runner: how the step on screen is shown (see StepHelp). */
   private stepHelp(step: Step, revealed: boolean): StepHelp | null {
     const title = step.title.replace(/[.\s]+$/, "");
-    const job = this.agent.for(step.id);
+    const job = this.jobFor(step.id);
     if (job?.state === "running")
       return { say: `Gaide is doing this step for you (${title}). ${step.estimatedMinutes > 1 ? `It takes about ${step.estimatedMinutes} minutes` : "One moment"}`, button: "none", gaide: true };
     if (job?.state === "ran") return { say: `Gaide ran the command for you. It ticks off when Gaide's check sees it worked`, button: "none", gaide: true };
@@ -631,7 +637,7 @@ export class GuideService {
 
   /** The learner did a step (its check passed while they were on it): their record moves, and so does the help next time. */
   private learnerDid(step: Step, revealed: boolean) {
-    if (this.agent.for(step.id) || this.setupFor(step)) return; // Gaide did this one, or it is one-time setup: nothing to practise
+    if (this.jobFor(step.id) || this.setupFor(step)) return; // Gaide did this one, or it is one-time setup: nothing to practise
     const skill = skillOf(step);
     if (!skill || this.ships()) return;
     const book = this.book();
@@ -671,6 +677,13 @@ export class GuideService {
       if (always) this.push();
       return false;
     }
+    // Already being done ahead (or done, waiting for its check): not twice.
+    const early = this.ahead.for(step.id);
+    if (early && early.state !== "failed") {
+      if (always) this.push();
+      return early.state === "ran";
+    }
+    if (this.db.getState(AUTO_SETUP) === "1") this.runAhead();
     const projectId = this.db.getState(ACTIVE);
     this.db.logEvent({ projectId, stepId: step.id, kind: "gaide_did", text: setup.command.slice(0, 300), data: { auto: this.db.getState(AUTO_SETUP) === "1" } });
     const dir = this.vars().project;
@@ -685,6 +698,38 @@ export class GuideService {
     await this.refreshPath(); // a tool it installed is found by the next check
     this.runner?.recheck();
     return job?.state === "ran";
+  }
+
+  /** What Gaide is doing or did for this step: the step on screen, or one done ahead (a failed one ahead is done again). */
+  private jobFor(stepId: string | undefined) {
+    const early = this.ahead.for(stepId);
+    return this.agent.for(stepId) ?? (early && early.state !== "failed" ? early : null);
+  }
+
+  /**
+   * With "Always Do Setup for Me": the next setup step that needs nothing before it (VS Code, Python and the ML tools)
+   * is done now, beside the step on screen. Its own check ticks it off (the sweep), as if the learner had been there.
+   */
+  private runAhead() {
+    if (this.db.getState(AUTO_SETUP) !== "1" || !this.started || this.runner?.view().paused || this.ahead.busy) return;
+    const plan = this.activePlan();
+    const next = plan && nextAhead(plan, this.currentStep()?.id, this.aheadTried);
+    const what = next && this.setupFor(next);
+    const dir = this.vars().project;
+    if (!next || !what || !dir) return;
+    this.aheadTried.add(next.id);
+    // Python's tools go in the project folder: made first (its own step then ticks off too).
+    const runs = what.runs.some((r) => r.cwd === "project") ? [{ argv: ["mkdir", "-p", dir], cwd: "home" as const }, ...what.runs] : what.runs;
+    this.db.logEvent({ projectId: this.db.getState(ACTIVE), stepId: next.id, kind: "gaide_did", text: what.command.slice(0, 300), data: { auto: true, ahead: true } });
+    void this.ahead
+      .do(next.id, { ...what, runs }, { dirs: { home: homedir(), project: dir }, env: { ...process.env, PATH: this.path }, changed: () => this.push() })
+      .then(async () => {
+        await this.refreshPath();
+        await this.runner?.sweep();
+        this.runner?.recheck(); // it may be the step on screen by now
+        this.push();
+        this.runAhead();
+      });
   }
 
   /** Settings → Guide. Both looks show the same step, from the same runner: only the drawing changes. */
@@ -708,7 +753,7 @@ export class GuideService {
 
   private coachView(): CoachView {
     const step = this.started ? this.currentStep() : null;
-    const job = this.agent.for(step?.id);
+    const job = this.jobFor(step?.id);
     const setup = step && (job ?? this.setupFor(step));
     const c = step && !setup ? this.coaching(step, this.runner?.shownInFull ?? false) : null;
     const book = this.book();
