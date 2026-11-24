@@ -23,7 +23,7 @@ import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
-import { currentStep, ProfileSchema, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
+import { currentStep, isWritingStep, ProfileSchema, WRITING_PATH, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
 const ACTIVE = "activeProject";
 const PROFILE = "picker.profile";
@@ -508,7 +508,9 @@ export class ProjectService {
   /** Writes the active project's parts still to write: after "Try Again", or when Gaide starts again. */
   resumeWriting() {
     const id = this.activeId();
-    if (id && this.writingState(id) && this.aiReady()) this.written = this.writeRest(id);
+    if (!id || !this.writingState(id)) return;
+    if (this.aiReady()) this.written = this.writeRest(id);
+    else this.sayOnWaiting(id, "Gaide's AI isn't set up. Add your key in Settings → AI first");
   }
 
   /** Settles when the course being written is done, or stopped with an error. */
@@ -525,6 +527,7 @@ export class ProjectService {
     const saved = this.writingState(id);
     if (!saved || (this.writing && !this.writing.error)) return;
     const w = (this.writing = { projectId: id, done: 0, total: saved.ids.length, error: "" });
+    this.sayOnWaiting(id, null);
     this.push();
     const lost: string[] = [];
     try {
@@ -563,8 +566,22 @@ export class ProjectService {
     } catch (e) {
       w.error = e instanceof ZodError ? "Gaide wrote a part it couldn't save (a bug on our side)." : (e as Error).message;
       if (e instanceof ZodError) console.error("writing a part", e.issues);
+      this.sayOnWaiting(id, w.error);
     }
     this.push();
+  }
+
+  /**
+   * The card of a part still to write says what goes on: it's being written, or Gaide stopped (`error`) and Try Again
+   * is in Gaide's window. The learner looks at the card, not at the project page.
+   */
+  private sayOnWaiting(id: string, error: string | null) {
+    const plan = this.db.getPlan(id);
+    const bubble = error ? STOPPED_BUBBLE : WAITING_BUBBLE;
+    const hint = (error ? `Gaide stopped writing this part: ${error.replace(/[.\s]+$/, "")}. Try Again is on this project's page.` : WAITING_HINT).slice(0, 200);
+    const waiting = plan?.milestones.flatMap((m) => m.steps).filter((s) => isWritingStep(s) && (s.bubble !== bubble || (s.check as { hint?: string }).hint !== hint)) ?? [];
+    for (const step of waiting) this.db.updateStep(step.id, { bubble, check: { ...step.check, hint } as typeof step.check });
+    if (waiting.length) this.changed(id);
   }
 
   /** Steps the AI couldn't give a valid check, named so the learner can add them back by hand. */
@@ -679,8 +696,10 @@ function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
 const WRITING = "writing:";
 type Writing = { idea: ProjectIdea; outline: Outline; ids: string[] };
 
-/** Where the steps of a part still being written will be: the one step it has meanwhile. Its check never passes. */
-const WRITING_PATH = "{project}/.gaide-writing-part";
+
+const WAITING_HINT = "This part is still being written. Its steps show up here when they're ready.";
+const WAITING_BUBBLE = "Gaide is still writing this part. Its steps show up here soon.";
+const STOPPED_BUBBLE = "Gaide stopped writing this part. In Gaide's window, open this project and click Try Again.";
 
 function writingStep(n: number, total: number): NewStep {
   return {
@@ -690,9 +709,7 @@ function writingStep(n: number, total: number): NewStep {
     doneWhen: "The steps of this part are here.",
     estimatedMinutes: 2,
     searchTerms: [],
-    check: { kind: "file", path: WRITING_PATH, hint: "This part is still being written. Its steps show up here when they're ready." },
-    bubble: "Gaide is still writing this part. Its steps show up here soon.",
+    check: { kind: "file", path: WRITING_PATH, hint: WAITING_HINT },
+    bubble: WAITING_BUBBLE,
   };
 }
-
-const isWritingStep = (s: { check: { kind: string; path?: string } }) => s.check.kind === "file" && s.check.path === WRITING_PATH;

@@ -17,8 +17,7 @@ test("milestone 0 covers the PRD's setup list, in order", () => {
     m.steps.map((s) => s.title),
     [
       "Install Apple's command line tools",
-      "Download VS Code",
-      "Move VS Code to Applications",
+      "Install VS Code",
       "Create a GitHub account",
       "Tell Git your name and email",
       "Install Claude Code",
@@ -37,15 +36,12 @@ test("every step says in which app, what to do there and what shows after", () =
   }
 });
 
-test("a download counts as done when the app is already installed (nobody downloads what they have)", () => {
-  const download = m.steps.find((s) => s.title === "Download VS Code")!;
-  assert.deepEqual(download.check, {
-    kind: "any",
-    checks: [{ kind: "app", names: ["Visual Studio Code", "Cursor"] }, { kind: "download", name: "^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$" }],
-  });
-  const name = new RegExp("^VSCode-darwin.*\\.zip$|^Visual Studio Code.*\\.app$", "i");
-  for (const ok of ["VSCode-darwin-universal.zip", "VSCode-darwin-arm64 (1).zip", "Visual Studio Code.app", "Visual Studio Code 2.app"]) assert.ok(name.test(ok), ok);
-  for (const no of ["VSCode-darwin-universal.zip.crdownload", "VSCode-darwin-universal.zip.download", "notes.zip"]) assert.ok(!name.test(no), no);
+test("VS Code is one step Gaide can do: Microsoft's own link, into Applications (or the user's own), and done when the app is there", () => {
+  const vscode = m.steps.find((s) => s.title === "Install VS Code")!;
+  assert.deepEqual(vscode.check, { kind: "app", names: ["Visual Studio Code", "Cursor"] });
+  assert.match(vscode.copyText!, /^curl -fL -o \S+ https:\/\/update\.code\.visualstudio\.com\/latest\/darwin-arm64\/stable && /);
+  assert.match(vscode.copyText!, /ditto -xk \S+ \/Applications \|\| \(mkdir -p ~\/Applications && ditto -xk \S+ ~\/Applications\)/);
+  assert.ok(!/\bsudo\b/.test(vscode.copyText!));
 });
 
 test("leaving the coding AI is its own step: checked, and never ticked off before its turn", () => {
@@ -107,7 +103,7 @@ test("milestone 0 saves to the database and reads back with its copy text", () =
     milestones: [setupMilestone()],
   });
   const steps = db.getPlan(id)!.milestones[0].steps;
-  assert.equal(steps.length, 10);
+  assert.equal(steps.length, 9);
   assert.match(steps[0].expect!, /Install/, "what you should see is saved too");
   assert.equal(steps[0].copyText, "xcode-select --install");
 });

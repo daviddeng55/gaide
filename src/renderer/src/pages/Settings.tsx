@@ -2,9 +2,10 @@
 // the shortcut, permissions.
 import { useEffect, useState } from "react";
 import AccessibilityHelp from "../AccessibilityHelp.tsx";
+import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
-import { Button, Dot, FormRow, Group, Input, Kbd, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
+import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
   { value: "ship", label: "Just Ship It", about: "One sentence per change, and no quiz questions." },
@@ -17,8 +18,6 @@ export default function Settings() {
   const teach = useTeach();
   const guide = useGuide();
   const status = useStatus();
-  const [key, setKey] = useState("");
-  const [saving, setSaving] = useState(false);
   const [geminiModel, setGeminiModel] = useState<string | null>(null);
   const [report, setReport] = useState<{ busy: boolean; note: string }>({ busy: false, note: "" });
   // Ask macOS for the Accessibility status now, and again when Gaide comes back to the front (after System Settings).
@@ -37,6 +36,7 @@ export default function Settings() {
     <>
       {toolbar}
       <Page className="max-w-[680px]">
+        <Lead>Connect the free AI, and choose how Gaide guides you.</Lead>
         <div className="flex flex-col gap-7">
           <Group
             title="AI"
@@ -45,7 +45,7 @@ export default function Settings() {
                 {ai.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
                 {ai.modelNote && <span className="mb-1 block text-label">{ai.modelNote}</span>}
                 Get a free key at{" "}
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                   Google AI Studio
                 </a>{" "}
                 (sign in, then Create API key), and paste it here. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
@@ -67,22 +67,7 @@ export default function Settings() {
                     </Button>
                   </div>
                 ) : (
-                  <form
-                    className="flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setSaving(true);
-                      void window.api.ai
-                        .saveKey(key)
-                        .then((ok) => ok && setKey(""))
-                        .finally(() => setSaving(false));
-                    }}
-                  >
-                    <Input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your key" />
-                    <Button type="submit" variant="primary" busy={saving} disabled={!key}>
-                      Save
-                    </Button>
-                  </form>
+                  <KeyForm id={id} />
                 )
               }
             </FormRow>

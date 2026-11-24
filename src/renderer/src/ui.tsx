@@ -1116,3 +1116,8 @@ export function GuidePreview({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** The one line at the top of a page that says what the page is for: what to do here. Same place and look on every page. */
+export function Lead({ children }: { children: ReactNode }) {
+  return <p className="mb-6 max-w-[640px] px-1 text-[13px] leading-snug text-label-2">{children}</p>;
+}

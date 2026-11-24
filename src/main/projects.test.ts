@@ -42,7 +42,7 @@ async function pickWritten(t: { svc: ProjectService }, i: number, mode?: "hand" 
   return id;
 }
 
-function setup(preview: (title: string) => string = () => "no page", o: { partFails?: (n: number) => boolean } = {}) {
+function setup(preview: (title: string) => string = () => "no page", o: { partFails?: (n: number) => boolean; aiReady?: () => boolean } = {}) {
   const projectsDir = mkdtempSync(join(tmpdir(), "gaide-proj-"));
   process.env.GAIDE_PROJECTS_DIR = projectsDir;
   const db = new GuideDb(":memory:");
@@ -70,7 +70,7 @@ function setup(preview: (title: string) => string = () => "no page", o: { partFa
   const svc = new ProjectService({
     db,
     ai,
-    aiReady: () => true,
+    aiReady: o.aiReady ?? (() => true),
     sendPlan: (v) => (lastPlan = v),
     sendHome: (v) => (lastHome = v),
     changed: (id) => changed.push(id),
@@ -127,15 +127,32 @@ test("the project opens after the outline, with every part named; the parts are 
   assert.equal(plan.milestones[1]!.steps[0]!.title, "Write look.py");
   assert.equal(plan.milestones[2]!.steps[0]!.title, "Wait while Gaide writes this part");
   assert.deepEqual(t.plan().writing, { projectId: id, done: 1, total: 2, error: "No internet." });
+  // The card of that part says so too: the learner looks at the card, not at the project page.
+  assert.equal(plan.milestones[2]!.steps[0]!.bubble, "Gaide stopped writing this part. In Gaide's window, open this project and click Try Again.");
+  assert.equal((plan.milestones[2]!.steps[0]!.check as { hint?: string }).hint, "Gaide stopped writing this part: No internet. Try Again is on this project's page.");
   // Another AI course can't start while one is being written… but it can after a failure. Try Again goes on from part 2.
   failing = false;
   t.svc.resumeWriting();
+  assert.equal(t.db.getPlan(id)!.milestones[2]!.steps[0]!.bubble, "Gaide is still writing this part. Its steps show up here soon.");
   await t.svc.whenWritten();
   plan = t.db.getPlan(id)!;
   assert.ok(!plan.milestones.some((m) => m.steps.some((s) => s.title === "Wait while Gaide writes this part")));
   assert.equal(plan.milestones[1]!.steps[0]!.title, "Write look.py", "part 1 is kept, not written twice");
   assert.equal(t.plan().writing, null);
   assert.equal(t.db.getState(`writing:${id}`), null);
+});
+
+test("a half-written course after a restart with no AI key: the card of each part still to write says what to do", async () => {
+  let ready = true;
+  const t = setup(undefined, { partFails: (n) => n === 2, aiReady: () => ready });
+  await t.svc.ideasFor(profile);
+  const id = (await t.svc.pick(0))!;
+  await t.svc.whenWritten();
+  ready = false;
+  t.svc.resumeWriting();
+  const step = t.db.getPlan(id)!.milestones[2]!.steps[0]!;
+  assert.equal(step.bubble, "Gaide stopped writing this part. In Gaide's window, open this project and click Try Again.");
+  assert.match((step.check as { hint?: string }).hint!, /Add your key in Settings → AI first/);
 });
 
 test("With Claude Code: the same plan, with Claude installed and started in setup, and its pieces for Claude to write", async () => {

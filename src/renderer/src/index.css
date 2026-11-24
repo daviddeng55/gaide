@@ -1082,11 +1082,6 @@ select:focus {
   text-transform: uppercase;
   color: var(--holo);
 }
-/* New Project: bigger headings over its groups (About you, What you want to learn, Your time). */
-.new-project .glass-title {
-  font-size: 14px;
-  letter-spacing: 0.12em;
-}
 
 /* ---------- the home page (Home.tsx) ----------
  * Home is a dark blue workshop lit by a cyan hologram: the project, taken apart, between two glass screens. Cyan is
@@ -1190,7 +1185,7 @@ select:focus {
 .holo-brand p {
   margin: 12px auto 0;
   max-width: 56ch;
-  font-family: "Manrope", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: 14.5px;
   font-weight: 400;
   line-height: 1.55;
@@ -1969,4 +1964,45 @@ select:focus {
 }
 .cc-change p {
   margin: 2px 0 0;
+}
+
+/* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
+.holo-courses {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.holo-courses li + li {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.holo-courses button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.holo-courses button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.holo-courses button:disabled {
+  opacity: 0.6;
+}
+.holo-courses b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.holo-courses b + span {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--label-2);
 }

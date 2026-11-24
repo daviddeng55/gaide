@@ -11,6 +11,7 @@ import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
 import type { TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
+import { WRITING_PATH } from "../shared/plan.ts";
 
 const PROMPT = "david@mac send-log %";
 const START = `Last login: Mon Nov 16 09:12:01 on ttys003\n${PROMPT}`;
@@ -354,4 +355,18 @@ test("Not sure yet twice in a row: the next 3 turns with a live card are explain
   } finally {
     t.teach.stop();
   }
+});
+
+test("on the step that waits for a part Gaide is still writing: no stuck offer and no AI call, even for the same check result twice", async () => {
+  const t = setup(() => JSON.stringify({ say: "Look at line 3.", command: null }));
+  t.step.check = { kind: "file", path: WRITING_PATH };
+  t.nextStep(t.step.id);
+  t.listener().checked?.("This part is still being written.");
+  t.listener().checked?.("This part is still being written.");
+  await t.teach.askHint("hint");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(t.provider.calls.length, 0);
+  assert.equal(t.teach.view().stuck, null);
+  assert.equal(t.teach.view().hint, null);
+  t.teach.stop?.();
 });

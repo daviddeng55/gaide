@@ -28,7 +28,7 @@ export default function PlanEditor({ view }: { view: PlanView }) {
         <p className="mt-1 flex items-center gap-2 text-[12px] text-label-2">
           {hasBuild && (
             <span>
-              {plan.milestones.length} milestones · {steps.length} steps · {left.length ? `${time} to go` : skipped ? "at the end" : "all done"}
+              {plan.milestones.length} parts · {steps.length} steps · {left.length ? `${time} to go` : skipped ? "at the end" : "all done"}
               {skipped > 0 && ` · ${skipped} skipped: click one, then Do This Step`}
             </span>
           )}
@@ -90,7 +90,7 @@ function MilestoneGroup({ m, index, count, busy, nowId, scripted }: { m: Milesto
               { label: "Move Up", disabled: index <= 1, onSelect: () => edit({ op: "moveMilestone", milestoneId: m.id, position: index - 1 }) },
               { label: "Move Down", disabled: last, onSelect: () => edit({ op: "moveMilestone", milestoneId: m.id, position: index + 1 }) },
               { label: "Re-plan Everything After This…", disabled: last || busy, onSelect: () => setReplanning(true) },
-              { label: "Delete Milestone…", destructive: true, onSelect: () => setDeleting(true) },
+              { label: "Delete Part…", destructive: true, onSelect: () => setDeleting(true) },
             ]}
           />
         )}
@@ -314,7 +314,7 @@ function Replan({ milestone, busy, onClose }: { milestone: Milestone; busy: bool
         onClose();
       }}
     >
-      <p className="text-[12px] text-label-2">Gaide rewrites every milestone after “{milestone.title}”. Finished steps stay as they are.</p>
+      <p className="text-[12px] text-label-2">Gaide rewrites every part after “{milestone.title}”. Finished steps stay as they are.</p>
       <div className="flex gap-2">
         <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change? (optional)" aria-label="What should change" />
         <Button type="button" onClick={onClose}>
@@ -339,9 +339,9 @@ function AddMilestone() {
         setTitle("");
       }}
     >
-      <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name a new milestone" aria-label="New milestone name" />
+      <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name a new part" aria-label="New part name" />
       <Button type="submit" disabled={!title.trim()}>
-        Add Milestone
+        Add Part
       </Button>
     </form>
   );
@@ -353,7 +353,7 @@ function InlineText({ value, onSave, className }: { value: string; onSave: (v: s
   const commit = () => (v.trim() && v !== value ? onSave(v.trim()) : setV(value));
   return (
     <input
-      aria-label="Milestone name"
+      aria-label="Part name"
       className={cx("-ml-1 rounded-[5px] bg-transparent px-1 py-px hover:bg-fill-2 focus:bg-field", className)}
       value={v}
       onChange={(e) => setV(e.target.value)}

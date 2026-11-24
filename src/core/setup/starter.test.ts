@@ -4,14 +4,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fillText, StepSchema, type Check } from "../../shared/plan.ts";
+import { fillText, StepSchema, type Check, type Step } from "../../shared/plan.ts";
 import { runCheck, type CheckContext } from "../checks/run.ts";
 import { doable, skillOf } from "../coach.ts";
 import { checkProblem } from "../planner.ts";
 import { judge, predictionFor } from "../predict.ts";
 import { wordingProblem } from "../stepRules.ts";
 import { isTargetName } from "../targets.ts";
-import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, MISTAKES, PLANT_BUG_PY, PLOT_PY, README_MD, starterMilestones, TRAIN_SCORE, BUGGY_LOOP, FIXED_LOOP } from "./starter.ts";
+import { DIGIT_PY, LOOK_PY, LOOK_PY_BLANKS, ML_TOOLS, ML_TOOLS_LINE, MODEL_PY, MODEL_PY_BLANKS, NET_DATA, NET_DATA_BLANKS, NET_LOOP, NET_MODEL, NET_MODEL_BLANKS, NET_SCORE, MISTAKES, PLANT_BUG_PY, PLOT_PY, README_MD, nextAhead, starterMilestones, starterSetup, TRAIN_SCORE, BUGGY_LOOP, FIXED_LOOP } from "./starter.ts";
 
 /** The real Python 3 (macOS's /usr/bin/python3 is a launcher that finds it by its own name, so a link to it fails). */
 const realPython3 = () => execFileSync("python3", ["-c", "import sys; print(sys.executable)"]).toString().trim();
@@ -381,4 +381,19 @@ test("the starter's guesses are judged by the real scores (0.964 for the first m
   assert.match(net.text, /from 96\.4% to 96\.1%\. Less than half a point .* one or two pictures\./);
   assert.equal(judge(p("Write the training loop"), 1, {}).right, true);
   assert.equal(predictionFor("web", "Look at the data"), null);
+});
+
+test("while Apple's tools install, Gaide may do VS Code and then Python's tools ahead: later setup steps still to do, each tried once", () => {
+  let n = 0;
+  const setup = { ...starterSetup(), id: "m0", steps: starterSetup().steps.map((s): Step => ({ ...s, id: `s${n++}`, status: "todo" })) };
+  const plan = { milestones: [setup] };
+  const byTitle = (t: string) => setup.steps.find((s) => s.title === t)!;
+  const tools = byTitle("Install Apple's command line tools");
+  assert.equal(nextAhead(plan, tools.id, new Set())?.title, "Install VS Code");
+  assert.equal(nextAhead(plan, tools.id, new Set([byTitle("Install VS Code").id]))?.title, "Install Python and the ML tools");
+  // Done already, or tried: not again. Only steps after the one on screen, and only in setup.
+  byTitle("Install VS Code").status = "done";
+  assert.equal(nextAhead(plan, tools.id, new Set([byTitle("Install Python and the ML tools").id])), null);
+  assert.equal(nextAhead(plan, byTitle("Install Python and the ML tools").id, new Set()), null);
+  assert.equal(nextAhead(plan, "not-a-step", new Set()), null);
 });

@@ -26,6 +26,7 @@ import { smokePictures } from "./pictures-smoke.ts";
 import { smokeStarter } from "./starter-smoke.ts";
 import { smokeTeach } from "./teach-smoke.ts";
 import { smokeTutor } from "./tutor-smoke.ts";
+import { smokeAhead } from "./ahead-smoke.ts";
 import { smokeLearner } from "./learner-smoke.ts";
 
 const env = process.env;
@@ -47,6 +48,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_PICTURES ||
   env.GAIDE_SMOKE_TUTOR ||
   env.GAIDE_SMOKE_LEARNER ||
+  env.GAIDE_SMOKE_AHEAD ||
   env.GAIDE_SMOKE_STARTER ||
   env.GAIDE_SMOKE_SHOT
 );
@@ -87,7 +89,7 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_SHOT) {
     const [route, file] = env.GAIDE_SMOKE_SHOT.split("=");
     done("SHOT", (async () => {
-      await wait(1500); // the window loads first, or the page change is lost
+      await wait(3500); // the window loads first, or the page change is lost (1.5 s was too short on a first start)
       const win = c.navigate(route!);
       await wait(1500);
       writeFileSync(file!, (await win.webContents.capturePage()).toPNG());
@@ -152,6 +154,9 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_LEARNER && needs("LEARNER", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     const dir = env.GAIDE_SMOKE_LEARNER;
     setTimeout(() => done("LEARNER", smokeLearner({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews, teach: c.teach, eventsFile: eventsFile(""), mode: env.GAIDE_SMOKE_MODE === "claude" ? "claude" : "hand", aiReady: () => c.ai.ready(), navigate: c.navigate, course: env.GAIDE_SMOKE_COURSE || undefined })), 1500);
+  }
+  if (env.GAIDE_SMOKE_AHEAD && needs("AHEAD", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
+    setTimeout(() => done("AHEAD", smokeAhead({ db: c.db, projects: c.projects, guide: c.guide, views: c.guideViews })), 1500);
   }
   if (env.GAIDE_SMOKE_TUTOR && needs("TUTOR", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_TUTOR;

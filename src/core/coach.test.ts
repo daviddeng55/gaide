@@ -27,7 +27,9 @@ test("Gaide can do the boring setup itself: only fixed commands, values as argum
   assert.deepEqual(doable(by("Make your project folder"), VARS, true), { command: "mkdir -p ~/Projects/send-log", runs: [{ argv: ["mkdir", "-p", VARS.project], cwd: "home" }] });
   assert.deepEqual(doable(by("Make it a Git"), VARS, true)?.runs, [{ argv: ["/bin/zsh", "-lc", "git init"], cwd: "project" }]);
   // The learner's own: accounts, sign-ins, downloads with buttons to click, starting and leaving the coding AI.
-  for (const t of ["Download VS Code", "Move VS Code", "Create a GitHub", "Sign in to", "Leave "]) assert.equal(doable(by(t), VARS, true), null, t);
+  for (const t of ["Create a GitHub", "Sign in to", "Leave "]) assert.equal(doable(by(t), VARS, true), null, t);
+  // VS Code: one fixed line, run by a shell (it has && and a fallback).
+  assert.deepEqual(doable(by("Install VS Code"), VARS, true)?.runs, [{ argv: ["/bin/zsh", "-lc", by("Install VS Code").copyText!], cwd: "home" }]);
   assert.equal(doable(codingAiSteps("claude").start, VARS, true), null);
   // The project's start: the template and the Python tools are Gaide's; running the app and asking the AI are theirs.
   const web = startMilestone("web", "Send Log", "claude").steps;
@@ -125,7 +127,8 @@ test("the ML project: Gaide sets up Python and PyTorch; the learner types the mo
   assert.deepEqual(doable(by("Install Docker Desktop"), VARS, true)?.runs, [{ argv: ["/bin/zsh", "-lc", DOCKER_INSTALL_LINE], cwd: "home" }]);
   assert.ok(!/\bsudo\b/.test(DOCKER_INSTALL_LINE));
   const ext = doable(toolsMilestone("ml").steps.find((x) => x.title === "Add Python to VS Code")!, VARS, true)!;
-  assert.deepEqual(ext.runs, [{ argv: ["/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", "--install-extension", "ms-python.python"], cwd: "home" }]);
+  const code = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
+  assert.deepEqual(ext.runs, [{ argv: ["/bin/zsh", "-lc", `"${code}" --install-extension ms-python.python || "$HOME${code}" --install-extension ms-python.python`], cwd: "home" }]);
 
   const skill = (title: string) => skillOf(by(title));
   assert.deepEqual(skill("Write your model"), { id: "pytorch-model", label: "Build a model in PyTorch", kind: "file", typeFirst: true });

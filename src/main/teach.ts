@@ -34,7 +34,7 @@ import {
   type TroubleHelp,
 } from "../core/teach.ts";
 import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
-import { nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
+import { isWritingStep, nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import { terminalLabel } from "./editorTerminal.ts";
 import type { GuideService } from "./guide.ts";
 import type { TurnChanges } from "./observer.ts";
@@ -214,7 +214,14 @@ export class TeachService {
   }
 
   private syncTutor() {
-    this.guide.setTutor(this.stepId, this.tutorCard(), this.aiReady());
+    this.guide.setTutor(this.stepId, this.tutorCard(), this.aiReady() && !this.onWritingStep());
+  }
+
+  /** On "Wait while Gaide writes this part" there is nothing to be stuck on: no stuck offer, no AI help (it would only
+   * use a call of a free key's few a day). */
+  private onWritingStep(): boolean {
+    const step = this.planAndStep()?.step;
+    return !!step && isWritingStep(step);
   }
 
   /** A button in the card's tutor block: look now, one level deeper, or close it. */
@@ -475,7 +482,7 @@ export class TeachService {
 
   async askHint(level: HintLevel, question?: string, auto?: { sameError: string }) {
     const ps = this.planAndStep();
-    if (!ps?.step || !this.aiReady()) return;
+    if (!ps?.step || !this.aiReady() || isWritingStep(ps.step)) return;
     const current: NonNullable<TeachView["hint"]> = { level, question: question?.trim() || undefined, text: "", done: false, auto: !!auto };
     this.state.hint = current;
     this.push();
@@ -526,7 +533,7 @@ export class TeachService {
 
   private checked(detail: string) {
     const r = this.stuck.checked(detail);
-    if (r?.kind !== "same-error") return;
+    if (r?.kind !== "same-error" || this.onWritingStep()) return;
     // PRD: "the same error twice triggers an explanation first".
     this.state.stuck = `The same problem came back: ${detail}`;
     this.log("error_seen", detail, { twice: true });
@@ -616,7 +623,7 @@ export class TeachService {
 
   private tick() {
     const r = this.stuck.tick();
-    if (r?.kind !== "slow" || !this.stepId) return;
+    if (r?.kind !== "slow" || !this.stepId || this.onWritingStep()) return;
     // Without an AI the nudge buttons are off (the starter needs none): point to what's there, the step in full and
     // what Gaide's check sees.
     const ai = this.aiReady();

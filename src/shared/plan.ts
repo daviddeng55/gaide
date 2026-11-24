@@ -450,6 +450,13 @@ export const SETUP_ONLY_PITCH = "Getting your Mac ready. You'll pick what to bui
 export const isSetupOnly = (p: Pick<Plan, "idea" | "milestones">) => p.idea.pitch === SETUP_ONLY_PITCH && !p.milestones.some((m) => m.kind === "build");
 
 /** The step to work on: the first one that isn't done or skipped, in plan order. */
+/** Where the steps of a part still being written will be (an AI course writes its parts after it opens): the one
+ * step the part has meanwhile. Its check never passes. */
+export const WRITING_PATH = "{project}/.gaide-writing-part";
+
+/** The step that holds a part's place while Gaide writes it: nothing to do on it, so no hints and no AI help. */
+export const isWritingStep = (s: { check: { kind: string; path?: string } }) => s.check.kind === "file" && s.check.path === WRITING_PATH;
+
 export function currentStep(plan: Pick<Plan, "milestones">): { milestone: Milestone; step: Step } | null {
   for (const milestone of plan.milestones) {
     for (const step of milestone.steps) if (step.status === "todo") return { milestone, step };

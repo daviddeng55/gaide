@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { PlanView } from "../../../../shared/ipc.ts";
 import { SHARE } from "../../../../shared/stacks.ts";
-import { Button, Dot, EmptyState, Group, Input, Notice, Row } from "../../ui.tsx";
+import { Button, Dot, EmptyState, Group, Input, Lead, Notice, Row } from "../../ui.tsx";
 import { plansCodingAi } from "../../../../shared/codingAi.ts";
 import Pictures from "./Pictures.tsx";
 
@@ -31,8 +31,26 @@ export default function Finish({ view }: { view: PlanView }) {
       </EmptyState>
     );
 
+  // Every step, as the project's header counts them ("0 of 16 done").
+  const all = plan.milestones.flatMap((m) => m.steps);
+  const left = all.filter((s) => s.status === "todo").length;
   return (
     <div className="flex flex-col gap-7">
+      {/* The page's goal: how far it is to the finish, and the way back to the next step. */}
+      <div className="-mb-6">
+        <Lead>
+          {left
+            ? `${left} of ${all.length} steps to go. When they’re done, this page shows what you made: ${share.host || usesAi ? "your link, " : ""}the pictures your code drew, and what you learned.`
+            : `You finished ${plan.idea.title}. Here is what you made.`}
+        </Lead>
+        {left > 0 && (
+          <div className="-mt-3 mb-6 px-1">
+            <Button size="small" variant="primary" onClick={() => (location.hash = `#/project/${plan.id}/now`)}>
+              Go to the Next Step
+            </Button>
+          </div>
+        )}
+      </div>
       {view.error && <Notice tone="bad">{view.error}</Notice>}
 
       {/* A typed-by-hand project (the starter) is kept on this Mac: there's no link to check. */}
