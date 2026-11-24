@@ -80,7 +80,7 @@ export class AiService {
     this.send(this.view());
   }
 
-  /** Checks the key with Google (one tiny request), then saves it to the Keychain. */
+  /** Checks the key with Google (one quick model look-up, no text made), then saves it to the Keychain. */
   async saveKey(raw: string): Promise<boolean> {
     const key = raw.trim();
     if (!looksLikeApiKey(key)) {
@@ -90,8 +90,8 @@ export class AiService {
     }
     try {
       const model = this.geminiModel();
-      await new GeminiProvider(key).chat({ model, messages: [{ role: "user", content: "Reply with: OK" }], maxTokens: 5 });
-      this.keyNote = `Google accepted the key; ${model} answered.`;
+      await new GeminiProvider(key).checkKey(model);
+      this.keyNote = `Google accepted the key; ${model} is ready.`;
     } catch (e) {
       const err = e as AiError;
       if (err.code === "bad-key" || err.code === "model-missing") {

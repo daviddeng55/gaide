@@ -238,6 +238,20 @@ export class GeminiProvider implements ModelProvider {
     return text;
   }
 
+  /**
+   * Checks the key and the model with one quick look-up (no text is made, so no thinking time: well under a second).
+   * Throws the same AiError a chat would: bad-key, model-missing, rate-limited, offline.
+   */
+  async checkKey(model: string): Promise<void> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": this.key }, signal: AbortSignal.timeout(10_000) });
+    } catch {
+      throw new AiError("offline", "Couldn't reach Google to check the key.");
+    }
+    if (!res.ok) throw await this.failure(res, model);
+  }
+
   /** The Gemini models this key can use (null if the key or the network doesn't work). */
   async models(): Promise<string[] | null> {
     try {
