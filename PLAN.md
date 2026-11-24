@@ -1093,7 +1093,7 @@ Before the first testers. The tested courses are their path, so each one is chec
 
 ## First tester's feedback (2026-11-23, `fix/tester-feedback`)
 
-- **Ideas ignored "running / Strava":** no dataset was about running, so the AI picked others. Added Boston Marathon 2014 (32,000 runners, split times: predict the finish time, like Strava). The ideas prompt now puts their own topic first. More sport and health datasets are still needed.
+- **Ideas ignored "running / Strava":** no dataset was about running, so the AI picked others. Added Boston Marathon 2014 (32,000 runners, split times: predict the finish time, like Strava). The ideas prompt now puts their own topic first. More sport and health datasets added (2026-11-24, `fix/tester-ready-2`): Olympic athletes 1896–2016 (predict the sport from height and weight: a forest gets 77% against 51% for the most common sport), medical insurance costs (smokers pay about 4 times more), and Pima diabetes (missing values are 0). Each was loaded and modelled with the pinned versions before it went in the list.
 - **Pasting a key was slow:** the check was a chat (the model thinks first). Now one model look-up.
 - **The wait for ideas was off screen:** the page scrolls to it, then to the cards.
 - **"Rate limit reached" on a new key:** the quota belongs to the Google project, not the key, and a free key has few calls a day. Fixes: the error says which limit (minute or day, its size, the model); card previews only for a clicked card (3 calls fewer per Suggest); a daily limit moves calls to another model the key can use (flash-lite first) at once.

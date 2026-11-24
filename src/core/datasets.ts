@@ -127,6 +127,40 @@ export const DATASETS: Dataset[] = [
       "times are minutes as numbers (168.28 = 2 h 48 min); a missed split is \"-\", not empty, so the split columns load as text (pd.to_numeric with errors=\"coerce\"); pace is minutes per mile; 53 bibs start with W (wheelchair racers, much faster: drop them); and a trap: the 35k and 40k splits almost give away the finish time, so a fair model uses only the early ones",
   },
   {
+    id: "olympics",
+    title: "Olympic athletes 1896 to 2016, with height, weight, sport and medals",
+    source: "sports-reference.com's Olympic history, collected by Randi Griffin and shared by the TidyTuesday project",
+    urls: ["https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-07-27/olympics.csv"],
+    rows: "271,000 rows: one per athlete per event (36 MB)",
+    columns: ["id", "name", "sex", "age", "height", "weight", "team", "noc", "games", "year", "season", "city", "sport", "event", "medal"],
+    predict:
+      "sport from height, weight, age and sex (pick 3 or 4 sports with different bodies, like Gymnastics, Basketball, Swimming and Weightlifting), or whether an athlete wins a medal",
+    messy:
+      "one row per event, not per athlete (Michael Phelps has 30 rows): drop_duplicates on id and games before counting people; medal is empty (NaN) for no medal, which is most rows; height and weight are missing for most athletes before 1960 (79%), so keep later years; team medals count once per team member",
+  },
+  {
+    id: "medical-costs",
+    title: "Medical insurance costs",
+    source: "the book Machine Learning with R by Brett Lantz, made from US Census numbers",
+    urls: ["https://raw.githubusercontent.com/stedy/Machine-Learning-with-R-datasets/master/insurance.csv"],
+    rows: "1,338 people",
+    columns: ["age", "sex", "bmi", "children", "smoker", "region", "charges"],
+    predict: "charges, a year's medical costs in dollars, from age, bmi, smoker and the rest",
+    messy:
+      "text columns (sex, smoker, region) must become numbers (pd.get_dummies); one row is there twice (drop_duplicates); charges are skewed: smokers pay about 4 times more on average (32,050 against 8,434 dollars), so a straight line misses a lot",
+  },
+  {
+    id: "diabetes",
+    title: "Diabetes in Pima women",
+    source: "the US National Institute of Diabetes, from a long study of Pima women in Arizona (all 21 or older)",
+    urls: ["https://raw.githubusercontent.com/plotly/datasets/master/diabetes.csv"],
+    rows: "768 women",
+    columns: ["Pregnancies", "Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI", "DiabetesPedigreeFunction", "Age", "Outcome"],
+    predict: "Outcome, diabetes or not (1 or 0), from glucose, BMI, age and the rest",
+    messy:
+      "missing values are 0, not empty: a blood pressure or BMI of 0 is impossible (Insulin is 0 in 374 rows, SkinThickness in 227): replace them with NaN, then fill or drop; only 35% have diabetes, so guessing \"no\" every time is already right 65% of the time",
+  },
+  {
     id: "co2",
     title: "CO2 emissions by country and year",
     source: "Our World in Data, at the University of Oxford",
