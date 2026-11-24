@@ -1105,3 +1105,7 @@ Before the first testers. The tested courses are their path, so each one is chec
 - **More sport and health data:** Olympic athletes, medical insurance costs, Pima diabetes (see above). `check:datasets`: all 14 links ok.
 - **The waiting step of a part still being written** ("Wait while Gaide writes this part") gets no stuck offer and no AI help. Before, after 2 minutes the card offered "Gaide can look at your code", and the same check result twice asked the AI by itself: calls a free key can't spare.
 - **When writing stops** (a daily limit, no internet, or no key after a restart), the card of each part still to write says so and where Try Again is. Before, it still said "Its steps show up here soon".
+- **Smoother start (onboarding):**
+  - VS Code is one setup step Gaide can do: Microsoft's link (arm64, about 400 MB) into Applications, or the user's own Applications folder on a standard account. Before: two steps in the browser and Finder.
+  - New Project with no key: the key box is right there, with the three steps to get a free key.
+  - With "Always Do Setup for Me", Gaide installs VS Code and Python's ML tools ahead, while Apple's command line tools install. Dev check: `GAIDE_SMOKE_AHEAD` (passes: the tools were installed once, ahead, in 60 s). Note: it opens a VS Code window for its throwaway project.

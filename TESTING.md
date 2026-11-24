@@ -6,7 +6,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 
 1. **Gemini billing is on, with a spending limit** (for example $5). On the free tier, Google may use what is sent, and that includes the tester's screen text. The free tier also runs out after one or two AI-made courses a day. A session costs about $0.05.
 2. **Build:** `npm run package`. Send `release/Gaide-<version>-arm64.zip`. It runs on Apple silicon Macs only (M1 or later).
-3. **On the tester's Mac**, after they install it: Settings → AI → paste the key → Save. Do not send the key in a message. (The tested courses start without a key, but the help on the card and ⌥G need it.)
+3. **On the tester's Mac**, after they install it: New Project → paste the key in the box at the top → Save (or Settings → AI). Do not send the key in a message. (The tested courses start without a key, but the help on the card and ⌥G need it.)
 4. **Tell them which course to start** (New Project → Tested courses). Car Fuel Use is the shortest path to a neural network. Clothes Pictures has two slow runs (about 1 and 1.5 minutes).
 5. **After the test:** Settings → Testing Gaide → **Save Test Report…**. Then Settings → AI → **Remove** (the key leaves their Keychain). If you think the key was copied, make a new one in Google AI Studio.
 6. Read the report: the slowest steps, hints, "Problems" and the questions. Put what you learn in PLAN.md.
@@ -29,7 +29,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 **Start:**
 1. Click **New Project**. Keep **By Hand** (you type the code).
 2. Under **Tested courses**, click **Start** on one. Every step of these was run with real data, so each one works.
-3. First, Gaide gets your Mac ready. Then follow the card: type the lines it shows into VS Code and save, or run the command it gives.
+3. First, Gaide gets your Mac ready. At the first setup step, click **Always Do Setup for Me**: Gaide then installs VS Code and Python's tools by itself, while Apple's tools install. Then follow the card: type the lines it shows into VS Code and save, or run the command it gives.
 
 **While you test:**
 - When a line has **___** in it, you fill in the gap. The card says when your answer is wrong. If you are stuck, the card offers a hint after a while.
