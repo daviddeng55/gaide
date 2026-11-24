@@ -36,18 +36,7 @@ export default function Home({ go }: { go: Go }) {
     <Toolbar
       title="Home"
       actions={
-        hasProjects && (
-          <>
-            <Button
-              onClick={async () =>
-                go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })
-              }
-            >
-              Starter Project
-            </Button>
-            <Button onClick={() => go("new")}>New Project</Button>
-          </>
-        )
+        hasProjects && <Button onClick={() => go("new")}>New Project</Button>
       }
     />
   );
@@ -367,9 +356,6 @@ function Welcome({ go }: { go: Go }) {
       <Brand />
 
       <section className="holo-panel holo-left" aria-label="Start here">
-        <header className="holo-panel-bar">
-          <span className="caps">Start here</span>
-        </header>
         <h2 className="sheet-title sheet-title-m">Pick a course</h2>
         <p className="holo-pitch">
           Every step was run with real data. Stop after any part: Gaide remembers.

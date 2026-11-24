@@ -28,6 +28,7 @@ import {
   FormRow,
   Group,
   Input,
+  Lead,
   Notice,
   Page,
   Segmented,
@@ -152,6 +153,7 @@ export default function NewProject({
     <>
       {toolbar}
       <Page className="new-project max-w-[880px]">
+        <Lead>Start a tested course, or tell Gaide what you like and pick one of its project ideas.</Lead>
         <div className="mb-6 flex flex-col gap-2 empty:hidden">
           {!view.aiReady && <ConnectAi />}
           {filling && (
@@ -253,7 +255,7 @@ export default function NewProject({
             </Group>
             <Group
               title="Your time"
-              footer="Gaide suggests three ML projects for after the starter, each one you could finish in two or three weeks at this pace."
+              footer="Gaide suggests three ML projects, each one you could finish in two or three weeks at this pace."
             >
               <FormRow label="Time each week">
                 {(id) => (

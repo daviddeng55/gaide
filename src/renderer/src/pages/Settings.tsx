@@ -5,7 +5,7 @@ import AccessibilityHelp from "../AccessibilityHelp.tsx";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
-import { Button, Dot, FormRow, Group, Input, Kbd, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
+import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
   { value: "ship", label: "Just Ship It", about: "One sentence per change, and no quiz questions." },
@@ -36,6 +36,7 @@ export default function Settings() {
     <>
       {toolbar}
       <Page className="max-w-[680px]">
+        <Lead>Connect the free AI, and choose how Gaide guides you.</Lead>
         <div className="flex flex-col gap-7">
           <Group
             title="AI"

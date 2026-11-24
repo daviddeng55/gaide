@@ -1082,11 +1082,6 @@ select:focus {
   text-transform: uppercase;
   color: var(--holo);
 }
-/* New Project: bigger headings over its groups (About you, What you want to learn, Your time). */
-.new-project .glass-title {
-  font-size: 14px;
-  letter-spacing: 0.12em;
-}
 
 /* ---------- the home page (Home.tsx) ----------
  * Home is a dark blue workshop lit by a cyan hologram: the project, taken apart, between two glass screens. Cyan is
@@ -1190,7 +1185,7 @@ select:focus {
 .holo-brand p {
   margin: 12px auto 0;
   max-width: 56ch;
-  font-family: "Manrope", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: 14.5px;
   font-weight: 400;
   line-height: 1.55;

@@ -4,8 +4,6 @@ import App from "./App.tsx";
 import Ask from "./Ask.tsx";
 import Overlay from "./Overlay.tsx";
 import "@fontsource/syne/latin-700.css";
-import "@fontsource/manrope/latin-400.css";
-import "@fontsource/manrope/latin-500.css";
 import "./index.css";
 
 // Three kinds of window share this page, picked by the hash: #/overlay (the arrow and bubble on screen),
