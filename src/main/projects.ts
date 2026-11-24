@@ -165,7 +165,7 @@ export class ProjectService {
       }),
       memory: plan ? memoryFor(this.db, plan.id) : null,
       pictures: plan && this.pictures ? this.pictures.forPlan(plan) : [],
-      scores: plan ? readScores(this.db.getState(scoresKey(plan.id))).map(({ step, label, value, lowerIsBetter }) => ({ step, label, value, lowerIsBetter })) : [],
+      scores: plan ? readScores(this.db.getState(scoresKey(plan.id))).map(({ step, label, value, lowerIsBetter, unit }) => ({ step, label, value, lowerIsBetter, ...(unit ? { unit } : {}) })) : [],
       wrapup: {
         liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
         liveOk: f.liveOk,

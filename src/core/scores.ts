@@ -3,7 +3,7 @@
 // network), so the record is the only place that keeps the whole story: 5.88 → 2.50 → 3.46 → … → 1.68. Plain code.
 
 /** One score a run gave. `key` is the file and the name in it ("net.json net_mae"). */
-export type Score = { step: string; key: string; label: string; value: number; lowerIsBetter: boolean };
+export type Score = { step: string; key: string; label: string; value: number; lowerIsBetter: boolean; unit?: string };
 
 /** Score names a course's scripts save: an error (lower is better) or an accuracy (higher is better). */
 const NAME = /^(\w*?)_?(mae|error|accuracy|acc)$/i;
@@ -34,9 +34,25 @@ export function scoresIn(files: { name: string; text: string }[]): Map<string, {
   return out;
 }
 
-/** The scores this run changed (or made): each one new, or different from the last time it was seen. */
-export function newScores(step: string, before: Map<string, { value: number }>, now: ReturnType<typeof scoresIn>): Score[] {
-  return [...now].filter(([key, s]) => before.get(key)?.value !== s.value).map(([key, s]) => ({ step, key, ...s }));
+/**
+ * The scores this run changed (or made): each one new, or different from the last time it was seen. `expect`: the
+ * step's "what you'll see", where the score's unit is the word after its number ("Network error: 0.52 points"), so
+ * scores in different units (mpg, taste points) are never compared.
+ */
+export function newScores(step: string, before: Map<string, { value: number }>, now: ReturnType<typeof scoresIn>, expect = ""): Score[] {
+  return [...now].filter(([key, s]) => before.get(key)?.value !== s.value).map(([key, s]) => {
+    const unit = unitIn(expect, s.value);
+    return { step, key, ...s, ...(unit ? { unit } : {}) };
+  });
+}
+
+/** The word after the value in a text ("5.88 mpg" → "mpg"), with the value written to 2 or 1 decimals, or as a whole. */
+export function unitIn(text: string, value: number): string | undefined {
+  for (const n of new Set([value.toFixed(2), value.toFixed(1), String(value)])) {
+    const m = new RegExp(`(?:^|[^\\d.])${n.replace(".", "\\.")}\\s+([a-z]{2,12})\\b`, "i").exec(text);
+    if (m) return m[1]!.toLowerCase();
+  }
+  return undefined;
 }
 
 /** Where a project's record is kept (GuideDb state), and the scores last seen in its files. */

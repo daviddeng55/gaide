@@ -663,7 +663,7 @@ export class GuideService {
     } catch {
       /* none seen yet */
     }
-    const added = newScores(step.title, before, now);
+    const added = newScores(step.title, before, now, step.expect ?? "");
     this.db.setState(seenKey(projectId), JSON.stringify(Object.fromEntries(now)));
     if (added.length) this.db.setState(scoresKey(projectId), JSON.stringify([...readScores(this.db.getState(scoresKey(projectId))), ...added].slice(-100)));
   }
