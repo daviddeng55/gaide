@@ -5,7 +5,7 @@ import AccessibilityHelp from "../AccessibilityHelp.tsx";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
-import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
+import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar, Where } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
   { value: "ship", label: "Just Ship It", about: "One sentence per change, and no quiz questions." },
@@ -28,7 +28,12 @@ export default function Settings() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  const toolbar = <Toolbar title="Settings" />;
+  const toolbar = (
+    <>
+      <Toolbar title="Settings" />
+      <Where trail={[{ label: "Settings" }]}>Connect the free AI and choose how Gaide guides you.</Where>
+    </>
+  );
   if (!ai || !teach) return toolbar;
   const dial = DIALS.find((d) => d.value === teach.dial)!;
 

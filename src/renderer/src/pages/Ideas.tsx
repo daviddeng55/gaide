@@ -2,12 +2,13 @@
 // of these ideas show its picture too, under the step.
 import { CONCEPTS } from "../../../shared/concepts.ts";
 import { Explore } from "../explore/Explore.tsx";
-import { Group, Lead, Page, Toolbar } from "../ui.tsx";
+import { Group, Lead, Page, Toolbar, Where } from "../ui.tsx";
 
 export default function Ideas() {
   return (
     <>
       <Toolbar title="Ideas" />
+      <Where trail={[{ label: "Ideas" }]}>Play with the hard ideas of ML here, any time. Your project waits where you left it.</Where>
       <Page className="max-w-[720px]">
         <Lead>Hard ideas in ML, as pictures you can play with. Move a slider or click, and watch the idea happen.</Lead>
         <div className="flex flex-col gap-6">

@@ -1,12 +1,19 @@
 // A project: what to do now (with the guide and the teaching layer), the plan, and the finish line.
 import { useEffect, useRef } from "react";
 import { useHome, usePlan, type Route } from "../hooks.ts";
-import { Button, EmptyState, Notice, Page, Pie, Segmented, Toolbar } from "../ui.tsx";
+import { Button, EmptyState, Notice, Page, Pie, Segmented, Toolbar, Where } from "../ui.tsx";
 import Finish from "./project/Finish.tsx";
 import Now from "./project/Now.tsx";
 import PlanEditor from "./project/PlanEditor.tsx";
 
 type Tab = "now" | "plan" | "finish";
+
+/** What each view is for, in one sentence, under the toolbar. */
+const TAB_WORDS: Record<Tab, string> = {
+  now: "The step you're on. Do it in VS Code: Gaide shows it on your screen and ticks it off when your code is right.",
+  plan: "Every step of this project, part by part. Go back to a skipped step, or change one.",
+  finish: "What you made: your pictures, your scores, and what to try next.",
+};
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "now", label: "Now" },
@@ -58,6 +65,17 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       center={ready && <Segmented as="tabs" label="Project views" value={tab} onChange={setTab} options={TABS} />}
     />
   );
+  const where = summary && (
+    <Where
+      trail={[
+        { label: "Home", onClick: () => go("home") },
+        { label: summary.title, onClick: tab === "now" ? undefined : () => setTab("now") },
+        { label: TABS.find((t) => t.value === tab)!.label },
+      ]}
+    >
+      {TAB_WORDS[tab]}
+    </Where>
+  );
 
   if (home && !summary)
     return (
@@ -95,6 +113,7 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
   return (
     <>
       {toolbar}
+      {where}
       <Page className={tab === "now" ? "max-w-[1100px]" : "max-w-[800px]"} key={tab}>
         {writing && (
           <div className="mb-4" role="status">

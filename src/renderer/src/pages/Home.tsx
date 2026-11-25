@@ -1,12 +1,14 @@
 // Home: continue where you left off, or start something new (PRD §5.1, §5.6). The page is a workshop lit by a
 // hologram. Gaide's name and what it does are on top. In the middle the project you're on floats over a projector as
 // a core in a shell of rings: each step is a spoke, finished steps glow warm and the core grows as you go. A glass
-// screen on the left takes you back to it (Continue); the screen on the right is the plan.
+// screen on the left takes you back to it (Continue); the screen on the right is the plan. Under it, the course shelf
+// (Shelf.tsx): the tested courses as video cards, and "Make your own project".
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ProjectSummary, RunnerView } from "../../../shared/ipc.ts";
 import { useGuide, useHome, usePlan, type Route } from "../hooks.ts";
-import { Button, Confirm, cx, Dot, MoreMenu, Toolbar } from "../ui.tsx";
+import { Button, Confirm, cx, Dot, MoreMenu, Toolbar, Where } from "../ui.tsx";
+import { CourseShelf } from "./Shelf.tsx";
 import { CoreFigure } from "./CoreFigure.tsx";
 
 type Go = (r: Route | string) => void;
@@ -32,13 +34,21 @@ export default function Home({ go }: { go: Go }) {
   const guide = useGuide();
   const [removing, setRemoving] = useState<ProjectSummary | null>(null);
   const hasProjects = !!home?.projects.length;
+  const plan = usePlan();
   const toolbar = (
-    <Toolbar
-      title="Home"
-      actions={
-        hasProjects && <Button onClick={() => go("new")}>New Project</Button>
-      }
-    />
+    <>
+      <Toolbar
+        title="Home"
+        actions={
+          hasProjects && <Button onClick={() => go("new")}>Make Your Own Project</Button>
+        }
+      />
+      <Where trail={[{ label: "Home" }]}>
+        {hasProjects
+          ? "Continue your project on the left. To start something new, scroll down to the courses."
+          : "Start here. Pick a course below, or make your own project."}
+      </Where>
+    </>
   );
   if (!home) return <div className="sheet">{toolbar}</div>;
 
@@ -67,7 +77,7 @@ export default function Home({ go }: { go: Go }) {
       <div className="sheet-body">
         <Backdrop />
         {!hasProjects ? (
-          <Welcome go={go} />
+          <Welcome />
         ) : (
           <Sheet
             project={current}
@@ -77,6 +87,28 @@ export default function Home({ go }: { go: Go }) {
             onPlan={() => go({ page: "project", id: current.id, tab: "plan" })}
             onRemove={setRemoving}
           />
+        )}
+        {plan && (
+          <CourseShelf
+            go={go}
+            courses={plan.courses}
+            projects={home.projects}
+            aiReady={home.aiReady}
+            title={hasProjects ? "Start something new" : "Recommended for you"}
+            note={hasProjects ? "Another tested course, or a project of your own." : "Start with any of these. You can stop after any part: Gaide remembers where you were."}
+          />
+        )}
+        {!hasProjects && (
+          <p className="shelf-foot">
+            New to code? Try the{" "}
+            <button
+              className="sheet-link"
+              onClick={async () => go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })}
+            >
+              one-hour starter
+            </button>{" "}
+            first: handwritten digits, every line given.
+          </p>
         )}
       </div>
 
@@ -294,121 +326,27 @@ function Brand() {
   );
 }
 
-/** The tested courses, each with its Start (By Hand, or the way the learner picked last on New Project). */
-function Courses({ go }: { go: Go }) {
-  const plan = usePlan();
-  const [starting, setStarting] = useState<string | null>(null);
-  if (!plan?.courses.length) return null;
-  const start = async (id: string) => {
-    if (starting) return;
-    setStarting(id);
-    let mode: "hand" | "claude" = "hand";
-    try {
-      mode = localStorage.getItem("gaide.mode") === "claude" ? "claude" : "hand";
-    } catch {
-      /* By Hand */
-    }
-    const project = await window.api.plan.pickCourse(id, mode).finally(() => setStarting(null));
-    if (project) go({ page: "project", id: project, tab: "now" });
-  };
-  return (
-    <ul className="holo-courses">
-      {plan.courses.map((c) => (
-        <li key={c.id}>
-          <button onClick={() => void start(c.id)} disabled={!!starting} title={c.pitch}>
-            <span className="min-w-0 flex-1">
-              <b>{c.title}</b>
-              <span>
-                {c.parts} parts · about {c.hours} hours
-              </span>
-            </span>
-            {starting === c.id ? "Starting…" : <ArrowRight size={15} strokeWidth={2.25} aria-hidden />}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** No projects yet: what Gaide does, the two ways in, and how it goes from there. */
-function Welcome({ go }: { go: Go }) {
-  const todo = (n: number) =>
-    Array.from({ length: n }, () => ({ title: null, seg: "todo" as Seg }));
+/** No projects yet: what Gaide does, how it goes, and the shelf of courses with "Make your own project". */
+function Welcome() {
   const stages = [
-    {
-      title: "Set up",
-      steps: todo(3),
-      what: "Click Always Do Setup for Me: Gaide installs VS Code, Python and the ML tools. No password.",
-    },
-    {
-      title: "Your course",
-      steps: todo(5),
-      what: "Real data, from a first look to a neural network. You type every line; Gaide says what to type and checks it.",
-    },
-    {
-      title: "Next",
-      steps: todo(2),
-      what: "Another course, or a project Gaide plans around what you like (with the free AI).",
-    },
+    ["Pick a course", "Or make your own project. Every course below was run with real data."],
+    ["Gaide sets up your Mac", "Click Always Do Setup for Me: VS Code, Python and the ML tools. No password."],
+    ["Build it, step by step", "You type each line in VS Code. Gaide shows the step on your screen and checks it."],
   ];
   return (
-    <div className="holo">
+    <div className="holo holo-welcome">
       <Brand />
-
-      <section className="holo-panel holo-left" aria-label="Start here">
-        <h2 className="sheet-title sheet-title-m">Pick a course</h2>
-        <p className="holo-pitch">
-          Every step was run with real data. Stop after any part: Gaide remembers.
-        </p>
-        <Courses go={go} />
-        <button className="sheet-go sheet-go-2 holo-go" onClick={() => go("new")}>
-          Your Own Idea
-        </button>
-        <p className="holo-meta">
-          New to code? Try the{" "}
-          <button
-            className="sheet-link"
-            onClick={async () => go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })}
-          >
-            one-hour starter
-          </button>{" "}
-          first: handwritten digits, every line given.
-        </p>
-      </section>
-
-      <div className="holo-stage">
-        <Figure
-          parts={stages}
-          label="Three parts: set up, your course, your next project"
-        />
-      </div>
-
-      <section className="holo-panel holo-right" aria-label="How it goes">
-        <div className="sheet-parts">
-          <h3 className="caps">How it goes</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>No.</th>
-                <th>Part</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stages.map((s, i) => (
-                <tr key={s.title}>
-                  <td>{i + 1}</td>
-                  <td>
-                    <span className="font-semibold">{s.title}</span>
-                    <span className="mt-0.5 block text-[12.5px] text-label-2">
-                      {s.what}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <ol className="welcome-steps" aria-label="How it goes">
+        {stages.map(([t, w], i) => (
+          <li key={t}>
+            <span className="welcome-no">{i + 1}</span>
+            <span>
+              <b>{t}</b>
+              <span>{w}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

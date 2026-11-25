@@ -63,7 +63,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
           Home
         </SidebarItem>
         <SidebarItem active={route.page === "new"} icon={<Plus size={15} strokeWidth={1.75} />} onClick={() => go("new")}>
-          New Project
+          Make Your Own
         </SidebarItem>
       </nav>
 

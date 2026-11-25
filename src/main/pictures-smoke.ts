@@ -107,6 +107,8 @@ export async function smokePictures(o: { dir: string; db: GuideDb; projects: Pro
     writeFileSync(join(o.dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
   await shot("pictures-now", `project/${id}`);
+  await shot("pictures-home", "home");
+  await shot("pictures-new", "new");
   await shot("pictures-finish", `project/${id}/finish`);
   // The loss runs, side by side, with the big learning rate's run picked.
   const win = o.navigate(`project/${id}/finish`);

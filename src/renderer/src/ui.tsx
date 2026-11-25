@@ -140,6 +140,46 @@ export function Toolbar({
   );
 }
 
+/**
+ * Where you are, under the toolbar: a trail back (Home › Car Fuel), one sentence on what to do on this page, and,
+ * for a page done in stages, which stage you're on. So a learner always knows what the page is for.
+ */
+export function Where({
+  trail,
+  children,
+  steps,
+  at,
+}: {
+  trail: { label: string; onClick?: () => void }[];
+  children: ReactNode;
+  /** The page's stages, in order ("1 Tell Gaide what you like"…), and the index of the one you're on. */
+  steps?: string[];
+  at?: number;
+}) {
+  return (
+    <div className="where" role="note" aria-label="Where you are">
+      <nav className="where-trail" aria-label="You are here">
+        {trail.map((t, i) => (
+          <span key={i} className="inline-flex items-center gap-1">
+            {i > 0 && <span aria-hidden className="text-label-3">›</span>}
+            {t.onClick ? <button onClick={t.onClick}>{t.label}</button> : <span aria-current={i === trail.length - 1 ? "page" : undefined}>{t.label}</span>}
+          </span>
+        ))}
+      </nav>
+      <span>{children}</span>
+      {steps && (
+        <span className="where-steps">
+          {steps.map((s, i) => (
+            <span key={s} data-now={i === at ? "" : undefined} data-done={at !== undefined && i < at ? "" : undefined}>
+              {i + 1}. {s}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The page body under the toolbar: centred, with a width cap set by each page. */
 export function Page({
   children,

@@ -16,7 +16,8 @@ import {
   type ProjectIdea,
 } from "../../../shared/plan.ts";
 import { STACK_LABEL } from "../../../shared/stacks.ts";
-import { useAi, usePlan, type Route } from "../hooks.ts";
+import { useAi, useHome, usePlan, type Route } from "../hooks.ts";
+import { CourseShelf } from "./Shelf.tsx";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import { WaitShow } from "./WaitShow.tsx";
 import {
@@ -34,6 +35,7 @@ import {
   Segmented,
   TagInput,
   Toolbar,
+  Where,
 } from "../ui.tsx";
 
 /** The basics of ML to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
@@ -62,6 +64,7 @@ export default function NewProject({
   go: (r: Route | string) => void;
 }) {
   const view = usePlan();
+  const home = useHome();
   const [interests, setInterests] = useState<string[]>([]);
   const [apps, setApps] = useState<string[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
@@ -103,7 +106,23 @@ export default function NewProject({
     waited.current = waiting;
   }, [waiting]);
 
-  const toolbar = <Toolbar title="New Project" />;
+  const stage = view?.busy === "plan" ? 2 : view?.ideas.length ? 1 : 0;
+  const toolbar = (
+    <>
+      <Toolbar title="Make Your Own Project" />
+      <Where
+        trail={[{ label: "Home", onClick: () => go("home") }, { label: "Make your own project" }]}
+        steps={["Tell Gaide what you like", "Pick an idea", "Gaide writes the plan"]}
+        at={stage}
+      >
+        {stage === 0
+          ? "Fill in the boxes, then click Suggest Projects."
+          : stage === 1
+            ? "Click an idea to see it, then click Create Project."
+            : "Wait about half a minute. Your project opens by itself."}
+      </Where>
+    </>
+  );
   if (!view) return toolbar;
 
   const profile = { interests, dailyApps: apps, skills, hoursPerWeek: hours };
@@ -153,7 +172,10 @@ export default function NewProject({
     <>
       {toolbar}
       <Page className="new-project max-w-[880px]">
-        <Lead>Start a tested course, or tell Gaide what you like and pick one of its project ideas.</Lead>
+        <Lead>
+          Tell Gaide what you like. It suggests three ML projects with real data about it. Pick one, and Gaide writes
+          a step-by-step plan for you. If you want a course that is already tested, scroll to the bottom.
+        </Lead>
         <div className="mb-6 flex flex-col gap-2 empty:hidden">
           {!view.aiReady && <ConnectAi />}
           {filling && (
@@ -181,30 +203,8 @@ export default function NewProject({
             )}
           </FormRow>
         </Group>
-          {view.courses.length > 0 && (
-            <Group
-              title="Tested courses"
-              footer="Every step of these was played with real Python and the real data, so each one works. They need no AI to start."
-            >
-              {view.courses.map((c) => (
-                <div key={c.id} className="flex items-center gap-4 px-3.5 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-label">{c.title}</p>
-                    <p className="text-[12.5px] leading-snug text-label-2">{c.pitch}</p>
-                    <p className="mt-0.5 text-[11.5px] text-label-2">
-                      {c.parts} parts · {c.steps} steps · about {c.hours} hours · {c.skills.slice(0, 3).join(", ")}
-                    </p>
-                  </div>
-                  <Button variant="primary" disabled={!!view.busy} onClick={() => void startCourse(c.id)}>
-                    {filling ? "Use This Course" : "Start"}
-                  </Button>
-                </div>
-              ))}
-            </Group>
-          )}
         </div>
 
-        <p className="mb-4 px-1 text-[13px] text-label-2">Or let Gaide make a new project around what you like (needs an AI):</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -376,6 +376,21 @@ export default function NewProject({
             </div>
           </section>
         )}
+
+        <div className="new-shelf mt-12 -mx-9">
+          <CourseShelf
+            go={go}
+            courses={view.courses}
+            projects={home?.projects ?? []}
+            aiReady={view.aiReady}
+            own={false}
+            title="Or pick a tested course"
+            note="No AI needed. Every step was run with real Python and real data."
+            onStart={startCourse}
+            startLabel={filling ? "Use This Course" : "Start"}
+            disabled={!!view.busy}
+          />
+        </div>
       </Page>
     </>
   );

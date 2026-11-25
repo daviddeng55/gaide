@@ -2006,3 +2006,322 @@ select:focus {
   font-size: 12px;
   color: var(--label-2);
 }
+
+/* ---------- the course shelf (Shelf.tsx) ----------
+ * The tested courses as video cards: a 16:9 picture with its length in a corner, a red-coral bar for how far you got,
+ * a play button on hover. The last card, "Make your own project", is dashed and blue, so it reads as a different
+ * kind of thing.
+ */
+.shelf {
+  position: relative;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 8px 36px 36px;
+}
+.shelf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+.shelf-head h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--label);
+}
+.shelf-head p {
+  font-size: 13px;
+  color: var(--label-2);
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+  gap: 22px 18px;
+}
+.shelf-card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  border-radius: 14px;
+  outline-offset: 4px;
+}
+.shelf-card:disabled {
+  cursor: default;
+}
+.shelf-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #5b6cf0, #8b7ff0);
+  box-shadow: 0 10px 24px -16px rgb(30 30 80 / 0.6);
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-thumb > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.shelf-thumb[data-art="car-mpg"] {
+  background: linear-gradient(140deg, #1f4fd6, #2f6fed 55%, #5aa2ff);
+}
+.shelf-thumb[data-art="clothes-images"] {
+  background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
+}
+.shelf-thumb[data-art="spotify-genres"] {
+  background: linear-gradient(140deg, #d8452a, #ff6b4a 50%, #ff9a6b);
+}
+.shelf-card:hover:not(:disabled) .shelf-thumb {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 32px -18px rgb(30 30 80 / 0.7);
+}
+.shelf-badge {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font: 600 11px/1.5 var(--font-sans);
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+}
+.shelf-tested {
+  top: 8px;
+  left: 8px;
+}
+.shelf-time {
+  right: 8px;
+  bottom: 10px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.shelf-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding-left: 3px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.85);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-card:hover:not(:disabled) .shelf-play,
+.shelf-card:focus-visible .shelf-play {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+/* How far you got, along the bottom of the picture. */
+.shelf-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgb(255 255 255 / 0.35);
+}
+.shelf-progress i {
+  display: block;
+  height: 100%;
+  background: #ff3b30;
+}
+.shelf-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 2px;
+}
+.shelf-text b {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--label);
+}
+.shelf-meta {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.shelf-action {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.shelf-card:hover:not(:disabled) .shelf-action {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shelf-action-mine {
+  color: var(--label);
+}
+/* Make your own: a blank, dashed screen with a plus. */
+.shelf-own .shelf-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.shelf-plus {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--on-accent);
+  background: var(--accent);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-own:hover .shelf-plus {
+  transform: scale(1.08);
+}
+.shelf-own-words {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-thumb,
+  .shelf-play,
+  .shelf-plus {
+    transition: none;
+  }
+}
+
+/* ---------- where you are (ui.tsx Where) ----------
+ * A line under the toolbar on every page: where you are, and the one thing to do here.
+ */
+.where {
+  position: sticky;
+  top: 52px;
+  z-index: 29;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--sep);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label) 3%, var(--bg));
+}
+.where-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--label);
+}
+.where-trail button {
+  color: var(--accent);
+  font-weight: 600;
+}
+.where-trail button:hover {
+  text-decoration: underline;
+}
+.where-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-left: auto;
+}
+.where-steps span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--label-2);
+  background: var(--fill-2);
+}
+.where-steps span[data-now] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.where-steps span[data-done] {
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+/* Home with no projects yet: the name, then how it goes in three steps, then the shelf. No hologram: nothing built yet. */
+.holo-welcome {
+  flex: 0 0 auto;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto;
+  grid-template-areas: "brand" "steps";
+  gap: 22px;
+  padding-bottom: 20px;
+}
+.welcome-steps {
+  grid-area: steps;
+  display: grid;
+  width: 100%;
+  max-width: 1108px;
+  margin-inline: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.welcome-steps li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--sep);
+  border-radius: 12px;
+  background: var(--glass);
+}
+.welcome-steps li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--label-2);
+}
+.welcome-steps b {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--label);
+}
+.welcome-no {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  font: 600 12px/1 var(--font-mono);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+@container (max-width: 760px) {
+  .welcome-steps {
+    grid-template-columns: 1fr;
+  }
+}
+.shelf-foot {
+  position: relative;
+  padding: 0 36px 32px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--label-2);
+}
