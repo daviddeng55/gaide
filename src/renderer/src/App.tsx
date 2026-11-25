@@ -1,8 +1,9 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { House, Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
+import { Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
-import Home from "./pages/Home.tsx";
+// Home.tsx (the design page with the orb and the course shelf) stays in the repo for the website later; the app
+// opens straight on your work instead (Start, below).
 import Ideas from "./pages/Ideas.tsx";
 import NewProject from "./pages/NewProject.tsx";
 import Project from "./pages/Project.tsx";
@@ -12,9 +13,9 @@ import { cx, Dot, IconButton, Pie } from "./ui.tsx";
 export default function App() {
   const [route, go] = useRoute();
   useSystemAccent();
-  // Leaving the project for Home (or a new project) puts the guide back to idle.
+  // Leaving the project for a new one puts the guide back to idle.
   useEffect(() => {
-    if (route.page === "home" || route.page === "new") void window.api.guide.pause();
+    if (route.page === "new") void window.api.guide.pause();
   }, [route.page]);
   return (
     // `app`: the app window's own colours, the drafting table (index.css).
@@ -22,7 +23,7 @@ export default function App() {
       <Sidebar route={route} go={go} />
       <main className="app-main flex min-w-0 flex-1 flex-col bg-bg">
         <div className="min-h-0 flex-1 overflow-y-auto" key={route.page === "project" ? `project-${route.id}` : route.page}>
-          {route.page === "home" && <Home go={go} />}
+          {route.page === "home" && <Start go={go} />}
           {route.page === "new" && <NewProject go={go} />}
           {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
           {route.page === "settings" && <Settings />}
@@ -31,6 +32,17 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+/** The app opens here: straight to the project you're on (or your last one), else to making your first. */
+function Start({ go }: { go: (r: Route | string) => void }) {
+  const home = useHome();
+  useEffect(() => {
+    if (!home) return;
+    const p = home.projects.find((x) => x.active) ?? home.projects[0];
+    go(p ? { page: "project", id: p.id, tab: "now" } : "new");
+  }, [home, go]);
+  return null;
 }
 
 function SidebarItem({ active, icon, children, onClick, trailing }: { active: boolean; icon: ReactNode; children: ReactNode; onClick: () => void; trailing?: ReactNode }) {
@@ -59,9 +71,6 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
       {/* Room for the window buttons, and somewhere to drag the window from. */}
       <div className="drag h-[52px] shrink-0" />
       <nav className="flex flex-col gap-px px-2.5" aria-label="Main">
-        <SidebarItem active={route.page === "home"} icon={<House size={14} strokeWidth={1.75} />} onClick={() => go("home")}>
-          Home
-        </SidebarItem>
         <SidebarItem active={route.page === "new"} icon={<Plus size={15} strokeWidth={1.75} />} onClick={() => go("new")}>
           Make Your Own
         </SidebarItem>

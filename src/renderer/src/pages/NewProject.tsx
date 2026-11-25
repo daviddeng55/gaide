@@ -111,7 +111,7 @@ export default function NewProject({
     <>
       <Toolbar title="Make Your Own Project" />
       <Where
-        trail={[{ label: "Home", onClick: () => go("home") }, { label: "Make your own project" }]}
+        trail={[{ label: "Make your own project" }]}
         steps={["Tell Gaide what you like", "Pick an idea", "Gaide writes the plan"]}
         at={stage}
       >

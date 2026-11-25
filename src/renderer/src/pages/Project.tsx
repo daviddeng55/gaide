@@ -68,7 +68,6 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
   const where = summary && (
     <Where
       trail={[
-        { label: "Home", onClick: () => go("home") },
         { label: summary.title, onClick: tab === "now" ? undefined : () => setTab("now") },
         { label: TABS.find((t) => t.value === tab)!.label },
       ]}
@@ -82,7 +81,7 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       <>
         <Toolbar title="Project" />
         <Page>
-          <EmptyState title="This project isn’t in Gaide anymore" actions={<Button onClick={() => go("home")}>Go Home</Button>} />
+          <EmptyState title="This project isn’t in Gaide anymore" actions={<Button onClick={() => go("new")}>Make a Project</Button>} />
         </Page>
       </>
     );
