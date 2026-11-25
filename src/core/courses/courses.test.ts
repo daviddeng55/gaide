@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DATASET_URLS, urlsIn } from "../datasets.ts";
-import { courseProblems, planProblems, toTutorMilestones } from "../tutorPlan.ts";
+import { courseProblems, guessFrom, planProblems, toTutorMilestones } from "../tutorPlan.ts";
 import { COURSES, missingNumbers } from "./index.ts";
 
 test("every tested course passes the plan checks, is a full course, and loads only listed data", () => {
@@ -28,4 +28,30 @@ test("missingNumbers: a run's text may promise only the decimals and percents th
   assert.deepEqual(missingNumbers("about 44.7%, then 85%, energy 0.66 to 0.91", "44.67%\n85.35%\n0.657 0.907"), []);
   assert.deepEqual(missingNumbers("90%", "accuracy 0.826"), ["90%"]);
   assert.deepEqual(missingNumbers("2.25 mpg", "2.14 mpg"), ["2.25"]);
+});
+
+test("every guess before a run in a tested course is one the guide asks: sound, on a run, and kept with its step", () => {
+  const car = COURSES.find((c) => c.id === "car-mpg")!;
+  const guesses = car.milestones.flatMap((m) => m.steps).filter((s) => s.guess);
+  assert.ok(guesses.length >= 10, "the flagship course guesses before its key runs");
+  for (const c of COURSES)
+    for (const s of c.milestones.flatMap((m) => m.steps).filter((x) => x.guess)) {
+      const p = guessFrom(s);
+      assert.ok(p, `${c.id}: ${s.title}`);
+      assert.equal(p.answer.kind, "fixed");
+    }
+  // The guess goes into the app's step with the rest of the course data (the guide reads it from there).
+  const steps = toTutorMilestones(car.milestones, new Map(), "hand").flatMap((m) => m.steps);
+  const baseline = steps.find((s) => s.title === "Get the baseline score")!;
+  assert.equal(guessFrom(JSON.parse(baseline.tutor!))?.options[1], "About 6 mpg");
+});
+
+test("guessFrom refuses a guess the learner can't fairly make", () => {
+  const run = { type: "run" as const, title: "Train", file: "t.py", why: "Train it.", expect: "Error: 2.50 mpg", makes: "t.json" };
+  const g = (guess: object) => guessFrom({ ...run, guess: { question: "How far off will it be?", choices: ["About 1", "About 2.5", "About 6"], answer: 1, explain: "2.50 mpg.", ...guess } });
+  assert.ok(g({}));
+  assert.equal(g({ answer: 3 }), null); // no such choice
+  assert.equal(g({ choices: ["Yes"], answer: 0 }), null); // one choice is no guess
+  assert.equal(g({ question: "Will it be about 2.5 mpg, the right one?", answer: 1 }), null); // gives it away
+  assert.equal(guessFrom({ ...run, type: "write", guess: { question: "How far off will it be?", choices: ["A", "B"], answer: 0, explain: "x" } }), null); // only before a run
 });

@@ -246,7 +246,6 @@ function buildMenu() {
       label: "File",
       submenu: [
         { label: "New Project…", accelerator: "CmdOrCtrl+N", click: () => showMain("new") },
-        { label: "Home", accelerator: "CmdOrCtrl+Shift+H", click: () => showMain("home") },
         { type: "separator" },
         { role: "close" },
       ],

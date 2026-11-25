@@ -9,6 +9,7 @@ import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../..
 import type { Plan } from "../../../../shared/plan.ts";
 import { MODE_WORDS, type Mode } from "../../../../shared/mode.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
+import { Scores } from "./Scores.tsx";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
 import Pictures from "./Pictures.tsx";
@@ -126,6 +127,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         {teach?.predict && <Predict v={teach.predict} />}
         {teach && run.current && guide.started && <Help v={teach} />}
         <UpNext run={run} goTab={goTab} />
+        {planView && <Scores scores={planView.scores} last={6} />}
         <Skills skills={guide.coach.skills} />
         {mode && <WhoWrites value={mode} />}
         {/* The starter has no coding AI: the learner types every line. */}
@@ -232,6 +234,8 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
   const milestone = run.steps[index]?.milestone;
   const coach = guide.coach;
   const help = guiding ? coach.help : null;
+  // While a guess is open, what the run will print stays hidden: it would give the answer away.
+  const expect = guiding && coach.predict && coach.predict.guess === null ? undefined : cur.expect;
   // The learner does this one without the answer in front of them: the command and the prompt stay away until "Show Me".
   const hidden = !!help && help.level !== "show" && !help.revealed;
   const fromMemory = hidden && help!.level === "recall";
@@ -292,22 +296,22 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
           <PromptBox v={teach.prompt} ai={ai} />
         </div>
       )}
-      {(cur.why || cur.expect) && (
+      {(cur.why || expect) && (
         <details className="mt-4 max-w-[640px]" id="step-more">
-          <summary className="cursor-default text-[12.5px] font-semibold text-label-2">{cur.why && cur.expect ? "Why, and what you’ll see" : cur.why ? "Why this step" : "What you’ll see"}</summary>
+          <summary className="cursor-default text-[12.5px] font-semibold text-label-2">{cur.why && expect ? "Why, and what you’ll see" : cur.why ? "Why this step" : "What you’ll see"}</summary>
           {cur.why && (
             <p className="selectable mt-2 text-[13.5px] leading-relaxed">
               <span className="font-semibold">Why:</span> {inline(cur.why)}
             </p>
           )}
-          {cur.expect && (
+          {expect && (
             <p className="selectable mt-2 text-[13px] leading-relaxed text-label-2">
-              <span className="font-semibold text-label">You should see:</span> {inline(cur.expect)}
+              <span className="font-semibold text-label">You should see:</span> {inline(expect)}
             </p>
           )}
         </details>
       )}
-      <SeeIt texts={[cur.title, cur.why, cur.copyText, cur.expect, cur.instructions]} />
+      <SeeIt texts={[cur.title, cur.why, cur.copyText, expect, cur.instructions]} />
       {cur.needs === "githubUser" && <GithubUser initial={guide.githubUser ?? ""} />}
       {cur.needs === "liveUrl" && <LiveUrl initial={guide.liveUrl ?? ""} stack={stack} />}
 

@@ -107,7 +107,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       const local = { x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) };
       fake = { x: d.x + local.x, y: d.y + local.y };
       await wait(300);
-      if (!o.overlay.peeking.clickable) fail(`${tag}: Next didn't take clicks`);
+      if (!o.overlay.peeking.clickable) {
+        const dom = await page()?.executeJavaScript(`(() => { const r = document.querySelector(".cc-pop .cc-page-btn[data-primary]")?.getBoundingClientRect(); return r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null; })()`);
+        log(`  Next's zone ${JSON.stringify(z)}, zones now ${JSON.stringify(o.overlay.peeking.zones.pages)}, button in the page ${JSON.stringify(dom)}, display ${JSON.stringify(d)}`);
+        fail(`${tag}: Next didn't take clicks`);
+      }
       const before = await page()?.executeJavaScript(`document.querySelector(".cc-pop .cc-dots i[data-on]") ? [...document.querySelectorAll(".cc-pop .cc-dots i")].findIndex((i) => i.hasAttribute("data-on")) : -1`);
       page()?.sendInputEvent({ type: "mouseDown", x: local.x, y: local.y, button: "left", clickCount: 1 });
       page()?.sendInputEvent({ type: "mouseUp", x: local.x, y: local.y, button: "left", clickCount: 1 });
@@ -239,7 +243,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       if (/ has the lines, saved\.$/.test(step.doneWhen)) {
         // The Copy button comes once the app is in front (while the card says "Open VS Code", there is none): wait for it.
         // (A card that shows the way to the app first, "Open VS Code", has no Copy yet, on purpose: not a failure.)
-        const look = async () => (await page()?.executeJavaScript(`(() => { const t = document.querySelector(".cc-pop")?.textContent ?? ""; return { ai: /The AI wrote these lines/.test(t), copy: !!document.querySelector(".cc-pop .guide-copy"), way: /^Open\\b|Open VS Code/.test(document.querySelector(".cc-pop .cc-say")?.textContent ?? "") }; })()`)) as { ai: boolean; copy: boolean; way: boolean } | undefined;
+        const look = async () => (await page()?.executeJavaScript(`(() => { const t = document.querySelector(".cc-pop")?.textContent ?? ""; return { ai: /The AI wrote these lines/.test(t), copy: !!document.querySelector(".cc-pop .guide-copy"), way: /^Open\\b|Open VS Code|^Switch to\\b/.test(document.querySelector(".cc-pop .cc-say")?.textContent ?? "") }; })()`)) as { ai: boolean; copy: boolean; way: boolean } | undefined;
         let seen = await look();
         for (let t = 0; step.owner === "ai" && !seen?.copy && t < 16; t++) {
           await wait(500);

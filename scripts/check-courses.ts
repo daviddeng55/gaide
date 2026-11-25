@@ -53,7 +53,8 @@ for (const course of COURSES.filter((c) => !only || c.id === only)) {
         const tail = r.out.split("\n").slice(-2).join(" | ").slice(0, 200);
         const secs = ((Date.now() - t0) / 1000).toFixed(1);
         // Every decimal and percent the text promises must be in a real output (this run's or an earlier one's).
-        const wrong = r.ok ? missingNumbers(s.expect ?? "", r.out, outs) : [];
+        // So must a guess's explanation: it tells the learner what really happened.
+        const wrong = r.ok ? [...missingNumbers(s.expect ?? "", r.out, outs), ...missingNumbers(s.guess?.explain ?? "", r.out, outs)] : [];
         outs.push(r.out);
         if (r.ok && made && !wrong.length) console.log(`ok   ${n} ${s.title} (${secs} s): ${tail}`);
         else if (r.ok && made) {

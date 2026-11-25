@@ -18,3 +18,13 @@ test("the Spotify course gets the overfitting and confusion pictures where they 
   const ids = new Set(steps.map((s) => conceptIn(s.title, s.why, s.code, s.expect)?.id).filter(Boolean));
   assert.ok(ids.has("confusion") && ids.has("overfit"), [...ids].join(", "));
 });
+
+test("fitting a line: the car course's baseline and straight-line steps, and no other course", () => {
+
+  const hits = COURSES.flatMap((c) => c.milestones.flatMap((m) => m.steps).filter((s) => conceptIn(s.title, s.why, s.explain, s.expect)?.id === "fit-line").map((s) => `${c.id}: ${s.title}`));
+  assert.ok(hits.includes("car-mpg: Guess the average for every car"));
+  assert.ok(hits.includes("car-mpg: Train the line"));
+  assert.ok(hits.every((h) => h.startsWith("car-mpg: ")), hits.join(", "));
+  // A step that also names another idea gets that idea's picture.
+  assert.equal(conceptIn("A linear model with a small learning rate")?.id, "learning-rate");
+});

@@ -14,6 +14,7 @@ import { testReport } from "../core/report.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan, writeOutline, writePart } from "../core/planner.ts";
 import { OutlineSchema, toTutorMilestones, type Outline, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
 import { codingAiStepRole, codingAiSteps, type CodingAiRole } from "../core/setup/milestone0.ts";
+import { readScores, scoresKey } from "../core/scores.ts";
 import { isMode, type Mode } from "../shared/mode.ts";
 import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
@@ -164,6 +165,7 @@ export class ProjectService {
       }),
       memory: plan ? memoryFor(this.db, plan.id) : null,
       pictures: plan && this.pictures ? this.pictures.forPlan(plan) : [],
+      scores: plan ? readScores(this.db.getState(scoresKey(plan.id))).map(({ step, label, value, lowerIsBetter, unit }) => ({ step, label, value, lowerIsBetter, ...(unit ? { unit } : {}) })) : [],
       wrapup: {
         liveUrl: plan ? this.db.getState(`liveUrl:${plan.id}`) : null,
         liveOk: f.liveOk,

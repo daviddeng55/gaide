@@ -262,6 +262,8 @@ export type PlanView = {
   memory: { stepsDone: number; understood: string[]; struggled: string[]; hardSteps: string[]; predictions: { right: number; total: number } } | null;
   /** The pictures the learner's code drew, kept when each step was done, in plan order (src/core/pictures.ts). */
   pictures: Picture[];
+  /** The learner's scores, run by run (core/scores.ts): each run step's saved error or accuracy, oldest first. */
+  scores: { step: string; label: string; value: number; lowerIsBetter: boolean; unit?: string }[];
 };
 
 /** A tested course on the new-project page. */

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/renderer/src/index.css"
+        ],
+        "createdAt": "2026-11-24T06:55:47.768Z",
+        "reason": "Claude decided: .holo-panel::before is a 3px band along the top edge of Home's panels (the incumbent look), not a bar down one side"
+      }
+    ]
+  }
+}

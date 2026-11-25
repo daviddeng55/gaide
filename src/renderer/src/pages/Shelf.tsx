@@ -1,0 +1,237 @@
+// The course shelf: the tested courses as video-style cards (a picture, its length in a corner, a progress bar when
+// you started it), and a card to make your own project. Home and New Project show it. A course you started opens
+// its project again, so a click never makes a second copy.
+import { Check, Play, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import type { CourseCard, ProjectSummary } from "../../../shared/ipc.ts";
+import type { Route } from "../hooks.ts";
+import { cx } from "../ui.tsx";
+
+type Go = (r: Route | string) => void;
+
+/** The way the learner picked last on New Project, or By Hand. */
+const lastMode = (): "hand" | "claude" => {
+  try {
+    return localStorage.getItem("gaide.mode") === "claude" ? "claude" : "hand";
+  } catch {
+    return "hand";
+  }
+};
+
+export function CourseShelf({
+  go,
+  courses,
+  projects,
+  aiReady,
+  title = "Recommended for you",
+  note,
+  own = true,
+  onStart,
+  startLabel,
+  disabled,
+}: {
+  go: Go;
+  courses: CourseCard[];
+  projects: ProjectSummary[];
+  aiReady: boolean;
+  title?: string;
+  note?: ReactNode;
+  /** Show the "Make your own project" card. */
+  own?: boolean;
+  /** Starts a course (New Project passes its own, with its mode); else Home's: the last mode. */
+  onStart?: (id: string) => Promise<void>;
+  /** The play label on a course not started yet ("Start", "Use This Course"). */
+  startLabel?: string;
+  disabled?: boolean;
+}) {
+  const [starting, setStarting] = useState<string | null>(null);
+  if (!courses.length && !own) return null;
+
+  const start = async (id: string) => {
+    if (starting || disabled) return;
+    setStarting(id);
+    try {
+      if (onStart) await onStart(id);
+      else {
+        const project = await window.api.plan.pickCourse(id, lastMode());
+        if (project) go({ page: "project", id: project, tab: "now" });
+      }
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  return (
+    <section className="shelf" aria-label={title}>
+      <header className="shelf-head">
+        <h2>{title}</h2>
+        {note && <p>{note}</p>}
+      </header>
+      <ul className="shelf-grid">
+        {courses.map((c) => {
+          // A course you started is a project with its title: open it, don't start a copy.
+          const mine = projects.find((p) => p.title === c.title);
+          const done = mine ? Math.max(0, mine.done - mine.skipped) : 0;
+          const pct = mine && mine.total ? Math.round((done / mine.total) * 100) : 0;
+          const finished = !!mine && !mine.currentStep;
+          return (
+            <li key={c.id}>
+              <button
+                className="shelf-card"
+                disabled={!!starting || disabled}
+                onClick={() => (mine ? go({ page: "project", id: mine.id, tab: "now" }) : void start(c.id))}
+              >
+                <span className="shelf-thumb" data-art={c.id}>
+                  <Art id={c.id} />
+                  <span className="shelf-badge shelf-tested">
+                    <Check size={11} strokeWidth={3} aria-hidden /> Tested
+                  </span>
+                  <span className="shelf-badge shelf-time">about {c.hours} h</span>
+                  <span className="shelf-play" aria-hidden>
+                    <Play size={18} fill="currentColor" strokeWidth={0} />
+                  </span>
+                  {mine && (
+                    <span className="shelf-progress" aria-hidden>
+                      <i style={{ width: `${Math.max(pct, 3)}%` }} />
+                    </span>
+                  )}
+                </span>
+                <span className="shelf-text">
+                  <b>{c.title}</b>
+                  <span className="shelf-meta">
+                    {c.parts} parts · {c.steps} steps · {c.skills[0]}
+                  </span>
+                  <span className={cx("shelf-action", mine && "shelf-action-mine")}>
+                    {starting === c.id
+                      ? "Starting…"
+                      : finished
+                        ? "Finished · Open"
+                        : mine
+                          ? `Continue · ${done} of ${mine.total} done`
+                          : (startLabel ?? "Start")}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {own && (
+          <li>
+            <button className="shelf-card shelf-own" onClick={() => go("new")} disabled={!!starting}>
+              <span className="shelf-thumb">
+                <span className="shelf-plus" aria-hidden>
+                  <Plus size={26} strokeWidth={2.25} />
+                </span>
+                <span className="shelf-own-words">Your idea</span>
+              </span>
+              <span className="shelf-text">
+                <b>Make your own project</b>
+                <span className="shelf-meta">
+                  Tell Gaide what you like. It plans an ML project around it, with your own data.
+                </span>
+                <span className="shelf-action">
+                  {aiReady ? "Start" : "Needs the free AI · 2 minutes to connect"}
+                </span>
+              </span>
+            </button>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
+// ---------- the pictures on the cards ----------
+
+/** Each course's picture: what its data looks like. Decoration only; the title says the same in words. */
+function Art({ id }: { id: string }) {
+  if (id === "car-mpg") return <CarArt />;
+  if (id === "clothes-images") return <ClothesArt />;
+  if (id === "spotify-genres") return <SongArt />;
+  return null;
+}
+
+const svg = (children: ReactNode) => (
+  <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    {children}
+  </svg>
+);
+
+/** Cars: heavier cars go fewer miles a gallon, and a fitted line through the dots. */
+function CarArt() {
+  // Fixed dots that fall from top left to bottom right, with some spread.
+  const dots = [
+    [34, 44], [48, 58], [56, 40], [70, 66], [78, 52], [92, 74], [100, 62], [112, 84], [120, 70], [134, 92],
+    [142, 80], [150, 100], [162, 88], [170, 108], [182, 96], [190, 118], [204, 106], [212, 124], [224, 116],
+    [232, 132], [246, 124], [256, 142], [268, 134], [282, 148], [60, 76], [128, 60], [196, 136], [240, 104],
+  ];
+  return svg(
+    <>
+      <g stroke="rgb(255 255 255 / 0.12)" strokeWidth="1">
+        {[40, 80, 120, 160].map((y) => <line key={y} x1="0" x2="320" y1={y} y2={y} />)}
+      </g>
+      {dots.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="4.2" fill="rgb(255 255 255 / 0.85)" />
+      ))}
+      <line x1="20" y1="42" x2="300" y2="150" stroke="#ff6b4a" strokeWidth="5" strokeLinecap="round" />
+    </>,
+  );
+}
+
+/** Clothes: a T-shirt and a sneaker drawn in big pixels, as the computer sees them. */
+function ClothesArt() {
+  const shirt = [
+    "..##..##..",
+    ".###..###.",
+    "##########",
+    "##########",
+    "..######..",
+    "..######..",
+    "..######..",
+    "..######..",
+  ];
+  const shoe = [
+    "..........",
+    "..........",
+    "...##.....",
+    "...####...",
+    "...######.",
+    "##########",
+    "##########",
+    "..........",
+  ];
+  const draw = (rows: string[], x0: number, tone: (r: number, c: number) => number) =>
+    rows.flatMap((row, r) =>
+      [...row].map((ch, c) =>
+        ch === "#" ? (
+          <rect key={`${x0}-${r}-${c}`} x={x0 + c * 13} y={26 + r * 16} width="12" height="15" rx="1.5" fill={`rgb(255 255 255 / ${tone(r, c)})`} />
+        ) : null,
+      ),
+    );
+  return svg(
+    <>
+      {draw(shirt, 26, (r, c) => 0.55 + ((r * 3 + c * 7) % 5) * 0.09)}
+      {draw(shoe, 168, (r, c) => 0.5 + ((r * 5 + c * 3) % 5) * 0.1)}
+    </>,
+  );
+}
+
+/** Songs: an equaliser, the sound features (tempo, energy) the model reads. */
+function SongArt() {
+  const bars = [38, 62, 90, 120, 84, 56, 104, 132, 96, 70, 46, 80, 112, 140, 100, 66, 42, 72, 98, 58];
+  return svg(
+    <>
+      {bars.map((h, i) => (
+        <rect
+          key={i}
+          x={18 + i * 14.6}
+          y={160 - h}
+          width="9"
+          height={h}
+          rx="4.5"
+          fill={i % 5 === 3 ? "#ffd2c6" : "rgb(255 255 255 / 0.8)"}
+        />
+      ))}
+    </>,
+  );
+}
