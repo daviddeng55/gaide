@@ -199,22 +199,6 @@
     },
     {
      "type": "write",
-     "title": "Load data and count target occurrences",
-     "file": "baseline.py",
-     "why": "Counting the frequency of each genre shows us which single genre appears most often.",
-     "expect": "Three lines of code loading clean data and getting class counts.",
-     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_spotify.csv\")\ngenre_counts = df[\"track_genre\"].value_counts()\nprint(genre_counts)",
-     "explain": "`pd.read_csv` loads the cleaned dataset, `value_counts()` totals up how many songs belong to each genre, and `print()` outputs the results.",
-     "notes": [
-      "import pandas data processing library",
-      "",
-      "load cleaned spotify tracks data",
-      "count occurrences of each genre category",
-      "print counts of each genre to inspect distribution"
-     ]
-    },
-    {
-     "type": "write",
      "title": "Calculate majority class baseline score",
      "file": "baseline.py",
      "why": "If a dummy model always guesses the most common genre, its accuracy is the majority class proportion. Any real ML model must score higher than this baseline to be useful.",

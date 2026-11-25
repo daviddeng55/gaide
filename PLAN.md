@@ -1110,6 +1110,8 @@ Before the first testers. The tested courses are their path, so each one is chec
   - New Project with no key: the key box is right there, with the three steps to get a free key.
   - With "Always Do Setup for Me", Gaide installs VS Code and Python's ML tools ahead, while Apple's command line tools install. Dev check: `GAIDE_SMOKE_AHEAD` (passes: the tools were installed once, ahead, in 60 s). Note: it opens a VS Code window for its throwaway project.
 
+- **Learner check again (2026-11-25, `feat/open-to-the-point`):** all three pass in the real app after the Car Fuel guesses, the scores and the new start page: car 47 of 47, clothes 49 of 49, Spotify 52 of 52. Spotify's step "Load data and count target occurrences" was removed: it had the same code as the step before, so Gaide ticked it at once and the learner never saw it. The check knew only "Open VS Code" as the way-in text (now "Switch to VS Code"). Next not taking a click (4 times in one car run, while the Mac was in use) didn't come back; the check now logs where Next was when it happens. `check:courses` passes (47 runs). TESTING.md: a new tester starts on New Project (Home is gone from the app).
+
 ## Car Fuel, the flagship course (2026-11-24, `feat/pitch-path`)
 
 David chose one great course over many average ones; Car Fuel is it (the shortest path to a neural network). Pitch: "a tutor that lives on your Mac's screen and takes you from zero to real machine learning projects, one checked line of code at a time."
