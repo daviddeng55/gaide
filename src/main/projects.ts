@@ -549,7 +549,11 @@ export class ProjectService {
         const s = await writePart(this.ai, saved.idea, saved.outline, i, kept);
         if (!s.kept.length) throw new Error(`Gaide couldn't write part ${i + 1} (${saved.outline.milestones[i]!.title}) so that every step can be checked.`);
         const mode = this.db.getState(`mode:${id}`);
-        const made = toTutorMilestones([...kept, ...s.kept], new Map(), isMode(mode) ? mode : "hand", plan.codingAi).slice(kept.length);
+        const all = toTutorMilestones([...kept, ...s.kept], new Map(), isMode(mode) ? mode : "hand", plan.codingAi);
+        const made = all.slice(kept.length);
+        // With Claude, a request says which lines to keep and which files to save for the steps after it. The parts
+        // written before this one couldn't see its steps: make their requests not done yet again, with them.
+        if (mode === "claude") this.refreshRequests(id, saved.ids.slice(0, kept.length), all.slice(0, kept.length));
         kept.push(...s.kept);
         lost.push(...s.lost.map((x) => x.title));
         // Put the steps in the part's place (it may have been deleted meanwhile: then it's only kept for the next ones).
@@ -571,6 +575,29 @@ export class ProjectService {
       this.sayOnWaiting(id, w.error);
     }
     this.push();
+  }
+
+  /**
+   * The coding AI's requests (steps not done yet) in the parts `ids`, made again as `made` says (the same parts, built
+   * with the steps after them in view). A part deleted meanwhile is left out. Returns how many steps changed.
+   */
+  private refreshRequests(projectId: string, ids: string[], made: NewMilestone[]): number {
+    let changed = 0;
+    const plan = this.db.getPlan(projectId);
+    ids.forEach((mid, j) => {
+      const m = plan?.milestones.find((x) => x.id === mid);
+      const next = made[j]?.steps ?? [];
+      m?.steps
+        .filter((s) => s.tutor)
+        .forEach((s, i) => {
+          const n = next[i];
+          if (s.status !== "todo" || s.owner !== "codingAi" || n?.owner !== "codingAi") return;
+          if (n.copyText === s.copyText && JSON.stringify(n.check) === JSON.stringify(s.check)) return;
+          this.db.updateStep(s.id, Object.fromEntries(STEP_FIELDS.map((k) => [k, n[k]])));
+          changed++;
+        });
+    });
+    return changed;
   }
 
   /**
