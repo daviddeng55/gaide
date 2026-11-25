@@ -1,5 +1,5 @@
 // Development checks: run the real app, do one thing, print what happened (lines starting with a tag such as SMOKE
-// or TEACH), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
+// or LEARNER), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
 // development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
 import { app, BrowserWindow, clipboard, ClipboardItem, screen, webContents } from "electron";
 import { execFile, execFileSync } from "node:child_process";
@@ -24,7 +24,6 @@ import type { TeachService } from "./teach.ts";
 import { smokeSetup } from "./setup-smoke.ts";
 import { smokePictures } from "./pictures-smoke.ts";
 import { smokeStarter } from "./starter-smoke.ts";
-import { smokeTeach } from "./teach-smoke.ts";
 import { smokeTutor } from "./tutor-smoke.ts";
 import { smokeAhead } from "./ahead-smoke.ts";
 import { smokeLearner } from "./learner-smoke.ts";
@@ -38,7 +37,6 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_SETUP ||
   env.GAIDE_SMOKE_PLAN ||
   env.GAIDE_SMOKE_E2E ||
-  env.GAIDE_SMOKE_TEACH ||
   env.GAIDE_SMOKE_RESUME ||
   env.GAIDE_SMOKE_ASK ||
   env.GAIDE_SMOKE_COPY ||
@@ -132,7 +130,7 @@ export function runDevChecks(c: DevContext) {
   }
   if (env.GAIDE_SMOKE_E2E && needs("E2E", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_E2E;
-    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), teach: c.teach, overlayShot: async (name) => {
+    setTimeout(() => done("E2E", smokeE2E({ dir, guide: c.guide, projects: c.projects, views: c.guideViews, navigate: c.navigate, eventsFile: eventsFile(""), overlayShot: async (name) => {
         await wait(900); // the guide has walked over and the bubble is up
         const png = await c.overlay.picture();
         if (png) writeFileSync(join(dir, `${name}.png`), png);
@@ -161,9 +159,6 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_TUTOR && needs("TUTOR", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_TUTOR;
     setTimeout(() => done("TUTOR", smokeTutor({ dir, db: c.db, projects: c.projects, guide: c.guide, overlay: c.overlay, views: c.guideViews })), 1500);
-  }
-  if (env.GAIDE_SMOKE_TEACH && needs("TEACH", !!projects && mock, "set GAIDE_PROJECTS_DIR and GAIDE_AI=mock")) {
-    done("TEACH", smokeTeach({ dir: env.GAIDE_SMOKE_TEACH, db: c.db, projects: c.projects, guide: c.guide, teach: c.teach, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
   if (env.GAIDE_SMOKE_ASK && needs("ASK", mock, "set GAIDE_AI=mock")) {
     const dir = env.GAIDE_SMOKE_ASK;

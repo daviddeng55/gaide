@@ -1119,3 +1119,9 @@ David chose one great course over many average ones; Car Fuel is it (the shortes
 - **Guess before you run:** 11 guesses before the course's key runs (baseline, the line, weight only, better inputs, the network, tiny learning rate, 3,000 epochs, the big network, early stopping, wine). A course step's `guess` (tutorPlan.ts `guessFrom`) uses the guide's prediction card. "What you'll see" stays hidden until the guess. `check:courses` checks the numbers in each guess's explanation too: all 15 runs pass.
 - **Fitting a line, an interactive picture** (Explore.tsx `FitLine`): 40 real cars, drag the line's height and tilt, watch the error against guessing the average, then "Let the Computer Fit It". It shows on the baseline and straight-line steps and in Ideas.
 - **Your scores, run by run** (core/scores.ts, Scores.tsx): each run step's saved error goes into the project's record with the step's name, so the story stays when a later run overwrites net.json. Shown on Now (last 6) and Finish.
+
+## Loose ends (2026-11-25, `chore/stale-checks`)
+
+- **Old branches:** `fix/covered-windows` and `fix/faster-tracking` were already rebuilt on main (1d7c32f, 2d3c53a). Nothing left to merge.
+- **Stale checks removed:** `GAIDE_SMOKE_TEACH` (a web-project check that looked for "Ask …" steps) and the e2e check's Claude-turn watch (never reached: the pretend AI picks a tutor plan). The learner check With Claude (`GAIDE_SMOKE_MODE=claude`) covers both: the live card, the guess after the turn, "Not sure yet", the explanation. It passes with the pretend AI.
+- The pretend AI's turn explanation talks about ML code now (it still said "a climb form in page.tsx").

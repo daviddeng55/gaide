@@ -217,8 +217,8 @@ export function mockAi(): MockProvider {
     }
     if (/Explain what changed/.test(system))
       return /LINE BY LINE/.test(system)
-        ? "- page.tsx now shows a form with route, grade and date.\n- ClimbForm.tsx is a new component: a reusable piece of the page.\n- useState keeps the list of climbs while the page is open."
-        : "You added a climb form to page.tsx. Each climb you add goes into a list on the page, kept in React state so the list updates right away.";
+        ? "- The new lines load the data into a table.\n- The model is made and fit on the training rows.\n- The score on the test rows is printed at the end."
+        : "Claude added code that loads the data and trains a model on it. The score at the end is measured on rows the model never saw.";
     if (/Write the request the learner will give Claude Code/.test(system))
       return JSON.stringify({
         prompt: "Create a new Next.js app in this folder (the current directory, not a new one) using the App Router and TypeScript. Keep the starter page simple. Then tell me in two sentences what you created.",

@@ -12,7 +12,6 @@ import type { BrowserWindow } from "electron";
 import type { GuideView } from "../shared/ipc.ts";
 import type { GuideService } from "./guide.ts";
 import type { ProjectService } from "./projects.ts";
-import type { TeachService } from "./teach.ts";
 
 /** train.py as the coding AI should write it for the ML project: everything but the two marked places. */
 const ML_SCAFFOLD = `import json
@@ -73,7 +72,6 @@ export async function smokeE2E(o: {
   navigate: (route: string) => BrowserWindow;
   eventsFile: string;
   /** Claude's turn explained as it happens: the live card while it writes, the guess after. */
-  teach?: TeachService;
   /** A picture of the guide on screen (the bubble and its button). */
   overlayShot?: (name: string) => Promise<void>;
 }) {
@@ -106,38 +104,15 @@ export async function smokeE2E(o: {
     }
     return true;
   };
-  /** `watch`: Claude writes ML code, so check the live card while it writes and the guess after the turn. */
-  const claudeTurn = async (write: () => void, watch = false) => {
+  /** A Claude Code turn, played as its hooks' lines. (Claude's turns on ML code are checked by the learner check With Claude.) */
+  const claudeTurn = async (write: () => void) => {
     const line = (event: string) => appendFileSync(o.eventsFile, `{"event":"${event}","at":${Math.floor(Date.now() / 1000)}}\n`);
-    const teach = watch ? o.teach : undefined;
     line("prompt");
     await wait(300);
     write();
     line("edit");
-    if (teach) {
-      // One card for each part, each up at least 4 s: Claude's turn goes on until the training loop's card is up.
-      const parts: string[] = [];
-      const ok = await until(() => {
-        const p = teach.view().live?.part;
-        if (p && parts.at(-1) !== p) parts.push(p);
-        return p === "train";
-      }, 40_000);
-      log("live cards in turn:", parts.join(" → "));
-      if (!ok) throw new Error("no live card for the training loop while Claude writes it");
-      const live = teach.view().live!;
-      log(`live card: "${live.text}" (${live.file}:${live.line ?? "?"})`);
-      await shot("e2e-ml-live-card", `project/${id}`);
-    } else await wait(150);
+    await wait(150);
     line("stop");
-    if (teach) {
-      if (!(await until(() => !!teach.view().turnGuess, 5000))) throw new Error("no guess after Claude's turn");
-      const g = teach.view().turnGuess!;
-      log(`turn guess on "${g.line}": ${g.question} [${g.options.join(" | ")} | Not sure yet]`);
-      await shot("e2e-ml-turn-guess", `project/${id}`);
-      teach.turnGuess("not sure");
-      if (!(await until(() => !!teach.view().explanation?.done, 5000))) throw new Error("no explanation after the guess");
-      log("after Not sure yet:", JSON.stringify(teach.view().turnGuess?.options[teach.view().turnGuess?.answer ?? -1]), "→", teach.view().explanation!.text.slice(0, 80));
-    }
   };
 
   if (!(await portFree(3000))) throw new Error("port 3000 is in use on this Mac: stop that server first");
@@ -241,7 +216,7 @@ export async function smokeE2E(o: {
     // Not run here: it would put the real Docker Desktop (or an extension) on this Mac.
     if (step === "Install Docker Desktop" || step === "Add Python to VS Code") return log(`Gaide's offer at "${step}": ${coach()?.setup?.state} | ${coach()?.setup?.command.slice(0, 90)}`), "skip";
     if (step === "Start Docker" || step === "Build your image" || step === "Train in the container") return "skip"; // needs the Docker engine
-    if (step === "Ask Claude Code for the training script") return await claudeTurn(() => (file("train.py", ML_SCAFFOLD), file("requirements.txt", "torch\ntorchvision\n"), file(".gitignore", ".venv/\ndata/\n*.pt\n__pycache__/\n")), true), true;
+    if (step === "Ask Claude Code for the training script") return await claudeTurn(() => (file("train.py", ML_SCAFFOLD), file("requirements.txt", "torch\ntorchvision\n"), file(".gitignore", ".venv/\ndata/\n*.pt\n__pycache__/\n"))), true;
     if (step === "Ask Claude Code for a Dockerfile") return await claudeTurn(() => file("Dockerfile", "FROM python:3.12-slim\n")), true;
     // The learner types code under a marked line, one line at a time: Gaide's check says what is missing as they go.
     const typeUnder = async (mark: string, lines: string[], indent: string) => {
