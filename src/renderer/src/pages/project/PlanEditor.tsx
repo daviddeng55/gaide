@@ -6,6 +6,7 @@ import type { NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../sh
 import { currentStep, type Check, type Milestone, type Step } from "../../../../shared/plan.ts";
 import { plansCodingAi } from "../../../../shared/codingAi.ts";
 import { Button, Confirm, cx, inline, Input, MoreMenu, Notice, Spinner, StepMark, Textarea } from "../../ui.tsx";
+import ProjectSettings from "./ProjectSettings.tsx";
 
 const edit = (e: PlanEdit) => void window.api.plan.edit(e);
 
@@ -40,6 +41,7 @@ export default function PlanEditor({ view }: { view: PlanView }) {
         </p>
       </div>
       {view.error && <Notice tone="bad">{view.error}</Notice>}
+      <ProjectSettings plan={plan} />
       {plan.milestones.map((m, i) => (
         <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} scripted={scripted} />
       ))}

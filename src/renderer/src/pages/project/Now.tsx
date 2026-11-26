@@ -1,17 +1,15 @@
-// "Now": the step you're on (the arrow on your screen points at it), with the teaching layer beside it.
+// "Now": the step you're on (the arrow on your screen points at it) and its one action, with the teaching layer under it.
 import { conceptIn } from "../../../../shared/concepts.ts";
 import { Explore } from "../../explore/Explore.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { codeSplit, codeSplitSentence } from "../../../../shared/codeSplit.ts";
 import AccessibilityHelp from "../../AccessibilityHelp.tsx";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
-import { CODING_AI_IDS, CODING_AIS, plansCodingAi, type CodingAiId } from "../../../../shared/codingAi.ts";
+import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
 import type { Plan } from "../../../../shared/plan.ts";
-import { MODE_WORDS, type Mode } from "../../../../shared/mode.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
-import { Scores } from "./Scores.tsx";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
-import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Segmented, Spinner, StepMark } from "../../ui.tsx";
+import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Spinner, StepMark } from "../../ui.tsx";
 import Pictures from "./Pictures.tsx";
 import { ExplainBack, Explanation, Guess, Help, LiveCard, Predict, PromptBox, TurnGuess } from "./Teach.tsx";
 
@@ -22,12 +20,16 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   const teach = useTeach();
   const planView = usePlan();
   const pictures = planView?.pictures ?? [];
-  const mode = planView?.plan?.id === plan.id ? planView.mode : null;
+  // Help is one button under the step; it opens by itself when Gaide sees the learner is stuck, or a hint is showing.
+  // The learner's own open or close wins, for this step.
+  const [helpToggle, setHelpToggle] = useState<{ id: string; open: boolean } | null>(null);
   const run = guide?.run;
   if (!guide || !run || run.projectId !== plan.id) return null;
   const guiding = guide.started && !run.paused;
   const ai = CODING_AIS[plan.codingAi];
-  // Before the first start: one page, one button. The step, the plan and the side panels come after.
+  const cur = run.current;
+  const helpOpen = guide.started && !!cur && (helpToggle?.id === cur.id ? helpToggle.open : guiding && (!!teach?.stuck || !!teach?.hint));
+  // Before the first start: one page, one button. The step and its help come after.
   if (!guide.started && !run.finished) return <StartPage title={plan.idea.title} steps={run.steps.length} />;
 
   const main = (
@@ -82,7 +84,6 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         )
       ) : (
         <>
-          {!guiding && <GuideOff />}
           {/* Guiding started past step 1: say why, until the learner moves on from the step it landed on. */}
           {guide.alreadyDone && guide.alreadyDone.projectId === run.projectId && guide.alreadyDone.stepId === run.current?.id && (
             <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
@@ -119,8 +120,13 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               stack={plan.idea.stack}
               ai={ai.name}
               minutes={plan.milestones.flatMap((m) => m.steps).find((s) => s.id === run.current?.id)?.estimatedMinutes}
+              helpOpen={helpOpen}
+              onHelp={teach && guide.started ? () => setHelpToggle({ id: run.current!.id, open: !helpOpen }) : undefined}
             />
           )}
+          {teach?.predict && <Predict v={teach.predict} />}
+          {helpOpen && teach && <Help v={teach} />}
+          <UpNext run={run} goTab={goTab} />
         </>
       )}
       {teach?.explainBack && <ExplainBack v={teach.explainBack} />}
@@ -133,64 +139,8 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
     </div>
   );
 
-  if (run.finished) return <div className="max-w-[680px]">{main}</div>;
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_268px] items-start gap-x-10 gap-y-7 max-[1080px]:grid-cols-1">
-      {main}
-      <aside className="flex min-w-0 flex-col gap-7">
-        {teach?.predict && <Predict v={teach.predict} />}
-        {teach && run.current && guide.started && <Help v={teach} />}
-        <UpNext run={run} goTab={goTab} />
-        {planView && <Scores scores={planView.scores} last={6} />}
-        <Skills skills={guide.coach.skills} />
-        {mode && <WhoWrites value={mode} />}
-        {/* The starter has no coding AI: the learner types every line. */}
-        {plansCodingAi(plan) && <CodingAi value={plan.codingAi} />}
-        {guide.started && plansCodingAi(plan) && (
-          <p className="-mt-3 flex items-center gap-2 px-1 text-[11.5px] text-label-2">
-            <Dot state={guide.aiConnected ? "good" : "off"} />
-            {guide.aiConnected ? `Watching what ${ai.name} changes in this project` : `${ai.name} connects once the folder is a Git repo`}
-          </p>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-/** Who writes the code from now on. Switching makes the steps still to do again; done ones stay. */
-function WhoWrites({ value }: { value: Mode }) {
-  return (
-    <Group title="Who Writes the Code" footer={`${MODE_WORDS[value]} Switching changes only the steps still to do.`}>
-      <Row>
-        <Segmented
-          label="Who writes the code"
-          value={value}
-          onChange={(m) => void window.api.plan.setMode(m)}
-          options={[
-            { value: "hand", label: "By Hand" },
-            { value: "claude", label: "With Claude Code" },
-          ]}
-        />
-      </Row>
-    </Group>
-  );
-}
-
-/** The AI tool this project builds with. Switching changes the setup steps that install it and sign in. */
-function CodingAi({ value }: { value: CodingAiId }) {
-  const a = CODING_AIS[value];
-  return (
-    <Group title="Coding AI" footer={`${a.name} needs ${a.account}. Switching changes the install and sign-in steps.`}>
-      <Row>
-        <Segmented
-          label="Coding AI"
-          value={value}
-          onChange={(id) => void window.api.plan.setCodingAi(id)}
-          options={CODING_AI_IDS.map((id) => ({ value: id, label: CODING_AIS[id].name }))}
-        />
-      </Row>
-    </Group>
-  );
+  // One column: the step and its one action. Settings and the skills record are on the Plan tab; scores on Finish.
+  return <div className="mx-auto max-w-[680px]">{main}</div>;
 }
 
 /** The first page of a project: what guiding does, and one button to start. */
@@ -207,21 +157,6 @@ function StartPage({ title, steps }: { title: string; steps: number }) {
       </Button>
       <p className="mt-3 text-[12px] text-label-2">{steps} steps · you can pause at any time</p>
     </section>
-  );
-}
-
-/** Guiding is paused (it started before): one line and a button to resume. */
-function GuideOff() {
-  return (
-    <Notice
-      action={
-        <Button size="small" variant="primary" onClick={() => void window.api.guide.start()}>
-          Resume Guiding
-        </Button>
-      }
-    >
-      Guiding is paused. Nothing shows on your screen until you resume.
-    </Notice>
   );
 }
 
@@ -243,7 +178,25 @@ function SeeIt({ texts }: { texts: (string | undefined)[] }) {
   );
 }
 
-function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerView; guide: GuideView; guiding: boolean; stack: StackId; ai: string; minutes?: number }) {
+function CurrentStep({
+  run,
+  guide,
+  guiding,
+  stack,
+  ai,
+  minutes,
+  helpOpen,
+  onHelp,
+}: {
+  run: RunnerView;
+  guide: GuideView;
+  guiding: boolean;
+  stack: StackId;
+  ai: string;
+  minutes?: number;
+  helpOpen: boolean;
+  onHelp?: () => void;
+}) {
   const cur = run.current!;
   const teach = useTeach();
   const index = run.steps.findIndex((s) => s.id === cur.id);
@@ -359,7 +312,18 @@ function CurrentStep({ run, guide, guiding, stack, ai, minutes }: { run: RunnerV
             </Button>
           </>
         ) : (
-          <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-label-2">Done when {inline(midSentence(cur.doneWhen))}</p>
+          // Paused: the one thing to do is to resume. Nothing shows on the screen until then.
+          <>
+            <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-label-2">Guiding is paused. Done when {inline(midSentence(cur.doneWhen))}</p>
+            <Button variant="primary" size="small" onClick={() => void window.api.guide.start()}>
+              Resume Guiding
+            </Button>
+          </>
+        )}
+        {onHelp && (
+          <Button variant="plain" size="small" onClick={onHelp} aria-expanded={helpOpen}>
+            {helpOpen ? "Hide Help" : "I’m Stuck"}
+          </Button>
         )}
         <Button variant="plain" size="small" onClick={skip} title="You did it another way, or don’t need it">
           {warned ? "Skip Anyway" : "Skip Step"}
@@ -441,25 +405,6 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
   );
 }
 
-const LEVEL_WORDS = { show: "With every step", type: "You type it", recall: "From memory" } as const;
-
-/** The learner's record: each skill they practised in this project's steps, and how much help it gets now. */
-function Skills({ skills }: { skills: CoachView["skills"] }) {
-  if (!skills.length) return null;
-  return (
-    <Group title="What You Can Do" footer="Gaide gives less help with a skill each time you do it yourself.">
-      {skills.map((k) => (
-        <Row key={k.label} className="min-h-[32px] gap-2.5 py-1.5 text-[12.5px]">
-          <span className="min-w-0 flex-1 truncate" title={`${k.label}: ${k.solo} by yourself, ${k.helped} with help`}>
-            {k.label}
-          </span>
-          <span className={k.level === "recall" ? "shrink-0 font-semibold" : "shrink-0 text-label-2"}>{LEVEL_WORDS[k.level]}</span>
-        </Row>
-      ))}
-    </Group>
-  );
-}
-
 function GithubUser({ initial }: { initial: string }) {
   const [name, setName] = useState(initial);
   const [bad, setBad] = useState(false);
@@ -525,27 +470,19 @@ function Finished({ title, children, action }: { title: string; children: string
   );
 }
 
+/** The step after this one, in one line: the rest of the plan is on the Plan tab. */
 function UpNext({ run, goTab }: { run: RunnerView; goTab: (t: Tab) => void }) {
   const i = run.steps.findIndex((s) => s.id === run.current?.id);
-  const next = run.steps.slice(i + 1).filter((s) => s.status === "todo").slice(0, 4);
-  if (i < 0 || !next.length) return null;
+  const next = run.steps.slice(i + 1).find((s) => s.status === "todo");
+  if (i < 0 || !next) return null;
   return (
-    <Group
-      title="Up Next"
-      action={
-        <Button variant="plain" size="small" onClick={() => goTab("plan")}>
-          Show Plan
-        </Button>
-      }
-    >
-      {next.map((s) => (
-        <Row key={s.id} className="min-h-[32px] gap-2.5 py-1.5 text-[12.5px]">
-          <StepMark status="todo" />
-          <span className="min-w-0 flex-1 truncate" title={s.title}>
-            {s.title}
-          </span>
-        </Row>
-      ))}
-    </Group>
+    <p className="-mt-3 flex items-center gap-1.5 text-[12px] text-label-2">
+      <span className="min-w-0 truncate">
+        Next: <span className="text-label">{next.title}</span>
+      </span>
+      <button type="button" className="shrink-0 text-accent hover:underline" onClick={() => goTab("plan")}>
+        See the whole plan
+      </button>
+    </p>
   );
 }

@@ -10,7 +10,7 @@ type Tab = "now" | "plan" | "finish";
 
 /** What each view is for, in one sentence, under the toolbar. */
 const TAB_WORDS: Record<Tab, string> = {
-  now: "The step you're on. Do it in VS Code: Gaide shows it on your screen and ticks it off when your code is right.",
+  now: "",
   plan: "Every step of this project, part by part. Go back to a skipped step, or change one.",
   finish: "What you made: your pictures, your scores, and what to try next.",
 };
@@ -65,10 +65,11 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       center={ready && <Segmented as="tabs" label="Project views" value={tab} onChange={setTab} options={TABS} />}
     />
   );
-  const where = summary && (
+  // On Now the step's own title says where you are: the bar would be one more thing to read.
+  const where = summary && tab !== "now" && (
     <Where
       trail={[
-        { label: summary.title, onClick: tab === "now" ? undefined : () => setTab("now") },
+        { label: summary.title, onClick: () => setTab("now") },
         { label: TABS.find((t) => t.value === tab)!.label },
       ]}
     >
