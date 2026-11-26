@@ -10,6 +10,7 @@ import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
 import { TUTOR_OUTLINE, TUTOR_PLAN } from "./mock-ai.ts";
 import { ProjectService } from "./projects.ts";
+import { toTutorMilestones, type TutorMilestone } from "../core/tutorPlan.ts";
 
 const idea = (title: string) => ({
   title,
@@ -171,6 +172,37 @@ test("With Claude Code: the same plan, with Claude installed and started in setu
   // By hand: no coding AI anywhere.
   await t.svc.ideasFor(profile);
   assert.ok(!plansCodingAi(t.db.getPlan((await pickWritten(t, 0, "hand"))!)!));
+});
+
+test("With Claude Code, written part by part: each request sees the later parts' steps (the lines to keep, the files to save)", async () => {
+  // Part 2 changes a line of look.py, which part 1 asks Claude for: part 1's request must say to keep that line.
+  const part2 = TUTOR_PLAN.milestones[1].steps as unknown[];
+  const was = part2.length;
+  part2.push(
+    { type: "change", title: "Show the first rows", file: "look.py", replaces: "print(df.shape)", line: "print(df.head())", why: "See real rows.", expect: "look.py shows df.head(), saved.", search: "head" },
+    { type: "run", title: "Run look.py again", file: "look.py", command: "python look.py", why: "See the rows.", expect: "Five rows.", search: "head" },
+  );
+  const t = setup();
+  let id: string;
+  try {
+    await t.svc.ideasFor(profile);
+    id = (await pickWritten(t, 0, "claude"))!;
+  } finally {
+    part2.splice(was);
+  }
+  const plan = t.db.getPlan(id)!;
+  // The same course built at once, from the AI's own steps that each step keeps.
+  const build = plan.milestones.filter((m) => m.kind === "build");
+  const ms: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!)) }));
+  const whole = toTutorMilestones(ms, new Map(), "claude", plan.codingAi);
+  assert.match(plan.milestones[1].steps[0].copyText ?? "", /print\(df\.shape\)/, "part 1's request keeps the line part 2 changes");
+  const want = whole.flatMap((m) => m.steps).filter((s) => s.owner === "codingAi");
+  const got = build.flatMap((m) => m.steps).filter((s) => s.owner === "codingAi");
+  assert.equal(got.length, want.length);
+  got.forEach((s, i) => {
+    assert.equal(s.copyText, want[i].copyText, `request ${i + 1} (${s.title})`);
+    assert.deepEqual(s.check, want[i].check, `check ${i + 1} (${s.title})`);
+  });
 });
 
 test("switching who writes the code later: the steps still to do are made again, done ones stay", async () => {
