@@ -214,18 +214,19 @@ function ClothesArt() {
     "##########",
     "..........",
   ];
-  const draw = (rows: string[], x0: number, tone: (r: number, c: number) => number) =>
+  // Kept clear of both badges: the shirt starts below "Tested", the shoe ends above the length.
+  const draw = (rows: string[], x0: number, y0: number, tone: (r: number, c: number) => number) =>
     rows.flatMap((row, r) =>
       [...row].map((ch, c) =>
         ch === "#" ? (
-          <rect key={`${x0}-${r}-${c}`} x={x0 + c * 13} y={26 + r * 16} width="12" height="15" rx="1.5" fill={`rgb(255 255 255 / ${tone(r, c)})`} />
+          <rect key={`${x0}-${r}-${c}`} x={x0 + c * 13} y={y0 + r * 13} width="12" height="12" rx="1.5" fill={`rgb(255 255 255 / ${tone(r, c)})`} />
         ) : null,
       ),
     );
   return svg(
     <>
-      {draw(shirt, 26, (r, c) => 0.55 + ((r * 3 + c * 7) % 5) * 0.09)}
-      {draw(shoe, 168, (r, c) => 0.5 + ((r * 5 + c * 3) % 5) * 0.1)}
+      {draw(shirt, 26, 52, (r, c) => 0.55 + ((r * 3 + c * 7) % 5) * 0.09)}
+      {draw(shoe, 168, 24, (r, c) => 0.5 + ((r * 5 + c * 3) % 5) * 0.1)}
     </>,
   );
 }
@@ -252,12 +253,12 @@ function SongArt() {
 
 /** Texts: message bubbles, left and right, and one caught as spam (crossed out in coral). */
 function SpamArt() {
-  // Three bubbles, kept clear of the length badge at the bottom right.
+  // Three bubbles, kept clear of the Tested badge (top left) and the length badge (bottom right).
   const bubbles: [number, number, number, boolean, boolean][] = [
     // x, y, width, from me (right side), spam
-    [24, 22, 150, false, false],
-    [146, 62, 150, true, false],
-    [24, 102, 190, false, true],
+    [150, 18, 150, true, false],
+    [24, 58, 150, false, false],
+    [24, 98, 190, false, true],
   ];
   return svg(
     <>

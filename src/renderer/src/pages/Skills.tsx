@@ -15,7 +15,7 @@ export default function Skills({ go }: { go: (r: Route | string) => void }) {
   return (
     <>
       <Toolbar title="Skills" />
-      <Where trail={[{ label: "Skills" }]}>What you can do now, from the code you wrote. Your project waits where you left it.</Where>
+      <Where trail={[{ label: "Skills" }]}>What you can do now, from the code you wrote.{home?.projects.length ? " Your project waits where you left it." : ""}</Where>
       <Page className="max-w-[720px]">
         <Lead>
           {skills === null
