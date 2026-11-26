@@ -1923,6 +1923,11 @@ select:focus {
 
 /* A line of code with its note under it. The note is in the text font, bold and in the accent colour, with an arrow:
    plainly not code, so nobody types it. */
+/* A code line that wraps: its rest is indented by 2 characters, so it reads as one line. */
+.cc-cline {
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
 .cc-line + .cc-line {
   margin-top: 3px;
 }

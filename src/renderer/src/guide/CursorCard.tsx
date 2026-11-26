@@ -489,8 +489,16 @@ export function CursorCard({
                       {noteFor(piece, k) && <span className="cc-line-note">{noteFor(piece, k)}</span>}
                     </div>
                   ))
-                ) : (
+                ) : own.length ? (
                   <Code_ text={piece ? piece.lines.join("\n") : card.type} own={own.map((o) => o.example)} />
+                ) : (
+                  // One block per line: a line too long for the card wraps with its rest indented, so it can't be
+                  // taken for a new line (`… == ⏎ 0)).sum()` read as two lines).
+                  (piece ? piece.lines : card.type.split("\n")).map((l, k) => (
+                    <div key={k} className="cc-cline">
+                      {l || " "}
+                    </div>
+                  ))
                 )}
               </div>
               {own.length > 0 && (
