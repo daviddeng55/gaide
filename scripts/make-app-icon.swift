@@ -1,4 +1,4 @@
-// Draws the app icon: the guide's arrow, white on a blue rounded square, in every size macOS wants.
+// Draws the app icon: three joined nodes (a tiny neural network) on a flat purple rounded square, in every size macOS wants.
 // Run: swift scripts/make-app-icon.swift <out.iconset>   then: iconutil -c icns <out.iconset> -o resources/icon.icns
 import AppKit
 
@@ -17,26 +17,28 @@ func draw(size: CGFloat) -> NSBitmapImageRep {
     shadow.shadowOffset = NSSize(width: 0, height: -10 * s)
     shadow.shadowBlurRadius = 24 * s
     shadow.set()
-    NSColor(red: 0.18, green: 0.48, blue: 0.96, alpha: 1).setFill()
+    NSColor(red: 124 / 255, green: 58 / 255, blue: 237 / 255, alpha: 1).setFill()
     shape.fill()
     NSGraphicsContext.current!.restoreGraphicsState()
-    NSGradient(starting: NSColor(red: 0.33, green: 0.62, blue: 1.0, alpha: 1), ending: NSColor(red: 0.13, green: 0.38, blue: 0.90, alpha: 1))!
-        .draw(in: shape, angle: -90)
-    // The arrow (same shape as the menu bar icon and the on-screen pointer), tip up-left.
-    let a = NSBezierPath()
-    // Centred on the box: the arrow's own bounds run from (2, 2) to (20, 19.8), so its middle is (11, 10.9).
-    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: (512 + (x - 11) * 25) * s, y: (512 - (y - 10.9) * 25) * s) }
-    a.move(to: p(2, 2))
-    a.line(to: p(20, 9.2))
-    a.line(to: p(12.2, 11.9))
-    a.line(to: p(9.4, 19.8))
-    a.close()
-    a.lineJoinStyle = .round
-    a.lineWidth = 22 * s
-    NSColor.white.setFill()
+    // Three nodes joined in a triangle: the smallest neural network. Flat colours, no gradient.
+    // Points are on the 1024 grid, y up (the picture is the same both ways up).
+    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x * s, y: y * s) }
+    let top = p(340, 664), bottom = p(340, 360), out = p(680, 512)
+    let links = NSBezierPath()
+    links.move(to: top); links.line(to: out)
+    links.move(to: bottom); links.line(to: out)
+    links.move(to: top); links.line(to: bottom)
+    links.lineWidth = 56 * s
+    links.lineCapStyle = .round
     NSColor.white.setStroke()
-    a.fill()
-    a.stroke()
+    links.stroke()
+    func dot(_ c: NSPoint, _ r: CGFloat, _ colour: NSColor) {
+        colour.setFill()
+        NSBezierPath(ovalIn: NSRect(x: c.x - r * s, y: c.y - r * s, width: 2 * r * s, height: 2 * r * s)).fill()
+    }
+    dot(top, 105, .white)
+    dot(bottom, 105, .white)
+    dot(out, 135, NSColor(red: 253 / 255, green: 224 / 255, blue: 71 / 255, alpha: 1))
     NSGraphicsContext.restoreGraphicsState()
     return rep
 }
