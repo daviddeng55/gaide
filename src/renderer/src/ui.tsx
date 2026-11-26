@@ -611,12 +611,15 @@ export function TagInput({
   onChange,
   placeholder,
   max = 10,
+  big,
 }: {
   id?: string;
   value: string[];
   onChange: (v: string[]) => void;
   placeholder?: string;
   max?: number;
+  /** The large field on a question page (Flow.tsx). */
+  big?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const add = (raw: string) => {
@@ -636,15 +639,19 @@ export function TagInput({
   };
   return (
     <div
-      className={cx(
-        FIELD,
-        "flex min-h-7 flex-wrap items-center gap-1 py-[3px] focus-within:outline-3 focus-within:outline-[color-mix(in_srgb,var(--accent)_45%,transparent)]",
-      )}
+      className={
+        big
+          ? "flow-tags"
+          : cx(
+              FIELD,
+              "flex min-h-7 flex-wrap items-center gap-1 py-[3px] focus-within:outline-3 focus-within:outline-[color-mix(in_srgb,var(--accent)_45%,transparent)]",
+            )
+      }
     >
       {value.map((v) => (
         <span
           key={v}
-          className="inline-flex items-center gap-0.5 rounded-[4px] bg-accent-soft py-px pr-0.5 pl-1.5 text-[13px] text-label"
+          className={big ? "flow-tag" : "inline-flex items-center gap-0.5 rounded-[4px] bg-accent-soft py-px pr-0.5 pl-1.5 text-[13px] text-label"}
         >
           {v}
           <button
@@ -653,16 +660,16 @@ export function TagInput({
             className="rounded-[3px] p-px text-label-2 hover:text-label"
             onClick={() => onChange(value.filter((x) => x !== v))}
           >
-            <X size={10} />
+            <X size={big ? 12 : 10} />
           </button>
         </span>
       ))}
       <input
         id={id}
-        className="min-w-20 flex-1 bg-transparent text-[13px] placeholder:text-label-3"
+        className={cx("min-w-20 flex-1 bg-transparent placeholder:text-label-3", big ? "text-[15px]" : "text-[13px]")}
         style={{ outline: "none" }}
         value={draft}
-        placeholder={value.length ? "" : placeholder}
+        placeholder={value.length ? (big && value.length < max ? "Add another…" : "") : placeholder}
         onChange={(e) =>
           e.target.value.includes(",")
             ? add(e.target.value)

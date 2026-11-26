@@ -7,6 +7,7 @@ import {
   Image,
   MessageSquareText,
   Network,
+  Plus,
   Target,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -143,9 +144,11 @@ export default function NewProject({
         title="What do you like?"
         note="Type a few things and press Return after each one. Gaide finds real data about them."
         action={cont(() => (interests.length ? next() : setNudge(true)))}
+        hint="Pick 2 or 3 for the best ideas."
       >
-        <TagInput value={interests} onChange={(v) => (setInterests(v), setNudge(false))} placeholder="climbing, film photos, F1" />
+        <TagInput big value={interests} onChange={(v) => (setInterests(v), setNudge(false))} placeholder="climbing, film photos, F1" />
         {nudge && !interests.length && <p className="flow-hint">Add one thing you like first.</p>}
+        <LikePicks value={interests} onChange={(v) => (setInterests(v), setNudge(false))} />
       </StepFrame>
     );
 
@@ -489,5 +492,25 @@ function ConnectAi() {
         <KeyForm />
       </div>
     </Group>
+  );
+}
+
+/** Interests to add with one click. Each one has real data in the list (src/core/datasets.ts), so it always fits. */
+const LIKE_PICKS = ["video games", "basketball", "music", "movies", "space", "Pokémon", "food", "dogs", "football", "books"];
+
+function LikePicks({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const left = LIKE_PICKS.filter((p) => !value.some((v) => v.toLowerCase() === p.toLowerCase()));
+  if (!left.length || value.length >= 10) return null;
+  return (
+    <div className="flow-picks">
+      <p>Or pick some:</p>
+      <div>
+        {left.map((p) => (
+          <button key={p} type="button" onClick={() => onChange([...value, p])}>
+            <Plus size={13} strokeWidth={2.25} aria-hidden /> {p}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

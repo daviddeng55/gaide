@@ -14,6 +14,7 @@ export function StepFrame({
   children,
   action,
   wide,
+  hint,
 }: {
   /** This page's number (0 is the first), and how many pages there are: the bar on top. */
   at: number;
@@ -26,6 +27,8 @@ export function StepFrame({
   action?: ReactNode;
   /** A wider body, for a row of cards. */
   wide?: boolean;
+  /** A short line beside the button ("Pick 2 or 3 for the best ideas"). */
+  hint?: ReactNode;
 }) {
   const pct = Math.round(((at + 1) / of) * 100);
   return (
@@ -49,8 +52,13 @@ export function StepFrame({
         <h1 className="flow-title">{title}</h1>
         {note && <p className="flow-note">{note}</p>}
         <div className="flow-answer">{children}</div>
+        {action && (
+          <div className="flow-act">
+            <span className="flow-act-hint">{hint}</span>
+            {action}
+          </div>
+        )}
       </div>
-      {action && <div className="flow-foot">{action}</div>}
     </div>
   );
 }

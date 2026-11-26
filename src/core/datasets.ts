@@ -805,7 +805,7 @@ export function loadsRealData(code: string): boolean {
 
 /** Lowercase words, with a plural "s" taken off, so "Dogs" meets "dog" and "video games" meets "video game". */
 function words(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9][a-z0-9'.+-]*/g) ?? []).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  return (text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9][a-z0-9'.+-]*/g) ?? []).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
 }
 
 /** How well one dataset fits these interests: each of its topics found whole in them ("video games", not just "video"

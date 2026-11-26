@@ -64,3 +64,12 @@ test("fashion finds the clothes pictures", () => {
   assert.match(matchPictures(["fashion"])[0] ?? "", /FashionMNIST/);
   assert.deepEqual(matchPictures(["chess"]), []);
 });
+
+test("accents don't matter: Pokémon finds pokemon", () => {
+  assert.equal(matchDatasets(["Pokémon"])[0]?.id, "pokemon");
+});
+
+test("every one-click pick on the likes page finds data", () => {
+  for (const p of ["video games", "basketball", "music", "movies", "space", "Pokémon", "food", "dogs", "football", "books"])
+    assert.ok(matchDatasets([p]).length, p);
+});

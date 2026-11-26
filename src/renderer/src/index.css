@@ -2320,8 +2320,9 @@ select:focus {
 }
 
 /* ---------- one question on each page (Flow.tsx) ----------
- * The start page and New Project: a back arrow and a progress bar on top, one big question in the middle, one
- * button at the bottom right. Nothing else on the page, so the learner always sees the one thing to do.
+ * The start page and New Project: a back arrow and a progress bar on top, one big question in the middle of the page,
+ * and its button right under the answer. Nothing else on the page, so the learner always sees the one thing to do.
+ * These pages use larger text (28 and 15 px) than the rest of the app: one question fills the page.
  */
 .flow {
   display: flex;
@@ -2375,17 +2376,20 @@ button.flow-back:hover {
   font-variant-numeric: tabular-nums;
 }
 .flow-body {
+  display: flex;
   width: 100%;
-  max-width: 600px;
+  max-width: 660px;
   flex: 1;
+  flex-direction: column;
+  justify-content: center;
   margin-inline: auto;
-  padding: 7vh 32px 32px;
+  padding: 32px 32px 12vh;
 }
 .flow-body-wide {
   max-width: 1040px;
 }
 .flow-title {
-  font-size: 20px;
+  font-size: 28px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -2394,8 +2398,8 @@ button.flow-back:hover {
 }
 .flow-note {
   margin-top: 8px;
-  max-width: 560px;
-  font-size: 13px;
+  max-width: 600px;
+  font-size: 15px;
   line-height: 1.45;
   color: var(--label-2);
   text-wrap: pretty;
@@ -2408,15 +2412,92 @@ button.flow-back:hover {
   font-size: 13px;
   color: var(--orange);
 }
-.flow-foot {
-  position: sticky;
-  bottom: 0;
+/* The button, right under the answer, with a short hint on its left. */
+.flow-act {
   display: flex;
-  justify-content: flex-end;
-  padding: 14px 32px;
-  border-top: 1px solid var(--sep);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(20px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+}
+.flow-act-hint {
+  font-size: 13px;
+  color: var(--label-2);
+}
+.flow-act .btn,
+.flow-act button {
+  min-height: 42px;
+  padding-inline: 24px;
+  font-size: 15px;
+}
+
+/* The big field for a few words (TagInput big). */
+.flow-tags {
+  display: flex;
+  min-height: 56px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--field);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.flow-tags:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.flow-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  font-size: 15px;
+  color: var(--label);
+}
+.flow-tag button {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  padding: 2px;
+  color: var(--label-2);
+}
+.flow-tag button:hover {
+  color: var(--label);
+}
+
+/* Things to add with one click, under the field. */
+.flow-picks {
+  margin-top: 18px;
+}
+.flow-picks p {
+  font-size: 13px;
+  color: var(--label-2);
+}
+.flow-picks div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.flow-picks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--field);
+  font-size: 13px;
+  color: var(--label);
+  transition: background 150ms, border-color 150ms;
+}
+.flow-picks button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* By hand or With Claude Code: two big cards side by side. */
