@@ -89,3 +89,22 @@ test("every check of every tested course fits the plan's limits (a contains patt
     for (const mode of ["hand", "claude"] as const)
       for (const m of toTutorMilestones(c.milestones, new Map(), mode)) for (const s of m.steps) assert.ok(CheckSchema.safeParse(s.check).success, `${c.id} (${mode}): ${s.title}`);
 });
+
+test("no word is typed twice in a row in a tested course's words (\"missing missing values\"), outside code and quotes", () => {
+  const prose = ["title", "why", "expect", "explain", "question", "hint", "goal", "summary"];
+  const found: string[] = [];
+  const walk = (o: unknown, key: string, id: string) => {
+    if (typeof o === "string") {
+      if (!prose.includes(key)) return;
+      // Code (`…`) and quoted text ("win win win", a song's lyrics) may repeat a word on purpose.
+      const words = o.replace(/`[^`]*`/g, " ").replace(/"[^"]*"/g, " ");
+      // A name in capitals may too (the band Yeah Yeah Yeahs).
+      const m = words.match(/\b([a-z][A-Za-z]*) \1\b/i);
+      if (m && /^[A-Z]/.test(m[1]!) && /^[A-Z]/.test(m[0].split(" ")[1]!)) return;
+      if (m) found.push(`${id} ${key}: ${m[0]}`);
+    } else if (Array.isArray(o)) o.forEach((v) => walk(v, key, id));
+    else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) walk(v, k, id);
+  };
+  for (const c of COURSES) walk(c.milestones, "", c.id);
+  assert.deepEqual(found, []);
+});
