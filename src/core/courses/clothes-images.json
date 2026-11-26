@@ -173,7 +173,7 @@
           "title": "Turn each picture into one row of numbers",
           "file": "linear.py",
           "why": "This model takes a row of numbers per picture. So the 28 by 28 grid becomes one row of 784.",
-          "expect": "Fifteen lines in colour, with a number in place of the ___.",
+          "expect": "Fourteen lines in colour, with a number in place of the ___.",
           "code": "from torchvision import datasets\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\nimport pandas as pd\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nn = 10000\ntrain_x = train.data[:n].reshape(n, -1).numpy() / 255\ntrain_y = train.targets[:n].numpy()\ntest_x = test.data.reshape(len(test), -1).numpy() / 255\ntest_y = test.targets.numpy()\nprint(f\"Inputs: {train_x.shape}\")",
           "explain": "`train.data` is all 60,000 pictures as one block of numbers. `[:n]` takes the first 10,000, so the model trains in seconds. `reshape(n, -1)` lays each picture out flat: one row of 784. Divide by 255 so every pixel is from 0 to 1. The test uses all 10,000 test pictures.",
           "blanks": "from torchvision import datasets\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\nimport pandas as pd\nimport json\n\ntrain = datasets.FashionMNIST(root=\"data\", train=True)\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nn = 10000\ntrain_x = train.data[:n].reshape(n, -1).numpy() / ___\ntrain_y = train.targets[:n].numpy()\ntest_x = test.data.reshape(len(test), -1).numpy() / 255\ntest_y = test.targets.numpy()\nprint(f\"Inputs: {train_x.shape}\")",

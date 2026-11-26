@@ -1,0 +1,543 @@
+{
+ "idea": {
+  "title": "Will It Rain Tomorrow?",
+  "pitch": "Forecast tomorrow's rain in Seattle from four years of real weather, beat a forecast that is harder than it looks, catch a forecast that cheats, then try the same tricks on Apple's share price.",
+  "whyItFits": "Time changes everything in ML: the answer is tomorrow, you can't learn from the future, and the simplest forecast, 'like today', is hard to beat. The share price ends it with an honest answer.",
+  "skillsTaught": [
+   "Dates and time in pandas",
+   "shift: yesterday and tomorrow",
+   "Splitting by time",
+   "Smart baselines",
+   "Logistic regression and forests",
+   "Leaks from the future",
+   "When ML can't predict"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that turn 1,461 days of Seattle weather into forecasts, from 60.4% and 70.3% baselines to a 72.5% model, pictures of the seasons, a cheating forecast caught at 97.8%, and a share price forecast that honestly fails.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Will It Rain Tomorrow?"
+    },
+    {
+     "kind": "chart",
+     "label": "Days with rain, by month"
+    },
+    {
+     "kind": "table",
+     "label": "Baselines against your forecast"
+    },
+    {
+     "kind": "text",
+     "label": "A leak, caught"
+    },
+    {
+     "kind": "chart",
+     "label": "Apple's share price"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the weather",
+   "goal": "By the end of this part you will have clean_weather.csv: every day in Seattle from 2012 to 2015, with a real date, its month, and whether it rained.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/vega/vega-datasets/main/data/seattle-weather.csv\"\nprint(\"Downloading the weather...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_weather.csv\", index=False)\nprint(f\"Saved {len(df)} days to raw_weather.csv\")",
+     "explain": "Four years of daily weather in Seattle, from the US weather service, shared by the Vega project. Each row is one day: rain in millimetres (precipitation), the highest and lowest temperature in °C, the wind in metres per second, and a word for the day's weather."
+    },
+    {
+     "type": "run",
+     "title": "Download the weather",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_weather.csv.",
+     "expect": "Downloading the weather..., then: Saved 1461 days to raw_weather.csv.",
+     "makes": "raw_weather.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the weather",
+     "file": "look.py",
+     "why": "Before a model, you look: what each column holds, which are words, and how often it rains.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_weather.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.dtypes)\nprint(df[\"weather\"].value_counts())\nrainy = (df[\"precipitation\"] > 0).mean() * 100\nprint(f\"Days with some rain: {rainy:.1f}%\")\ndf[\"weather\"].value_counts().to_csv(\"weather_counts.csv\")",
+     "explain": "`dtypes` shows that date is an object: text, not a date. `(df[\"precipitation\"] > 0)` is True on days with any rain, and its mean is the share of rainy days.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_weather.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.___)\nprint(df[\"weather\"].value_counts())\nrainy = (df[\"precipitation\"] > 0).mean() * 100\nprint(f\"Days with some rain: {rainy:.1f}%\")\ndf[\"weather\"].value_counts().to_csv(\"weather_counts.csv\")",
+     "think": "Which attribute says the type of each column: numbers or text?",
+     "search": "pandas dtypes"
+    },
+    {
+     "type": "run",
+     "title": "Look at the weather",
+     "file": "look.py",
+     "why": "Seattle is known for rain. Read the last line.",
+     "expect": "(1461, 6), then the first 5 days of 2012. date is str: text. weather: rain 641, sun 640, fog 101, drizzle 53, snow 26. Days with some rain: 42.6%.",
+     "makes": "weather_counts.csv",
+     "guess": {
+      "question": "Seattle is famous for rain. On what share of days does it rain at least a little?",
+      "choices": [
+       "About 80%",
+       "About 43%",
+       "About 15%"
+      ],
+      "answer": 1,
+      "explain": "About 43%: 42.6% of days have some rain. Seattle has many grey, drizzly days, but more than half the days are dry."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Turn the dates into dates",
+     "file": "clean.py",
+     "why": "A model can't read \"2012-01-01\". As a real date, you can take the month out of it, and compare dates to split by time.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_weather.csv\")\ndf[\"date\"] = pd.to_datetime(df[\"date\"])\ndf[\"month\"] = df[\"date\"].dt.month\ndf[\"rain\"] = (df[\"precipitation\"] > 0).astype(int)\nprint(df[[\"date\", \"month\", \"precipitation\", \"rain\"]].head())\nprint(f\"From {df['date'].min().date()} to {df['date'].max().date()}\")\ndf.to_csv(\"clean_weather.csv\", index=False)",
+     "explain": "`pd.to_datetime` turns text into dates. `.dt.month` takes out the month, 1 to 12. rain is 1 on a day with any rain, else 0: it is what you will predict.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_weather.csv\")\ndf[\"date\"] = pd.___(df[\"date\"])\ndf[\"month\"] = df[\"date\"].dt.month\ndf[\"rain\"] = (df[\"precipitation\"] > 0).astype(int)\nprint(df[[\"date\", \"month\", \"precipitation\", \"rain\"]].head())\nprint(f\"From {df['date'].min().date()} to {df['date'].max().date()}\")\ndf.to_csv(\"clean_weather.csv\", index=False)",
+     "think": "Which pandas function turns text like \"2012-01-01\" into a date?",
+     "search": "pandas to_datetime"
+    },
+    {
+     "type": "run",
+     "title": "Clean the weather",
+     "file": "clean.py",
+     "why": "Every later script reads clean_weather.csv.",
+     "expect": "The first 5 days with their month and a rain column of 0 and 1. Then: From 2012-01-01 to 2015-12-31.",
+     "makes": "clean_weather.csv"
+    }
+   ]
+  },
+  {
+   "title": "Look at time",
+   "goal": "By the end of this part you will have two pictures: rain by month, and temperature day by day. You will have seen that the weather follows the seasons.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Count rainy days by month",
+     "file": "months.py",
+     "why": "Time data has patterns over the year. A picture of rain by month shows them at once.",
+     "expect": "Eight lines in colour. The tab of months.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"clean_weather.csv\")\nby_month = df.groupby(\"month\")[\"rain\"].mean() * 100\nprint(by_month.round(0))\nby_month.plot.bar(title=\"Days with rain, by month (%)\")\nplt.savefig(\"rain_by_month.png\")",
+     "explain": "`groupby(\"month\")[\"rain\"].mean()` is the share of rainy days in each month, times 100 for a percent. `plot.bar` draws one bar per month."
+    },
+    {
+     "type": "run",
+     "title": "Draw rain by month",
+     "file": "months.py",
+     "why": "Look at the bars: when is Seattle wet, and when dry?",
+     "expect": "Rainy days in each month, as a percent: 53.0 in January, 65.0 in February and December, down to 9.0 in July.",
+     "makes": "rain_by_month.png",
+     "look": "Tall bars from October to March, short ones in July and August. Seattle's summer is dry.",
+     "guess": {
+      "question": "Which do you think is Seattle's driest month?",
+      "choices": [
+       "January",
+       "July",
+       "October"
+      ],
+      "answer": 1,
+      "explain": "July: rain on only 9.0% of days, against 65.0% in February and December."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Draw the temperature, day by day",
+     "file": "months.py",
+     "why": "A line over time shows the seasons coming back every year.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "plt.figure()\nplt.plot(pd.to_datetime(df[\"date\"]), df[\"temp_max\"], linewidth=0.7)\nplt.title(\"Highest temperature each day (°C)\")\nplt.xticks(rotation=30)\nplt.savefig(\"temperatures.png\")",
+     "explain": "`plt.figure()` starts a new picture, so the bars aren't drawn on it. `pd.to_datetime` turns the dates back into dates for the x axis: the CSV keeps them as text."
+    },
+    {
+     "type": "run",
+     "title": "Draw the temperatures",
+     "file": "months.py",
+     "why": "Look for the pattern.",
+     "expect": "The same month table again. temperatures.png is in your folder.",
+     "makes": "temperatures.png",
+     "look": "Four waves: high in summer, low in winter, once a year, from 2012 to 2015."
+    }
+   ]
+  },
+  {
+   "title": "Tomorrow as the answer",
+   "goal": "By the end of this part you will have, on each day's row, whether it rained the day before and the day after: the answer a forecast must give.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Move the rain up and down a day",
+     "file": "days.py",
+     "why": "A forecast uses today to predict tomorrow. So each row needs tomorrow's answer next to today's data. shift moves a column up or down.",
+     "expect": "Nine lines in colour, with numbers in place of the ___. The tab of days.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_weather.csv\")\ndf[\"rain_tomorrow\"] = df[\"rain\"].shift(-1)\ndf[\"rain_yesterday\"] = df[\"rain\"].shift(1)\nprint(df[[\"date\", \"rain_yesterday\", \"rain\", \"rain_tomorrow\"]].head(4))\ndf = df.dropna()\nprint(f\"{len(df)} days with a yesterday and a tomorrow\")\ndf.to_csv(\"days.csv\", index=False)",
+     "explain": "`shift(-1)` moves the column up one row: each day gets the next day's rain. `shift(1)` moves it down: each day gets the day before's. The first day has no yesterday and the last no tomorrow, so `dropna()` drops them.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"clean_weather.csv\")\ndf[\"rain_tomorrow\"] = df[\"rain\"].shift(___)\ndf[\"rain_yesterday\"] = df[\"rain\"].shift(___)\nprint(df[[\"date\", \"rain_yesterday\", \"rain\", \"rain_tomorrow\"]].head(4))\ndf = df.dropna()\nprint(f\"{len(df)} days with a yesterday and a tomorrow\")\ndf.to_csv(\"days.csv\", index=False)",
+     "think": "shift(1) moves a column down, so each row gets the row above's value: yesterday's. Which number moves it up, so each row gets tomorrow's?",
+     "search": "pandas shift"
+    },
+    {
+     "type": "run",
+     "title": "Line up yesterday, today and tomorrow",
+     "file": "days.py",
+     "why": "Read the first rows: does each rain_tomorrow match the next row's rain?",
+     "expect": "Four rows: date, rain_yesterday, rain, rain_tomorrow. 2012-01-01 has NaN for yesterday and 1.0 for tomorrow. Then: 1459 days with a yesterday and a tomorrow.",
+     "makes": "days.csv",
+     "recall": "Why move the rain up a row with shift(-1)?",
+     "recallChoices": [
+      "To delete a day",
+      "So each day's row holds tomorrow's answer, next to today's data",
+      "To make the data smaller"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A model learns from rows. To learn a forecast, each row needs today's inputs and tomorrow's answer.",
+     "guess": {
+      "question": "On 2012-01-01, rain_tomorrow is the rain of which day?",
+      "choices": [
+       "2012-01-01",
+       "2012-01-02",
+       "2011-12-31"
+      ],
+      "answer": 1,
+      "explain": "2012-01-02: shift(-1) moved each value up one row. It rained on 2 January, so 1 January's rain_tomorrow is 1.0."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Two baselines",
+   "goal": "By the end of this part you will know the two scores to beat: never rain, 60.4%, and tomorrow is like today, 70.3%. The second one is hard to beat.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Split by date",
+     "file": "baselines.py",
+     "why": "You can't learn from the future. So the model learns from 2012 to 2014, and it is tested on 2015, as a real forecast would be.",
+     "expect": "Seven lines in colour, with a date in place of the ___. The tab of baselines.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\nprint(f\"Learn from {len(train)} days (2012 to 2014), test on {len(test)} days (2015)\")",
+     "explain": "The dates in the CSV are text like \"2014-12-31\", and text in this form sorts like dates, so `<` and `>=` compare them. train is every day before 2015, test every day in 2015.",
+     "blanks": "import json\nimport pandas as pd\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"___\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\nprint(f\"Learn from {len(train)} days (2012 to 2014), test on {len(test)} days (2015)\")",
+     "think": "The test is the whole of 2015. Training must stop the day before it starts. Which date starts the test?"
+    },
+    {
+     "type": "write",
+     "title": "Score two baselines",
+     "file": "baselines.py",
+     "why": "The simplest forecast says no rain. A smarter one says tomorrow will be like today. Every forecaster must beat both.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "never = (test[\"rain_tomorrow\"] == 0).mean() * 100\nsame = (test[\"rain_tomorrow\"] == test[\"rain\"]).mean() * 100\nprint(f\"Never rain: {never:.1f}% right\")\nprint(f\"Tomorrow is like today: {same:.1f}% right\")\njson.dump({\"baseline_accuracy\": round(same, 1)}, open(\"baseline.json\", \"w\"))",
+     "explain": "never is how often 'no rain' is right. same compares tomorrow's rain with today's: when it rained today, it says rain."
+    },
+    {
+     "type": "run",
+     "title": "Score the baselines",
+     "file": "baselines.py",
+     "why": "Read both lines.",
+     "expect": "Learn from 1095 days (2012 to 2014), test on 364 days (2015). Never rain: 60.4% right. Tomorrow is like today: 70.3% right.",
+     "makes": "baseline.json",
+     "recall": "Why is 'tomorrow is like today' a good baseline for weather?",
+     "recallChoices": [
+      "It is always right",
+      "Weather comes in spells: a wet day is often followed by another",
+      "It is the easiest code"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Rainy days come in runs. A forecast that ignores that has to beat 70.3% to be worth anything.",
+     "guess": {
+      "question": "'Tomorrow is like today', with no model at all. How often is it right in 2015?",
+      "choices": [
+       "About 50%",
+       "About 70%",
+       "About 95%"
+      ],
+      "answer": 1,
+      "explain": "70.3%, with no model. Weather comes in spells, so today is a strong clue for tomorrow. That is the forecast to beat."
+     }
+    }
+   ]
+  },
+  {
+   "title": "A first forecast",
+   "goal": "By the end of this part you will have a model that forecasts tomorrow's rain from today's weather, and you will have seen that more inputs can make it worse.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Forecast with four inputs",
+     "file": "model.py",
+     "why": "Logistic regression weighs up today's rain, temperatures and wind, and gives a chance of rain tomorrow.",
+     "expect": "Fourteen lines in colour, with words in place of the ___. The tab of model.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\ninputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\"]\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(train[inputs], train[\"rain_tomorrow\"])\nright = accuracy_score(test[\"rain_tomorrow\"], model.predict(test[inputs])) * 100\nprint(f\"{len(inputs)} inputs: {right:.1f}% right\")\njson.dump({\"model_accuracy\": round(right, 1)}, open(\"model.json\", \"w\"))",
+     "explain": "The same split by date. `LogisticRegression` is a model for a yes-or-no answer: rain tomorrow or not. `max_iter=1000` gives it enough tries to settle.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\ninputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\"]\nmodel = LogisticRegression(max_iter=1000)\nmodel.___(train[inputs], train[\"___\"])\nright = accuracy_score(test[\"rain_tomorrow\"], model.predict(test[inputs])) * 100\nprint(f\"{len(inputs)} inputs: {right:.1f}% right\")\njson.dump({\"model_accuracy\": round(right, 1)}, open(\"model.json\", \"w\"))",
+     "think": "Which method learns? And which column is the answer it learns to give?",
+     "search": "LogisticRegression"
+    },
+    {
+     "type": "run",
+     "title": "Make your first forecast",
+     "file": "model.py",
+     "why": "Compare with 'tomorrow is like today': 70.3%.",
+     "expect": "4 inputs: 72.5% right.",
+     "makes": "model.json",
+     "guess": {
+      "question": "Can a model with today's rain, temperatures and wind beat 'tomorrow is like today' (70.3%)?",
+      "choices": [
+       "Yes, by a lot: about 90%",
+       "Yes, a little: about 72%",
+       "No: about 65%"
+      ],
+      "answer": 1,
+      "explain": "Yes, a little: 72.5% against 70.3%. A real model, and it beats the smart baseline by about 2 points. Forecasting is hard."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Add three more inputs",
+     "file": "model.py",
+     "why": "An experiment: the month, today's rain as 0 or 1, and yesterday's rain. More facts should help. Do they?",
+     "expect": "The inputs line now has 7 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\"]",
+     "line": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"month\", \"rain\", \"rain_yesterday\"]"
+    },
+    {
+     "type": "run",
+     "title": "Forecast with seven inputs",
+     "file": "model.py",
+     "why": "Compare with four inputs.",
+     "expect": "7 inputs: 70.6% right.",
+     "makes": "model.json",
+     "guess": {
+      "question": "Seven inputs instead of four. What happens to the score in 2015?",
+      "choices": [
+       "It goes up",
+       "It goes down a little",
+       "It stays exactly the same"
+      ],
+      "answer": 1,
+      "explain": "It goes down: 70.6%, no better than 'tomorrow is like today'. More inputs give the model more ways to be fooled by the past."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Go back to four inputs",
+     "file": "model.py",
+     "why": "The extra inputs didn't help, so keep the simpler model: fewer inputs, less to go wrong.",
+     "expect": "The inputs line has 4 names again. The tab shows no white dot.",
+     "replaces": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"month\", \"rain\", \"rain_yesterday\"]",
+     "line": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\"]"
+    },
+    {
+     "type": "run",
+     "title": "Run the four-input forecast again",
+     "file": "model.py",
+     "why": "Your best honest forecast so far, saved again in model.json.",
+     "expect": "4 inputs: 72.5% right.",
+     "makes": "model.json"
+    }
+   ]
+  },
+  {
+   "title": "A forest, and what it looks at",
+   "goal": "By the end of this part you will have a forest of 200 trees that forecasts rain, seen what it leans on, and seen it learn the past by heart when it may.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Grow a forest",
+     "file": "forest.py",
+     "why": "A forest can find patterns a straight weighing-up can't, like 'rain after a dry spell in autumn'.",
+     "expect": "Sixteen lines in colour, with a word in place of the ___. The tab of forest.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\ninputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"month\", \"rain\", \"rain_yesterday\"]\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)\nforest.fit(train[inputs], train[\"rain_tomorrow\"])\ntrain_right = accuracy_score(train[\"rain_tomorrow\"], forest.predict(train[inputs])) * 100\ntest_right = accuracy_score(test[\"rain_tomorrow\"], forest.predict(test[inputs])) * 100\nprint(f\"Forest: {train_right:.1f}% on 2012 to 2014, {test_right:.1f}% on 2015\")\nprint(pd.Series(forest.feature_importances_, index=inputs).sort_values(ascending=False).round(2))\njson.dump({\"forest_accuracy\": round(test_right, 1)}, open(\"forest.json\", \"w\"))",
+     "explain": "200 trees vote. `min_samples_leaf=10` stops a tree from making a rule for fewer than 10 days. `feature_importances_` says how much each input helped, adding up to 1.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"days.csv\")\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\ninputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"month\", \"rain\", \"rain_yesterday\"]\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)\nforest.fit(train[inputs], train[\"rain_tomorrow\"])\ntrain_right = accuracy_score(train[\"rain_tomorrow\"], forest.predict(train[inputs])) * 100\ntest_right = accuracy_score(test[\"rain_tomorrow\"], forest.predict(test[inputs])) * 100\nprint(f\"Forest: {train_right:.1f}% on 2012 to 2014, {test_right:.1f}% on 2015\")\nprint(pd.Series(forest.___, index=inputs).sort_values(ascending=False).round(2))\njson.dump({\"forest_accuracy\": round(test_right, 1)}, open(\"forest.json\", \"w\"))",
+     "think": "Which attribute of a fitted forest says how much each input helped? It ends with an underscore."
+    },
+    {
+     "type": "run",
+     "title": "Run the forest",
+     "file": "forest.py",
+     "why": "Read the two scores, then the list.",
+     "expect": "Forest: 77.6% on 2012 to 2014, 72.3% on 2015. Then the inputs it leans on: precipitation 0.31, temp_max 0.19, rain 0.16, and month last at 0.06.",
+     "makes": "forest.json",
+     "guess": {
+      "question": "Which input do you think the forest leans on most to forecast tomorrow's rain?",
+      "choices": [
+       "Today's rain in millimetres",
+       "The month",
+       "Yesterday's rain"
+      ],
+      "answer": 0,
+      "explain": "Today's rain in millimetres (precipitation, 0.31): how much it rains today says the most about tomorrow."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Let the trees learn the past by heart",
+     "file": "forest.py",
+     "why": "An experiment: min_samples_leaf=1 lets each tree make a rule for a single day.",
+     "expect": "The forest line now says min_samples_leaf=1. The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=1, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Run the deep forest",
+     "file": "forest.py",
+     "why": "Compare both scores with the run before.",
+     "expect": "Forest: 100.0% on 2012 to 2014, 70.3% on 2015. It knows every past day by heart, and forecasts no better than 'like today'.",
+     "makes": "forest.json",
+     "recall": "A forest is near 100% on the days it learned from, and no better on 2015. What does that tell you?",
+     "recallChoices": [
+      "It is a great forecaster",
+      "It learned the past by heart; only the test year shows its real skill",
+      "The test year is wrong"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The past is easy to remember. A forecast is judged on days it has never seen."
+    }
+   ]
+  },
+  {
+   "title": "The forecast that cheats",
+   "goal": "By the end of this part you will have seen a forecast score 97.8% by using tomorrow's rain as an input, and you will know to ask of every input: would I have it before the day I forecast?",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Give the model tomorrow's rain",
+     "file": "leak.py",
+     "why": "A tempting mistake: shift the rain amount up a row too, and use it. The model gets a number from tomorrow.",
+     "expect": "Fifteen lines in colour. The tab of leak.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"days.csv\")\ndf[\"precipitation_tomorrow\"] = df[\"precipitation\"].shift(-1)\ndf = df.dropna()\ntrain = df[df[\"date\"] < \"2015-01-01\"]\ntest = df[df[\"date\"] >= \"2015-01-01\"]\ninputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"precipitation_tomorrow\"]\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(train[inputs], train[\"rain_tomorrow\"])\nright = accuracy_score(test[\"rain_tomorrow\"], model.predict(test[inputs])) * 100\nprint(f\"With {len(inputs)} inputs: {right:.1f}% right\")\npd.Series({\"right\": right}).to_csv(\"leak.csv\")",
+     "explain": "`precipitation_tomorrow` is tomorrow's rain in millimetres, moved onto today's row with `shift(-1)`, the same trick as the answer. Then the same model as before, with it as a fifth input."
+    },
+    {
+     "type": "run",
+     "title": "Run the cheating forecast",
+     "file": "leak.py",
+     "why": "Compare with your honest best.",
+     "expect": "With 5 inputs: 97.8% right.",
+     "makes": "leak.csv",
+     "recall": "Why can't a real forecast use precipitation_tomorrow?",
+     "recallChoices": [
+      "It has gaps",
+      "On the day you forecast, tomorrow's rain hasn't happened yet",
+      "It is in millimetres"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A score that is too good often means a leak: a number from after the moment you predict.",
+     "guess": {
+      "question": "With tomorrow's rain amount as an input, how often is the forecast right?",
+      "choices": [
+       "About 72%, as before",
+       "About 97%",
+       "About 50%"
+      ],
+      "answer": 1,
+      "explain": "97.8%: almost perfect, and useless. The model reads tomorrow's rain amount and says rain when it is above 0."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Take the cheat out",
+     "file": "leak.py",
+     "why": "Now take the leaked input out of the list, and see the honest score come back.",
+     "expect": "The inputs line has 4 names again. The tab shows no white dot.",
+     "replaces": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\", \"precipitation_tomorrow\"]",
+     "line": "inputs = [\"precipitation\", \"temp_max\", \"temp_min\", \"wind\"]"
+    },
+    {
+     "type": "run",
+     "title": "Run the honest forecast",
+     "file": "leak.py",
+     "why": "Compare with the cheating run.",
+     "expect": "With 4 inputs: 72.5% right: the honest forecast again.",
+     "makes": "leak.csv"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: Apple's share price",
+   "goal": "By the end of this part you will have tried the same tricks on Apple's share price, with less help, and found an honest answer: yesterday doesn't tell you tomorrow, and a model that seems to learn only remembers.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load Apple's share price",
+     "file": "stock.py",
+     "why": "New data: Apple's share price at the close of each trading day, 2015 to 2017. Can the weather tricks forecast tomorrow's move?",
+     "expect": "Sixteen lines in colour, with words and numbers in place of the ___. The tab of stock.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/plotly/datasets/master/finance-charts-apple.csv\")\ndf[\"change\"] = df[\"AAPL.Close\"].pct_change() * 100\ndf[\"change_yesterday\"] = df[\"change\"].shift(1)\ndf[\"up_tomorrow\"] = (df[\"AAPL.Close\"].shift(-1) > df[\"AAPL.Close\"]).astype(int)\ndf = df.dropna(subset=[\"change\", \"change_yesterday\"]).iloc[:-1]\nprint(f\"{len(df)} trading days, up the next day {df['up_tomorrow'].mean() * 100:.1f}% of the time\")\nplt.plot(pd.to_datetime(df[\"Date\"]), df[\"AAPL.Close\"])\nplt.title(\"Apple's share price at the close (dollars)\")\nplt.xticks(rotation=30)\nplt.savefig(\"apple.png\")",
+     "explain": "`pct_change()` is the change from the day before, as a share (times 100: a percent). up_tomorrow compares tomorrow's close (`shift(-1)`) with today's. `iloc[:-1]` drops the last day: it has no tomorrow.",
+     "blanks": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/plotly/datasets/master/finance-charts-apple.csv\")\ndf[\"change\"] = df[\"AAPL.Close\"].pct_change() * 100\ndf[\"change_yesterday\"] = df[\"change\"].shift(___)\ndf[\"up_tomorrow\"] = (df[\"AAPL.Close\"].shift(___) > df[\"AAPL.Close\"]).astype(int)\ndf = df.dropna(subset=[\"change\", \"change_yesterday\"]).iloc[:-1]\nprint(f\"{len(df)} trading days, up the next day {df['up_tomorrow'].mean() * 100:.1f}% of the time\")\nplt.plot(pd.to_datetime(df[\"Date\"]), df[\"AAPL.Close\"])\nplt.title(\"Apple's share price at the close (dollars)\")\nplt.xticks(rotation=30)\nplt.savefig(\"apple.png\")",
+     "think": "Remember the rain: which shift gives each row the day before's value, and which gives the next day's?"
+    },
+    {
+     "type": "run",
+     "title": "Load the share price",
+     "file": "stock.py",
+     "why": "How often does the price go up the next day?",
+     "expect": "503 trading days, up the next day 49.9% of the time. apple.png is in your folder.",
+     "makes": "apple.png",
+     "look": "It falls from about 130 dollars in 2015 to about 90 in 2016, then climbs back to over 130 in 2017. Could you have told the day before which way each day would go?"
+    },
+    {
+     "type": "write",
+     "title": "Split by date, and forecast",
+     "file": "stock.py",
+     "why": "The same ideas as for the rain: split by time, a baseline, a forest, scored on the past and on new days.",
+     "expect": "Twelve more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "cut = int(len(df) * 0.75)\ntrain = df.iloc[:cut]\ntest = df.iloc[cut:]\nalways_up = test[\"up_tomorrow\"].mean() * 100\ninputs = [\"change\", \"change_yesterday\", \"AAPL.Volume\"]\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)\nforest.fit(train[inputs], train[\"up_tomorrow\"])\ntrain_right = accuracy_score(train[\"up_tomorrow\"], forest.predict(train[inputs])) * 100\ntest_right = accuracy_score(test[\"up_tomorrow\"], forest.predict(test[inputs])) * 100\nprint(f\"Always say up: {always_up:.1f}% right\")\nprint(f\"Forest: {train_right:.1f}% on the days it learned from, {test_right:.1f}% on new days\")\njson.dump({\"stock_accuracy\": round(test_right, 1)}, open(\"stock.json\", \"w\"))",
+     "explain": "The first 75% of days train, the last 25% test: split by time, as for the rain. The baseline always says up.",
+     "blanks": "cut = int(len(df) * 0.75)\ntrain = df.iloc[:cut]\ntest = df.iloc[___:]\nalways_up = test[\"up_tomorrow\"].mean() * 100\ninputs = [\"change\", \"change_yesterday\", \"AAPL.Volume\"]\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)\nforest.___(train[inputs], train[\"up_tomorrow\"])\ntrain_right = accuracy_score(train[\"up_tomorrow\"], forest.predict(train[inputs])) * 100\ntest_right = accuracy_score(test[\"up_tomorrow\"], forest.predict(test[inputs])) * 100\nprint(f\"Always say up: {always_up:.1f}% right\")\nprint(f\"Forest: {train_right:.1f}% on the days it learned from, {test_right:.1f}% on new days\")\njson.dump({\"stock_accuracy\": round(test_right, 1)}, open(\"stock.json\", \"w\"))",
+     "think": "Which method trains? And where does the test part start?"
+    },
+    {
+     "type": "run",
+     "title": "Forecast the share price",
+     "file": "stock.py",
+     "why": "Compare the forest's two numbers, and the baseline.",
+     "expect": "The first line again, then: Always say up: 54.8% right. Forest: 75.6% on the days it learned from, 49.2% on new days.",
+     "makes": "stock.json",
+     "recall": "What did the share price teach that the rain didn't?",
+     "recallChoices": [
+      "Forests don't work on money",
+      "Some things can't be forecast from the past: a high score on old days means nothing",
+      "Always use more inputs"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "If yesterday's move told you tomorrow's, everyone would trade on it, and it would stop working. The honest test shows it.",
+     "guess": {
+      "question": "Can the forest forecast if Apple goes up tomorrow better than always saying up?",
+      "choices": [
+       "Yes, easily",
+       "No: it scores well on the past, and worse than the baseline on new days"
+      ],
+      "answer": 1,
+      "explain": "No: 75.6% on the days it learned from, and 49.2% on new days, worse than always saying up (54.8%). It learned the past, not the market."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Let the stock trees learn by heart",
+     "file": "stock.py",
+     "why": "Your own experiment, as on the rain: min_samples_leaf=1.",
+     "expect": "The forest line now says min_samples_leaf=1. The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=10, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=1, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Run the deep stock forest",
+     "file": "stock.py",
+     "why": "Look at the gap between the two numbers.",
+     "expect": "Forest: 100.0% on the days it learned from, 44.4% on new days. Perfect on the past, worse than a coin on the future.",
+     "makes": "stock.json"
+    }
+   ]
+  }
+ ]
+}

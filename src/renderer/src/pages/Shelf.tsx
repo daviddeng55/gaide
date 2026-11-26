@@ -154,6 +154,7 @@ function Art({ id }: { id: string }) {
   if (id === "spam-filter") return <SpamArt />;
   if (id === "everest") return <PeakArt />;
   if (id === "pokemon-groups") return <GroupsArt />;
+  if (id === "rain-tomorrow") return <RainArt />;
   return null;
 }
 
@@ -298,6 +299,21 @@ function GroupsArt() {
           <circle cx={cx} cy={cy} r="10" fill="none" stroke="#fff" strokeWidth="3" />
         </g>
       ))}
+    </>,
+  );
+}
+
+/** Days in a row: a bar for each day's rain, and tomorrow's bar still a question (dashed). */
+function RainArt() {
+  const days = [40, 70, 22, 0, 0, 12, 58, 84, 36, 0, 18, 64];
+  return svg(
+    <>
+      <line x1="16" x2="304" y1="150" y2="150" stroke="rgb(255 255 255 / 0.5)" strokeWidth="2" />
+      {days.map((h, i) => (
+        <rect key={i} x={20 + i * 22} y={148 - h} width="14" height={Math.max(h, 3)} rx="4" fill="rgb(255 255 255 / 0.85)" />
+      ))}
+      <rect x={20 + days.length * 22} y="70" width="14" height="78" rx="4" fill="none" stroke="#ffe08a" strokeWidth="2.5" strokeDasharray="5 4" />
+      <text x={27 + days.length * 22} y="58" textAnchor="middle" fontSize="26" fontWeight="700" fill="#ffe08a">?</text>
     </>,
   );
 }

@@ -2070,6 +2070,9 @@ select:focus {
 .shelf-thumb[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
+.shelf-thumb[data-art="rain-tomorrow"] {
+  background: linear-gradient(160deg, #2b3a55, #44628f 55%, #6f93c4);
+}
 .shelf-thumb[data-art="pokemon-groups"] {
   background: linear-gradient(140deg, #b8326a, #e0507a 55%, #f48aa0);
 }

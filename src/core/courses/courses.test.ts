@@ -55,3 +55,13 @@ test("guessFrom refuses a guess the learner can't fairly make", () => {
   assert.equal(g({ question: "Will it be about 2.5 mpg, the right one?", answer: 1 }), null); // gives it away
   assert.equal(guessFrom({ ...run, type: "write", guess: { question: "How far off will it be?", choices: ["A", "B"], answer: 0, explain: "x" } }), null); // only before a run
 });
+
+test("a write step's \"N lines in colour\" is its real number of lines (blank lines too, as the editor shows them)", () => {
+  const words = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five".split(" ");
+  for (const c of COURSES)
+    for (const s of c.milestones.flatMap((m) => m.steps)) {
+      const said = /^(\S+?)(?: more)? lines? in colour/i.exec(s.expect)?.[1]?.toLowerCase();
+      if (!said || !s.code) continue;
+      assert.equal(words.indexOf(said), s.code.split("\n").length, `${c.id}: ${s.title}`);
+    }
+});
