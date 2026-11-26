@@ -1126,3 +1126,10 @@ David chose one great course over many average ones; Car Fuel is it (the shortes
 - **Stale checks removed:** `GAIDE_SMOKE_TEACH` (a web-project check that looked for "Ask …" steps) and the e2e check's Claude-turn watch (never reached: the pretend AI picks a tutor plan). The learner check With Claude (`GAIDE_SMOKE_MODE=claude`) covers both: the live card, the guess after the turn, "Not sure yet", the explanation. It passes with the pretend AI.
 - The pretend AI's turn explanation talks about ML code now (it still said "a climb form in page.tsx").
 - **With Claude, requests see later parts:** a part written later could change a line, or need a file, that an earlier part's request didn't mention, so Claude didn't keep it. Now each new part remakes the earlier requests not done yet (`ProjectService.refreshRequests`). Test: a later part changes a line of look.py; part 1's request says to keep it (fails without the fix).
+
+## Signing that keeps Accessibility (2026-11-25, `chore/self-signed`)
+
+- Polish item 2, the signing half. A self-signed code-signing certificate, "Gaide Signing", is in David's login keychain (10 years). `GAIDE_SIGN_IDENTITY="Gaide Signing" npm run package` signs the app and ax-helper with it (hardened runtime). The designated requirement is now `certificate leaf = H"…"`, the same for every build, so macOS keeps Accessibility after an update.
+- osx-sign skips its name check for a self-signed name (`identityValidation: false`): its list (`security find-identity -v`) shows only certificates trusted for everything.
+- The first signed build asks for Accessibility once more (ad-hoc → certificate). Testers still click Open Anyway once on a new Mac (not notarized).
+- Not checked yet: a second build keeping the permission on a Mac that granted it.
