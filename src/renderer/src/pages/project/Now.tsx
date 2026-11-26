@@ -1,12 +1,14 @@
 // "Now": the step you're on (the arrow on your screen points at it) and its one action, with the teaching layer under it.
 import { conceptIn } from "../../../../shared/concepts.ts";
 import { Explore } from "../../explore/Explore.tsx";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { Journey, partOf, partsOf, StepIcon } from "./Journey.tsx";
 import { codeSplit, codeSplitSentence } from "../../../../shared/codeSplit.ts";
 import AccessibilityHelp from "../../AccessibilityHelp.tsx";
 import type { CoachView, GuideView, RunnerView } from "../../../../shared/ipc.ts";
 import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
-import type { Plan } from "../../../../shared/plan.ts";
+import type { Plan, Step } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
 import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Spinner, StepMark } from "../../ui.tsx";
@@ -29,8 +31,19 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   const ai = CODING_AIS[plan.codingAi];
   const cur = run.current;
   const helpOpen = guide.started && !!cur && (helpToggle?.id === cur.id ? helpToggle.open : guiding && (!!teach?.stuck || !!teach?.hint));
-  // Before the first start: one page, one button. The step and its help come after.
-  if (!guide.started && !run.finished) return <StartPage title={plan.idea.title} steps={run.steps.length} />;
+  // The current part's colour tints the page; a part finished just now gets its moment above the next step.
+  const { style: partStyle } = partOf(run.steps, cur?.id);
+  const at = run.steps.findIndex((s) => s.id === cur?.id);
+  const prev = at > 0 ? run.steps[at - 1] : null;
+  const partDone = prev && prev.status === "done" && prev.milestone !== run.steps[at].milestone ? partOf(run.steps, prev.id) : null;
+  // A new project, before its first start: one page, one button. Once a step is done, Now opens on the step itself.
+  if (!guide.started && !run.finished && run.steps.every((s) => s.status === "todo"))
+    return (
+      <div className="now" style={partStyle}>
+        <div className="now-wash" />
+        <StartPage title={plan.idea.title} steps={run.steps} />
+      </div>
+    );
 
   const main = (
     <div className="flex min-w-0 flex-col gap-7">
@@ -84,6 +97,20 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         )
       ) : (
         <>
+          {cur && <Journey steps={run.steps} currentId={cur.id} />}
+          {/* Not guiding and no step in view (the runner finds it once guiding starts): the one thing to do is start. */}
+          {!cur && !guiding && (
+            <Finished
+              title="Pick up where you left off"
+              action={
+                <Button variant="primary" size="pill" onClick={() => void window.api.guide.start()}>
+                  Start Guiding
+                </Button>
+              }
+            >
+              Gaide checks what you did since last time and opens the next step.
+            </Finished>
+          )}
           {/* Guiding started past step 1: say why, until the learner moves on from the step it landed on. */}
           {guide.alreadyDone && guide.alreadyDone.projectId === run.projectId && guide.alreadyDone.stepId === run.current?.id && (
             <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
@@ -96,10 +123,13 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               </span>
             </p>
           )}
-          {guiding && guide.coach.lastWin && (
-            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
-              <StepMark status="done" />
-              <span className="min-w-0 flex-1">
+          {guiding && partDone && !guide.alreadyDone?.count && <PartDone title={partDone.part.title} index={partDone.index} count={partDone.parts.length} style={partDone.style} />}
+          {guiding && guide.coach.lastWin && !partDone && (
+            <p key={`${cur?.id}-${guide.coach.lastWin.title}`} className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+              <span className="win-mark inline-flex">
+                <StepMark status="done" />
+              </span>
+              <span className="win-words min-w-0 flex-1">
                 <span className="font-semibold text-label">{guide.coach.lastWin.title}.</span> {guide.coach.lastWin.text}
               </span>
             </p>
@@ -119,7 +149,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
               guiding={guiding}
               stack={plan.idea.stack}
               ai={ai.name}
-              minutes={plan.milestones.flatMap((m) => m.steps).find((s) => s.id === run.current?.id)?.estimatedMinutes}
+              step={plan.milestones.flatMap((m) => m.steps).find((s) => s.id === run.current?.id)}
               helpOpen={helpOpen}
               onHelp={teach && guide.started ? () => setHelpToggle({ id: run.current!.id, open: !helpOpen }) : undefined}
             />
@@ -140,22 +170,73 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   );
 
   // One column: the step and its one action. Settings and the skills record are on the Plan tab; scores on Finish.
-  return <div className="mx-auto max-w-[680px]">{main}</div>;
+  return (
+    <div className="now mx-auto max-w-[680px]" style={partStyle}>
+      <div className="now-wash" />
+      {main}
+    </div>
+  );
+}
+
+/** A part was just finished: its name, in its colour, with a little confetti. Shows until the next step is done. */
+function PartDone({ title, index, count, style }: { title: string; index: number; count: number; style: CSSProperties }) {
+  const bits = ["#7a6ae6", "#2f6fed", "#0f8f84", "#d4573c", "#b87500", "#b8458a", "#2f8f4a"];
+  return (
+    <section className="part-done flex items-center gap-4 px-5 py-4" style={style} aria-label="Part finished">
+      {bits.concat(bits).map((c, i) => (
+        <span
+          key={i}
+          className="confetti"
+          aria-hidden
+          style={{ left: `${6 + i * 6.5}%`, background: c, animationDelay: `${(i % 5) * 70}ms`, "--dx": `${((i * 37) % 30) - 15}px`, "--rot": `${(i % 2 ? 1 : -1) * (120 + i * 20)}deg` } as CSSProperties}
+        />
+      ))}
+      <span className="part-done-medal" aria-hidden>
+        <Check size={22} strokeWidth={2.5} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[15px] font-semibold">You finished “{title}”</h2>
+        <p className="mt-0.5 text-[12.5px] text-label-2">
+          Part {index + 1} of {count} is done. {index + 1 < count ? "On to the next part." : ""}
+        </p>
+      </div>
+    </section>
+  );
 }
 
 /** The first page of a project: what guiding does, and one button to start. */
-function StartPage({ title, steps }: { title: string; steps: number }) {
+function StartPage({ title, steps }: { title: string; steps: RunnerView["steps"] }) {
+  const parts = partsOf(steps);
   return (
-    <section className="mx-auto flex max-w-[440px] flex-col items-center pt-16 text-center">
-      <GuidePreview className="bg-fill-2" />
-      <h2 className="mt-6 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{title}</h2>
+    <section className="mx-auto flex max-w-[460px] flex-col items-center pt-14 text-center">
+      <GuidePreview className="step-sheet !bg-white" />
+      <h2 className="mt-7 text-[26px] leading-tight font-semibold tracking-[-0.015em] text-balance">{title}</h2>
       <p className="mt-2 text-[13.5px] leading-relaxed text-label-2">
         Gaide shows you each step on your screen. A small arrow points where to click, and the step ticks off by itself when it’s done.
       </p>
       <Button variant="primary" size="pill" className="mt-6" onClick={() => void window.api.guide.start()}>
         Start Guiding
       </Button>
-      <p className="mt-3 text-[12px] text-label-2">{steps} steps · you can pause at any time</p>
+      <p className="mt-3 text-[12px] text-label-2">You can pause at any time</p>
+      {/* The whole journey, before the first step: every part waiting, in its own colour. */}
+      <div className="mt-12 w-full text-left">
+        <p className="mb-2 text-[12px] text-label-2">
+          {parts.length} {parts.length === 1 ? "part" : "parts"} · {steps.length} steps
+        </p>
+        <ol className="journey" aria-label={`${parts.length} parts`}>
+          {parts.map((p, i) => (
+            <li key={`${i}-${p.title}`} className="journey-part" style={{ flexGrow: p.steps.length, "--part": p.hue, "--pct": "0%" } as CSSProperties} title={p.title} />
+          ))}
+        </ol>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-label-2">
+          {parts.map((p, i) => (
+            <li key={`${i}-${p.title}`} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.hue }} />
+              {p.title}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -184,7 +265,7 @@ function CurrentStep({
   guiding,
   stack,
   ai,
-  minutes,
+  step,
   helpOpen,
   onHelp,
 }: {
@@ -193,14 +274,13 @@ function CurrentStep({
   guiding: boolean;
   stack: StackId;
   ai: string;
-  minutes?: number;
+  step?: Step;
   helpOpen: boolean;
   onHelp?: () => void;
 }) {
   const cur = run.current!;
   const teach = useTeach();
-  const index = run.steps.findIndex((s) => s.id === cur.id);
-  const milestone = run.steps[index]?.milestone;
+  const minutes = step?.estimatedMinutes;
   const coach = guide.coach;
   const help = guiding ? coach.help : null;
   // While a guess is open, what the run will print stays hidden: it would give the answer away.
@@ -216,12 +296,11 @@ function CurrentStep({
     void window.api.guide.skip();
   };
   return (
-    <section key={cur.id} aria-label="Current step">
-      <p className="text-[12px] text-label-2">
-        Step {index + 1} of {run.steps.length}
-        {milestone && <> · {milestone}</>}
-      </p>
-      <h2 className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{cur.title}</h2>
+    <section key={cur.id} aria-label="Current step" className="step-sheet px-7 pt-6 pb-4">
+      <div className="flex items-center gap-3.5">
+        <StepIcon step={step} />
+        <h2 className="min-w-0 text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance">{cur.title}</h2>
+      </div>
       {help && (
         <div className="mt-3 max-w-[640px]">
           <Notice
