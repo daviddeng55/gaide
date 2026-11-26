@@ -269,9 +269,19 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
   if (!s.replaces?.trim() || !s.line?.trim()) return `a change step needs "replaces" (the line as it is) and "line" (as it should be)`;
   if (s.line.includes("\n")) return `"line" is one line`;
   if (!text.split("\n").some((l) => l.trim() === s.replaces!.trim())) return `${s.file} has no line "${s.replaces.trim()}" at this point: "replaces" must be a line of it, word for word`;
-  const p = linePattern(s.line);
+  const p = linePattern(changedLine(text, s.replaces, s.line));
   if (new RegExp(p, "m").test(samePython(text))) return `${s.file} already has "${s.line.trim()}": the change would be done before it starts`;
   return null;
+}
+
+/**
+ * A change step's new line, with the indentation its old line has in the file. The AI (or a course) often writes the
+ * line without its leading spaces; inside a list or a loop the file's line is indented, and a check made from the bare
+ * line (linePattern: ^ with no spaces) would never pass, however right the learner's change.
+ */
+export function changedLine(text: string, replaces: string, line: string): string {
+  const old = text.split("\n").find((l) => l.trim() === replaces.trim());
+  return `${/^\s*/.exec(old ?? "")![0]}${line.trim()}`;
 }
 
 /**
@@ -385,7 +395,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           instructions: `Find the line \`${s.replaces!.trim()}\` and change it to \`${s.line!.trim()}\`.`,
           why: s.why,
           expect: s.expect,
-          want: [[linePattern(s.line!), `Change the line ${shown(s.replaces!)} to: ${shown(s.line!)}`]],
+          want: [[linePattern(changedLine(files.get(s.file) ?? "", s.replaces!, s.line!)), `Change the line ${shown(s.replaces!)} to: ${shown(s.line!)}`]],
           bubble: fit(`In ${s.file}: change the line to what Gaide shows. Then press ⌘S`),
           search,
         });

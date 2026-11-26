@@ -471,3 +471,15 @@ test("the transfer part keeps no line notes on its write steps (less help), what
   assert.equal(out[0]!.steps[0]!.code, "import pandas as pd");
   assert.deepEqual(out[0]!.steps[1], ms[0]!.steps[1]);
 });
+
+test("a change to an indented line (in a list): its check keeps the file's indentation, so the learner's change passes", async () => {
+  const { changedLine } = await import("./tutorPlan.ts");
+  const file = 'texts = [\n    "WINNER! A FREE prize",\n    "see you later",\n]';
+  const line = changedLine(file, '"WINNER! A FREE prize",', '"W1NNER! A FR33 pr1ze",');
+  assert.equal(line, '    "W1NNER! A FR33 pr1ze",');
+  const after = "texts = [\n    'W1NNER! A FR33 pr1ze',\n    'see you later',\n]";
+  assert.ok(new RegExp(linePattern(line), "m").test(after), "passes, single quotes too");
+  assert.equal(new RegExp(linePattern('"W1NNER! A FR33 pr1ze",'), "m").test(after), false, "the bare line never would");
+  // A line at the left edge stays there.
+  assert.equal(changedLine("threshold = 0.5", "threshold = 0.5", "threshold = 0.99"), "threshold = 0.99");
+});
