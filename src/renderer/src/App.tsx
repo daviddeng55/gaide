@@ -1,6 +1,6 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
 import { Award, Lightbulb, Pause, Play, House, Settings as SettingsIcon } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 // Home.tsx (the design page with the orb and the course shelf) stays in the repo for the website later; the app
 // opens straight on your work instead (Start, below).
@@ -10,7 +10,7 @@ import Pick from "./pages/Pick.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
 import Skills from "./pages/Skills.tsx";
-import { Button, cx, Dot, Pie } from "./ui.tsx";
+import { Button, Confirm, cx, Dot, MoreMenu, Pie } from "./ui.tsx";
 
 export default function App() {
   const [route, go] = useRoute();
@@ -76,6 +76,8 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
   const run = guide?.run;
   const guiding = !!guide?.started && !!run && !run.paused && !run.finished;
   const active = home?.projects.find((p) => p.active);
+  // The project to delete, once picked in its row's menu (or by a right-click): asked in a confirm box first.
+  const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
   const skipped = run?.steps.filter((s) => s.status === "skipped").length ?? 0;
   const status = guiding
     ? "Guiding"
@@ -105,15 +107,20 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
             <p className="px-[22px] pb-1.5 text-[13px] text-label-2">Projects</p>
             <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-3" aria-label="Projects">
               {home.projects.map((p) => (
-                <SidebarItem
-                  key={p.id}
-                  active={route.page === "project" && route.id === p.id}
-                  icon={<Pie value={p.done} max={p.total} size={14} />}
-                  onClick={() => go({ page: "project", id: p.id, tab: "now" })}
-                  trailing={p.active && guiding ? <Dot state="live" /> : undefined}
-                >
-                  {p.title}
-                </SidebarItem>
+                // A ⋯ button on the row while the pointer is on it, with Delete Project…; a right-click asks the same.
+                <div key={p.id} className="group relative" onContextMenu={(e) => (e.preventDefault(), setRemoving(p))}>
+                  <SidebarItem
+                    active={route.page === "project" && route.id === p.id}
+                    icon={<Pie value={p.done} max={p.total} size={14} />}
+                    onClick={() => go({ page: "project", id: p.id, tab: "now" })}
+                    trailing={p.active && guiding ? <span className="group-hover:invisible"><Dot state="live" /></span> : <span className="w-5 shrink-0" />}
+                  >
+                    {p.title}
+                  </SidebarItem>
+                  <div className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+                    <MoreMenu label={`More for ${p.title}`} items={[{ label: "Delete Project…", destructive: true, onSelect: () => setRemoving(p) }]} />
+                  </div>
+                </div>
               ))}
             </nav>
           </>
@@ -148,6 +155,23 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
           Settings
         </SidebarItem>
       </div>
+      <Confirm
+        open={!!removing}
+        title={`Delete “${removing?.title}”?`}
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setRemoving(null)}
+        onConfirm={async () => {
+          if (!removing) return;
+          const id = removing.id;
+          setRemoving(null);
+          await window.api.projects.remove(id);
+          // Was it the page on screen? Once it is gone, go where the app opens (another project, or the start page).
+          if (route.page === "project" && route.id === id) go("home");
+        }}
+      >
+        Its plan and progress in Gaide are deleted. The project folder and your code stay where they are.
+      </Confirm>
     </aside>
   );
 }
