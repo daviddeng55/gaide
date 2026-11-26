@@ -914,7 +914,7 @@ export function CopyBox({
   label?: string;
 }) {
   return (
-    <div className="flex items-start gap-2 rounded-[8px] bg-fill py-1.5 pr-1.5 pl-3">
+    <div className="copy-box flex items-start gap-2 rounded-[8px] bg-fill py-1.5 pr-1.5 pl-3">
       <p
         className={cx(
           "selectable min-w-0 flex-1 py-[3px] leading-relaxed break-words whitespace-pre-wrap",
