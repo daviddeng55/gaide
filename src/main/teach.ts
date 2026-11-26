@@ -33,7 +33,8 @@ import {
   type PromptHelp,
   type TroubleHelp,
 } from "../core/teach.ts";
-import type { CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
+import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
+import type { CardClaude, CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { isWritingStep, nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import { terminalLabel } from "./editorTerminal.ts";
 import type { GuideService } from "./guide.ts";
@@ -214,7 +215,22 @@ export class TeachService {
   }
 
   private syncTutor() {
-    this.guide.setTutor(this.stepId, this.tutorCard(), this.aiReady() && !this.onWritingStep());
+    this.guide.setTutor(this.stepId, this.tutorCard(), this.aiReady() && !this.onWritingStep(), this.claudeCard());
+  }
+
+  /**
+   * Claude's turn, as the card's Claude block: the same as the window shows (live card, then the guess, then the
+   * explanation once they picked), so the learner sees it where they look, in VS Code.
+   */
+  private claudeCard(): CardClaude | null {
+    const { live, turnGuess: g, explanation: x } = this.state;
+    if (g && (g.picked === null || !x)) return { state: "guess", file: g.file, line: g.line, question: g.question, options: g.options, picked: g.picked, ...(g.answer !== undefined ? { answer: g.answer } : {}), ...(g.why ? { why: g.why } : {}) };
+    if (x) {
+      const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
+      return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}) };
+    }
+    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), follow: this.follow() };
+    return null;
   }
 
   /** On "Wait while Gaide writes this part" there is nothing to be stuck on: no stuck offer, no AI help (it would only
@@ -226,6 +242,12 @@ export class TeachService {
 
   /** A button in the card's tutor block: look now, one level deeper, or close it. */
   tutorAction(action: TutorAction) {
+    // The Claude block's buttons (no AI call): the same as the window's.
+    if (action === "showme") return void this.showMe(this.state.turnGuess && this.state.turnGuess.picked === null ? "guess" : "live");
+    if (action === "follow") return this.setFollow(!this.follow());
+    if (action === "turn-unsure") return this.turnGuess("not sure");
+    if (action.startsWith("turn-")) return this.turnGuess(Number(action.slice(5)));
+    if (action === "claude-close") return this.dismiss("explanation");
     if (action === "close") {
       this.state.hint = null;
       this.state.stuck = null;

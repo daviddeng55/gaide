@@ -1758,6 +1758,44 @@ select:focus {
   background: color-mix(in srgb, var(--accent) 86%, black);
 }
 
+/* Claude's turn on the card (With Claude): what it writes, the guess after it, then what it changed. */
+.cc-claude {
+  margin: 8px 0;
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--bubble-ink);
+  font-size: 13px;
+  line-height: 17.5px;
+}
+.cc-claude .cc-label {
+  color: var(--accent);
+}
+.cc-claude-file {
+  margin: 2px 0 4px;
+  font: 12px/1.4 var(--font-mono);
+  color: color-mix(in srgb, var(--bubble-ink) 58%, transparent);
+  overflow-wrap: anywhere;
+}
+.cc-claude-line {
+  margin: 4px 0 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bubble-ink) 6%, transparent);
+  font: 12px/1.4 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cc-claude-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+}
+.cc-claude-answer {
+  margin-top: 6px;
+}
+
 /* Gaide's AI tutor on the card: what it found in the learner's file and screen, where they're looking. */
 .cc-tutor {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -1793,6 +1831,14 @@ select:focus {
   color: var(--accent);
   font: 600 13px/1.2 var(--font-sans);
   cursor: default;
+}
+/* A pick in the guess after Claude's turn: a full-width row, like the card's own guess choices. */
+.cc-tutor-btn[data-choice] {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 500;
+  line-height: 17px;
 }
 .cc-tutor-btn[data-primary] {
   background: var(--accent);

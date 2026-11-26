@@ -27,7 +27,7 @@ import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
 import { OPEN_APP_HINT } from "../core/setup/milestone0.ts";
 import { APPS, dockIcon, SPOTLIGHT, targetFor } from "../core/targets.ts";
-import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CardTutor, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
+import { DEFAULT_GUIDE_LOOK, GUIDE_LOOKS, type CardClaude, type CardTutor, type CoachView, type GuideLook, type GuideView } from "../shared/ipc.ts";
 import { DEFAULT_EDITOR, fillText, type Step, type TargetRef } from "../shared/plan.ts";
 import { isCodingAiTurn, missedStep, stepFiles, unsavedFiles, wantsPrompt } from "../core/teach.ts";
 import { READABLE_APPS } from "./ask.ts";
@@ -442,6 +442,8 @@ export class GuideService {
     const t = this.tutor?.stepId === step.id ? this.tutor : null;
     if (t?.card) h = { ...(h ?? { button: "copy" }), tutor: t.card };
     else if (t?.ai) h = { ...(h ?? { button: "copy" }), canAsk: true };
+    // Claude's turn (With Claude): on the card, where the learner looks.
+    if (t?.claude) h = { ...(h ?? { button: "copy" }), claude: t.claude };
     // No Accessibility (never given, or lost after an update): the card says so, with a way to fix it.
     if (!this.accessibility) h = { ...(h ?? { button: "copy" }), noPermission: true };
     return h;
@@ -450,11 +452,11 @@ export class GuideService {
   // ---------- the AI tutor on the card (its answers come from the teaching layer) ----------
 
   /** The tutor block for a step, and whether an AI is there to ask. */
-  private tutor: { stepId: string; card: CardTutor | null; ai: boolean } | null = null;
+  private tutor: { stepId: string; card: CardTutor | null; ai: boolean; claude?: CardClaude | null } | null = null;
 
   /** The teaching layer's tutor state for the step on screen: the card shows it (shown again only when it changed). */
-  setTutor(stepId: string | null, card: CardTutor | null, ai: boolean) {
-    const next = stepId ? { stepId, card, ai } : null;
+  setTutor(stepId: string | null, card: CardTutor | null, ai: boolean, claude: CardClaude | null = null) {
+    const next = stepId ? { stepId, card, ai, claude } : null;
     if (JSON.stringify(next) === JSON.stringify(this.tutor)) return;
     this.tutor = next;
     if (stepId && this.runner?.view().current?.id === stepId) void this.runner.reshow();

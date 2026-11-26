@@ -9,7 +9,7 @@ import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
 import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
-import type { TeachView } from "../shared/ipc.ts";
+import type { CardClaude, TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
 import { WRITING_PATH } from "../shared/plan.ts";
 
@@ -29,6 +29,8 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   const ended: EndedCommand[] = [];
   const opened: { file: string; line?: number }[] = [];
   const followed: { path: string; line?: number }[] = [];
+  /** The Claude block the card was last given (setTutor's last argument). */
+  const claude: { last: CardClaude | null } = { last: null };
   const guide = {
     projectFile: (file: string) => `/proj/${file}`,
     openFile: async (file: string, line?: number) => void opened.push({ file, line }),
@@ -40,7 +42,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     view: () => ({ run: { current: { copyText: "npm run dev", detail: "" } } }),
     lendArrow: async () => {},
     setStepPrompt: () => {},
-    setTutor: () => {},
+    setTutor: (_s: unknown, _t: unknown, _ai: unknown, c: CardClaude | null) => void (claude.last = c ?? null),
     tutorLooks: () => null,
     locate: async () => ({}),
   } as unknown as GuideService;
@@ -76,7 +78,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -309,6 +311,51 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     assert.equal(t.teach.view().turnGuess, null);
     assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
     assert.deepEqual(calls(), ["guess", "explain", "explain", "guess", "explain"]);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("Claude's turn on the card: the live card, then the guess (picked on the card), then what it changed; Got It closes it", async () => {
+  const guess = {
+    part: "train",
+    line: "loss.backward()",
+    clue: "learn from its mistakes",
+    question: "What does loss.backward() work out?",
+    options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
+    answer: 0,
+    why: "It finds which way each weight should move.",
+  };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "The loop trains the model."));
+  try {
+    const l = t.listener();
+    const lines = ["for epoch in range(5):", "    loss.backward()"];
+    l.turnStart?.();
+    l.edit?.(edit("train.py", ...lines));
+    let c = t.claude.last;
+    assert.equal(c?.state, "live");
+    assert.equal(c?.state === "live" && c.file, "train.py");
+    assert.equal(c?.state === "live" && c.follow, false);
+    t.teach.tutorAction("follow");
+    assert.equal(t.claude.last?.state === "live" && t.claude.last.follow, true, "Follow Along turns on from the card");
+    t.teach.tutorAction("showme");
+    assert.equal(t.opened.at(-1)?.file, "train.py");
+    l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+    c = t.claude.last;
+    assert.equal(c?.state, "guess", "the guess takes the live card's place");
+    assert.equal(c?.state === "guess" && c.answer, undefined, "no answer on the card before the pick");
+    t.teach.tutorAction("turn-1"); // wrong
+    await wait(20);
+    c = t.claude.last;
+    assert.equal(c?.state, "explained", "after the pick: what Claude changed");
+    assert.equal(c?.state === "explained" && c.text, "The loop trains the model.");
+    assert.equal(c?.state === "explained" && c.ai, "Claude Code");
+    assert.equal(t.teach.view().turnGuess?.picked, 1, "the pick on the card is the window's pick too");
+    t.teach.tutorAction("claude-close");
+    assert.equal(t.claude.last, null);
+    assert.equal(t.teach.view().explanation, null);
   } finally {
     t.teach.stop();
   }

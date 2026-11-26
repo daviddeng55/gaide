@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
-import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
+import type { CardClaude, CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
 import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
@@ -234,7 +234,7 @@ const REVIEW_LABEL = "From last time";
 
 
 /** A button in the tutor block. Its click goes to the main process, like Done (the overlay takes clicks only on buttons). */
-function TutorButton({ action, primary, children }: { action: TutorAction; primary?: boolean; children: ReactNode }) {
+function TutorButton({ action, primary, choice, children }: { action: TutorAction; primary?: boolean; choice?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -242,6 +242,7 @@ function TutorButton({ action, primary, children }: { action: TutorAction; prima
       className="cc-tutor-btn"
       data-action={action}
       data-primary={primary ? "" : undefined}
+      data-choice={choice ? "" : undefined}
       onMouseDown={(e) => {
         e.preventDefault();
         void window.api.overlayTutor(action);
@@ -284,6 +285,93 @@ function TutorBlock({ t }: { t: CardTutor }) {
             Try Again
           </TutorButton>
           <TutorButton action="close">Close</TutorButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The file and its line, short: "train.py:14". */
+function where(file: string, line?: number) {
+  return `${file.split("/").pop()}${line ? `:${line}` : ""}`;
+}
+
+/**
+ * Claude's turn on the card (With Claude): what it writes now, then a guess on one key line, then what it changed.
+ * The same as Gaide's window shows, here where the learner looks. Buttons go to the main process like the tutor's.
+ */
+function ClaudeBlock({ c }: { c: CardClaude }) {
+  if (c.state === "live")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Claude wrote this</span>
+        <p className="cc-claude-file">{where(c.file, c.line)}</p>
+        <p>{c.text}</p>
+        <div className="cc-tutor-row">
+          <TutorButton action="showme" primary>
+            Show Me
+          </TutorButton>
+          <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
+        </div>
+      </div>
+    );
+  if (c.state === "guess") {
+    const answered = c.picked !== null;
+    const picks: TutorAction[] = ["turn-0", "turn-1", "turn-2", "turn-3"];
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Your guess</span>
+        <p className="cc-claude-file">{where(c.file)}</p>
+        <pre className="cc-claude-line">{c.line}</pre>
+        <p className="cc-guess-q">{c.question}</p>
+        {!answered && (
+          <div className="cc-claude-picks">
+            {c.options.slice(0, 4).map((o, i) => (
+              <TutorButton key={i} action={picks[i]} choice>
+                {o}
+              </TutorButton>
+            ))}
+            <TutorButton action="turn-unsure" choice>
+              Not sure yet
+            </TutorButton>
+          </div>
+        )}
+        {answered && (
+          <p className="cc-claude-answer">
+            <b>{c.picked === "not sure" ? "Here is the answer. " : c.picked === c.answer ? "Right. " : "Not quite. "}</b>
+            {c.answer !== undefined && c.picked !== c.answer && <>It is “{c.options[c.answer]}”. </>}
+            {c.why}
+          </p>
+        )}
+        {!answered && (
+          <div className="cc-tutor-row">
+            <TutorButton action="showme">Show Me</TutorButton>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const files = c.files.slice(0, 3);
+  return (
+    <div className="cc-claude" role="status" aria-live="polite">
+      <span className="cc-label">What {c.ai} changed</span>
+      <p className="cc-claude-file">
+        {files.map((f) => `${where(f.path)} +${f.added} −${f.removed}`).join(" · ")}
+        {c.files.length > files.length ? ` · ${c.files.length - files.length} more` : ""}
+      </p>
+      {c.error ? (
+        <p>{c.error}</p>
+      ) : (
+        <p>
+          <Words text={c.text} />
+          {!c.done && <span className="cc-tutor-dots" aria-hidden />}
+        </p>
+      )}
+      {(c.done || c.error) && (
+        <div className="cc-tutor-row">
+          <TutorButton action="claude-close" primary>
+            Got It
+          </TutorButton>
         </div>
       )}
     </div>
@@ -648,6 +736,7 @@ export function CursorCard({
         </div>
       )}
       {card?.tutor && <TutorBlock t={card.tutor} />}
+      {card?.claude && <ClaudeBlock c={card.claude} />}
       {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
       {card?.noPermission && (
         <div className="cc-hint" role="alert">

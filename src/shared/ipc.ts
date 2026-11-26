@@ -68,6 +68,8 @@ export type StepCard = {
   intro?: CardIntro;
   /** Gaide's AI tutor, on the card (see CardTutor). */
   tutor?: CardTutor;
+  /** Claude's turn (With Claude), see CardClaude. */
+  claude?: CardClaude;
   /** With an AI and no tutor block yet: a check's hint (`hint`) gets a button to have Gaide look at the cause. */
   canAsk?: boolean;
   /** macOS doesn't let Gaide use Accessibility (never given, or lost after an update): no arrow, and a way to fix it. */
@@ -81,7 +83,9 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
 /** `see`: bring Gaide's window forward at the step, where its interactive picture is (shared/concepts.ts). */
 /** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission"] as const;
+/** `showme`, `follow`, `turn-N`/`turn-unsure`, `claude-close`: the Claude block (CardClaude): open the file, Follow
+ * Along on or off, a pick in the guess after Claude's turn, and closing the turn's explanation. */
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**
@@ -89,6 +93,15 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  * `offer`: Gaide thinks they're stuck and offers to look (`text` says why). `thinking`: it's looking. `answer`: what it
  * found (`more`: a deeper level is there). `error`: the AI didn't answer (`text` says why).
  */
+/**
+ * Claude's turn, on the card (With Claude): what it writes now (`live`), the guess on one key line after the turn
+ * (`guess`; `answer` and `why` once picked), then what it changed (`explained`). The same as Gaide's window shows.
+ */
+export type CardClaude =
+  | { state: "live"; text: string; file: string; line?: number; follow: boolean }
+  | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string }
+  | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string };
+
 export type CardTutor =
   | { state: "offer"; text: string }
   | { state: "thinking"; text: string }
