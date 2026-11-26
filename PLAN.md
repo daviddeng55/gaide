@@ -1142,7 +1142,7 @@ Branches, each on the one before: `fix/lost-permission` → `fix/next-click` (em
 - **Next not taking a click:** not seen in 4 real-app learner checks tonight (car 47/47, clothes 49/49, Spotify 52/52, Spam 41/41). The 4 misses were while the Mac was in use; the check logs where Next was if it happens again.
 - **Three new interactive pictures** (`shared/explore.ts`, math tested): how a network bends (ReLU units on 40 real cars), a filter sliding over a boot (click an output pixel for its sum), keeping data back (1 neighbour: 0.00 on what it saw, worst on new cars). Ideas page in learning order.
 - **Transfer part, less help in plain code:** its write steps keep no line notes (`lessHelp`).
-- **Skills page** (sidebar, under Ideas): 15 ML skills found in plain code from the done steps of every project, each with where it was first learned (a link) and how often since.
+- **Skills page** (sidebar, under Ideas): 18 ML skills found in plain code from the done steps of every project, each with where it was first learned (a link) and how often since.
 - **Bug found by the learner check:** a change step on an indented line (in a list or loop) could never pass: its check was the bare line with `^` and no spaces. Now the check takes the file line's indentation (`changedLine`). AI plans could hit this too.
 - **Three new tested courses** (`check:courses` passes for each, every number from a real run):
   - **Spam Catcher** (41 steps): 5,169 real texts. Baseline 87.4% (0 spam caught), Naive Bayes 98.4%, threshold 0.99 = 0 false alarms, your own texts, W1NNER fools it (4.9%), letter pieces fix it (100%), a PyTorch network that is no better (98.3%), Animal Crossing reviews (bad-review words: households, greed, refund). Learner check: 41/41.

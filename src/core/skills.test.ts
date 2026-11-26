@@ -41,3 +41,13 @@ test("only done steps count, and across projects the first in time wins", () => 
   assert.equal(both.find((s) => s.id === "split")?.first?.projectId, "spotify-genres");
   assert.ok(both.find((s) => s.id === "split")!.times > skillsFrom([played("car-mpg", 0)]).find((s) => s.id === "split")!.times);
 });
+
+test("the newer courses earn their own skills: text, groups and time", () => {
+  const first = (course: string, skill: string) => skillsFrom([played(course, 0)]).find((s) => s.id === skill)?.first?.step;
+  assert.equal(first("spam-filter", "text"), "Count the words in three tiny texts");
+  assert.equal(first("pokemon-groups", "groups"), "Find 3 groups with k-means");
+  assert.equal(first("rain-tomorrow", "time"), "Turn the dates into dates");
+  assert.equal(first("car-mpg", "groups"), undefined);
+  // Every course ends with its transfer part, whatever the new data is.
+  for (const c of ["spam-filter", "everest", "pokemon-groups", "rain-tomorrow"]) assert.ok(first(c, "transfer"), c);
+});
