@@ -159,6 +159,7 @@ function Art({ id }: { id: string }) {
   if (id === "watch-next") return <WatchArt />;
   if (id === "plot-writer") return <WriteArt />;
   if (id === "olympic-sport") return <PodiumArt />;
+  if (id === "space-rocks") return <RockArt />;
   return null;
 }
 
@@ -375,6 +376,21 @@ function PodiumArt() {
       <circle cx="70" cy="86" r="7" fill="#fff" />
       <rect x="176" y="98" width="28" height="34" rx="10" fill="#fff" />
       <circle cx="190" cy="88" r="9" fill="#fff" />
+    </>,
+  );
+}
+
+/** A rock streaking in, with its trail, over a field of small dots: one of them ringed as odd. */
+function RockArt() {
+  const dots = [[40, 140], [70, 150], [96, 136], [130, 152], [160, 140], [196, 150], [226, 138], [256, 148], [286, 136], [60, 120], [180, 124], [240, 160]];
+  return svg(
+    <>
+      {dots.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="3.5" fill="rgb(255 255 255 / 0.6)" />
+      ))}
+      <circle cx="286" cy="136" r="10" fill="none" stroke="#ffe08a" strokeWidth="2.5" />
+      <path d="M60 30 L190 92" stroke="rgb(255 255 255 / 0.5)" strokeWidth="6" strokeLinecap="round" />
+      <circle cx="200" cy="96" r="13" fill="#fff" />
     </>,
   );
 }

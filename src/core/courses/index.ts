@@ -16,6 +16,7 @@ import diamonds from "./diamonds.json" with { type: "json" };
 import watchNext from "./watch-next.json" with { type: "json" };
 import plotWriter from "./plot-writer.json" with { type: "json" };
 import olympicSport from "./olympic-sport.json" with { type: "json" };
+import spaceRocks from "./space-rocks.json" with { type: "json" };
 
 export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[] };
 
@@ -26,7 +27,7 @@ const CourseSchema = z.object({
 
 const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.parse(data) });
 
-export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter), course("everest", everest), course("pokemon-groups", pokemonGroups), course("rain-tomorrow", rainTomorrow), course("diamonds", diamonds), course("watch-next", watchNext), course("plot-writer", plotWriter), course("olympic-sport", olympicSport)];
+export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter), course("everest", everest), course("pokemon-groups", pokemonGroups), course("rain-tomorrow", rainTomorrow), course("diamonds", diamonds), course("watch-next", watchNext), course("plot-writer", plotWriter), course("olympic-sport", olympicSport), course("space-rocks", spaceRocks)];
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;
 

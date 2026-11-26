@@ -1,0 +1,534 @@
+{
+ "idea": {
+  "title": "Strange Space Rocks",
+  "pitch": "Map 45,716 real meteorites, catch the data's mistakes, let an isolation forest find the strangest rocks on Earth, then hunt for odd planets around other stars.",
+  "whyItFits": "Anomaly detection: finding what is unlike the rest, with no labels. Real space rocks from NASA's list, a world map drawn from two columns, a lesson on how data is collected, and a rare class where accuracy lies.",
+  "skillsTaught": [
+   "Finding data mistakes",
+   "Maps from latitude and longitude",
+   "Log scales",
+   "Isolation forests",
+   "How collection shapes data",
+   "Rare classes and recall"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that clean NASA's meteorite list, draw a world map of finds and falls, find the strangest meteorites with an isolation forest, tell falls from finds with recall, and find the oddest planets.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Strange Space Rocks"
+    },
+    {
+     "kind": "chart",
+     "label": "A world map of meteorites"
+    },
+    {
+     "kind": "table",
+     "label": "The data's mistakes"
+    },
+    {
+     "kind": "table",
+     "label": "The strangest meteorites"
+    },
+    {
+     "kind": "table",
+     "label": "The oddest planets"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the meteorites",
+   "goal": "By the end of this part you will know what is in NASA's list of 45,716 meteorites, and what is wrong with it.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2019/2019-06-11/meteorites.csv\"\nprint(\"Downloading the meteorites...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_meteorites.csv\", index=False)\nprint(f\"Saved {len(df)} meteorites to raw_meteorites.csv\")",
+     "explain": "Every known meteorite on Earth, from the Meteoritical Society's list kept by NASA, shared by the TidyTuesday project: its name, its kind (class), its mass in grams, whether someone saw it fall (Fell) or found it later (Found), the year, and where."
+    },
+    {
+     "type": "run",
+     "title": "Download the meteorites",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_meteorites.csv.",
+     "expect": "Downloading the meteorites..., then: Saved 45716 meteorites to raw_meteorites.csv.",
+     "makes": "raw_meteorites.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the meteorites",
+     "file": "look.py",
+     "why": "Before a model, you look: what is missing, how many were seen falling, and the heaviest.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\nprint(df.shape)\nprint(df[[\"name\", \"class\", \"mass\", \"fall\", \"year\", \"lat\", \"long\"]].head())\nprint(df[[\"mass\", \"year\", \"lat\", \"long\"]].isna().sum())\nprint(df[\"fall\"].value_counts())\nprint(df.sort_values(\"mass\", ascending=False)[[\"name\", \"mass\", \"year\"]].head(5))\ndf[\"fall\"].value_counts().to_csv(\"fall_counts.csv\")",
+     "explain": "`isna().sum()` counts the gaps. `value_counts()` counts Fell and Found. `sort_values(\"mass\", ascending=False)` puts the heaviest first.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\nprint(df.shape)\nprint(df[[\"name\", \"class\", \"mass\", \"fall\", \"year\", \"lat\", \"long\"]].head())\nprint(df[[\"mass\", \"year\", \"lat\", \"long\"]].isna().sum())\nprint(df[\"fall\"].value_counts())\nprint(df.___(\"mass\", ascending=False)[[\"name\", \"mass\", \"year\"]].head(5))\ndf[\"fall\"].value_counts().to_csv(\"fall_counts.csv\")",
+     "think": "Which pandas method puts the rows in order of a column?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the meteorites",
+     "file": "look.py",
+     "why": "Read the heaviest five, and the Fell count.",
+     "expect": "(45716, 10) and the first 5 (Aachen, Aarhus…). Gaps: mass 131, year 291, lat and long 7315. Found 44609, Fell 1107. The heaviest: Hoba 60000000.0 grams, Cape York, Campo del Cielo.",
+     "makes": "fall_counts.csv",
+     "guess": {
+      "question": "The heaviest meteorite ever found. How heavy do you think it is?",
+      "choices": [
+       "About 60 kg",
+       "About 6 tonnes",
+       "About 60 tonnes"
+      ],
+      "answer": 2,
+      "explain": "About 60 tonnes: Hoba, 60000000.0 grams, found on a farm in Namibia in 1920. It is still there: too heavy to move."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Find the mistakes",
+     "file": "mistakes.py",
+     "why": "Real data has mistakes. Some you can find with plain rules: a year in the future, a place in the middle of the sea, a weight of 0.",
+     "expect": "Ten lines in colour, with a number in place of the ___. The tab of mistakes.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\nfuture = df[df[\"year\"] > 2016]\nprint(f\"From the future: {len(future)}\")\nprint(future[[\"name\", \"year\", \"fall\"]])\nat_zero = ((df[\"lat\"] == 0) & (df[\"long\"] == 0)).sum()\nprint(f\"At latitude 0, longitude 0, a spot in the sea: {at_zero}\")\nprint(f\"Weighing 0 grams: {(df['mass'] == 0).sum()}\")\npd.Series({\"future\": len(future), \"at_zero\": at_zero}).to_csv(\"mistakes.csv\")",
+     "explain": "The data was collected up to 2016, so a later year can't be true. Latitude 0, longitude 0 is a spot in the Atlantic: here it stands for 'place unknown'.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\nfuture = df[df[\"year\"] > ___]\nprint(f\"From the future: {len(future)}\")\nprint(future[[\"name\", \"year\", \"fall\"]])\nat_zero = ((df[\"lat\"] == 0) & (df[\"long\"] == 0)).sum()\nprint(f\"At latitude 0, longitude 0, a spot in the sea: {at_zero}\")\nprint(f\"Weighing 0 grams: {(df['mass'] == 0).sum()}\")\npd.Series({\"future\": len(future), \"at_zero\": at_zero}).to_csv(\"mistakes.csv\")",
+     "think": "The list was collected up to 2016. Which year must a real meteorite not be after?"
+    },
+    {
+     "type": "run",
+     "title": "Find the mistakes",
+     "file": "mistakes.py",
+     "why": "Read each line.",
+     "expect": "From the future: 1, Northwest Africa 7701 with the year 2101.0. At latitude 0, longitude 0, a spot in the sea: 6214. Weighing 0 grams: 19.",
+     "makes": "mistakes.csv",
+     "guess": {
+      "question": "How many meteorites do you think sit at latitude 0, longitude 0, in the sea?",
+      "choices": [
+       "None",
+       "About 60",
+       "About 6,000"
+      ],
+      "answer": 2,
+      "explain": "About 6,000: 6214 meteorites at 0, 0. Not a rain of rocks into the Atlantic: someone typed 0 for 'unknown'."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Clean the meteorites",
+     "file": "clean.py",
+     "why": "Drop the gaps and the mistakes. Mass goes from a fraction of a gram to 60 tonnes, so you also make log_mass: its number of digits.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import numpy as np\nimport pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\ndf = df.dropna(subset=[\"mass\", \"year\", \"lat\", \"long\"])\ndf = df[(df[\"year\"] <= 2016) & ~((df[\"lat\"] == 0) & (df[\"long\"] == 0)) & (df[\"mass\"] > 0)]\ndf[\"log_mass\"] = np.log10(df[\"mass\"])\nprint(f\"{len(df)} meteorites left\")\nprint(df[[\"mass\", \"log_mass\"]].describe().round(1))\ndf.to_csv(\"clean_meteorites.csv\", index=False)",
+     "explain": "`~` means not: the rows NOT at 0, 0. `np.log10` of a mass is its number of digits, about: 10 grams is 1, 1,000 grams is 3, 1,000,000 grams is 6.",
+     "blanks": "import numpy as np\nimport pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\ndf = df.dropna(subset=[\"mass\", \"year\", \"lat\", \"long\"])\ndf = df[(df[\"year\"] <= 2016) & ~((df[\"lat\"] == 0) & (df[\"long\"] == 0)) & (df[\"mass\"] > 0)]\ndf[\"log_mass\"] = np.___(df[\"mass\"])\nprint(f\"{len(df)} meteorites left\")\nprint(df[[\"mass\", \"log_mass\"]].describe().round(1))\ndf.to_csv(\"clean_meteorites.csv\", index=False)",
+     "think": "Which numpy function gives the logarithm in base 10?"
+    },
+    {
+     "type": "run",
+     "title": "Clean the meteorites",
+     "file": "clean.py",
+     "why": "Compare mass and log_mass in the table.",
+     "expect": "31911 meteorites left. mass goes from 0.0 to 60000000.0 grams; log_mass from -2.0 to 7.8, with a middle of 1.5.",
+     "makes": "clean_meteorites.csv"
+    }
+   ]
+  },
+  {
+   "title": "A map from two columns",
+   "goal": "By the end of this part you will have drawn a world map from latitude and longitude alone, and seen how where people are shapes the data.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Draw every meteorite where it was found",
+     "file": "map.py",
+     "why": "Latitude and longitude are numbers. Draw them as x and y, and a map appears.",
+     "expect": "Ten lines in colour. The tab of map.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\nplt.figure(figsize=(10, 5))\nplt.scatter(df[\"long\"], df[\"lat\"], s=1, alpha=0.3)\nplt.xlabel(\"longitude\")\nplt.ylabel(\"latitude\")\nplt.savefig(\"map.png\")\nprint(f\"Drew {len(df)} meteorites\")",
+     "explain": "Longitude goes left to right, latitude bottom to top. `figsize=(10, 5)` makes the picture wide, like a map."
+    },
+    {
+     "type": "run",
+     "title": "Draw the map",
+     "file": "map.py",
+     "why": "What shapes do you see?",
+     "expect": "Drew 31911 meteorites. map.png is in your folder.",
+     "makes": "map.png",
+     "look": "The continents appear, drawn by dots. There are thick clouds in Antarctica (bottom), in the Sahara and in Oman: in ice and desert, a dark rock is easy to spot.",
+     "guess": {
+      "question": "Where on Earth do you think the most meteorites are found?",
+      "choices": [
+       "Where most people live",
+       "In Antarctica and deserts"
+      ],
+      "answer": 1,
+      "explain": "In Antarctica and deserts: thick clouds at the bottom of the map and in North Africa and Oman. On ice and sand, a black rock stands out."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Draw only the ones seen falling",
+     "file": "map.py",
+     "why": "An experiment: keep only the meteorites someone saw fall.",
+     "expect": "The read_csv line now keeps fall == \"Fell\". The tab shows no white dot.",
+     "replaces": "df = pd.read_csv(\"clean_meteorites.csv\")",
+     "line": "df = pd.read_csv(\"clean_meteorites.csv\").query(\"fall == 'Fell'\")"
+    },
+    {
+     "type": "run",
+     "title": "Draw the falls",
+     "file": "map.py",
+     "why": "Compare with the map of all meteorites.",
+     "expect": "Drew 1064 meteorites: the ones seen falling.",
+     "makes": "map.png",
+     "look": "Now the dots follow where people live: Europe, India, Japan, the eastern United States. Antarctica is almost empty.",
+     "recall": "Why are the meteorites seen falling where people live?",
+     "recallChoices": [
+      "Meteorites fall more there",
+      "Someone must be there to see it: the data shows where people look, not only where rocks fall",
+      "It is a mistake"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Data shows how it was collected. Meteorites fall everywhere, but they are seen falling where people are."
+    }
+   ]
+  },
+  {
+   "title": "Grams to tonnes: a log scale",
+   "goal": "By the end of this part you will have seen why a mass from 0.01 grams to 60 tonnes needs a log scale.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Draw the masses, plain and as a log",
+     "file": "sizes.py",
+     "why": "Two pictures side by side: how many meteorites of each mass, in grams, and as log10.",
+     "expect": "Eleven lines in colour. The tab of sizes.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\nfig, (left, right) = plt.subplots(1, 2, figsize=(10, 4))\nleft.hist(df[\"mass\"], bins=50)\nleft.set_title(\"mass in grams\")\nright.hist(df[\"log_mass\"], bins=50)\nright.set_title(\"log10 of the mass\")\nplt.savefig(\"sizes.png\")\nprint(f\"Middle mass: {df['mass'].median():.0f} grams. Heaviest: {df['mass'].max():.0f} grams\")",
+     "explain": "`plt.subplots(1, 2)` makes two pictures side by side. `hist` counts how many fall in each of 50 bins."
+    },
+    {
+     "type": "run",
+     "title": "Draw the masses",
+     "file": "sizes.py",
+     "why": "Compare the two pictures.",
+     "expect": "Middle mass: 30 grams. Heaviest: 60000000 grams. sizes.png is in your folder.",
+     "makes": "sizes.png",
+     "look": "Left: one tall bar at 0 and nothing else, as a few giants stretch the scale. Right: a hill around 1 to 2, a few grams to a hundred, with a long tail of big ones.",
+     "recall": "Why use log_mass and not mass?",
+     "recallChoices": [
+      "It is shorter",
+      "Mass goes from a fraction of a gram to 60 tonnes: a log puts small and big on one readable scale",
+      "Models need small numbers"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "With a log, each step is ten times more. A model, and your eyes, can then see the small and the big.",
+     "guess": {
+      "question": "On the plain picture, what will you see?",
+      "choices": [
+       "A nice hill",
+       "One bar at the left and almost nothing else"
+      ],
+      "answer": 1,
+      "explain": "One bar at the left: half the meteorites weigh 30 grams or less, and the giants stretch the scale to 60 tonnes."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Compare iron and stone",
+     "file": "sizes.py",
+     "why": "Most meteorites are stone. A few are almost pure iron and nickel, from the core of a broken planet. Which are heavier?",
+     "expect": "Three more lines in colour. The tab shows no white dot.",
+     "code": "iron = df[\"class\"].str.startswith(\"Iron\")\nprint(f\"Iron meteorites: {iron.sum()}, middle mass {df.loc[iron, 'mass'].median():.0f} grams\")\nprint(f\"Stony meteorites: {(~iron).sum()}, middle mass {df.loc[~iron, 'mass'].median():.0f} grams\")",
+     "explain": "`str.startswith(\"Iron\")` is True for every class whose name starts with Iron (Iron, IIIAB…). `df.loc[iron, \"mass\"]` is the mass of the iron ones only."
+    },
+    {
+     "type": "run",
+     "title": "Compare iron and stone",
+     "file": "sizes.py",
+     "why": "Read the two lines.",
+     "expect": "Iron meteorites: 928, middle mass 11325 grams. Stony meteorites: 30983, middle mass 27 grams.",
+     "makes": "sizes.png",
+     "guess": {
+      "question": "Iron or stone: which do you think has the bigger middle mass?",
+      "choices": [
+       "Stone",
+       "Iron, by far"
+      ],
+      "answer": 1,
+      "explain": "Iron, by far: a middle of 11325 grams against 27 for stone. Iron survives the fall through the air, and it doesn't break apart."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Find the strangest rocks",
+   "goal": "By the end of this part you will have used an isolation forest, a model that finds what is unlike the rest with no labels, and met the strangest meteorites on Earth.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train an isolation forest",
+     "file": "odd.py",
+     "why": "An isolation forest cuts the data at random again and again. A meteorite that is easy to cut off alone is unlike the others: odd.",
+     "expect": "Thirteen lines in colour, with words in place of the ___. The tab of odd.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.ensemble import IsolationForest\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\ninputs = [\"log_mass\", \"year\", \"lat\", \"long\"]\nforest = IsolationForest(n_estimators=200, contamination=0.001, random_state=0)\nforest.fit(df[inputs])\ndf[\"oddness\"] = forest.decision_function(df[inputs])\ndf[\"odd\"] = forest.predict(df[inputs]) == -1\nprint(f\"Flagged as odd: {df['odd'].sum()} of {len(df)}\")\nstrangest = df.sort_values(\"oddness\")[[\"name\", \"mass\", \"year\", \"lat\", \"long\", \"fall\"]].head(8)\nprint(strangest)\nstrangest.to_csv(\"strangest.csv\", index=False)",
+     "explain": "`contamination=0.001` says about 1 in 1,000 is odd. `decision_function` gives each meteorite an oddness score: the lower, the odder. `predict` gives -1 for odd and 1 for normal.",
+     "blanks": "import pandas as pd\nfrom sklearn.ensemble import IsolationForest\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\ninputs = [\"log_mass\", \"year\", \"lat\", \"long\"]\nforest = ___(n_estimators=200, contamination=0.001, random_state=0)\nforest.___(df[inputs])\ndf[\"oddness\"] = forest.decision_function(df[inputs])\ndf[\"odd\"] = forest.predict(df[inputs]) == -1\nprint(f\"Flagged as odd: {df['odd'].sum()} of {len(df)}\")\nstrangest = df.sort_values(\"oddness\")[[\"name\", \"mass\", \"year\", \"lat\", \"long\", \"fall\"]].head(8)\nprint(strangest)\nstrangest.to_csv(\"strangest.csv\", index=False)",
+     "think": "Which scikit-learn model isolates odd points? And which method trains it?",
+     "search": "IsolationForest"
+    },
+    {
+     "type": "run",
+     "title": "Find the strangest",
+     "file": "odd.py",
+     "why": "Read the 8 strangest: why is each odd?",
+     "expect": "Flagged as odd: 32 of 31911. The 8 strangest: Campo del Cielo (50 tonnes, 1575), Krasnojarsk (1749), Cape York, Hachi-oji (0.2 grams, 1817), Prambanan, Morito, Bendegó, Imilac.",
+     "makes": "strangest.csv",
+     "recall": "How is an isolation forest different from a classifier?",
+     "recallChoices": [
+      "It is faster",
+      "It has no labels: it finds what is unlike the rest",
+      "It only works on rocks"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Like k-means, it learns from the data's shape alone. Odd points are the ones easy to cut off.",
+     "guess": {
+      "question": "What kind of meteorite do you think the forest finds strangest?",
+      "choices": [
+       "Small, recent ones",
+       "Old, giant iron ones, found centuries ago",
+       "Ones in Antarctica"
+      ],
+      "answer": 1,
+      "explain": "Old, giant iron ones, found centuries ago: Campo del Cielo, Cape York, Morito. And one tiny one from 1817: Hachi-oji, 0.2 grams. Odd means unlike the rest, in any way."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Ignore the year",
+     "file": "odd.py",
+     "why": "An experiment: without the year, only size and place can make a meteorite odd.",
+     "expect": "The inputs line now has 3 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"log_mass\", \"year\", \"lat\", \"long\"]",
+     "line": "inputs = [\"log_mass\", \"lat\", \"long\"]"
+    },
+    {
+     "type": "run",
+     "title": "Find the strangest without the year",
+     "file": "odd.py",
+     "why": "Which rocks are odd now?",
+     "expect": "Flagged as odd: 32 of 31911. Now the strangest are in the far east of Russia: Bilibino, Seymchan, Zhigansk, Omolon, Khatyrka, Sikhote-Alin. Few meteorites are found there.",
+     "makes": "strangest.csv"
+    },
+    {
+     "type": "change",
+     "title": "Call 1 in 100 odd",
+     "file": "odd.py",
+     "why": "contamination is your guess of how many are odd. An experiment: 1 in 100 instead of 1 in 1,000.",
+     "expect": "The forest line now says contamination=0.01. The tab shows no white dot.",
+     "replaces": "forest = IsolationForest(n_estimators=200, contamination=0.001, random_state=0)",
+     "line": "forest = IsolationForest(n_estimators=200, contamination=0.01, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Flag 1 in 100",
+     "file": "odd.py",
+     "why": "How many are flagged now? Are the strangest the same?",
+     "expect": "Flagged as odd: 320 of 31911. The 8 strangest are the same: the cut changes how many are flagged, not which are oddest.",
+     "makes": "strangest.csv"
+    }
+   ]
+  },
+  {
+   "title": "Seen falling, or found later?",
+   "goal": "By the end of this part you will have trained a classifier for something rare, 2 meteorites in 100, and seen why accuracy alone lies about it.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "A baseline for a rare class",
+     "file": "fell.py",
+     "why": "Only about 2 meteorites in 100 were seen falling. Saying 'found' every time is almost always right, and useless.",
+     "expect": "Eleven lines in colour, with a word in place of the ___. The tab of fell.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score, recall_score\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\ndf[\"fell\"] = (df[\"fall\"] == \"Fell\").astype(int)\ninputs = [\"log_mass\", \"year\", \"lat\", \"long\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"fell\"], test_size=0.25, random_state=42, stratify=df[\"fell\"])\nprint(f\"Always say Found: {(test_y == 0).mean() * 100:.1f}% right, and it catches 0 of the {test_y.sum()} that fell\")",
+     "explain": "fell is 1 when someone saw it fall. `stratify` keeps the same few falls in both parts. The baseline says 0, found, for every meteorite.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score, recall_score\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\ndf[\"fell\"] = (df[\"fall\"] == \"___\").astype(int)\ninputs = [\"log_mass\", \"year\", \"lat\", \"long\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"fell\"], test_size=0.25, random_state=42, stratify=df[\"fell\"])\nprint(f\"Always say Found: {(test_y == 0).mean() * 100:.1f}% right, and it catches 0 of the {test_y.sum()} that fell\")",
+     "think": "Which word in the fall column means someone saw it fall?"
+    },
+    {
+     "type": "write",
+     "title": "Train a forest and count the falls it catches",
+     "file": "fell.py",
+     "why": "Accuracy counts every right answer. Recall counts only the falls: of the meteorites that fell, how many did it catch?",
+     "expect": "Six more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+     "code": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=5, random_state=0)\nforest.fit(train_x, train_y)\nguesses = forest.predict(test_x)\nprint(f\"Forest: {accuracy_score(test_y, guesses) * 100:.1f}% right\")\nprint(f\"Falls it catches: {recall_score(test_y, guesses) * 100:.1f}% of them\")\njson.dump({\"fell_accuracy\": round(accuracy_score(test_y, guesses) * 100, 1)}, open(\"fell.json\", \"w\"))",
+     "explain": "`recall_score` is the share of real falls that the forest called falls.",
+     "blanks": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=5, random_state=0)\nforest.fit(train_x, train_y)\nguesses = forest.predict(test_x)\nprint(f\"Forest: {accuracy_score(test_y, guesses) * 100:.1f}% right\")\nprint(f\"Falls it catches: {___(test_y, guesses) * 100:.1f}% of them\")\njson.dump({\"fell_accuracy\": round(accuracy_score(test_y, guesses) * 100, 1)}, open(\"fell.json\", \"w\"))",
+     "think": "Which score counts, of the real falls, how many were caught?",
+     "search": "recall_score"
+    },
+    {
+     "type": "run",
+     "title": "Train the fall finder",
+     "file": "fell.py",
+     "why": "Compare accuracy with the baseline, then read the recall.",
+     "expect": "Always say Found: 96.7% right, and it catches 0 of the 266 that fell. Forest: 98.2% right. Falls it catches: 63.2% of them.",
+     "makes": "fell.json",
+     "recall": "Why is accuracy not enough for a rare class?",
+     "recallChoices": [
+      "It is too slow",
+      "Always saying the common answer gets a high accuracy and finds none of the rare ones",
+      "Accuracy can't count"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "For something rare, ask how many of the rare ones you catch: that is recall.",
+     "guess": {
+      "question": "The baseline is right almost every time and catches no falls. What about the forest?",
+      "choices": [
+       "About as accurate, and it catches about half the falls",
+       "Perfect",
+       "Less accurate than the baseline"
+      ],
+      "answer": 0,
+      "explain": "About as accurate, 98.2% against 96.7%, and it catches 63.2% of the falls, where the baseline caught none."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Leave out where it was found",
+     "file": "fell.py",
+     "why": "An experiment: without latitude and longitude, can it still tell?",
+     "expect": "The inputs line now has 2 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"log_mass\", \"year\", \"lat\", \"long\"]",
+     "line": "inputs = [\"log_mass\", \"year\"]"
+    },
+    {
+     "type": "run",
+     "title": "Train without the place",
+     "file": "fell.py",
+     "why": "Compare the recall with the place.",
+     "expect": "Forest: 97.3% right. Falls it catches: 39.5% of them: the place helped a lot, because falls are seen where people live.",
+     "makes": "fell.json"
+    },
+    {
+     "type": "change",
+     "title": "Make the falls count more",
+     "file": "fell.py",
+     "why": "class_weight=\"balanced\" makes each rare fall count as much as many finds in training. An experiment: does it catch more?",
+     "expect": "The forest line now ends with class_weight=\"balanced\". The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=5, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=200, min_samples_leaf=5, random_state=0, class_weight=\"balanced\")"
+    },
+    {
+     "type": "run",
+     "title": "Train with balanced weights",
+     "file": "fell.py",
+     "why": "Compare both numbers with the run before.",
+     "expect": "Forest: 92.5% right. Falls it catches: 87.2% of them.",
+     "makes": "fell.json",
+     "recall": "What does class_weight=\"balanced\" trade?",
+     "recallChoices": [
+      "Speed for accuracy",
+      "Some accuracy for catching more of the rare class",
+      "Nothing"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Weighting the rare class makes the model say it more: more caught, more false alarms. As with the spam line, you choose the trade.",
+     "guess": {
+      "question": "With the falls weighted up, what happens?",
+      "choices": [
+       "It catches more falls, and is right a little less often",
+       "Both get better",
+       "Nothing changes"
+      ],
+      "answer": 0,
+      "explain": "It catches more falls, 87.2% against 39.5%, and it is right less often: 92.5%. More caught, more false alarms."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: odd planets",
+   "goal": "By the end of this part you will have used an isolation forest on new data, with less help: planets found around other stars, and the oddest of them.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the planets",
+     "file": "planets.py",
+     "why": "New data: 1,035 planets found around other stars, with how long their year is (orbital_period, in days) and how far away they are (distance, in parsecs: 1 parsec is about 3.26 light years).",
+     "expect": "Ten lines in colour, with words in place of the ___. The tab of planets.py shows no white dot.",
+     "code": "import numpy as np\nimport pandas as pd\nfrom sklearn.ensemble import IsolationForest\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/planets.csv\")\ndf = df.dropna(subset=[\"orbital_period\", \"distance\"])\ndf[\"log_orbit\"] = np.log10(df[\"orbital_period\"])\ndf[\"log_distance\"] = np.log10(df[\"distance\"])\nprint(f\"{len(df)} planets, found from {df['year'].min()} to {df['year'].max()}\")\ndf.to_csv(\"clean_planets.csv\", index=False)",
+     "explain": "The list comes from NASA's Exoplanet Archive, shared by the seaborn project. Orbits go from hours to thousands of years, so a log again.",
+     "blanks": "import numpy as np\nimport pandas as pd\nfrom sklearn.ensemble import IsolationForest\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/planets.csv\")\ndf = df.___(subset=[\"orbital_period\", \"distance\"])\ndf[\"log_orbit\"] = np.___(df[\"orbital_period\"])\ndf[\"log_distance\"] = np.log10(df[\"distance\"])\nprint(f\"{len(df)} planets, found from {df['year'].min()} to {df['year'].max()}\")\ndf.to_csv(\"clean_planets.csv\", index=False)",
+     "think": "Which method drops rows with a gap? And which numpy function gives the log in base 10?"
+    },
+    {
+     "type": "run",
+     "title": "Load the planets",
+     "file": "planets.py",
+     "why": "How many have an orbit and a distance?",
+     "expect": "776 planets, found from 1989 to 2014.",
+     "makes": "clean_planets.csv"
+    },
+    {
+     "type": "write",
+     "title": "Find the oddest planets",
+     "file": "planets.py",
+     "why": "The same model as for the meteorites, with 1 in 100 odd.",
+     "expect": "Seven more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "inputs = [\"log_orbit\", \"log_distance\", \"year\"]\nforest = IsolationForest(n_estimators=200, contamination=0.01, random_state=0)\nforest.fit(df[inputs])\ndf[\"oddness\"] = forest.decision_function(df[inputs])\nstrangest = df.sort_values(\"oddness\")[[\"method\", \"orbital_period\", \"distance\", \"year\"]].head(6)\nprint(strangest)\nstrangest.to_csv(\"odd_planets.csv\", index=False)",
+     "explain": "`decision_function`: the lower, the odder, as before.",
+     "blanks": "inputs = [\"log_orbit\", \"log_distance\", \"year\"]\nforest = ___(n_estimators=200, contamination=0.01, random_state=0)\nforest.fit(df[inputs])\ndf[\"oddness\"] = forest.___(df[inputs])\nstrangest = df.sort_values(\"oddness\")[[\"method\", \"orbital_period\", \"distance\", \"year\"]].head(6)\nprint(strangest)\nstrangest.to_csv(\"odd_planets.csv\", index=False)",
+     "think": "Which model isolates odd points? And which method gives each one its oddness score?"
+    },
+    {
+     "type": "run",
+     "title": "Meet the odd planets",
+     "file": "planets.py",
+     "why": "Read the table: what makes each one odd?",
+     "expect": "The 6 oddest, like the first planet found by its star's wobble, in 1989 (Radial Velocity, 83.888000 days), two found by transit 8500.00 parsecs away, and one found by imaging with a year of 318280.000000 days.",
+     "makes": "odd_planets.csv",
+     "recall": "What did you do again on the planets, with less help?",
+     "recallChoices": [
+      "Trained a classifier",
+      "Cleaned, took logs, and found the oddest with an isolation forest",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The same idea on new data: no labels, just what is unlike the rest.",
+     "guess": {
+      "question": "What do you think makes a planet odd here?",
+      "choices": [
+       "A normal orbit and distance",
+       "A very long year, or very far away, or found in an unusual way",
+       "Its name"
+      ],
+      "answer": 1,
+      "explain": "Unusual in some way: the very first one (1989), two very far away (8500.00 parsecs), and one whose year is 318280.000000 days, almost 900 Earth years."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Ignore the year found",
+     "file": "planets.py",
+     "why": "Your own experiment: only the orbit and the distance.",
+     "expect": "The inputs line now has 2 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"log_orbit\", \"log_distance\", \"year\"]",
+     "line": "inputs = [\"log_orbit\", \"log_distance\"]"
+    },
+    {
+     "type": "run",
+     "title": "Find the odd planets again",
+     "file": "planets.py",
+     "why": "Which ones are still odd?",
+     "expect": "Without the year found: the imaged planet with the 318280.000000-day year first, then far transits, and a pulsar planet whose year is 0.090706 days, about 2 hours.",
+     "makes": "odd_planets.csv"
+    }
+   ]
+  }
+ ]
+}
