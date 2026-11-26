@@ -4,6 +4,7 @@
 // check passes, the card shows a green check; then the next card slides in. Why a step matters is in Gaide's window.
 import {
   AppWindow,
+  ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -77,12 +78,12 @@ function Termed({ text }: { text: string }) {
   });
 }
 
-/** The card's width: 336 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
+/** The card's width: 360 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
-  if (!card?.type || card.gaideRuns) return 336;
+  if (!card?.type || card.gaideRuns) return 360;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(500, Math.max(336, longest * CHAR_PX + 52)));
+  return Math.round(Math.min(500, Math.max(360, longest * CHAR_PX + 52)));
 }
 
 /** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
@@ -700,10 +701,11 @@ export function CursorCard({
           onGrip({ x: e.clientX, y: e.clientY });
         }}
       >
-        <span className="cc-fig">{card ? `Step ${card.n} of ${card.of}` : "Gaide"}</span>
-        <span className="cc-count">{done ? "Done" : ""}</span>
-        {/* How far through the plan: a thin line under the bar. */}
-        {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} aria-hidden />}
+        {/* How far through the plan: a round bar, as on the course pages, then the step's number. */}
+        <span className="cc-track" aria-hidden>
+          {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} />}
+        </span>
+        <span className="cc-fig">{done ? "Done" : card ? `${card.n} of ${card.of}` : "Gaide"}</span>
         {!all && parts.length > 1 && (
           <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
             {parts.map((p, i) => (
@@ -779,7 +781,7 @@ export function CursorCard({
               shown + 1,
               <>
                 Next
-                <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+                <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
               </>,
               true,
             )}
@@ -796,7 +798,7 @@ export function CursorCard({
               onMouseLeave={() => window.api.overlayRelease()}
             >
               Done
-              <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+              <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
             </button>
           )}
         </span>

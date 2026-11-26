@@ -410,7 +410,8 @@ select:focus {
 }
 /*
  * The cursor guide's card (guide/CursorCard.tsx): a calm, friendly card. Text in the system font at a size easy to
- * read, soft tinted boxes in place of rules, a thin progress line under the top bar, and a thin leader line to the
+ * read, soft tinted boxes in place of rules, a round progress bar on top (as on the course pages), a big title, round
+ * buttons, and a thin leader line to the
  * spot. Colour carries meaning only: the accent for what to do, orange for a problem, green once the step is checked.
  */
 .cc-pop {
@@ -422,19 +423,19 @@ select:focus {
 }
 .cc {
   position: relative;
-  padding: 0 14px 12px;
-  border-radius: 12px;
+  padding: 0 20px 18px;
+  border-radius: 18px;
   background: var(--bubble);
   color: var(--bubble-ink);
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18.5px;
+  font-size: 14px;
+  line-height: 20px;
   letter-spacing: -0.003em;
   -webkit-font-smoothing: antialiased;
   box-shadow:
     0 0 0 0.5px var(--bubble-edge),
     0 2px 6px -1px rgb(0 0 0 / 0.1),
-    0 14px 36px -12px rgb(0 0 0 / 0.34);
+    0 18px 44px -14px rgb(0 0 0 / 0.4);
   transition: box-shadow 180ms ease-out;
   animation: cc-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -451,36 +452,36 @@ select:focus {
   box-shadow:
     0 0 0 1.5px var(--green),
     0 2px 6px -1px rgb(0 0 0 / 0.1),
-    0 14px 36px -12px rgb(0 0 0 / 0.34);
+    0 18px 44px -14px rgb(0 0 0 / 0.4);
 }
 .cc-bar {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  margin: 0 -14px 10px;
-  padding: 0 10px 0 14px;
-  border-bottom: 0.5px solid var(--bubble-edge);
-  font: 600 13px/1 var(--font-sans);
-  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+  gap: 10px;
+  margin: 0 -20px 14px;
+  padding: 18px 20px 0;
+  font: 400 12.5px/1 var(--font-sans);
+  color: color-mix(in srgb, var(--bubble-ink) 45%, transparent);
 }
 .cc-fig {
   font-variant-numeric: tabular-nums;
 }
-.cc-count {
-  flex: 1;
-}
-.cc[data-done] .cc-count {
+.cc[data-done] .cc-fig {
   color: var(--green);
+  font-weight: 600;
 }
-/* How far through the plan: a thin accent line on the bar's bottom edge. */
+/* How far through the plan: a thick round bar, as on the course pages. */
+.cc-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bubble-ink) 7%, transparent);
+  overflow: hidden;
+}
 .cc-progress {
-  position: absolute;
-  left: 0;
-  bottom: -0.5px;
-  height: 2px;
-  border-radius: 0 2px 2px 0;
+  display: block;
+  height: 100%;
+  border-radius: 99px;
   background: var(--accent);
   transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -506,11 +507,11 @@ select:focus {
   transform: none;
 }
 .cc-title {
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  letter-spacing: -0.012em;
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.02em;
 }
 /* What to do: rows of pictures (the action strip), and words only for what the pictures can't show. */
 .cc-do {
@@ -592,8 +593,8 @@ select:focus {
   color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
 }
 .cc-say {
-  font-size: 13px;
-  line-height: 18.5px;
+  font-size: 14px;
+  line-height: 20px;
   color: color-mix(in srgb, var(--bubble-ink) 85%, transparent);
 }
 .cc-type {
@@ -655,54 +656,57 @@ select:focus {
 }
 /* A guess before the step: what's about to happen, the question, and the choices, clicked right on the card. */
 .cc-guess {
-  margin: 8px 0 4px;
-  padding: 10px 11px 11px;
-  border-radius: 10px;
+  margin: 12px 0 4px;
+  padding: 13px 14px 14px;
+  border-radius: 14px;
   background: color-mix(in srgb, var(--holo, #8b7ff0) 9%, transparent);
 }
 .cc-guess .cc-label {
   color: color-mix(in srgb, var(--holo, #8b7ff0) 80%, black);
 }
 .cc-guess-about {
-  font-size: 13px;
-  line-height: 17.5px;
+  font-size: 14px;
+  line-height: 20px;
   color: color-mix(in srgb, var(--bubble-ink) 75%, transparent);
 }
 .cc-guess-q {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 6px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 18.5px;
+  line-height: 20px;
 }
 .cc-choices {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
 }
 .cc-choice {
   pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
-  padding: 4px 12px;
-  border-radius: 14px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
   background: var(--bubble);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.06);
-  color: var(--accent);
+    inset 0 0 0 1px color-mix(in srgb, var(--bubble-ink) 11%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.04);
+  color: var(--bubble-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
-  line-height: 16px;
+  line-height: 18px;
   text-align: left;
   cursor: default;
   transition: background 120ms ease-out;
 }
 .cc-choice[data-hot] {
-  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  background: color-mix(in srgb, var(--accent) 8%, var(--bubble));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .cc-choice[data-picked] {
   background: var(--accent);
@@ -726,8 +730,8 @@ select:focus {
 .cc-meaning,
 .cc-change {
   margin: 8px 0;
-  padding: 9px 11px 10px;
-  border-radius: 10px;
+  padding: 10px 12px 11px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--bubble-ink) 4.5%, transparent);
   font-size: 13px;
   line-height: 17.5px;
@@ -804,7 +808,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 12px;
+  margin-top: 16px;
   font-size: 13px;
   color: color-mix(in srgb, var(--bubble-ink) 50%, transparent);
 }
@@ -1741,16 +1745,16 @@ select:focus {
   pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
   margin-left: auto;
-  min-height: 28px;
-  padding: 4px 10px 4px 14px;
+  min-height: 34px;
+  padding: 6px 16px 6px 18px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 99px;
   background: var(--accent);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent);
   color: #ffffff;
-  font: 600 13px/1.2 var(--font-sans);
+  font: 500 14px/1.2 var(--font-sans);
   cursor: default;
   transition: background 120ms ease-out;
 }
@@ -1761,8 +1765,8 @@ select:focus {
 /* Claude's turn on the card (With Claude): what it writes, the guess after it, then what it changed. */
 .cc-claude {
   margin: 8px 0;
-  padding: 9px 11px 10px;
-  border-radius: 10px;
+  padding: 10px 12px 11px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--bubble-ink);
   font-size: 13px;
@@ -1826,7 +1830,7 @@ select:focus {
   min-height: 28px;
   padding: 4px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 99px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   font: 600 13px/1.2 var(--font-sans);
@@ -1834,6 +1838,7 @@ select:focus {
 }
 /* A pick in the guess after Claude's turn: a full-width row, like the card's own guess choices. */
 .cc-tutor-btn[data-choice] {
+  border-radius: 12px;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -1894,18 +1899,18 @@ select:focus {
   pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  min-height: 28px;
-  padding: 4px 10px;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
   border: 1px solid color-mix(in srgb, var(--bubble-ink) 14%, transparent);
-  border-radius: 8px;
+  border-radius: 99px;
   background: transparent;
   color: inherit;
-  font: 600 13px/1.2 var(--font-sans);
+  font: 500 14px/1.2 var(--font-sans);
   cursor: default;
 }
 .cc-page-btn[data-primary] {
-  padding-left: 14px;
+  padding: 6px 16px 6px 18px;
 }
 .cc-page-btn[data-primary] {
   border-color: transparent;
@@ -1923,10 +1928,10 @@ select:focus {
 
 /* Why the step, under its title (first part), and what the typed lines do (with the code). */
 .cc-why {
-  margin: -5px 0 8px;
-  font-size: 13px;
-  line-height: 17.5px;
-  color: color-mix(in srgb, var(--bubble-ink) 60%, transparent);
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
 }
 .cc-explain {
   margin: 10px 0 2px;
