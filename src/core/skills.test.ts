@@ -49,6 +49,7 @@ test("the newer courses earn their own skills: text, groups and time", () => {
   assert.equal(first("rain-tomorrow", "time"), "Turn the dates into dates");
   assert.equal(first("car-mpg", "groups"), undefined);
   assert.equal(first("watch-next", "alike"), "Measure how alike the texts are");
+  assert.equal(first("plot-writer", "write"), "Let it write");
   // Every course ends with its transfer part, whatever the new data is.
   for (const c of ["spam-filter", "everest", "pokemon-groups", "rain-tomorrow"]) assert.ok(first(c, "transfer"), c);
 });

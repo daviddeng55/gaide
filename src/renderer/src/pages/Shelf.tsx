@@ -157,6 +157,7 @@ function Art({ id }: { id: string }) {
   if (id === "rain-tomorrow") return <RainArt />;
   if (id === "diamonds") return <GemArt />;
   if (id === "watch-next") return <WatchArt />;
+  if (id === "plot-writer") return <WriteArt />;
   return null;
 }
 
@@ -340,6 +341,22 @@ function WatchArt() {
       {[0, 1, 2, 3].map((i) => (
         <rect key={i} x={70 + i * 47} y="134" width="39" height="26" rx="5" fill={i === 0 ? "#ffe08a" : "rgb(255 255 255 / 0.55)"} />
       ))}
+    </>,
+  );
+}
+
+/** Writing one character at a time: a line of text, the next character still being picked (a blinking-style block). */
+function WriteArt() {
+  const words = [62, 34, 80, 46, 28, 70];
+  let x = 34;
+  return svg(
+    <>
+      {words.map((w, i) => {
+        const r = <rect key={i} x={x} y={i < 3 ? 62 : 102} width={w} height="14" rx="7" fill="rgb(255 255 255 / 0.85)" />;
+        x = i === 2 ? 34 : x + w + 12;
+        return r;
+      })}
+      <rect x={34 + 46 + 12 + 28 + 12 + 70 + 12} y="96" width="14" height="26" rx="3" fill="#ffe08a" />
     </>,
   );
 }

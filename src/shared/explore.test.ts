@@ -69,3 +69,12 @@ test("the alike picture: cosine is 1 for the same direction (whatever the length
   assert.ok(Math.abs(cosine([1, 1], [1, 0])! - Math.SQRT1_2) < 1e-12);
   assert.equal(cosine([0, 0], [1, 2]), null);
 });
+
+test("the temperature picture: 1 changes nothing, low sharpens towards the likeliest, high flattens", async () => {
+  const { NEXT_AFTER, withTemperature } = await import("./explore.ts");
+  const p = NEXT_AFTER.map(([, c]) => c);
+  withTemperature(p, 1).forEach((v, i) => assert.ok(Math.abs(v - p[i]! / p.reduce((a, b) => a + b, 0)) < 1e-12));
+  assert.ok(withTemperature(p, 0.2)[0]! > 0.99);
+  const flat = withTemperature(p, 5);
+  assert.ok(flat[0]! < 0.3 && flat.at(-1)! > 0.1);
+});

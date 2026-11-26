@@ -1,0 +1,507 @@
+{
+ "idea": {
+  "title": "Write a Netflix Plot",
+  "pitch": "Teach a computer to write: from counting which letter follows which to a neural network that predicts the next character, the idea behind ChatGPT, trained on 7,787 real Netflix plots.",
+  "whyItFits": "Generative AI from the ground up, small enough to train on your Mac in seconds. You read its writing get better with each idea, and turn its boldness up and down yourself.",
+  "skillsTaught": [
+   "Text as characters",
+   "A counting model and its loss",
+   "Next-character prediction",
+   "Embeddings",
+   "Cross-entropy loss",
+   "Temperature",
+   "Generating text"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that clean 7,787 Netflix plots, write fake ones by counting, train a next-character network that beats the counts, explore memory, training length and temperature, and write fake spam.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Write a Netflix Plot"
+    },
+    {
+     "kind": "text",
+     "label": "Plots written by counting"
+    },
+    {
+     "kind": "chart",
+     "label": "The network's loss"
+    },
+    {
+     "kind": "text",
+     "label": "Plots written by your network"
+    },
+    {
+     "kind": "text",
+     "label": "Fake spam"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the plots",
+   "goal": "By the end of this part you will have plots.txt: 7,787 real Netflix descriptions in small letters, one per line, the text your model will learn to write.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2021/2021-04-20/netflix_titles.csv\"\nprint(\"Downloading the Netflix descriptions...\")\ndf = pd.read_csv(url)\ndf[[\"title\", \"description\"]].to_csv(\"raw_plots.csv\", index=False)\nprint(f\"Saved {len(df)} descriptions to raw_plots.csv\")",
+     "explain": "Every film and show on Netflix in 2021, shared by the TidyTuesday project. Only the title and the short description are kept: the description is what your model learns to write."
+    },
+    {
+     "type": "run",
+     "title": "Download the plots",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_plots.csv.",
+     "expect": "Downloading the Netflix descriptions..., then: Saved 7787 descriptions to raw_plots.csv.",
+     "makes": "raw_plots.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the descriptions",
+     "file": "look.py",
+     "why": "A model that writes text learns from characters. First you look: how much text, how long each is, and how many different characters there are.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ntexts = pd.read_csv(\"raw_plots.csv\")[\"description\"]\nprint(f\"{len(texts)} descriptions\")\nprint(texts.head(3).tolist())\nprint(f\"Characters in all: {texts.str.len().sum()}\")\nprint(f\"Different characters: {len(set(''.join(texts)))}\")\nprint(texts.str.len().describe().round(0))\ntexts.str.len().describe().to_csv(\"lengths.csv\")",
+     "explain": "`str.len()` is the number of characters in each description. `''.join(texts)` makes all of them one long text, and `set(...)` keeps each different character once.",
+     "blanks": "import pandas as pd\n\ntexts = pd.read_csv(\"raw_plots.csv\")[\"description\"]\nprint(f\"{len(texts)} descriptions\")\nprint(texts.head(3).tolist())\nprint(f\"Characters in all: {texts.str.len().sum()}\")\nprint(f\"Different characters: {len(___(''.join(texts)))}\")\nprint(texts.str.len().describe().round(0))\ntexts.str.len().describe().to_csv(\"lengths.csv\")",
+     "think": "Which Python type keeps each different value only once?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the descriptions",
+     "file": "look.py",
+     "why": "Read the numbers: how much text, and how many characters?",
+     "expect": "7787 descriptions, then the first 3. Characters in all: 1114323. Different characters: 118. Lengths: 143.0 on average, from 61.0 to 248.0.",
+     "makes": "lengths.csv",
+     "guess": {
+      "question": "Letters, digits, spaces, signs, accents… how many different characters do you think the descriptions use?",
+      "choices": [
+       "About 30",
+       "About 120",
+       "About 1,000"
+      ],
+      "answer": 1,
+      "explain": "About 120: 118 different characters, with capitals, digits, signs and accents like é. Every one is a choice the model would have to learn."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Keep small letters and a few signs",
+     "file": "clean.py",
+     "why": "Fewer characters make an easier start: small letters, the space, and , . ' - only. Then the model has 31 choices for each next character, not 118.",
+     "expect": "Eleven lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ntexts = pd.read_csv(\"raw_plots.csv\")[\"description\"]\nkeep = set(\"abcdefghijklmnopqrstuvwxyz ,.'-\")\nlines = []\nfor text in texts.str.lower():\n    lines.append(\"\".join(ch for ch in text if ch in keep))\nprint(lines[0])\nprint(f\"{len(set(''.join(lines)))} different characters left\")\nwith open(\"plots.txt\", \"w\") as f:\n    f.write(\"\\n\".join(lines))",
+     "explain": "`str.lower()` makes every letter small. For each description, the inner line keeps only the characters in keep. Each description becomes one line of plots.txt.",
+     "blanks": "import pandas as pd\n\ntexts = pd.read_csv(\"raw_plots.csv\")[\"description\"]\nkeep = set(\"abcdefghijklmnopqrstuvwxyz ,.'-\")\nlines = []\nfor text in texts.str.___():\n    lines.append(\"\".join(ch for ch in text if ch in keep))\nprint(lines[0])\nprint(f\"{len(set(''.join(lines)))} different characters left\")\nwith open(\"plots.txt\", \"w\") as f:\n    f.write(\"\\n\".join(lines))",
+     "think": "Which text method makes every letter small?"
+    },
+    {
+     "type": "run",
+     "title": "Clean the descriptions",
+     "file": "clean.py",
+     "why": "Read the first description: what is gone?",
+     "expect": "in a future where the elite inhabit an island paradise… (the 3 of 3% is gone). 31 different characters left.",
+     "makes": "plots.txt"
+    }
+   ]
+  },
+  {
+   "title": "Write by counting",
+   "goal": "By the end of this part you will have written fake plots with the simplest model there is, counts of which character follows which, and measured how good it is with a loss.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Count which character follows which",
+     "file": "counts.py",
+     "why": "The simplest way to write like the plots: count, for each character, which characters come next, and how often.",
+     "expect": "Sixteen lines in colour. The tab of counts.py shows no white dot.",
+     "code": "import math\nimport random\nfrom collections import Counter\n\nlines = open(\"plots.txt\").read().split(\"\\n\")\npairs = Counter()\nfor line in lines:\n    text = \"|\" + line + \"|\"\n    for a, b in zip(text, text[1:]):\n        pairs[(a, b)] += 1\nprint(pairs.most_common(5))\nwith open(\"pairs.txt\", \"w\") as f:\n    f.write(str(pairs.most_common(50)))\nafter = {}\nfor (a, b), n in pairs.items():\n    after.setdefault(a, []).append((b, n))",
+     "explain": "`|` marks the start and the end of each line. `zip(text, text[1:])` goes through each character and the one after it. `Counter` counts each pair, and the 50 most common go in pairs.txt. after holds, for each character, the ones that came next and how many times."
+    },
+    {
+     "type": "run",
+     "title": "Count the pairs",
+     "file": "counts.py",
+     "why": "Read the 5 most common pairs.",
+     "expect": "[(('s', ' '), 28037), ((' ', 'a'), 24606), ((' ', 't'), 24327), (('e', ' '), 24015), (('i', 'n'), 18640)]",
+     "makes": "pairs.txt",
+     "guess": {
+      "question": "Which pair of characters do you think is the most common in the plots?",
+      "choices": [
+       "t then h",
+       "s then a space",
+       "e then r"
+      ],
+      "answer": 1,
+      "explain": "s then a space: 28037 times, at the end of words like his, is and lives. A space then a comes next, 24606 times."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Write with the counts",
+     "file": "counts.py",
+     "why": "Now write: start at |, pick the next character with the chances the counts give, again and again, until | comes up.",
+     "expect": "Fourteen more lines in colour. The tab shows no white dot.",
+     "code": "random.seed(0)\nsamples = []\nfor _ in range(3):\n    ch, out = \"|\", \"\"\n    while len(out) < 120:\n        options = after[ch]\n        ch = random.choices([b for b, n in options], [n for b, n in options])[0]\n        if ch == \"|\":\n            break\n        out += ch\n    samples.append(out)\n    print(out)\nwith open(\"count_samples.txt\", \"w\") as f:\n    f.write(\"\\n\".join(samples))",
+     "explain": "`random.choices(characters, weights)` picks one character: a pair seen 1,000 times is picked 10 times as often as one seen 100 times. `random.seed(0)` makes your picks the same as these."
+    },
+    {
+     "type": "run",
+     "title": "Write three fake plots",
+     "file": "counts.py",
+     "why": "Read them aloud.",
+     "expect": "The pairs again, then three fake plots: dar cocedef tilov. ndovaredefl locinteca cthemean… Real spaces and commas, made-up words.",
+     "makes": "count_samples.txt"
+    },
+    {
+     "type": "change",
+     "title": "Roll the dice again",
+     "file": "counts.py",
+     "why": "The picks are random, so another seed writes other plots.",
+     "expect": "The seed line now says 1. The tab shows no white dot.",
+     "replaces": "random.seed(0)",
+     "line": "random.seed(1)"
+    },
+    {
+     "type": "run",
+     "title": "Write three more",
+     "file": "counts.py",
+     "why": "New plots, the same kind of gibberish.",
+     "expect": "Three new plots, as made up as before: ayst ily, mpredon. a she in icerar aivanulitat.",
+     "makes": "count_samples.txt"
+    },
+    {
+     "type": "write",
+     "title": "Measure the counting model",
+     "file": "counts.py",
+     "why": "A loss says how surprised the model is by the real text: the smaller, the better it predicts each next character. This is the number your network must beat.",
+     "expect": "Six more lines in colour. The tab shows no white dot.",
+     "code": "total = sum(pairs.values())\nloss = 0\nfor (a, b), n in pairs.items():\n    out_of = sum(m for c, m in after[a])\n    loss -= n * math.log(n / out_of)\nprint(f\"Counting model loss: {loss / total:.3f}\")",
+     "explain": "For each pair, the model gives the next character a chance: n out of all the pairs that start the same way. The loss is the average of minus the log of that chance, the same cross-entropy loss a network uses."
+    },
+    {
+     "type": "run",
+     "title": "Score the counting model",
+     "file": "counts.py",
+     "why": "Note the loss: the network will be judged against it.",
+     "expect": "The pairs and plots again, then: Counting model loss: 2.430.",
+     "makes": "count_samples.txt",
+     "recall": "Why does the counting model write words that aren't real?",
+     "recallChoices": [
+      "Its counts are wrong",
+      "It only knows the one character before: it can't remember a whole word",
+      "It writes too fast"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "With a memory of one character, it can't know it is in the middle of 'mystery'. A model needs to see more of what came before."
+    }
+   ]
+  },
+  {
+   "title": "A network that predicts the next character",
+   "goal": "By the end of this part you will have trained a neural network that looks at the last 3 characters and predicts the next one, the same task as the models behind ChatGPT, at a tiny size.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Turn the text into examples",
+     "file": "net.py",
+     "why": "A network learns from examples: here, 3 characters, and the one that came next. Every position of every plot is one example.",
+     "expect": "Nineteen lines in colour, with a number in place of the ___. The tab of net.py shows no white dot.",
+     "code": "import torch\nimport matplotlib.pyplot as plt\nfrom torch import nn\n\ntorch.manual_seed(0)\nlines = open(\"plots.txt\").read().split(\"\\n\")\nchars = sorted(set(\"\".join(lines))) + [\"|\"]\nindex = {ch: i for i, ch in enumerate(chars)}\nCONTEXT = 3\ninputs, targets = [], []\nfor line in lines:\n    window = [index[\"|\"]] * CONTEXT\n    for ch in line + \"|\":\n        inputs.append(window)\n        targets.append(index[ch])\n        window = window[1:] + [index[ch]]\nx = torch.tensor(inputs)\ny = torch.tensor(targets)\nprint(f\"{len(chars)} characters, {len(x)} examples of {CONTEXT} characters and the next one\")",
+     "explain": "Each character gets a number (index). window holds the numbers of the last CONTEXT characters, starting with |. For each character of a line, the window is an input and the character is its target. Then the window moves on by one.",
+     "blanks": "import torch\nimport matplotlib.pyplot as plt\nfrom torch import nn\n\ntorch.manual_seed(0)\nlines = open(\"plots.txt\").read().split(\"\\n\")\nchars = sorted(set(\"\".join(lines))) + [\"|\"]\nindex = {ch: i for i, ch in enumerate(chars)}\nCONTEXT = ___\ninputs, targets = [], []\nfor line in lines:\n    window = [index[\"|\"]] * CONTEXT\n    for ch in line + \"|\":\n        inputs.append(window)\n        targets.append(index[ch])\n        window = window[1:] + [index[ch]]\nx = torch.tensor(inputs)\ny = torch.tensor(targets)\nprint(f\"{len(chars)} characters, {len(x)} examples of {CONTEXT} characters and the next one\")",
+     "think": "The network looks at the last 3 characters. What is CONTEXT?"
+    },
+    {
+     "type": "write",
+     "title": "Build the network",
+     "file": "net.py",
+     "why": "Embedding gives each character a list of 24 numbers it learns. Then a hidden layer of 256 units, and one output per character: how likely each one is next.",
+     "expect": "Three more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "model = nn.Sequential(nn.Embedding(len(chars), 24), nn.Flatten(), nn.Linear(24 * CONTEXT, 256), nn.ReLU(), nn.Linear(256, len(chars)))\nloss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.003)",
+     "explain": "`nn.Embedding(len(chars), 24)` turns each character's number into 24 learned numbers. `nn.Flatten()` puts the 3 characters' numbers in one row of 72. `CrossEntropyLoss` is the loss for picking one answer out of many, the same one you measured for the counts.",
+     "blanks": "model = nn.Sequential(nn.Embedding(len(chars), 24), nn.Flatten(), nn.Linear(24 * CONTEXT, 256), nn.ReLU(), nn.Linear(256, len(chars)))\nloss_fn = nn.___()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.003)",
+     "think": "Which loss fits picking one answer out of many, here one character out of 31?",
+     "search": "nn.Embedding"
+    },
+    {
+     "type": "write",
+     "title": "Train it",
+     "file": "net.py",
+     "why": "4,000 steps, each on 512 random examples: guess, measure, find the directions, move.",
+     "expect": "Thirteen more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "losses = []\nfor step in range(4000):\n    batch = torch.randint(0, len(x), (512,))\n    loss = loss_fn(model(x[batch]), y[batch])\n    optimizer.zero_grad()\n    loss.backward()\n    optimizer.step()\n    losses.append(loss.item())\nprint(f\"Loss: {losses[0]:.3f} at the start, {sum(losses[-200:]) / 200:.3f} at the end\")\nplt.plot(losses)\nplt.xlabel(\"step\")\nplt.ylabel(\"loss\")\nplt.savefig(\"net_loss.png\")",
+     "explain": "`torch.randint(0, len(x), (512,))` picks 512 random examples: a batch. The four lines of every training step follow. The last print is the average of the last 200 losses, as each batch's loss jumps around.",
+     "blanks": "losses = []\nfor step in range(4000):\n    batch = torch.randint(0, len(x), (512,))\n    loss = loss_fn(model(x[batch]), y[batch])\n    optimizer.zero_grad()\n    loss.___()\n    optimizer.step()\n    losses.append(loss.item())\nprint(f\"Loss: {losses[0]:.3f} at the start, {sum(losses[-200:]) / 200:.3f} at the end\")\nplt.plot(losses)\nplt.xlabel(\"step\")\nplt.ylabel(\"loss\")\nplt.savefig(\"net_loss.png\")",
+     "think": "Which method finds how each weight should move to make the loss smaller?"
+    },
+    {
+     "type": "run",
+     "title": "Train the network",
+     "file": "net.py",
+     "why": "Compare its loss with the counting model's.",
+     "expect": "32 characters, 1116843 examples of 3 characters and the next one. Loss: 3.533 at the start, 1.763 at the end.",
+     "makes": "net_loss.png",
+     "look": "The loss falls fast in the first few hundred steps, then slowly, and it never stops jumping: each batch is different.",
+     "guess": {
+      "question": "The counting model's loss was about 2.4. Will the network, seeing 3 characters, do better?",
+      "choices": [
+       "No, about the same",
+       "Yes, about 1.8",
+       "Yes, close to 0"
+      ],
+      "answer": 1,
+      "explain": "Yes: 1.763, against 2.430 for the counts. Seeing 3 characters, it can finish short words. A loss near 0 would mean it always knows the next character, and nobody can, even you."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Let it write",
+     "file": "net.py",
+     "why": "Writing is predicting again and again: give it the last 3 characters, pick the next one with its chances, add it, repeat.",
+     "expect": "Seventeen more lines in colour. The tab shows no white dot.",
+     "code": "TEMPERATURE = 1.0\ngenerator = torch.Generator().manual_seed(1)\nsamples = []\nfor _ in range(4):\n    window, out = [index[\"|\"]] * CONTEXT, \"\"\n    while len(out) < 150:\n        with torch.no_grad():\n            chances = torch.softmax(model(torch.tensor([window]))[0] / TEMPERATURE, dim=0)\n        i = torch.multinomial(chances, 1, generator=generator).item()\n        if chars[i] == \"|\":\n            break\n        out += chars[i]\n        window = window[1:] + [i]\n    samples.append(out)\n    print(out)\nwith open(\"samples.txt\", \"w\") as f:\n    f.write(\"\\n\".join(samples))",
+     "explain": "`softmax` turns the network's outputs into chances that add up to 1. Dividing by TEMPERATURE first changes how bold it is. `torch.multinomial` picks one character with those chances. The window moves on by the new character."
+    },
+    {
+     "type": "run",
+     "title": "Write four plots",
+     "file": "net.py",
+     "why": "Compare with the counting model's plots.",
+     "expect": "The two lines again, then four plots with some real words: a rothe eoplection finsigned to are puty falls his thave work.",
+     "makes": "samples.txt",
+     "recall": "How does a model like this write a whole plot?",
+     "recallChoices": [
+      "It knows the plot in advance",
+      "It predicts one character at a time, adds it, and predicts again",
+      "It copies a real plot"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "One step at a time: the same way large language models write, a token at a time."
+    }
+   ]
+  },
+  {
+   "title": "More memory, more training",
+   "goal": "By the end of this part you will have given the network a longer memory and trained it longer, and seen its loss go down and its words get more real.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Give it a memory of 8 characters",
+     "file": "net.py",
+     "why": "An experiment: with 8 characters, it sees most of the word it is in.",
+     "expect": "The CONTEXT line now says 8. The tab shows no white dot.",
+     "replaces": "CONTEXT = 3",
+     "line": "CONTEXT = 8"
+    },
+    {
+     "type": "run",
+     "title": "Train with a longer memory",
+     "file": "net.py",
+     "why": "Compare the loss, then read the plots.",
+     "expect": "32 characters, 1116843 examples of 8 characters and the next one. Loss: 3.476 at the start, 1.597 at the end. More real words: political, childhood, secret, passionatic.",
+     "makes": "samples.txt",
+     "guess": {
+      "question": "A memory of 8 characters instead of 3. What happens to the loss?",
+      "choices": [
+       "It goes down",
+       "It goes up",
+       "It stays the same"
+      ],
+      "answer": 0,
+      "explain": "It goes down: 1.597, from 1.763. With 8 characters it sees most of the word it is writing, so it finishes more of them right."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Train twice as long",
+     "file": "net.py",
+     "why": "Another experiment: 8,000 steps instead of 4,000.",
+     "expect": "The for line now says range(8000). The tab shows no white dot.",
+     "replaces": "for step in range(4000):",
+     "line": "for step in range(8000):"
+    },
+    {
+     "type": "run",
+     "title": "Train it longer",
+     "file": "net.py",
+     "why": "Compare the loss and the plots again.",
+     "expect": "Loss: 3.476 at the start, 1.542 at the end. A little better again.",
+     "makes": "samples.txt"
+    }
+   ]
+  },
+  {
+   "title": "Temperature: careful or bold",
+   "goal": "By the end of this part you will have turned the network's boldness down and up, and seen what temperature does to its writing, without training it again.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Make it careful",
+     "file": "net.py",
+     "why": "Temperature below 1 makes likely characters even likelier: safer, duller writing.",
+     "expect": "The TEMPERATURE line now says 0.5. The tab shows no white dot.",
+     "replaces": "TEMPERATURE = 1.0",
+     "line": "TEMPERATURE = 0.5"
+    },
+    {
+     "type": "run",
+     "title": "Write carefully",
+     "file": "net.py",
+     "why": "Read the plots: are they more like real English?",
+     "expect": "Four plots that read almost like English: a local teat of the classmates to their conflors on a woman in a bask to a freer lives…",
+     "makes": "samples.txt",
+     "guess": {
+      "question": "At temperature 0.5, what will the plots be like?",
+      "choices": [
+       "Wilder, with made-up words",
+       "Safer: more real words, often the same ones"
+      ],
+      "answer": 1,
+      "explain": "Safer: more real words, like classmates, student, brother, family. Fewer surprises, and fewer made-up words."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Make it very careful",
+     "file": "net.py",
+     "why": "An experiment at the edge: temperature 0.2.",
+     "expect": "The TEMPERATURE line now says 0.2. The tab shows no white dot.",
+     "replaces": "TEMPERATURE = 0.5",
+     "line": "TEMPERATURE = 0.2"
+    },
+    {
+     "type": "run",
+     "title": "Write very carefully",
+     "file": "net.py",
+     "why": "Read the plots: what goes wrong?",
+     "expect": "Four plots stuck in loops: the couple and the couple and the world… struggles to struggles to.",
+     "makes": "samples.txt",
+     "guess": {
+      "question": "At temperature 0.2, almost always the likeliest character. What will happen?",
+      "choices": [
+       "Perfect English",
+       "It repeats itself: the likeliest words again and again"
+      ],
+      "answer": 1,
+      "explain": "It repeats itself: the stories of the career, the struggles to, the couple and the couple. Always the likeliest word leads back to the same words."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Make it bold",
+     "file": "net.py",
+     "why": "Temperature above 1 gives unlikely characters more of a chance: wilder writing.",
+     "expect": "The TEMPERATURE line now says 1.5. The tab shows no white dot.",
+     "replaces": "TEMPERATURE = 0.2",
+     "line": "TEMPERATURE = 1.5"
+    },
+    {
+     "type": "run",
+     "title": "Write boldly",
+     "file": "net.py",
+     "why": "Read the plots aloud.",
+     "expect": "Four wild plots: a locee keaves zogeans, jh iceal, gihing bweamyor… Many more made-up words.",
+     "makes": "samples.txt",
+     "recall": "What does the temperature change?",
+     "recallChoices": [
+      "How fast it trains",
+      "How bold its picks are: low is safe and repetitive, high is wild",
+      "How many characters it remembers"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "It changes the chances before each pick, not what the model learned. The same setting is in ChatGPT and similar tools."
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: fake spam",
+   "goal": "By the end of this part you will have used the same network on new text, with less help: it learns from 653 real spam texts and writes spam of its own.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the spam texts",
+     "file": "spamgen.py",
+     "why": "New text: the spam messages from Spam Catcher's data. Can your network learn to write like a spammer?",
+     "expect": "Ten lines in colour, with words in place of the ___. The tab of spamgen.py shows no white dot.",
+     "code": "import pandas as pd\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(0)\ndf = pd.read_csv(\"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\", sep=\"\\t\", header=None, names=[\"label\", \"message\"])\nspam = df[df[\"label\"] == \"spam\"][\"message\"].drop_duplicates().str.lower()\nkeep = set(\"abcdefghijklmnopqrstuvwxyz0123456789 ,.!'-\")\nlines = [\"\".join(ch for ch in text if ch in keep) for text in spam]\nprint(f\"{len(lines)} spam texts to learn from\")",
+     "explain": "Only the spam messages, each once, in small letters. This time digits and ! are kept: spam is full of prices and phone numbers.",
+     "blanks": "import pandas as pd\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(0)\ndf = pd.read_csv(\"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\", sep=\"\\t\", header=None, names=[\"label\", \"message\"])\nspam = df[df[\"label\"] == \"___\"][\"message\"].drop_duplicates().str.___()\nkeep = set(\"abcdefghijklmnopqrstuvwxyz0123456789 ,.!'-\")\nlines = [\"\".join(ch for ch in text if ch in keep) for text in spam]\nprint(f\"{len(lines)} spam texts to learn from\")",
+     "think": "Which label do you keep? And which method makes every letter small?"
+    },
+    {
+     "type": "write",
+     "title": "Make the examples and the network",
+     "file": "spamgen.py",
+     "why": "The same windows and the same network as for the plots, with a memory of 8.",
+     "expect": "Fifteen more lines in colour, with words and numbers in place of the ___. The tab shows no white dot.",
+     "code": "chars = sorted(set(\"\".join(lines))) + [\"|\"]\nindex = {ch: i for i, ch in enumerate(chars)}\nCONTEXT = 8\ninputs, targets = [], []\nfor line in lines:\n    window = [index[\"|\"]] * CONTEXT\n    for ch in line + \"|\":\n        inputs.append(window)\n        targets.append(index[ch])\n        window = window[1:] + [index[ch]]\nx = torch.tensor(inputs)\ny = torch.tensor(targets)\nmodel = nn.Sequential(nn.Embedding(len(chars), 24), nn.Flatten(), nn.Linear(24 * CONTEXT, 256), nn.ReLU(), nn.Linear(256, len(chars)))\nloss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.003)",
+     "explain": "The same lines as in net.py. Look back at it if you need to.",
+     "blanks": "chars = sorted(set(\"\".join(lines))) + [\"|\"]\nindex = {ch: i for i, ch in enumerate(chars)}\nCONTEXT = ___\ninputs, targets = [], []\nfor line in lines:\n    window = [index[\"|\"]] * CONTEXT\n    for ch in line + \"|\":\n        inputs.append(window)\n        targets.append(index[ch])\n        window = window[1:] + [index[ch]]\nx = torch.tensor(inputs)\ny = torch.tensor(targets)\nmodel = nn.Sequential(nn.Embedding(len(chars), 24), nn.Flatten(), nn.Linear(24 * CONTEXT, 256), nn.ReLU(), nn.Linear(256, len(chars)))\nloss_fn = nn.___()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.003)",
+     "think": "What memory did the step's words ask for? And which loss picks one answer out of many?"
+    },
+    {
+     "type": "write",
+     "title": "Train it and let it write",
+     "file": "spamgen.py",
+     "why": "3,000 training steps, then four fake spam texts at temperature 0.7.",
+     "expect": "Twenty-three more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "for step in range(3000):\n    batch = torch.randint(0, len(x), (512,))\n    loss = loss_fn(model(x[batch]), y[batch])\n    optimizer.zero_grad()\n    loss.backward()\n    optimizer.step()\nprint(f\"Loss at the end: {loss.item():.3f}\")\ngenerator = torch.Generator().manual_seed(1)\nsamples = []\nfor _ in range(4):\n    window, out = [index[\"|\"]] * CONTEXT, \"\"\n    while len(out) < 150:\n        with torch.no_grad():\n            chances = torch.softmax(model(torch.tensor([window]))[0] / 0.7, dim=0)\n        i = torch.multinomial(chances, 1, generator=generator).item()\n        if chars[i] == \"|\":\n            break\n        out += chars[i]\n        window = window[1:] + [i]\n    samples.append(out)\n    print(out)\nwith open(\"fake_spam.txt\", \"w\") as f:\n    f.write(\"\\n\".join(samples))",
+     "explain": "The training loop and the writing loop from net.py, together.",
+     "blanks": "for step in range(3000):\n    batch = torch.randint(0, len(x), (512,))\n    loss = loss_fn(model(x[batch]), y[batch])\n    optimizer.zero_grad()\n    loss.___()\n    optimizer.step()\nprint(f\"Loss at the end: {loss.item():.3f}\")\ngenerator = torch.Generator().manual_seed(1)\nsamples = []\nfor _ in range(4):\n    window, out = [index[\"|\"]] * CONTEXT, \"\"\n    while len(out) < 150:\n        with torch.no_grad():\n            chances = torch.softmax(model(torch.tensor([window]))[0] / 0.7, dim=0)\n        i = torch.___(chances, 1, generator=generator).item()\n        if chars[i] == \"|\":\n            break\n        out += chars[i]\n        window = window[1:] + [i]\n    samples.append(out)\n    print(out)\nwith open(\"fake_spam.txt\", \"w\") as f:\n    f.write(\"\\n\".join(samples))",
+     "think": "Which method finds the directions? And which torch function picks one character with the given chances?"
+    },
+    {
+     "type": "run",
+     "title": "Write fake spam",
+     "file": "spamgen.py",
+     "why": "Read them: do they sound like spam?",
+     "expect": "653 spam texts to learn from. Loss at the end: 1.021. Then four fake spam texts, like: you have won 150pmin rone aratine soneast weekends dry awarded with a 18002980.",
+     "makes": "fake_spam.txt",
+     "recall": "What did you do again on the spam, with less help?",
+     "recallChoices": [
+      "Trained a classifier",
+      "Turned text into examples, trained a next-character network, and let it write",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The same model, new text: it learns whatever it reads.",
+     "guess": {
+      "question": "Trained on only 653 spam texts. What will its spam be like?",
+      "choices": [
+       "Perfect copies of real spam",
+       "Spam-like: prizes, calls and numbers, in broken words",
+       "Random letters"
+      ],
+      "answer": 1,
+      "explain": "Spam-like: you have won, awarded, call, txt, 150p and long phone numbers, in half-real words. It learned how spam sounds from 653 texts."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Make the spammer bolder",
+     "file": "spamgen.py",
+     "why": "Your own experiment: temperature 1.2 instead of 0.7.",
+     "expect": "The chances line now divides by 1.2. The tab shows no white dot.",
+     "replaces": "            chances = torch.softmax(model(torch.tensor([window]))[0] / 0.7, dim=0)",
+     "line": "            chances = torch.softmax(model(torch.tensor([window]))[0] / 1.2, dim=0)"
+    },
+    {
+     "type": "run",
+     "title": "Write bolder spam",
+     "file": "spamgen.py",
+     "why": "Wilder?",
+     "expect": "Loss at the end: 1.021, then four wilder texts, like: urgent ur awarded with a next showe 88278 encrypize…",
+     "makes": "fake_spam.txt"
+    }
+   ]
+  }
+ ]
+}

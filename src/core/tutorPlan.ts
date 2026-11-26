@@ -837,7 +837,8 @@ export function courseProblems(ms: TutorMilestone[], start: Files = new Map()): 
   if (steps.length < COURSE.minSteps) out.push(`${steps.length} steps`);
   if (steps.filter((s) => s.type === "change").length < COURSE.minChanges) out.push("fewer than 2 experiments");
   const typed = steps.filter((s) => s.type === "write").map((s) => s.code ?? "").join("\n");
-  if (!/\b(?:accuracy_score|mean_squared_error|mean_absolute_error|f1_score|r2_score|silhouette_score|\.score\s*\()/.test(typed)) out.push("no score the learner types");
+  // (A model that writes text is scored by its loss: CrossEntropyLoss, typed by the learner, counts.)
+  if (!/\b(?:accuracy_score|mean_squared_error|mean_absolute_error|f1_score|r2_score|silhouette_score|CrossEntropyLoss|\.score\s*\()/.test(typed)) out.push("no score the learner types");
   if (!hasRealData(ms, start)) out.push("no real data");
   return out;
 }

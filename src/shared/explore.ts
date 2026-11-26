@@ -172,3 +172,15 @@ export function cosine(a: number[], b: number[]): number | null {
   const na = Math.hypot(...a), nb = Math.hypot(...b);
   return na && nb ? dot / (na * nb) : null;
 }
+
+// ---------- temperature: how bold the next pick is ----------
+
+/** A next-character guess after "the dete" (a made-up but typical spread): c is likely (detective), others less so. */
+export const NEXT_AFTER: [string, number][] = [["c", 0.62], ["r", 0.18], ["s", 0.08], ["n", 0.05], ["a", 0.04], ["x", 0.03]];
+
+/** The chances after dividing the log-chances by the temperature (what softmax(logits / T) gives). */
+export function withTemperature(chances: number[], t: number): number[] {
+  const scaled = chances.map((p) => Math.exp(Math.log(p) / t));
+  const sum = scaled.reduce((a, b) => a + b, 0);
+  return scaled.map((v) => v / sum);
+}

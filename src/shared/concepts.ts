@@ -1,12 +1,13 @@
 // Hard ideas that get an interactive picture (renderer/src/explore): plain code finds them in a step's words and
 // code, the same way shared/terms.ts finds hard words. One picture per idea; a step gets at most one.
 
-export type ConceptId = "confusion" | "overfit" | "learning-rate" | "conv" | "network" | "fit-line" | "split" | "kmeans" | "threshold" | "cosine";
+export type ConceptId = "confusion" | "overfit" | "learning-rate" | "conv" | "network" | "fit-line" | "split" | "kmeans" | "threshold" | "cosine" | "temperature";
 
 export const CONCEPTS: { id: ConceptId; label: string; re: RegExp }[] = [
   { id: "confusion", label: "a confusion matrix", re: /\bconfusion[ _]matri(?:x|ces)\b/i },
   { id: "overfit", label: "overfitting and underfitting", re: /\b(?:overfit\w*|underfit\w*|max_depth|tree depth|too (?:simple|complex))\b/i },
   { id: "kmeans", label: "k-means, one step at a time", re: /\bKMeans\s*\(|\bk-means\b/i },
+  { id: "temperature", label: "temperature: careful or bold", re: /\btemperature\b/i },
   { id: "cosine", label: "how alike two texts are", re: /\bcosine_similarity\b/ },
   { id: "threshold", label: "where to draw the line", re: /\bthreshold\b/i },
   { id: "conv", label: "a filter sliding over a picture", re: /\b(?:nn\.Conv2d|convolution\w*|conv(?:olutional)? layers?|network with filters)\b/i },
@@ -19,7 +20,7 @@ export const CONCEPTS: { id: ConceptId; label: string; re: RegExp }[] = [
 ];
 
 /** The Ideas page's order: the order a learner meets them (a line, then a network, and so on). */
-export const LEARNING_ORDER: ConceptId[] = ["fit-line", "split", "threshold", "network", "learning-rate", "overfit", "conv", "confusion", "kmeans", "cosine"];
+export const LEARNING_ORDER: ConceptId[] = ["fit-line", "split", "threshold", "network", "learning-rate", "overfit", "conv", "confusion", "kmeans", "cosine", "temperature"];
 
 /** The idea a step is about, from its words and code (the first that matches, in CONCEPTS order), or null. */
 export function conceptIn(...texts: (string | undefined)[]): (typeof CONCEPTS)[number] | null {

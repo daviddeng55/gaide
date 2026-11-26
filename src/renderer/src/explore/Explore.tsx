@@ -2,7 +2,7 @@
 // computes live, in plain code, from a small example: no AI, no network.
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import type { ConceptId } from "../../../shared/concepts.ts";
-import { assign, BLOBS, bendNet, cosine, BOOT, CARS, convAt, convolve, FILTERS, KMEANS_START, knnAt, knnErrors, moveCentres, SPAM_LINES, SPAM_TOTAL, SPLIT, spreadOf, type FilterId } from "../../../shared/explore.ts";
+import { assign, BLOBS, bendNet, cosine, NEXT_AFTER, withTemperature, BOOT, CARS, convAt, convolve, FILTERS, KMEANS_START, knnAt, knnErrors, moveCentres, SPAM_LINES, SPAM_TOTAL, SPLIT, spreadOf, type FilterId } from "../../../shared/explore.ts";
 import { Button } from "../ui.tsx";
 
 export function Explore({ id }: { id: ConceptId }) {
@@ -15,6 +15,7 @@ export function Explore({ id }: { id: ConceptId }) {
   if (id === "kmeans") return <KMeansSteps />;
   if (id === "threshold") return <Threshold />;
   if (id === "cosine") return <Alike />;
+  if (id === "temperature") return <Temperature />;
   return <Confusion />;
 }
 
@@ -691,6 +692,43 @@ function Alike() {
       </div>
       <p className="mt-2 text-[13px] leading-snug tabular-nums" aria-live="polite">
         {c !== null && <b>{c.toFixed(2)}</b>} {angle !== null && <span className="text-label-2">(an angle of {angle}°) </span>}
+        {said}
+      </p>
+    </div>
+  );
+}
+
+// ---------- temperature: careful or bold ----------
+
+function Temperature() {
+  const [t, setT] = useState(1);
+  const chances = withTemperature(NEXT_AFTER.map(([, c]) => c), t);
+  const said =
+    t < 0.4
+      ? "Very careful: c almost always wins. Safe, and it will say the same things again and again."
+      : t <= 1.05
+        ? t < 0.95 ? "Careful: the likely letters get likelier." : "1.0: the chances the model learned, as they are."
+        : t < 2
+          ? "Bold: unlikely letters get more of a chance. More surprises, more mistakes."
+          : "Very bold: almost a coin toss between letters. Wild, made-up words.";
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        The model has written &ldquo;the dete&rdquo;. These are its chances for the next character. Temperature changes them just before the pick, without training again.
+      </p>
+      <div className="mt-3 flex max-w-[520px] flex-col gap-1.5 text-[13px]">
+        {NEXT_AFTER.map(([ch], i) => (
+          <div key={ch} className="grid grid-cols-[24px_1fr_56px] items-center gap-3">
+            <span className="font-mono font-semibold">{ch}</span>
+            <span className="h-3 rounded-full bg-fill">
+              <span className="block h-3 rounded-full" style={{ width: `${chances[i]! * 100}%`, background: i === 0 ? "var(--accent)" : "var(--orange)" }} />
+            </span>
+            <span className="tabular-nums">{(chances[i]! * 100).toFixed(0)}%</span>
+          </div>
+        ))}
+      </div>
+      <Slider label="Temperature" min={0.2} max={3} step={0.1} value={t} onChange={setT} show={t.toFixed(1)} />
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
         {said}
       </p>
     </div>
