@@ -243,6 +243,8 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
         }
         const fits = new RegExp(`^${holes[i]!.split(BLANK).map(esc).join(".+?")}$`).test(lines[i]!);
         if (!fits) return `line ${i + 1} of "blanks" isn't line ${i + 1} of "code" with ${BLANK} in place of a part`;
+        // A long line's check is cut at MAX_PATTERN: a ___ past the cut is never checked, so the line passes with it left in.
+        if (new RegExp(linePattern(lines[i]!), "m").test(holes[i]!)) return `the ${BLANK} on line ${i + 1} is too far along a long line for Gaide to check: put it earlier, or split the line in two`;
       }
       if (!s.think?.trim()) return `with "blanks", "think" says what to work out`;
     }

@@ -483,3 +483,12 @@ test("a change to an indented line (in a list): its check keeps the file's inden
   // A line at the left edge stays there.
   assert.equal(changedLine("threshold = 0.5", "threshold = 0.5", "threshold = 0.99"), "threshold = 0.99");
 });
+
+test("a ___ past the end of a long line's check is refused: the line would pass with the ___ left in", async () => {
+  const { stepProblem } = await import("./tutorPlan.ts");
+  const code = 'x = pd.get_dummies(df[["year", "age", "male", "oxygen_used", "hired", "solo", "season", "peak"]], columns=["season", "peak"]).astype(int)';
+  const late = { type: "write" as const, title: "t", file: "a.py", why: "w", expect: "e", explain: "x", think: "t", code, blanks: code.replace('"peak"]).astype', '"___"]).astype') };
+  assert.match(stepProblem(late, new Map()) ?? "", /too far along a long line/);
+  const early = { ...late, blanks: code.replace("pd.get_dummies", "pd.___") };
+  assert.equal(stepProblem(early, new Map()), null);
+});
