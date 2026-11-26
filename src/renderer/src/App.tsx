@@ -1,5 +1,5 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { Award, Lightbulb, Pause, Play, House, Settings as SettingsIcon } from "lucide-react";
+import { Award, Lightbulb, Pause, Play, House, Settings as SettingsIcon, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 // Home.tsx (the design page with the orb and the course shelf) stays in the repo for the website later; the app
@@ -10,7 +10,7 @@ import Pick from "./pages/Pick.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
 import Skills from "./pages/Skills.tsx";
-import { Button, Confirm, cx, Dot, MoreMenu, Pie } from "./ui.tsx";
+import { Button, Confirm, cx, Dot, IconButton, Pie } from "./ui.tsx";
 
 export default function App() {
   const [route, go] = useRoute();
@@ -107,7 +107,8 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
             <p className="px-[22px] pb-1.5 text-[13px] text-label-2">Projects</p>
             <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-3" aria-label="Projects">
               {home.projects.map((p) => (
-                // A ⋯ button on the row while the pointer is on it, with Delete Project…; a right-click asks the same.
+                // A trash button on the row while the pointer is on it (it stays inside the row: nothing opens over the
+                // next one); a right-click asks the same. Both open the confirm box.
                 <div key={p.id} className="group relative" onContextMenu={(e) => (e.preventDefault(), setRemoving(p))}>
                   <SidebarItem
                     active={route.page === "project" && route.id === p.id}
@@ -117,8 +118,10 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
                   >
                     {p.title}
                   </SidebarItem>
-                  <div className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
-                    <MoreMenu label={`More for ${p.title}`} items={[{ label: "Delete Project…", destructive: true, onSelect: () => setRemoving(p) }]} />
+                  <div className="absolute inset-y-0 right-1.5 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                    <IconButton label={`Delete ${p.title}…`} className="hover:text-red" onClick={() => setRemoving(p)}>
+                      <Trash2 size={13} strokeWidth={1.75} />
+                    </IconButton>
                   </div>
                 </div>
               ))}
