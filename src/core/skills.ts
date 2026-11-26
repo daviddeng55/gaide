@@ -19,6 +19,7 @@ export type SkillId =
   | "text"
   | "groups"
   | "time"
+  | "alike"
   | "tune"
   | "transfer";
 
@@ -40,6 +41,7 @@ export const ML_SKILLS: { id: SkillId; label: string; means: string; re?: RegExp
   { id: "text", label: "Turn text into numbers", means: "Count the words (or pieces of words) in each message, so a model can read text.", re: /\b(?:CountVectorizer|TfidfVectorizer)\s*\(/ },
   { id: "groups", label: "Find groups with no labels", means: "Let k-means sort the data into groups by itself, then name what it found.", re: /\bKMeans\s*\(/ },
   { id: "time", label: "Work with time", means: "Real dates, yesterday and tomorrow with shift, and a split by date: no peeking at the future.", re: /\.shift\s*\(\s*-?1\s*\)|\bpd\.to_datetime\s*\(/ },
+  { id: "alike", label: "Recommend the most alike", means: "Measure how alike two things are, and find the nearest ones: how recommenders work.", re: /\b(?:cosine_similarity|NearestNeighbors)\s*\(/ },
   { id: "tune", label: "Tune a model", means: "Change one setting, run again, and compare: the experiment loop.", title: /\b(?:learning rate|epochs?|depth|bigger|smaller|tiny|more pictures|early stop\w*|stop near)\b/i },
   { id: "transfer", label: "Use it on new data", means: "Do it again on data you have never seen, with less help.", title: /\b(?:wine|penguins?|new data|digits?)\b/i },
 ];
