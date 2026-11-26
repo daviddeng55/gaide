@@ -6,8 +6,7 @@ import type { RunnerView } from "../../../../shared/ipc.ts";
 import type { Check, Step } from "../../../../shared/plan.ts";
 
 /** Calm hues, one per part, in order. Each holds 3:1 against white for icons and the path. */
-/** One look: every part in the same ink. The accent colour is kept for the main button. */
-const HUES = ["#1d1d1f"];
+const HUES = ["#7a6ae6", "#2f6fed", "#0f8f84", "#d4573c", "#b87500", "#b8458a", "#2f8f4a"];
 
 type Part = { title: string; steps: RunnerView["steps"]; hue: string };
 
