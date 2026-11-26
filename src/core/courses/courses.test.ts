@@ -64,6 +64,12 @@ test("a write step's \"N lines in colour\" is its real number of lines (blank li
       if (!said || !s.code) continue;
       assert.equal(words.indexOf(said), s.code.split("\n").length, `${c.id}: ${s.title}`);
     }
+  // A pasted step's "is in your folder, with N lines".
+  for (const c of COURSES)
+    for (const s of c.milestones.flatMap((m) => m.steps).filter((x) => x.type === "given" && x.code)) {
+      const n = /with (\d+) lines/.exec(s.expect)?.[1];
+      if (n) assert.equal(Number(n), s.code!.split("\n").length, `${c.id}: ${s.title}`);
+    }
 });
 
 test("every check of every tested course fits the plan's limits (a contains pattern is at most 200 characters)", async () => {
