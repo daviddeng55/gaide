@@ -49,8 +49,12 @@ import pandas as pd
 df = pd.read_csv("raw_matches.csv")
 df["Date"] = pd.to_datetime(df["Date"], dayfirst=True)
 df = df.sort_values("Date").reset_index(drop=True)
-home = pd.DataFrame({"match": df.index, "team": df["HomeTeam"], "side": "home", "points": df["FTR"].map({"H": 3, "D": 1, "A": 0}), "goal_diff": df["FTHG"] - df["FTAG"]})
-away = pd.DataFrame({"match": df.index, "team": df["AwayTeam"], "side": "away", "points": df["FTR"].map({"H": 0, "D": 1, "A": 3}), "goal_diff": df["FTAG"] - df["FTHG"]})
+home = pd.DataFrame({"match": df.index, "team": df["HomeTeam"], "side": "home"})
+home["points"] = df["FTR"].map({"H": 3, "D": 1, "A": 0})
+home["goal_diff"] = df["FTHG"] - df["FTAG"]
+away = pd.DataFrame({"match": df.index, "team": df["AwayTeam"], "side": "away"})
+away["points"] = df["FTR"].map({"H": 0, "D": 1, "A": 3})
+away["goal_diff"] = df["FTAG"] - df["FTHG"]
 games = pd.concat([home, away]).sort_values("match")
 games["form"] = games.groupby("team")["points"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
 games["goal_form"] = games.groupby("team")["goal_diff"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
@@ -159,7 +163,7 @@ m3 = {"title": "A score that is too good", "goal": "By the end of this part you 
 m4 = {"title": "Form: only what you know before kick-off", "goal": "By the end of this part you will have each team's form, its points and goal difference over its last 5 matches, counted only from matches before this one.", "steps": [
     W("Work out each team's form", "form.py", "Fans say a team is in form. Make it a number: the average points over the last 5 matches (3 for a win, 1 for a draw), and the goal difference too.",
       "Some lines in colour, with words in place of the ___. The tab of form.py shows no white dot.", FORM,
-      "home and away make one row per team per match. `groupby(\"team\")` takes each team's matches in order. `shift(1)` moves them down one row, so a match sees only the ones before it. `rolling(5).mean()` averages the last 5. `pivot` puts the home and away form back on one row per match, named home_form, away_form and so on; `join` adds them to the matches, and `dropna` drops a team's first match, which has no form yet. team_form.csv keeps each team's latest form.",
+      "home and away make one row per team per match: 3 points for a win, 1 for a draw, and the goal difference from that team's side. `groupby(\"team\")` takes each team's matches in order. `shift(1)` moves them down one row, so a match sees only the ones before it. `rolling(5).mean()` averages the last 5. `pivot` puts the home and away form back on one row per match, named home_form, away_form and so on; `join` adds them to the matches, and `dropna` drops a team's first match, which has no form yet. team_form.csv keeps each team's latest form.",
       blanks=blank(FORM, ('games["form"] = games.groupby("team")["points"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())', 'games["form"] = games.groupby("team")["points"].transform(lambda s: s.shift(1).___(5, min_periods=1).mean())')),
       think="Which pandas method makes a window over the last few rows?", search="pandas rolling"),
     R("Work out the form", "form.py", "Read the last matches: the form of each side, then the result.", ex("form"), "matches.csv"),
