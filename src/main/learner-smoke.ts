@@ -295,7 +295,8 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       // Found the way Gaide's checks find a line: the learner may have typed it with other spacing or quotes.
       const text = readFileSync(file, "utf8");
       // (At any indentation: the instructions show the line trimmed, and it may be inside a list or a loop.)
-      const changed = text.replace(new RegExp(linePattern(m[1]!).replace(/^\^(?:\\s\+)?/, "^\\s*"), "m"), (old) => old.replace(old.trim(), m[2]!));
+      // (To the line's end: a long line's pattern is cut at 200 characters, and the rest of the line must go too.)
+      const changed = text.replace(new RegExp(`${linePattern(m[1]!).replace(/^\^(?:\\s\+)?/, "^\\s*")}.*`, "m"), (old) => old.replace(old.trim(), m[2]!));
       if (changed === text) return fail(`${tag}: the line \`${m[1]}\` isn't in ${file}`), false;
       writeFileSync(file, changed);
       return true;
