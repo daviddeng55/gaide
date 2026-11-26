@@ -57,7 +57,9 @@ export default function Pick({ go }: { go: (r: Route | string) => void }) {
   return (
     <StepFrame
       at={0}
-      of={2}
+      // The first of a few pages either way: a short bar, so it only grows on the next page (a course's "Who writes
+      // the code?", or "Your idea", which goes on at 2 of 7). No count: how many depends on the pick.
+      of={6}
       count={false}
       wide
       title="What do you want to build?"
