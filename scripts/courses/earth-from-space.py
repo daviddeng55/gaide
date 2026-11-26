@@ -243,7 +243,7 @@ m4 = {"title": "What it sees, and what it mixes up", "goal": "By the end of this
       "Some more lines in colour. The tab shows no white dot.", MIX,
       "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal."),
     R("Read the mix-ups", "transfer.py", "Which pairs get mixed up?", ex("mix"), "transfer.json",
-      guess=("Which two kinds do you think it mixes up the most?", ["Forest and SeaLake", "PermanentCrop and HerbaceousVegetation, or Pasture", "Highway and Residential never"], 1, ex("mix_guess", ""))),
+      guess=("Which two kinds do you think it mixes up the most?", ["Forest and SeaLake", "Highway and River", "Residential and Industrial"], 1, ex("mix_guess", ""))),
     W("Draw its guesses", "transfer.py", "12 test pictures with the guess on top; a wrong guess in red, with the real kind under it.",
       "Some more lines in colour. The tab shows no white dot.", SHOW,
       "`permute(1, 2, 0)` turns 3 × 64 × 64 into 64 × 64 × 3, the order imshow wants."),
@@ -253,7 +253,7 @@ m4 = {"title": "What it sees, and what it mixes up", "goal": "By the end of this
       "Some more lines in colour. The tab shows no white dot.", FILTERS,
       "`resnet.conv1.weight` holds the first layer's filters. They are put on a 0-to-1 scale to be drawn as colours."),
     R("See the filters", "transfer.py", "What do the filters look for?", ex("filters"), "filters.png",
-      look="Small squares of stripes in many directions, and patches of one colour: edge finders and colour finders. Every picture network learns filters like these first, for photos and for satellites."),
+      look="Small squares of stripes in many directions, and patches of one colour, and some almost plain grey: edge finders and colour finders. Every picture network learns filters like these first, for photos and for satellites."),
 ]}
 
 m5 = {"title": "When you have only a few pictures", "goal": "By the end of this part you will have trained both ways on only 300 pictures, and seen why borrowing a trained eye matters most when you have little data.", "steps": [

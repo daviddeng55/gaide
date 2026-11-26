@@ -2075,6 +2075,9 @@ select:focus {
 .shelf-thumb[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
+.shelf-thumb[data-art="earth-from-space"] {
+  background: linear-gradient(160deg, #0c1a33, #17365e 55%, #2f5f8f);
+}
 .shelf-thumb[data-art="swift-eras"] {
   background: linear-gradient(150deg, #6b2a5e, #a0447f 55%, #d77aa8);
 }

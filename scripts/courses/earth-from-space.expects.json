@@ -1,0 +1,23 @@
+{
+ "fetch": "Downloading 27,000 satellite pictures (about 90 MB)..., then: 27000 pictures of 10 kinds: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River, SeaLake.",
+ "look": "Each picture is 64 by 64 pixels, in colour. kinds.png is in your folder.",
+ "look_guess": "64 by 64: each pixel is 10 by 10 metres of land. Small pictures, but enough to tell a forest from a town.",
+ "numbers": "As numbers: (3, 64, 64), from 0.32 to 0.80. Then 4 pixels of the top row in each colour: 0.5843, 0.5843…",
+ "count": "AnnualCrop: 3000, Forest: 3000 … Pasture: 2000. About even: no kind is most of the pictures.",
+ "scratch": "3000 pictures to learn from, 1000 to test on. Then 10 rounds: Epoch 1: 33.5% right … Epoch 10: 67.8% right on the test pictures.",
+ "scratch_guess": "About 68%: 67.8% after 10 rounds, from 33.5% after the first. Far better than chance (1 in 10), and still climbing.",
+ "scratch_lr": "Epoch 1: 26.4% … Epoch 10: 59.7%: worse than 67.8%, and it jumps around (53.4%, then 48.7%). Steps too big overshoot.",
+ "transfer": "3000 pictures to learn from, 1000 to test on. Loaded ResNet18. Each picture is now 512 numbers. Pretrained features: 88.4% right on the test pictures.",
+ "transfer_guess": "About 88%: 88.4%, against 67.8% for your own network. ResNet18 never saw a satellite picture, but edges, textures and colours look alike everywhere.",
+ "mix": "The table: most counts are on the diagonal (Residential 131, Forest 115). The biggest mix-ups: 8 highways guessed as River, 7 rivers as Highway.",
+ "mix_guess": "Highway and River: 8 highways guessed as rivers, 7 rivers as highways. From above, both are a thin line through fields.",
+ "show": "The same lines. guesses.png is in your folder.",
+ "filters": "The same lines, then: ResNet18's first layer has 64 filters of 7 by 7 pixels.",
+ "transfer300": "300 pictures to learn from, 1000 to test on … Pretrained features: 85.0% right on the test pictures.",
+ "transfer300_guess": "It stays high: 85.0% with 300 pictures, against 88.4% with 3,000. It only has to learn which of its features mean what.",
+ "scratch300": "300 pictures to learn from. Epoch 1: 23.4% … Epoch 10: 38.5% right on the test pictures.",
+ "scratch300_guess": "About 40%: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard.",
+ "scratch20": "3000 pictures again, 20 rounds: Epoch 10: 67.8% … Epoch 20: 71.5%. Better, and still far from 88.4%.",
+ "clothes": "3000 clothes pictures to learn from, made 64 by 64 and in 3 colours. Clothes with pretrained features: 83.5% right.",
+ "clothes_guess": "Well: 83.5%, from photos of dogs and cars to small grey clothes, with no training of the network itself. A borrowed eye works far from what it learned on."
+}

@@ -161,6 +161,7 @@ function Art({ id }: { id: string }) {
   if (id === "olympic-sport") return <PodiumArt />;
   if (id === "space-rocks") return <RockArt />;
   if (id === "swift-eras") return <ErasArt />;
+  if (id === "earth-from-space") return <SatelliteArt />;
   return null;
 }
 
@@ -405,6 +406,20 @@ function ErasArt() {
       {bars.map((h, i) => (
         <rect key={i} x={26 + i * 15.5} y={90 - h / 2} width="9" height={h} rx="4.5" fill={colours[Math.floor(i / 6)]} />
       ))}
+    </>,
+  );
+}
+
+/** Land seen from above in tiles: fields, forest, a river crossing them, and one tile ringed as being guessed. */
+function SatelliteArt() {
+  const tiles = ["#d9c27a", "#3f7a4a", "#8fb36a", "#d9c27a", "#3f7a4a", "#b9b9b9", "#8fb36a", "#3f7a4a", "#d9c27a", "#b9b9b9"];
+  return svg(
+    <>
+      {tiles.map((c, i) => (
+        <rect key={i} x={40 + (i % 5) * 50} y={40 + Math.floor(i / 5) * 50} width="46" height="46" rx="4" fill={c} opacity="0.9" />
+      ))}
+      <path d="M40 120 C 110 70, 180 150, 290 60" stroke="#6fb0e8" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <rect x="187" y="37" width="52" height="52" rx="6" fill="none" stroke="#fff" strokeWidth="3" />
     </>,
   );
 }

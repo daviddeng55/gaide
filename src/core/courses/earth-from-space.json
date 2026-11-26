@@ -1,0 +1,500 @@
+{
+ "idea": {
+  "title": "See the Earth from Space",
+  "pitch": "Teach a computer to recognise forests, rivers, highways and towns in 27,000 real satellite pictures: first with your own network, then by borrowing the eye of one trained on 1.2 million photos.",
+  "whyItFits": "Real pictures from the European Space Agency's satellites, and the trick behind most picture AI today: transfer learning. With only 300 pictures, a borrowed eye still gets 85%, where a network from scratch gets 38.5%.",
+  "skillsTaught": [
+   "Pictures as tensors",
+   "A convolutional network from scratch",
+   "Transfer learning with ResNet18",
+   "Features",
+   "Confusion matrices for pictures",
+   "Why small data needs a borrowed eye"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that download 27,000 satellite pictures, train a picture network from scratch (67.8%), borrow ResNet18's eye (88.4%), show its mix-ups, guesses and first filters, compare both on 300 pictures, and sort clothes the same way.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "See the Earth from Space"
+    },
+    {
+     "kind": "chart",
+     "label": "The 10 kinds of land"
+    },
+    {
+     "kind": "table",
+     "label": "From scratch against borrowed"
+    },
+    {
+     "kind": "chart",
+     "label": "Its guesses"
+    },
+    {
+     "kind": "chart",
+     "label": "ResNet18's first filters"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the satellite pictures",
+   "goal": "By the end of this part you will have 27,000 real satellite pictures of Europe in your folder, and you will have seen the 10 kinds of land they show.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "The pictures are big, so they are downloaded once into a folder called data. Every later script reads them from there.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "from torchvision import datasets\n\nprint(\"Downloading 27,000 satellite pictures (about 90 MB)...\")\ndata = datasets.EuroSAT(\"data\", download=True)\nprint(f\"{len(data)} pictures of {len(data.classes)} kinds: {data.classes}\")\nwith open(\"classes.txt\", \"w\") as f:\n    f.write(\"\\n\".join(data.classes))",
+     "explain": "EuroSAT: pictures taken by the European Space Agency's Sentinel-2 satellite, each 640 metres by 640 metres of land, sorted by researchers into 10 kinds. torchvision, the picture library of PyTorch, downloads and unpacks them for you."
+    },
+    {
+     "type": "run",
+     "title": "Download the pictures",
+     "file": "fetch_data.py",
+     "why": "It takes about half a minute. Then the pictures are in the data folder.",
+     "expect": "Downloading 27,000 satellite pictures (about 90 MB)..., then: 27000 pictures of 10 kinds: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River, SeaLake.",
+     "makes": "classes.txt"
+    },
+    {
+     "type": "write",
+     "title": "Look at one picture of each kind",
+     "file": "look.py",
+     "why": "Before a model, your eyes: one picture of each kind of land, side by side.",
+     "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import matplotlib.pyplot as plt\nfrom torchvision import datasets\n\ndata = datasets.EuroSAT(\"data\")\nfig, axes = plt.subplots(2, 5, figsize=(12, 5))\nfor kind in range(10):\n    picture, label = data[data.targets.index(kind)]\n    ax = axes.flat[kind]\n    ax.imshow(picture)\n    ax.set_title(data.classes[label], fontsize=9)\n    ax.axis(\"off\")\nplt.savefig(\"kinds.png\")\nprint(f\"Each picture is {picture.size[0]} by {picture.size[1]} pixels, in colour\")",
+     "explain": "`data.targets` is the kind of each picture, as a number. `data.targets.index(kind)` is the first picture of that kind. `plt.subplots(2, 5)` makes 10 small pictures in 2 rows; `imshow` draws one in each.",
+     "blanks": "import matplotlib.pyplot as plt\nfrom torchvision import datasets\n\ndata = datasets.EuroSAT(\"data\")\nfig, axes = plt.subplots(2, 5, figsize=(12, 5))\nfor kind in range(10):\n    picture, label = data[data.targets.index(kind)]\n    ax = axes.flat[kind]\n    ax.___(picture)\n    ax.set_title(data.classes[label], fontsize=9)\n    ax.axis(\"off\")\nplt.savefig(\"kinds.png\")\nprint(f\"Each picture is {picture.size[0]} by {picture.size[1]} pixels, in colour\")",
+     "think": "Which matplotlib method draws a picture (an image)?"
+    },
+    {
+     "type": "run",
+     "title": "See the 10 kinds",
+     "file": "look.py",
+     "why": "Could you tell them apart?",
+     "expect": "Each picture is 64 by 64 pixels, in colour. kinds.png is in your folder.",
+     "makes": "kinds.png",
+     "look": "Ten small squares: fields in stripes, dark forest, a highway's grey line, factory roofs, houses, a river, a blue lake. Some, like pasture and herbaceous vegetation, look much alike.",
+     "guess": {
+      "question": "Each picture shows 640 by 640 metres of land. How many pixels do you think it has?",
+      "choices": [
+       "64 by 64",
+       "640 by 640",
+       "6,400 by 6,400"
+      ],
+      "answer": 0,
+      "explain": "64 by 64: each pixel is 10 by 10 metres of land. Small pictures, but enough to tell a forest from a town."
+     }
+    },
+    {
+     "type": "write",
+     "title": "See a picture as numbers",
+     "file": "look.py",
+     "why": "A computer sees no forest: it sees numbers. Turn one picture into a tensor and look.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "from torchvision import transforms\n\ntensor = transforms.ToTensor()(data[0][0])\nprint(f\"As numbers: {tuple(tensor.shape)}, from {tensor.min():.2f} to {tensor.max():.2f}\")\nprint(tensor[:, 0, :4])",
+     "explain": "`ToTensor()` turns a picture into 3 layers (red, green, blue) of 64 × 64 numbers from 0 to 1. `tensor[:, 0, :4]` is the first 4 pixels of the top row, in all 3 colours."
+    },
+    {
+     "type": "run",
+     "title": "See the numbers",
+     "file": "look.py",
+     "why": "Read the shape and the first pixels.",
+     "expect": "As numbers: (3, 64, 64), from 0.32 to 0.80. Then 4 pixels of the top row in each colour: 0.5843, 0.5843…",
+     "makes": "kinds.png"
+    },
+    {
+     "type": "write",
+     "title": "Count the pictures of each kind",
+     "file": "look.py",
+     "why": "A baseline needs the counts: if one kind were most of the pictures, always guessing it would score well.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "from collections import Counter\n\ncounts = Counter(data.targets)\nfor kind in range(10):\n    print(f\"{data.classes[kind]}: {counts[kind]}\")",
+     "explain": "`Counter` counts how many times each kind's number is in the list."
+    },
+    {
+     "type": "run",
+     "title": "Count the kinds",
+     "file": "look.py",
+     "why": "Are the kinds about even?",
+     "expect": "AnnualCrop: 3000, Forest: 3000 … Pasture: 2000. About even: no kind is most of the pictures.",
+     "makes": "kinds.png"
+    }
+   ]
+  },
+  {
+   "title": "A network from scratch",
+   "goal": "By the end of this part you will have trained your own picture network on 3,000 satellite pictures, and seen how far it gets in 10 rounds: about 68%.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Load 3,000 pictures to learn from",
+     "file": "net.py",
+     "why": "The same 3,000 pictures to learn from and 1,000 to test on, in every script, chosen by a fixed shuffle.",
+     "expect": "net.py is in your folder, with 14 lines.",
+     "code": "import json\nimport torch\nfrom torch import nn\nfrom torchvision import datasets, transforms\n\ntorch.manual_seed(0)\nTRAIN = 3000\ndata = datasets.EuroSAT(\"data\", transform=transforms.ToTensor())\norder = torch.randperm(len(data), generator=torch.Generator().manual_seed(0))\ntrain_x = torch.stack([data[i][0] for i in order[:TRAIN]])\ntrain_y = torch.tensor([data[i][1] for i in order[:TRAIN]])\ntest_x = torch.stack([data[i][0] for i in order[3000:4000]])\ntest_y = torch.tensor([data[i][1] for i in order[3000:4000]])\nprint(f\"{len(train_x)} pictures to learn from, {len(test_x)} to test on\")",
+     "explain": "`transforms.ToTensor()` turns each picture into a tensor of 3 × 64 × 64 numbers from 0 to 1 (red, green, blue). `torch.randperm` with a fixed seed shuffles the 27,000 the same way every time: the first 3,000 train, the next 1,000 test."
+    },
+    {
+     "type": "write",
+     "title": "Build a picture network",
+     "file": "net.py",
+     "why": "Two layers of filters find edges and patterns; pooling makes the picture smaller each time; then a small network decides among the 10 kinds.",
+     "expect": "Seven lines in colour, with numbers in place of the ___. The tab shows no white dot.",
+     "code": "model = nn.Sequential(\n    nn.Conv2d(3, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),\n    nn.Flatten(), nn.Linear(32 * 16 * 16, 64), nn.ReLU(), nn.Linear(64, 10),\n)\nloss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)",
+     "explain": "`nn.Conv2d(3, 16, 3)` slides 16 filters of 3 × 3 over the 3 colours. `MaxPool2d(2)` halves the size: 64 → 32 → 16. So the second layer's 32 filters give 32 × 16 × 16 numbers to the last layers.",
+     "blanks": "model = nn.Sequential(\n    nn.Conv2d(3, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),\n    nn.Flatten(), nn.Linear(32 * 16 * 16, 64), nn.ReLU(), nn.Linear(64, ___),\n)\nloss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)",
+     "think": "How many kinds of land must the last layer choose among?",
+     "search": "nn.Conv2d"
+    },
+    {
+     "type": "write",
+     "title": "Train it for 10 rounds",
+     "file": "net.py",
+     "why": "Each round (epoch) goes through the 3,000 pictures in batches of 64, and then scores the test pictures.",
+     "expect": "Twelve more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "for epoch in range(10):\n    shuffle = torch.randperm(len(train_x))\n    for i in range(0, len(train_x), 64):\n        batch = shuffle[i:i + 64]\n        loss = loss_fn(model(train_x[batch]), train_y[batch])\n        optimizer.zero_grad()\n        loss.backward()\n        optimizer.step()\n    with torch.no_grad():\n        right = (model(test_x).argmax(1) == test_y).float().mean().item() * 100\n    print(f\"Epoch {epoch + 1}: {right:.1f}% right on the test pictures\")\njson.dump({\"scratch_accuracy\": round(right, 1)}, open(\"scratch.json\", \"w\"))",
+     "explain": "The four lines of every training step, as always. `argmax(1)` is the kind with the highest score for each picture.",
+     "blanks": "for epoch in range(10):\n    shuffle = torch.randperm(len(train_x))\n    for i in range(0, len(train_x), 64):\n        batch = shuffle[i:i + 64]\n        loss = loss_fn(model(train_x[batch]), train_y[batch])\n        optimizer.zero_grad()\n        loss.___()\n        optimizer.___()\n    with torch.no_grad():\n        right = (model(test_x).argmax(1) == test_y).float().mean().item() * 100\n    print(f\"Epoch {epoch + 1}: {right:.1f}% right on the test pictures\")\njson.dump({\"scratch_accuracy\": round(right, 1)}, open(\"scratch.json\", \"w\"))",
+     "think": "Which two methods find the directions and move the weights?"
+    },
+    {
+     "type": "run",
+     "title": "Train your network",
+     "file": "net.py",
+     "why": "Watch the score climb, round by round. It takes about a minute.",
+     "expect": "3000 pictures to learn from, 1000 to test on. Then 10 rounds: Epoch 1: 33.5% right … Epoch 10: 67.8% right on the test pictures.",
+     "makes": "scratch.json",
+     "guess": {
+      "question": "Your network sees 3,000 pictures, 10 times. How often will it be right on the test pictures?",
+      "choices": [
+       "About 30%",
+       "About 68%",
+       "About 99%"
+      ],
+      "answer": 1,
+      "explain": "About 68%: 67.8% after 10 rounds, from 33.5% after the first. Far better than chance (1 in 10), and still climbing."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Take bigger steps",
+     "file": "net.py",
+     "why": "An experiment: a learning rate 10 times bigger. Faster learning?",
+     "expect": "The optimizer line now says lr=0.01. The tab shows no white dot.",
+     "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.001)",
+     "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.01)"
+    },
+    {
+     "type": "run",
+     "title": "Train with bigger steps",
+     "file": "net.py",
+     "why": "Compare the rounds with the run before.",
+     "expect": "Epoch 1: 26.4% … Epoch 10: 59.7%: worse than 67.8%, and it jumps around (53.4%, then 48.7%). Steps too big overshoot.",
+     "makes": "scratch.json"
+    },
+    {
+     "type": "change",
+     "title": "Put the step size back",
+     "file": "net.py",
+     "why": "Back to the learning rate that worked.",
+     "expect": "The optimizer line says lr=0.001 again. The tab shows no white dot.",
+     "replaces": "optimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+     "line": "optimizer = torch.optim.Adam(model.parameters(), lr=0.001)"
+    }
+   ]
+  },
+  {
+   "title": "Borrow a trained eye",
+   "goal": "By the end of this part you will have used ResNet18, a network trained on 1.2 million photos, to turn each satellite picture into 512 numbers, and trained a simple model on those numbers: far better than your network.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Load the same pictures",
+     "file": "transfer.py",
+     "why": "The same 3,000 and 1,000 pictures as in net.py.",
+     "expect": "transfer.py is in your folder, with 14 lines.",
+     "code": "import json\nimport torch\nfrom torch import nn\nfrom torchvision import datasets, transforms\n\ntorch.manual_seed(0)\nTRAIN = 3000\ndata = datasets.EuroSAT(\"data\", transform=transforms.ToTensor())\norder = torch.randperm(len(data), generator=torch.Generator().manual_seed(0))\ntrain_x = torch.stack([data[i][0] for i in order[:TRAIN]])\ntrain_y = torch.tensor([data[i][1] for i in order[:TRAIN]])\ntest_x = torch.stack([data[i][0] for i in order[3000:4000]])\ntest_y = torch.tensor([data[i][1] for i in order[3000:4000]])\nprint(f\"{len(train_x)} pictures to learn from, {len(test_x)} to test on\")",
+     "explain": "The same lines as at the top of net.py."
+    },
+    {
+     "type": "given",
+     "title": "Load ResNet18",
+     "file": "transfer.py",
+     "why": "ResNet18 learned to see from 1.2 million photos of dogs, cars, cups and more. Its last layer chooses among those 1,000 things; take it off, and the rest describes any picture as 512 numbers.",
+     "expect": "Eight more lines, pasted. The tab shows no white dot.",
+     "code": "from torchvision import models\n\nweights = models.ResNet18_Weights.DEFAULT\nresnet = models.resnet18(weights=weights)\nresnet.fc = nn.Identity()\nresnet.eval()\nnormalize = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])\nprint(\"Loaded ResNet18, trained on 1.2 million photos\")",
+     "explain": "`models.resnet18(weights=...)` downloads the trained network (about 45 MB, once). `resnet.fc = nn.Identity()` takes off its last layer. `eval()` puts it in testing mode. `Normalize` gives the pictures the same colour scale as the photos it learned from."
+    },
+    {
+     "type": "write",
+     "title": "Turn each picture into 512 numbers",
+     "file": "transfer.py",
+     "why": "The trained network looks at each picture and gives the 512 numbers it would have used to decide. These are its features: what it sees.",
+     "expect": "Eight lines in colour, with a word in place of the ___. The tab shows no white dot.",
+     "code": "def features(pictures):\n    with torch.no_grad():\n        parts = [resnet(normalize(pictures[i:i + 200])) for i in range(0, len(pictures), 200)]\n    return torch.cat(parts).numpy()\n\ntrain_f = features(train_x)\ntest_f = features(test_x)\nprint(f\"Each picture is now {train_f.shape[1]} numbers\")",
+     "explain": "`features` runs the pictures through ResNet18 in groups of 200 (all at once would fill the memory), with no training (`no_grad`). `torch.cat` joins the groups, and `.numpy()` makes them a table for scikit-learn.",
+     "blanks": "def features(pictures):\n    with torch.no_grad():\n        parts = [resnet(normalize(pictures[i:i + 200])) for i in range(0, len(pictures), 200)]\n    return torch.___(parts).numpy()\n\ntrain_f = features(train_x)\ntest_f = features(test_x)\nprint(f\"Each picture is now {train_f.shape[1]} numbers\")",
+     "think": "Which torch function joins a list of tensors into one?"
+    },
+    {
+     "type": "write",
+     "title": "Train a simple model on the features",
+     "file": "transfer.py",
+     "why": "The hard part, seeing, is borrowed. What is left is easy: a logistic regression that learns which features mean forest, river or highway.",
+     "expect": "Nine more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "from sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.fit(train_f, train_y.numpy())\nguesses = classifier.predict(test_f)\nright = accuracy_score(test_y.numpy(), guesses) * 100\nprint(f\"Pretrained features: {right:.1f}% right on the test pictures\")\njson.dump({\"transfer_accuracy\": round(right, 1)}, open(\"transfer.json\", \"w\"))",
+     "explain": "The same LogisticRegression as for the rain, if you did it, on 512 numbers per picture.",
+     "blanks": "from sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.___(train_f, train_y.numpy())\nguesses = classifier.predict(test_f)\nright = ___(test_y.numpy(), guesses) * 100\nprint(f\"Pretrained features: {right:.1f}% right on the test pictures\")\njson.dump({\"transfer_accuracy\": round(right, 1)}, open(\"transfer.json\", \"w\"))",
+     "think": "Which method trains? And which function gives the share of right guesses?",
+     "search": "transfer learning"
+    },
+    {
+     "type": "run",
+     "title": "Borrow the trained eye",
+     "file": "transfer.py",
+     "why": "Compare with your network from scratch. It takes about a minute.",
+     "expect": "3000 pictures to learn from, 1000 to test on. Loaded ResNet18. Each picture is now 512 numbers. Pretrained features: 88.4% right on the test pictures.",
+     "makes": "transfer.json",
+     "recall": "What is transfer learning?",
+     "recallChoices": [
+      "Moving files between computers",
+      "Using what a network learned on one big task as the start for another task",
+      "Training two networks at once"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "ResNet18 learned to see edges, textures and shapes from millions of photos. Those help with satellite pictures too.",
+     "guess": {
+      "question": "Your own network got about 68%. With ResNet18's features and a simple model, how often will it be right?",
+      "choices": [
+       "About the same",
+       "About 88%",
+       "About 40%: photos of dogs don't help with fields"
+      ],
+      "answer": 1,
+      "explain": "About 88%: 88.4%, against 67.8% for your own network. ResNet18 never saw a satellite picture, but edges, textures and colours look alike everywhere."
+     }
+    }
+   ]
+  },
+  {
+   "title": "What it sees, and what it mixes up",
+   "goal": "By the end of this part you will have read which kinds of land it mixes up, seen its guesses on real pictures, and looked at the first filters ResNet18 learned.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Count the mix-ups",
+     "file": "transfer.py",
+     "why": "A confusion matrix: each real kind (a row) and how its test pictures were guessed (the columns).",
+     "expect": "Six more lines in colour. The tab shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.metrics import confusion_matrix\n\npd.set_option(\"display.max_columns\", 12, \"display.width\", 250)\nnames = [name[:8] for name in data.classes]\nprint(pd.DataFrame(confusion_matrix(test_y.numpy(), guesses), index=names, columns=names))",
+     "explain": "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal."
+    },
+    {
+     "type": "run",
+     "title": "Read the mix-ups",
+     "file": "transfer.py",
+     "why": "Which pairs get mixed up?",
+     "expect": "The table: most counts are on the diagonal (Residential 131, Forest 115). The biggest mix-ups: 8 highways guessed as River, 7 rivers as Highway.",
+     "makes": "transfer.json",
+     "guess": {
+      "question": "Which two kinds do you think it mixes up the most?",
+      "choices": [
+       "Forest and SeaLake",
+       "Highway and River",
+       "Residential and Industrial"
+      ],
+      "answer": 1,
+      "explain": "Highway and River: 8 highways guessed as rivers, 7 rivers as highways. From above, both are a thin line through fields."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Draw its guesses",
+     "file": "transfer.py",
+     "why": "12 test pictures with the guess on top; a wrong guess in red, with the real kind under it.",
+     "expect": "Nine more lines in colour. The tab shows no white dot.",
+     "code": "import matplotlib.pyplot as plt\n\nfig, axes = plt.subplots(2, 6, figsize=(14, 5))\nfor k, ax in enumerate(axes.flat):\n    ax.imshow(test_x[k].permute(1, 2, 0))\n    real, guess = data.classes[test_y[k]], data.classes[guesses[k]]\n    ax.set_title(f\"{guess}\\n(really {real})\" if guess != real else guess, fontsize=8, color=\"black\" if guess == real else \"red\")\n    ax.axis(\"off\")\nplt.savefig(\"guesses.png\")",
+     "explain": "`permute(1, 2, 0)` turns 3 × 64 × 64 into 64 × 64 × 3, the order imshow wants."
+    },
+    {
+     "type": "run",
+     "title": "See its guesses",
+     "file": "transfer.py",
+     "why": "Look at the red ones: would you have got them right?",
+     "expect": "The same lines. guesses.png is in your folder.",
+     "makes": "guesses.png",
+     "look": "Twelve pictures with their guesses: most in black (right). A red title gives the guess and, under it, the real kind: usually two kinds that look alike from above."
+    },
+    {
+     "type": "write",
+     "title": "Look at the first filters it learned",
+     "file": "transfer.py",
+     "why": "ResNet18's first layer has 64 filters of 7 × 7 pixels, learned from photos. Draw 32 of them.",
+     "expect": "Eight more lines in colour. The tab shows no white dot.",
+     "code": "first = resnet.conv1.weight.detach()\nfirst = (first - first.min()) / (first.max() - first.min())\nfig, axes = plt.subplots(4, 8, figsize=(8, 4))\nfor k, ax in enumerate(axes.flat):\n    ax.imshow(first[k].permute(1, 2, 0))\n    ax.axis(\"off\")\nplt.savefig(\"filters.png\")\nprint(f\"ResNet18's first layer has {first.shape[0]} filters of {first.shape[2]} by {first.shape[3]} pixels\")",
+     "explain": "`resnet.conv1.weight` holds the first layer's filters. They are put on a 0-to-1 scale to be drawn as colours."
+    },
+    {
+     "type": "run",
+     "title": "See the filters",
+     "file": "transfer.py",
+     "why": "What do the filters look for?",
+     "expect": "The same lines, then: ResNet18's first layer has 64 filters of 7 by 7 pixels.",
+     "makes": "filters.png",
+     "look": "Small squares of stripes in many directions, and patches of one colour, and some almost plain grey: edge finders and colour finders. Every picture network learns filters like these first, for photos and for satellites."
+    }
+   ]
+  },
+  {
+   "title": "When you have only a few pictures",
+   "goal": "By the end of this part you will have trained both ways on only 300 pictures, and seen why borrowing a trained eye matters most when you have little data.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Learn from 300 pictures, borrowing",
+     "file": "transfer.py",
+     "why": "An experiment: one tenth of the pictures to learn from.",
+     "expect": "The TRAIN line now says 300. The tab shows no white dot.",
+     "replaces": "TRAIN = 3000",
+     "line": "TRAIN = 300"
+    },
+    {
+     "type": "run",
+     "title": "Borrow with 300 pictures",
+     "file": "transfer.py",
+     "why": "Compare with 3,000.",
+     "expect": "300 pictures to learn from, 1000 to test on … Pretrained features: 85.0% right on the test pictures.",
+     "makes": "transfer.json",
+     "guess": {
+      "question": "With only 300 pictures to learn from, what happens to the borrowed eye?",
+      "choices": [
+       "It falls to about 30%",
+       "It stays high, about 85%"
+      ],
+      "answer": 1,
+      "explain": "It stays high: 85.0% with 300 pictures, against 88.4% with 3,000. It only has to learn which of its features mean what."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Learn from 300 pictures, from scratch",
+     "file": "net.py",
+     "why": "The same experiment for your own network.",
+     "expect": "The TRAIN line now says 300. The tab shows no white dot.",
+     "replaces": "TRAIN = 3000",
+     "line": "TRAIN = 300"
+    },
+    {
+     "type": "run",
+     "title": "Train from scratch with 300 pictures",
+     "file": "net.py",
+     "why": "Compare with the borrowed eye on 300 pictures.",
+     "expect": "300 pictures to learn from. Epoch 1: 23.4% … Epoch 10: 38.5% right on the test pictures.",
+     "makes": "scratch.json",
+     "recall": "When does transfer learning help the most?",
+     "recallChoices": [
+      "When you have millions of pictures",
+      "When you have few pictures of your own: the borrowed network already knows how to see",
+      "Never with satellites"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A network from scratch must learn to see from your few pictures. A borrowed one only learns what its features mean for your task.",
+     "guess": {
+      "question": "Your own network, with only 300 pictures. How will it do?",
+      "choices": [
+       "About 68%, as before",
+       "About 40%"
+      ],
+      "answer": 1,
+      "explain": "About 40%: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Back to 3,000 pictures",
+     "file": "net.py",
+     "why": "Put the training set back for the next experiment.",
+     "expect": "The TRAIN line says 3000 again. The tab shows no white dot.",
+     "replaces": "TRAIN = 300",
+     "line": "TRAIN = 3000"
+    },
+    {
+     "type": "change",
+     "title": "Train for 20 rounds",
+     "file": "net.py",
+     "why": "Can your own network catch up with more training?",
+     "expect": "The for epoch line now says range(20). The tab shows no white dot.",
+     "replaces": "for epoch in range(10):",
+     "line": "for epoch in range(20):"
+    },
+    {
+     "type": "run",
+     "title": "Train 20 rounds",
+     "file": "net.py",
+     "why": "Does it catch up with the borrowed eye? It takes about 2 minutes.",
+     "expect": "3000 pictures again, 20 rounds: Epoch 10: 67.8% … Epoch 20: 71.5%. Better, and still far from 88.4%.",
+     "makes": "scratch.json"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: clothes",
+   "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: the clothes of the Clothes course, in 3,000 pictures.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the clothes pictures",
+     "file": "clothes.py",
+     "why": "New pictures: small grey photos of clothes, made 64 × 64 and in 3 colour channels, so ResNet18 can read them.",
+     "expect": "Fourteen lines in colour, with words in place of the ___. The tab of clothes.py shows no white dot.",
+     "code": "import torch\nfrom torch import nn\nfrom torchvision import datasets, transforms, models\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nlook = transforms.Compose([transforms.Resize(64), transforms.Grayscale(3), transforms.ToTensor()])\ntrain = datasets.FashionMNIST(\"data\", train=True, download=True, transform=look)\ntest = datasets.FashionMNIST(\"data\", train=False, download=True, transform=look)\ntrain_x = torch.stack([train[i][0] for i in range(3000)])\ntrain_y = torch.tensor([train[i][1] for i in range(3000)])\ntest_x = torch.stack([test[i][0] for i in range(1000)])\ntest_y = torch.tensor([test[i][1] for i in range(1000)])\nprint(f\"{len(train_x)} clothes pictures to learn from, made 64 by 64 and in 3 colours\")",
+     "explain": "Fashion-MNIST, the same pictures as in the Clothes course. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
+     "blanks": "import torch\nfrom torch import nn\nfrom torchvision import datasets, transforms, models\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nlook = transforms.Compose([transforms.Resize(___), transforms.Grayscale(___), transforms.ToTensor()])\ntrain = datasets.FashionMNIST(\"data\", train=True, download=True, transform=look)\ntest = datasets.FashionMNIST(\"data\", train=False, download=True, transform=look)\ntrain_x = torch.stack([train[i][0] for i in range(3000)])\ntrain_y = torch.tensor([train[i][1] for i in range(3000)])\ntest_x = torch.stack([test[i][0] for i in range(1000)])\ntest_y = torch.tensor([test[i][1] for i in range(1000)])\nprint(f\"{len(train_x)} clothes pictures to learn from, made 64 by 64 and in 3 colours\")",
+     "think": "How many pixels wide were the satellite pictures? And how many colour channels does ResNet18 expect?"
+    },
+    {
+     "type": "write",
+     "title": "Borrow the eye for clothes",
+     "file": "clothes.py",
+     "why": "The same steps as for the satellites: ResNet18 without its last layer, features, a logistic regression.",
+     "expect": "Thirteen more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "resnet = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)\nresnet.fc = nn.Identity()\nresnet.eval()\nnormalize = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])\nwith torch.no_grad():\n    train_f = torch.cat([resnet(normalize(train_x[i:i + 200])) for i in range(0, 3000, 200)]).numpy()\n    test_f = torch.cat([resnet(normalize(test_x[i:i + 200])) for i in range(0, 1000, 200)]).numpy()\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.fit(train_f, train_y.numpy())\nright = accuracy_score(test_y.numpy(), classifier.predict(test_f)) * 100\nprint(f\"Clothes with pretrained features: {right:.1f}% right\")\nwith open(\"clothes_score.txt\", \"w\") as f:\n    f.write(f\"{right:.1f}\\n\")",
+     "explain": "Everything you did in transfer.py, in one place.",
+     "blanks": "resnet = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)\nresnet.fc = nn.___()\nresnet.eval()\nnormalize = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])\nwith torch.no_grad():\n    train_f = torch.cat([resnet(normalize(train_x[i:i + 200])) for i in range(0, 3000, 200)]).numpy()\n    test_f = torch.cat([resnet(normalize(test_x[i:i + 200])) for i in range(0, 1000, 200)]).numpy()\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.___(train_f, train_y.numpy())\nright = accuracy_score(test_y.numpy(), classifier.predict(test_f)) * 100\nprint(f\"Clothes with pretrained features: {right:.1f}% right\")\nwith open(\"clothes_score.txt\", \"w\") as f:\n    f.write(f\"{right:.1f}\\n\")",
+     "think": "What replaces the last layer, so the network gives its features? And which method trains?"
+    },
+    {
+     "type": "run",
+     "title": "Sort the clothes",
+     "file": "clothes.py",
+     "why": "Compare with the satellites.",
+     "expect": "3000 clothes pictures to learn from, made 64 by 64 and in 3 colours. Clothes with pretrained features: 83.5% right.",
+     "makes": "clothes_score.txt",
+     "recall": "What did you do again on the clothes, with less help?",
+     "recallChoices": [
+      "Trained a network from scratch",
+      "Borrowed a trained network's features and trained a simple model on them",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Transfer learning on new pictures: the same borrowed eye, a new task.",
+     "guess": {
+      "question": "ResNet18 learned from colour photos. How will its eye do on small grey clothes pictures?",
+      "choices": [
+       "Badly: about 30%",
+       "Well: about 84%"
+      ],
+      "answer": 1,
+      "explain": "Well: 83.5%, from photos of dogs and cars to small grey clothes, with no training of the network itself. A borrowed eye works far from what it learned on."
+     }
+    }
+   ]
+  }
+ ]
+}
