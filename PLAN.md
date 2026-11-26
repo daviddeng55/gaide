@@ -1168,6 +1168,7 @@ David: "focus on things that many people would be interested in so any kind of u
 - **Hero or Villain?** (36 steps, comics and films): 11,356 Marvel characters. Red eyes 81% villains; always villain 59.2%; a forest 96.4% on its training characters, 70.0% on new ones; short trees 73.7/69.7; appearances lead; your own characters (70%, 18%, 14%); DC with less help (50.6% villains, 68.6%).
 - **Hidden from the start page** (`Pick.tsx` HIDDEN; still built and tested): Diamonds, Will It Rain Tomorrow?, Strange Space Rocks.
 - Data added to the checked list: La Liga 2023-24, DC characters.
-- `check:courses` passes for each; learner check in the app: football 36/36, ramen 35/35.
+- `check:courses` passes for all 17 courses; learner check in the app: football 36/36, ramen 35/35, Marvel 36/36.
 - **Also fixed:** "Your project waits where you left it" on Ideas and Skills only when there is one; Spam and Clothes art clear of the Tested badge; numbers on the Fitting a line picture's axes; "missing missing values" (Spotify) and "the, and and a" (Netflix recommender), with a test for doubled words.
+- **Card:** a long new line already in the code box isn't said again ("make it the line below"); a change that only takes a piece out says "take out `shift(1).`". The football course's home and away tables are three short lines each.
 - **Open:** a course card says "6 parts · 36 steps", the project then says "Part 2 of 7", "8 of 44 done" (Gaide adds the setup part, whose size depends on the Mac).
