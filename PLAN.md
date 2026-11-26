@@ -1133,3 +1133,19 @@ David chose one great course over many average ones; Car Fuel is it (the shortes
 - osx-sign skips its name check for a self-signed name (`identityValidation: false`): its list (`security find-identity -v`) shows only certificates trusted for everything.
 - The first signed build asks for Accessibility once more (ad-hoc → certificate). Testers still click Open Anyway once on a new Mac (not notarized).
 - Not checked yet: a second build keeping the permission on a Mac that granted it.
+
+## Overnight (2026-11-26, stacked branches, none on main)
+
+Branches, each on the one before: `fix/lost-permission` → `fix/next-click` (empty) → `feat/more-pictures` → `feat/transfer-less-help` → `feat/skills` → `feat/spam-course` → `feat/everest-course` → `feat/pokemon-course`.
+
+- **Lost permission** (polish item 2, the message half): Gaide notices when macOS takes Accessibility away while it runs (before, only when it came back). The card says "Gaide can't point" with Fix in Settings (System Settings at Accessibility, and the help on Now).
+- **Next not taking a click:** not seen in 4 real-app learner checks tonight (car 47/47, clothes 49/49, Spotify 52/52, Spam 41/41). The 4 misses were while the Mac was in use; the check logs where Next was if it happens again.
+- **Three new interactive pictures** (`shared/explore.ts`, math tested): how a network bends (ReLU units on 40 real cars), a filter sliding over a boot (click an output pixel for its sum), keeping data back (1 neighbour: 0.00 on what it saw, worst on new cars). Ideas page in learning order.
+- **Transfer part, less help in plain code:** its write steps keep no line notes (`lessHelp`).
+- **Skills page** (sidebar, under Ideas): 15 ML skills found in plain code from the done steps of every project, each with where it was first learned (a link) and how often since.
+- **Bug found by the learner check:** a change step on an indented line (in a list or loop) could never pass: its check was the bare line with `^` and no spaces. Now the check takes the file line's indentation (`changedLine`). AI plans could hit this too.
+- **Three new tested courses** (`check:courses` passes for each, every number from a real run):
+  - **Spam Catcher** (41 steps): 5,169 real texts. Baseline 87.4% (0 spam caught), Naive Bayes 98.4%, threshold 0.99 = 0 false alarms, your own texts, W1NNER fools it (4.9%), letter pieces fix it (100%), a PyTorch network that is no better (98.3%), Animal Crossing reviews (bad-review words: households, greed, refund). Learner check: 41/41.
+  - **Everest or Bust** (36 steps): 73,007 Himalayan climbers. A one-question tree picks oxygen (75.4%), a tree with no limit learns by heart (87.0/74.9), a leak (highpoint: 88.4%), a forest (oxygen 0.476; deep trees rank age above oxygen), your own chance (81% with oxygen, 11% without), chess transfer.
+  - **Pokémon Scout** (35 steps): unsupervised. K-means on six stats finds speedsters, walls, hard hitters, legendaries and not-yet-evolved Pokémon; scaling, the spread picture, silhouette, a PCA map, fast food transfer. `silhouette_score` now counts as a typed score.
+- **Not reachable yet:** the start page shows the first 3 courses only (`Pick.tsx` `slice(0, 3)`). A layout for 6 is David's call (mockup in the morning notes).
