@@ -59,9 +59,9 @@ export function WaitShow({ title, note }: { title: string; note?: string }) {
           <i key={i} data-on={t.on || undefined} style={{ animationDelay: `${t.delay}ms` }} />
         ))}
       </div>
-      <h2 className="mt-6 text-[15px] font-semibold">{title}</h2>
-      {note && <p className="mt-1.5 text-[12.5px] leading-relaxed text-label-2">{note}</p>}
-      <p key={tip} className="wait-tip mt-5 min-h-[36px] text-[12.5px] leading-relaxed text-label-2">
+      <h2 className="mt-6 text-[13px] font-semibold">{title}</h2>
+      {note && <p className="mt-1.5 text-[13px] leading-relaxed text-label-2">{note}</p>}
+      <p key={tip} className="wait-tip mt-5 min-h-[36px] text-[13px] leading-relaxed text-label-2">
         <span className="wait-tip-tag">Tip</span> {TIPS[tip]}
       </p>
     </div>

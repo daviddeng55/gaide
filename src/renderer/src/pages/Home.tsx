@@ -66,7 +66,7 @@ export default function Home({ go }: { go: Go }) {
       {!home.aiReady && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-center gap-x-1.5 border-b border-sep px-6 py-2.5 text-center text-[12.5px] text-label-2"
+          className="flex flex-wrap items-center justify-center gap-x-1.5 border-b border-sep px-6 py-2.5 text-center text-[13px] text-label-2"
         >
           The tested courses need no AI to start. The free AI helps when you’re stuck, and plans projects around what you like.
           <button className="sheet-link" onClick={() => go("new")}>

@@ -340,17 +340,17 @@ function IdeaTile({
         idea.mock && <Wireframe mock={idea.mock} />
       )}
       <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3.5">
-        <h3 className="text-[13.5px] leading-snug font-semibold">
+        <h3 className="text-[13px] leading-snug font-semibold">
           {idea.title}
         </h3>
-        <p className="mt-1 text-[12.5px] leading-snug">{idea.pitch}</p>
-        <p className="mt-1.5 text-[12px] leading-snug text-label-2">
+        <p className="mt-1 text-[13px] leading-snug">{idea.pitch}</p>
+        <p className="mt-1.5 text-[13px] leading-snug text-label-2">
           {idea.whyItFits}
         </p>
-        <p className="mt-auto pt-3 text-[11.5px] leading-snug text-label-2">
+        <p className="mt-auto pt-3 text-[13px] leading-snug text-label-2">
           {idea.skillsTaught.join(" · ")}
         </p>
-        <p className="mt-0.5 text-[11.5px] text-label-3 tabular-nums">
+        <p className="mt-0.5 text-[13px] text-label-3 tabular-nums">
           {STACK_LABEL[idea.stack]} · About {idea.estimatedHours} hours
         </p>
       </div>
@@ -476,7 +476,7 @@ function ConnectAi() {
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-label-2">
           <li>
             Open{" "}
-            <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+            <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="underline underline-offset-2">
               Google AI Studio
             </a>{" "}
             and sign in with your Google account.

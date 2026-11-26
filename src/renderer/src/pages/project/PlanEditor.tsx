@@ -26,7 +26,7 @@ export default function PlanEditor({ view }: { view: PlanView }) {
     <div className="flex flex-col gap-7">
       <div>
         <p className="selectable max-w-[640px] text-[13px] leading-relaxed">{plan.idea.pitch}</p>
-        <p className="mt-1 flex items-center gap-2 text-[12px] text-label-2">
+        <p className="mt-1 flex items-center gap-2 text-[13px] text-label-2">
           {hasBuild && (
             <span>
               {plan.milestones.length} parts · {steps.length} steps · {left.length ? `${time} to go` : skipped ? "at the end" : "all done"}
@@ -79,7 +79,7 @@ function MilestoneGroup({ m, index, count, busy, nowId, scripted }: { m: Milesto
         ) : (
           <InlineText className="min-w-0 flex-1 text-[13px] font-semibold" value={m.title} onSave={(title) => edit({ op: "updateMilestone", milestoneId: m.id, patch: { title } })} />
         )}
-        <span className={cx("shrink-0 text-[12px] tabular-nums", finished && !skipped ? "text-green" : "text-label-2")}>
+        <span className={cx("shrink-0 text-[13px] tabular-nums", finished && !skipped ? "text-green" : "text-label-2")}>
           {done} of {m.steps.length}
           {skipped > 0 && <span className="text-label-2"> · {skipped} skipped</span>}
         </span>
@@ -97,7 +97,7 @@ function MilestoneGroup({ m, index, count, busy, nowId, scripted }: { m: Milesto
           />
         )}
       </header>
-      {m.goal && open && <p className="-mt-0.5 mb-2 pl-[26px] text-[12px] leading-snug text-label-2">{m.goal}</p>}
+      {m.goal && open && <p className="-mt-0.5 mb-2 pl-[26px] text-[13px] leading-snug text-label-2">{m.goal}</p>}
 
       {open ? (
         <div className={BOX}>
@@ -108,7 +108,7 @@ function MilestoneGroup({ m, index, count, busy, nowId, scripted }: { m: Milesto
           {replanning && <Replan milestone={m} busy={busy} onClose={() => setReplanning(false)} />}
         </div>
       ) : (
-        <button className="flex h-[34px] w-full items-center rounded-[9px] bg-fill px-3 text-left text-[12.5px] text-label-2 hover:bg-fill-2" onClick={() => setOpen(true)}>
+        <button className="flex h-[34px] w-full items-center rounded-[9px] bg-fill px-3 text-left text-[13px] text-label-2 hover:bg-fill-2" onClick={() => setOpen(true)}>
           {m.steps.length === 1 ? (skipped ? "The step was skipped" : finished ? "The step is done" : "1 step") : finished && !skipped ? `All ${m.steps.length} steps done` : skipped ? `${done} done, ${skipped} skipped` : `${m.steps.length} steps`}
         </button>
       )}
@@ -138,23 +138,23 @@ function StepRow({ s, m, index, readOnly, isNow }: { s: Step; m: Milestone; inde
         <StepMark status={s.status} now={isNow} />
         <button
           aria-expanded={open}
-          className={cx("min-w-0 flex-1 truncate py-2 text-left text-[13px]", s.status === "skipped" && "text-label-2 line-through", isNow && "font-medium")}
+          className={cx("min-w-0 flex-1 truncate py-2 text-left text-[13px]", s.status === "skipped" && "text-label-2 line-through", isNow && "font-normal")}
           onClick={() => setOpen(!open)}
         >
           {s.title}
         </button>
-        {isNow && <span className="shrink-0 text-[11.5px] font-semibold text-accent">Now</span>}
+        {isNow && <span className="shrink-0 text-[13px] font-semibold text-accent">Now</span>}
         {s.status === "skipped" && (
           <button
             type="button"
-            className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[12px] font-medium text-accent hover:bg-fill-2"
+            className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[13px] font-normal text-accent hover:bg-fill-2"
             title="Takes this step off the skipped list. Gaide guides it next if it's the first step still to do."
             onClick={() => edit({ op: "reopenStep", stepId: s.id })}
           >
             Do This Step
           </button>
         )}
-        <span className="w-[52px] shrink-0 text-right text-[12px] text-label-3 tabular-nums">{s.estimatedMinutes} min</span>
+        <span className="w-[52px] shrink-0 text-right text-[13px] text-label-3 tabular-nums">{s.estimatedMinutes} min</span>
         {readOnly ? (
           <span className="w-6 shrink-0" />
         ) : (
@@ -185,8 +185,8 @@ function StepDetail({ s, readOnly }: { s: Step; readOnly: boolean }) {
       {(s.expect || !readOnly) && <Detail label="You should see" value={s.expect ?? ""} readOnly={readOnly} multiline onSave={(expect) => save({ expect })} />}
       <Detail label="Bubble text" value={s.bubble} readOnly={readOnly} onSave={(bubble) => save({ bubble })} />
       <Detail label="Done when" value={s.doneWhen} readOnly={readOnly} onSave={(doneWhen) => save({ doneWhen })} />
-      <span className="pt-px text-[12px] text-label-2">Gaide checks</span>
-      <p className="text-[12.5px] leading-snug text-label-2">
+      <span className="pt-px text-[13px] text-label-2">Gaide checks</span>
+      <p className="text-[13px] leading-snug text-label-2">
         {inline(describeCheck(s.check))}
         {s.target && "name" in s.target ? `. The arrow points at ${s.target.name}.` : "."}
       </p>
@@ -201,11 +201,11 @@ function Detail({ label, value, onSave, multiline, readOnly }: { label: string; 
   const id = useId();
   return (
     <>
-      <label htmlFor={id} className={cx("text-[12px] text-label-2", readOnly ? "pt-px" : "pt-[5px]")}>
+      <label htmlFor={id} className={cx("text-[13px] text-label-2", readOnly ? "pt-px" : "pt-[5px]")}>
         {label}
       </label>
       {readOnly ? (
-        <p id={id} className="selectable text-[12.5px] leading-snug">
+        <p id={id} className="selectable text-[13px] leading-snug">
           {value}
         </p>
       ) : multiline ? (
@@ -299,7 +299,7 @@ function AddStep({ milestoneId }: { milestoneId: string }) {
 }
 
 const Label = ({ htmlFor, children }: { htmlFor: string; children: ReactNode }) => (
-  <label htmlFor={htmlFor} className="text-[12px] text-label-2">
+  <label htmlFor={htmlFor} className="text-[13px] text-label-2">
     {children}
   </label>
 );
@@ -316,7 +316,7 @@ function Replan({ milestone, busy, onClose }: { milestone: Milestone; busy: bool
         onClose();
       }}
     >
-      <p className="text-[12px] text-label-2">Gaide rewrites every part after “{milestone.title}”. Finished steps stay as they are.</p>
+      <p className="text-[13px] text-label-2">Gaide rewrites every part after “{milestone.title}”. Finished steps stay as they are.</p>
       <div className="flex gap-2">
         <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change? (optional)" aria-label="What should change" />
         <Button type="button" onClick={onClose}>

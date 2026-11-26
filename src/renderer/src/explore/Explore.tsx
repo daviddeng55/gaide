@@ -17,7 +17,7 @@ const PAD = 28;
 
 function Slider({ label, min, max, step, value, onChange, show }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; show: string }) {
   return (
-    <label className="mt-3 flex items-center gap-3 text-[12.5px] text-label-2">
+    <label className="mt-3 flex items-center gap-3 text-[13px] text-label-2">
       <span className="w-[150px] shrink-0">{label}</span>
       <input
         type="range"
@@ -94,7 +94,7 @@ function Overfit() {
   const bar = (v: number) => `${Math.min(100, (v / 0.6) * 100)}%`;
   return (
     <div>
-      <p className="text-[12.5px] leading-snug text-label-2">
+      <p className="text-[13px] leading-snug text-label-2">
         Filled dots train the model; hollow dots are kept back to test it. Move the slider to let the curve bend more, like a deeper tree or a bigger network.
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="A curve fitted to points">
@@ -104,7 +104,7 @@ function Overfit() {
         ))}
       </svg>
       <Slider label="How much it can bend" min={1} max={9} step={1} value={degree} onChange={setDegree} show={`level ${degree}`} />
-      <div className="mt-3 grid max-w-[520px] grid-cols-[110px_1fr_56px] items-center gap-x-3 gap-y-1.5 text-[12.5px]">
+      <div className="mt-3 grid max-w-[520px] grid-cols-[110px_1fr_56px] items-center gap-x-3 gap-y-1.5 text-[13px]">
         <span className="text-label-2">Training error</span>
         <span className="h-2 rounded-full bg-fill">
           <span className="block h-2 rounded-full" style={{ width: bar(trainErr), background: "var(--green)" }} />
@@ -160,14 +160,14 @@ function FitLine() {
   };
   return (
     <div>
-      <p className="text-[12.5px] leading-snug text-label-2">
+      <p className="text-[13px] leading-snug text-label-2">
         Each dot is a real car: its weight, and how far it goes on a gallon. The blue line is a guess for every weight; each orange line is how far one guess is off. The error is the average of those distances. Height moves the line up and down; tilt turns it. Try to make the error small.
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Real cars, weight against mpg, with a line through them">
-        <text x={PAD + 8} y={12} className="fill-current text-label-2" fontSize={10}>
+        <text x={PAD + 8} y={12} className="fill-current text-label-2" fontSize={13}>
           mpg
         </text>
-        <text x={W - PAD} y={H - 4} textAnchor="end" className="fill-current text-label-2" fontSize={10}>
+        <text x={W - PAD} y={H - 4} textAnchor="end" className="fill-current text-label-2" fontSize={13}>
           weight (1,000 pounds)
         </text>
         {CARS.map(([x, y], i) => (
@@ -180,7 +180,7 @@ function FitLine() {
       </svg>
       <Slider label="Height" min={10} max={40} step={0.1} value={mid} onChange={(v) => (setMid(v), setFitted(false))} show={`${mid.toFixed(1)} mpg`} />
       <Slider label="Tilt" min={-15} max={5} step={0.1} value={slope} onChange={(v) => (setSlope(v), setFitted(false))} show={slope.toFixed(1)} />
-      <div className="mt-3 grid max-w-[520px] grid-cols-[150px_1fr_70px] items-center gap-x-3 gap-y-1.5 text-[12.5px]">
+      <div className="mt-3 grid max-w-[520px] grid-cols-[150px_1fr_70px] items-center gap-x-3 gap-y-1.5 text-[13px]">
         <span className="text-label-2">Your line is off by</span>
         <span className="h-2 rounded-full bg-fill">
           <span className="block h-2 rounded-full" style={{ width: bar(mae), background: "var(--accent)" }} />
@@ -212,7 +212,7 @@ function FitLine() {
           Start Again
         </Button>
       </div>
-      <p className="mt-2 text-[12px] leading-snug text-label-2">These are 40 of the course’s cars, so the numbers differ a little from your runs.</p>
+      <p className="mt-2 text-[13px] leading-snug text-label-2">These are 40 of the course’s cars, so the numbers differ a little from your runs.</p>
     </div>
   );
 }
@@ -248,7 +248,7 @@ function LearningRate() {
           : "Too small: every step is tiny. After 12 steps it is still far from the bottom.";
   return (
     <div>
-      <p className="text-[12.5px] leading-snug text-label-2">
+      <p className="text-[13px] leading-snug text-label-2">
         The curve is the loss: how wrong the model is for each value of one weight. Each dot is one training step, downhill. The learning rate is how far each step goes.
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Training steps on a loss curve">
@@ -288,10 +288,10 @@ function Confusion() {
       : `${n} song${n === 1 ? "" : "s"} that really ${n === 1 ? "is" : "are"} ${LABELS[r]} ${n === 1 ? "was" : "were"} guessed as ${LABELS[c]}. That is ${Math.round((n / rowTotal) * 100)}% of all ${LABELS[r]} songs.`;
   return (
     <div>
-      <p className="text-[12.5px] leading-snug text-label-2">
+      <p className="text-[13px] leading-snug text-label-2">
         Each row is what a song really is; each column is the model's guess. Right guesses sit on the diagonal. Click a square. (These are the numbers from the Spotify course.)
       </p>
-      <div className="mt-3 inline-grid grid-cols-[auto_repeat(3,64px)] gap-1 text-[12px]">
+      <div className="mt-3 inline-grid grid-cols-[auto_repeat(3,64px)] gap-1 text-[13px]">
         <span />
         {LABELS.map((l) => (
           <span key={l} className="pb-1 text-center text-label-2">

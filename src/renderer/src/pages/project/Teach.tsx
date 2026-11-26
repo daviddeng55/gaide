@@ -17,7 +17,7 @@ export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]
   return (
     <Group title={`What ${ai} Changed`} action={dismiss("explanation")}>
       {shown.map((f) => (
-        <Row key={f.path} className="min-h-[30px] gap-4 py-1.5 font-mono text-[12px]">
+        <Row key={f.path} className="min-h-[30px] gap-4 py-1.5 font-mono text-[13px]">
           <span className="min-w-0 flex-1 truncate" title={f.path}>
             {f.path}
           </span>
@@ -26,13 +26,13 @@ export function Explanation({ v, ai }: { v: NonNullable<TeachView["explanation"]
         </Row>
       ))}
       {v.files.length > shown.length && (
-        <Row className="min-h-[30px] py-1.5 text-[12px] text-label-2">
+        <Row className="min-h-[30px] py-1.5 text-[13px] text-label-2">
           and {v.files.length - shown.length} more {v.files.length - shown.length === 1 ? "file" : "files"}
         </Row>
       )}
       <div className="px-3 py-3">
         {v.text ? <Prose text={v.text} /> : !v.error && <Typing />}
-        {v.error && <p className="text-[12.5px] text-red">{v.error}</p>}
+        {v.error && <p className="text-[13px] text-red">{v.error}</p>}
       </div>
     </Group>
   );
@@ -48,11 +48,11 @@ export function LiveCard({ v, follow }: { v: NonNullable<TeachView["live"]>; fol
       <div className="px-3 py-3">
         <p className="text-[13px] leading-relaxed">{v.text}</p>
         <div className="mt-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-label-2" title={v.file}>
+          <p className="min-w-0 flex-1 truncate font-mono text-[13px] text-label-2" title={v.file}>
             {v.file}
             {v.line ? `:${v.line}` : ""}
           </p>
-          <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-label-2" title="VS Code opens each file Claude writes. Your keyboard stays where it is.">
+          <label className="flex shrink-0 items-center gap-1.5 text-[13px] text-label-2" title="VS Code opens each file Claude writes. Your keyboard stays where it is.">
             <input type="checkbox" checked={follow} onChange={(e) => void window.api.teach.setFollow(e.target.checked)} />
             Follow Along
           </label>
@@ -87,16 +87,16 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
     >
       <div className="px-3 pt-2.5">
         <div className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-label-2" title={v.file}>
+          <p className="min-w-0 flex-1 truncate font-mono text-[13px] text-label-2" title={v.file}>
             {name}
           </p>
           <Button size="small" onClick={() => void window.api.teach.showMe("guess")}>
             Show Me
           </Button>
         </div>
-        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[12px]">{v.line}</pre>
+        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[13px]">{v.line}</pre>
       </div>
-      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-normal">{v.question}</p>
       {[...v.options, "Not sure yet"].map((o, i) => {
         const mine: number | "not sure" = i === v.options.length ? "not sure" : i;
         const state = !answered ? "open" : mine === v.answer ? "right" : mine === v.picked ? (mine === "not sure" ? "picked" : "wrong") : "other";
@@ -105,7 +105,7 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
             key={i}
             disabled={answered}
             onClick={() => void window.api.teach.turnGuess(mine)}
-            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2", mine === "not sure" && !answered && "text-label-2")}
+            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[13px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2", mine === "not sure" && !answered && "text-label-2")}
           >
             <ChoiceMark state={state} />
             <span className="min-w-0">{o}</span>
@@ -126,18 +126,18 @@ export function PromptBox({ v, ai }: { v: NonNullable<TeachView["prompt"]>; ai: 
           <CopyButton text={v.prompt} label="the prompt" />
         </Row>
       ) : v.loading ? (
-        <Row className="text-[12.5px] text-label-2">
+        <Row className="text-[13px] text-label-2">
           <Spinner size={12} /> Writing the prompt for this step…
         </Row>
       ) : (
         <Row>
-          <p className="min-w-0 flex-1 text-[12.5px] text-label-2">Gaide can write what to type into {ai} for this step.</p>
+          <p className="min-w-0 flex-1 text-[13px] text-label-2">Gaide can write what to type into {ai} for this step.</p>
           <Button size="small" onClick={() => void window.api.teach.writePrompt()}>
             Write Prompt
           </Button>
         </Row>
       )}
-      {v.error && <Row className="text-[12.5px] text-red">{v.error}</Row>}
+      {v.error && <Row className="text-[13px] text-red">{v.error}</Row>}
     </Group>
   );
 }
@@ -183,7 +183,7 @@ export function Predict({ v }: { v: NonNullable<TeachView["predict"]> }) {
         )
       }
     >
-      <p className="px-3 py-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      <p className="px-3 py-2.5 text-[13px] leading-snug font-normal">{v.question}</p>
       {v.options.map((o, i) => {
         const state = !answered ? "open" : i === v.answer ? "right" : i === v.picked ? "wrong" : "other";
         return (
@@ -191,7 +191,7 @@ export function Predict({ v }: { v: NonNullable<TeachView["predict"]> }) {
             key={i}
             disabled={answered}
             onClick={() => void window.api.teach.predict(i)}
-            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2")}
+            className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[13px] leading-snug", !answered && "hover:bg-fill-2", state === "other" && "text-label-2")}
           >
             <ChoiceMark state={state} />
             <span className="min-w-0">{o}</span>
@@ -210,14 +210,14 @@ export function Guess({ v }: { v: NonNullable<CoachView["predict"]> }) {
   const answered = v.guess !== null;
   return (
     <Group title="Before You Start: Make a Guess" footer={answered ? "Gaide tells you after this step how your guess went." : "There is no wrong guess. It's how you learn what to expect."}>
-      <p className="px-3 pt-2.5 text-[12.5px] leading-snug text-label-2">{v.about}</p>
-      <p className="px-3 pt-1 pb-2.5 text-[13px] leading-snug font-medium">{v.question}</p>
+      <p className="px-3 pt-2.5 text-[13px] leading-snug text-label-2">{v.about}</p>
+      <p className="px-3 pt-1 pb-2.5 text-[13px] leading-snug font-normal">{v.question}</p>
       {v.options.map((o, i) => (
         <button
           key={i}
           disabled={answered}
           onClick={() => void window.api.guide.guess(i)}
-          className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[12.5px] leading-snug", !answered && "hover:bg-fill-2", answered && i !== v.guess && "text-label-2")}
+          className={cx("flex w-full items-start gap-2.5 px-3 py-2 text-left text-[13px] leading-snug", !answered && "hover:bg-fill-2", answered && i !== v.guess && "text-label-2")}
         >
           <ChoiceMark state={!answered ? "open" : i === v.guess ? "picked" : "other"} />
           <span className="min-w-0">{o}</span>
@@ -248,14 +248,14 @@ export function Help({ v }: { v: TeachView }) {
       footer={v.aiReady ? "Nudge asks you a question, Hint explains the idea, Show Me gives the exact next move." : undefined}
     >
       {v.stuck && (
-        <Row className="items-start bg-accent-soft text-[12.5px] leading-snug">
+        <Row className="items-start bg-accent-soft text-[13px] leading-snug">
           <p className="min-w-0 flex-1">{v.stuck}</p>
           {dismiss("stuck")}
         </Row>
       )}
       {/* Without an AI, buttons that can't work would only confuse: say where help is now, and how to get more. */}
       {!v.aiReady && (
-        <Row className="flex-col items-start gap-1.5 py-2.5 text-[12.5px] leading-snug">
+        <Row className="flex-col items-start gap-1.5 py-2.5 text-[13px] leading-snug">
           <p>Read “Gaide checked” under the step: it says what is still missing. When a step has blanks, Show me on the card gives the answer.</p>
           <p className="text-label-2">
             For answers to your own questions,{" "}
@@ -269,12 +269,12 @@ export function Help({ v }: { v: TeachView }) {
       {h && (
         <div className="px-3 py-2.5">
           <div className="mb-1 flex items-center gap-2">
-            <p className="flex-1 text-[12px] font-semibold text-label-2">{h.auto ? "About that error" : LEVELS.find((l) => l.level === h.level)!.label}</p>
+            <p className="flex-1 text-[13px] font-semibold text-label-2">{h.auto ? "About that error" : LEVELS.find((l) => l.level === h.level)!.label}</p>
             {dismiss("hint")}
           </div>
-          {h.question && <p className="mb-1.5 text-[12px] text-label-2">“{h.question}”</p>}
-          {h.text ? <Prose text={h.text} className="text-[12.5px]" /> : !h.error && <Typing />}
-          {h.error && <p className="text-[12.5px] text-red">{h.error}</p>}
+          {h.question && <p className="mb-1.5 text-[13px] text-label-2">“{h.question}”</p>}
+          {h.text ? <Prose text={h.text} className="text-[13px]" /> : !h.error && <Typing />}
+          {h.error && <p className="text-[13px] text-red">{h.error}</p>}
         </div>
       )}
       {v.aiReady && (
@@ -314,12 +314,12 @@ export function ExplainBack({ v }: { v: NonNullable<TeachView["explainBack"]> })
   return (
     <Group title="Quick Question" action={dismiss("explainBack")}>
       <div className="px-3 py-3">
-        <p className="text-[12px] text-label-2">You finished “{v.milestone}”.</p>
+        <p className="text-[13px] text-label-2">You finished “{v.milestone}”.</p>
         {!v.question ? (
           v.loading && <Typing />
         ) : (
           <>
-            <p className="mt-1 text-[13.5px] leading-snug font-medium">{v.question}</p>
+            <p className="mt-1 text-[13px] leading-snug font-normal">{v.question}</p>
             {v.verdict ? (
               <p className="selectable mt-2 text-[13px] leading-relaxed">
                 <span className={cx("font-semibold", tone)}>{v.verdict === "solid" ? "Spot on." : v.verdict === "partly" ? "Nearly." : "Not yet."}</span> {v.reply}
@@ -340,7 +340,7 @@ export function ExplainBack({ v }: { v: NonNullable<TeachView["explainBack"]> })
             )}
           </>
         )}
-        {v.error && <p className="mt-2 text-[12.5px] text-red">{v.error}</p>}
+        {v.error && <p className="mt-2 text-[13px] text-red">{v.error}</p>}
       </div>
     </Group>
   );

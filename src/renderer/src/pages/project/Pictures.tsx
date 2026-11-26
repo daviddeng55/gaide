@@ -65,7 +65,7 @@ function FilePictures({ runs }: { runs: Picture[] }) {
               <span className="flex h-[72px] items-center justify-center rounded-[4px] bg-white p-1">
                 <img src={r.src} alt="" className="max-h-full max-w-full object-contain" />
               </span>
-              <span className="line-clamp-2 text-[11.5px] leading-snug text-label-2">{r.title}</span>
+              <span className="line-clamp-2 text-[13px] leading-snug text-label-2">{r.title}</span>
             </button>
           ))}
         </div>

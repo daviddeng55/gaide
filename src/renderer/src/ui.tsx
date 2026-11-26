@@ -48,17 +48,17 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const VARIANT = {
-  primary: "bg-accent text-on-accent shadow-control hover:bg-accent-hover",
+  primary: "bg-cta text-on-accent shadow-control hover:bg-cta-hover",
   secondary:
     "bg-elevated text-label shadow-control hover:brightness-[0.96] dark:hover:brightness-125",
   plain: "text-accent hover:bg-accent-soft",
   destructive: "bg-elevated text-red shadow-control hover:bg-red-soft",
 };
 const SIZE = {
-  small: "h-[22px] px-2 text-[12px] rounded-[5px] gap-1",
+  small: "h-[22px] px-2 text-[13px] rounded-[5px] gap-1",
   regular: "h-7 px-3 text-[13px] rounded-[6px] gap-1.5",
   large: "h-8 px-4 text-[13px] rounded-[7px] gap-1.5",
-  pill: "h-9 px-[18px] text-[14px] rounded-full gap-1.5",
+  pill: "h-9 px-[18px] text-[13px] rounded-full gap-1.5",
 };
 
 export function Button({
@@ -125,11 +125,11 @@ export function Toolbar({
   return (
     <header className="drag sticky top-0 z-30 grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-sep bg-bg/80 px-5 backdrop-blur-xl">
       <div className="min-w-0">
-        <h1 className="truncate text-[15px] leading-tight font-semibold">
+        <h1 className="truncate text-[13px] leading-tight font-semibold">
           {title}
         </h1>
         {meta && (
-          <div className="mt-px flex items-center gap-1.5 truncate text-[11px] text-label-2">
+          <div className="mt-px flex items-center gap-1.5 truncate text-[13px] text-label-2">
             {meta}
           </div>
         )}
@@ -210,7 +210,7 @@ export function EmptyState({
   return (
     <div className="mx-auto mt-14 flex max-w-[400px] flex-col items-center text-center">
       {art && <div className="mb-5">{art}</div>}
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+      <h2 className="text-[20px] font-semibold">{title}</h2>
       {children && (
         <div className="mt-2 text-[13px] leading-relaxed text-label-2">
           {children}
@@ -249,7 +249,7 @@ export function Group({
         {children}
       </div>
       {footer && (
-        <div className="mt-1.5 px-1 text-[11.5px] leading-snug text-label-2">
+        <div className="mt-1.5 px-1 text-[13px] leading-snug text-label-2">
           {footer}
         </div>
       )}
@@ -512,7 +512,7 @@ export function Notice({
   return (
     <div
       className={cx(
-        "flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[12.5px] leading-snug",
+        "flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] leading-snug",
         t,
       )}
       role={tone === "neutral" ? "status" : "alert"}
@@ -536,7 +536,7 @@ export function Notice({
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-[4px] bg-fill-2 px-1.5 py-px text-[11.5px] text-label-2">
+    <span className="inline-flex items-center rounded-[4px] bg-fill-2 px-1.5 py-px text-[13px] text-label-2">
       {children}
     </span>
   );
@@ -544,7 +544,7 @@ export function Tag({ children }: { children: ReactNode }) {
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-fill-2 px-1 font-sans text-[11px] text-label-2">
+    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-fill-2 px-1 font-sans text-[13px] text-label-2">
       {children}
     </kbd>
   );
@@ -595,11 +595,11 @@ export function Field({
   const id = useId();
   return (
     <div className={cx("flex flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-[12px] text-label-2">
+      <label htmlFor={id} className="text-[13px] text-label-2">
         {label}
       </label>
       {children(id)}
-      {hint && <p className="text-[11.5px] text-label-2">{hint}</p>}
+      {hint && <p className="text-[13px] text-label-2">{hint}</p>}
     </div>
   );
 }
@@ -644,7 +644,7 @@ export function TagInput({
       {value.map((v) => (
         <span
           key={v}
-          className="inline-flex items-center gap-0.5 rounded-[4px] bg-accent-soft py-px pr-0.5 pl-1.5 text-[12px] text-label"
+          className="inline-flex items-center gap-0.5 rounded-[4px] bg-accent-soft py-px pr-0.5 pl-1.5 text-[13px] text-label"
         >
           {v}
           <button
@@ -751,10 +751,10 @@ export function ChipPicker({
               >
                 <Icon size={16} strokeWidth={1.75} />
               </span>
-              <span className="text-[12.5px] leading-snug font-semibold text-label">
+              <span className="text-[13px] leading-snug font-semibold text-label">
                 {label}
               </span>
-              <span className="text-[11.5px] leading-snug text-label-2">
+              <span className="text-[13px] leading-snug text-label-2">
                 {hint}
               </span>
             </button>
@@ -771,7 +771,7 @@ export function ChipPicker({
               aria-pressed={on}
               onClick={() => toggle(o)}
               className={cx(
-                "rounded-full px-2.5 py-[3px] text-[12px] transition-colors",
+                "rounded-full px-2.5 py-[3px] text-[13px] transition-colors",
                 on
                   ? "bg-accent-soft text-label shadow-[0_0_0_1px_var(--accent)]"
                   : "text-label-2 shadow-[0_0_0_1px_var(--sep)] hover:text-label",
@@ -859,7 +859,7 @@ export function Segmented<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex h-[22px] items-center gap-1.5 rounded-[5px] px-3 text-[12.5px] whitespace-nowrap",
+              "flex h-[22px] items-center gap-1.5 rounded-[5px] px-3 text-[13px] whitespace-nowrap",
               on
                 ? "bg-elevated text-label shadow-control"
                 : "text-label-2 hover:text-label",
@@ -918,7 +918,7 @@ export function CopyBox({
       <p
         className={cx(
           "selectable min-w-0 flex-1 py-[3px] leading-relaxed break-words whitespace-pre-wrap",
-          mono ? "font-mono text-[12px]" : "text-[13px]",
+          mono ? "font-mono text-[13px]" : "text-[13px]",
         )}
       >
         {text}
@@ -983,7 +983,7 @@ export function MoreMenu({
               role="menuitem"
               disabled={it.disabled}
               className={cx(
-                "flex h-[22px] w-full items-center rounded-[4px] px-2 text-left text-[13px] whitespace-nowrap hover:bg-accent hover:text-on-accent disabled:text-label-3 disabled:hover:bg-transparent",
+                "flex h-[22px] w-full items-center rounded-[4px] px-2 text-left text-[13px] whitespace-nowrap hover:bg-fill-2 disabled:text-label-3 disabled:hover:bg-transparent",
                 it.destructive && "text-red",
               )}
               onClick={(e) => {
@@ -1042,7 +1042,7 @@ export function Confirm({
         <Logo size={44} />
         <h2 className="mt-3 text-[13px] font-semibold">{title}</h2>
         {children && (
-          <div className="mt-1.5 text-[11.5px] leading-snug text-label-2">
+          <div className="mt-1.5 text-[13px] leading-snug text-label-2">
             {children}
           </div>
         )}
@@ -1069,7 +1069,7 @@ export function inline(text: string): ReactNode[] {
     part.startsWith("`") && part.endsWith("`") ? (
       <code
         key={i}
-        className="rounded-[4px] bg-fill-2 px-1 py-px font-mono text-[0.88em]"
+        className="rounded-[4px] bg-fill-2 px-1 py-px font-mono text-[13px]"
       >
         {part.slice(1, -1)}
       </code>
@@ -1150,7 +1150,7 @@ export function GuidePreview({ className }: { className?: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="absolute top-[58px] left-[78px] rounded-[7px] bg-bubble px-2 py-0.5 text-[10.5px] whitespace-nowrap text-bubble-ink shadow-pop">
+      <div className="absolute top-[58px] left-[78px] rounded-[7px] bg-bubble px-2 py-0.5 text-[13px] whitespace-nowrap text-bubble-ink shadow-pop">
         Click here next
       </div>
     </div>

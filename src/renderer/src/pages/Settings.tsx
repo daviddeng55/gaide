@@ -5,7 +5,7 @@ import AccessibilityHelp from "../AccessibilityHelp.tsx";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import type { Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
-import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar, Where } from "../ui.tsx";
+import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
   { value: "ship", label: "Just Ship It", about: "One sentence per change, and no quiz questions." },
@@ -28,12 +28,7 @@ export default function Settings() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  const toolbar = (
-    <>
-      <Toolbar title="Settings" />
-      <Where trail={[{ label: "Settings" }]}>Connect the free AI and choose how Gaide guides you.</Where>
-    </>
-  );
+  const toolbar = <Toolbar title="Settings" />;
   if (!ai || !teach) return toolbar;
   const dial = DIALS.find((d) => d.value === teach.dial)!;
 
@@ -50,7 +45,7 @@ export default function Settings() {
                 {ai.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
                 {ai.modelNote && <span className="mb-1 block text-label">{ai.modelNote}</span>}
                 Get a free key at{" "}
-                <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                   Google AI Studio
                 </a>{" "}
                 (sign in, then Create API key), and paste it here. Gaide checks yours with Google once, then keeps it in your Mac’s Keychain, never in a file. On
@@ -188,7 +183,7 @@ export default function Settings() {
               <Logo size={32} />
               <div>
                 <p className="text-[13px] font-semibold">{status?.appName ?? "Gaide"}</p>
-                <p className="text-[12px] text-label-2">Version {status?.version}</p>
+                <p className="text-[13px] text-label-2">Version {status?.version}</p>
               </div>
             </Row>
           </Group>

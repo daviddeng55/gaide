@@ -81,7 +81,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
         {!!home?.projects.length && (
           <>
-            <p className="px-[18px] pb-1 text-[11px] font-semibold text-label-3">Projects</p>
+            <p className="px-[18px] pb-1 text-[13px] font-semibold text-label-3">Projects</p>
             <div className="flex min-h-0 flex-col gap-px overflow-y-auto px-2.5">
               {home.projects.map((p) => (
                 <SidebarItem
@@ -104,16 +104,16 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
           <div className="mb-1.5 flex items-center gap-2 border-t border-sep px-2 pt-2.5 pb-1">
             <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-medium">
+              <p className="text-[13px] font-normal">
                 {guiding ? "Guiding" : run.finished ? (run.hasBuild ? (skipped ? "At the end of the plan" : "All steps done") : "Your Mac is ready") : guide?.started ? "Paused" : "Not guiding"}
               </p>
               {/* A skipped step isn't a done one: say so, and where to go back to it. */}
               {run.finished && skipped > 0 && (
-                <p className="truncate text-[11px] text-label-2">
+                <p className="truncate text-[13px] text-label-2">
                   {skipped} skipped: see the Plan
                 </p>
               )}
-              {run.current && <p className="truncate text-[11px] text-label-2">{run.current.title}</p>}
+              {run.current && <p className="truncate text-[13px] text-label-2">{run.current.title}</p>}
             </div>
             {!run.finished && (
               <IconButton label={guiding ? "Pause guiding" : "Start guiding"} onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>

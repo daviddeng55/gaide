@@ -64,7 +64,7 @@ export default function Finish({ view }: { view: PlanView }) {
               {w.liveOk !== null && <Dot state={w.liveOk ? "good" : "warn"} />}
               {w.liveNote}
               {w.liveOk && w.liveUrl && (
-                <a href={w.liveUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                <a href={w.liveUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                   Open
                 </a>
               )}
@@ -108,7 +108,7 @@ function Remembered({ m }: { m: NonNullable<PlanView["memory"]> }) {
   return (
     <Group title="What Gaide Remembers" footer="Gaide includes this when it asks the AI for hints and explanations, so they fit what you already know.">
       {empty ? (
-        <p className="px-3 py-2.5 text-[12.5px] leading-snug text-label-2">Nothing yet. As you answer Gaide’s questions and ask for help, it notes what clicks for you.</p>
+        <p className="px-3 py-2.5 text-[13px] leading-snug text-label-2">Nothing yet. As you answer Gaide’s questions and ask for help, it notes what clicks for you.</p>
       ) : (
         <>
           {m.understood.length > 0 && <Fact label="You answered right" items={m.understood} />}
@@ -123,8 +123,8 @@ function Remembered({ m }: { m: NonNullable<PlanView["memory"]> }) {
 function Fact({ label, items }: { label: string; items: string[] }) {
   return (
     <Row className="items-start py-2.5">
-      <span className="w-[150px] shrink-0 text-[12.5px] text-label-2">{label}</span>
-      <ul className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12.5px] leading-snug">
+      <span className="w-[150px] shrink-0 text-[13px] text-label-2">{label}</span>
+      <ul className="flex min-w-0 flex-1 flex-col gap-0.5 text-[13px] leading-snug">
         {items.map((x) => (
           <li key={x}>{x}</li>
         ))}

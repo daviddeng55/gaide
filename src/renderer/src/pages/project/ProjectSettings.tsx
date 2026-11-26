@@ -22,7 +22,7 @@ export default function ProjectSettings({ plan }: { plan: Plan }) {
         <div className="flex flex-col gap-2">
           <CodingAi value={plan.codingAi} />
           {guide?.started && (
-            <p className="flex items-center gap-2 px-1 text-[11.5px] text-label-2">
+            <p className="flex items-center gap-2 px-1 text-[13px] text-label-2">
               <Dot state={guide.aiConnected ? "good" : "off"} />
               {guide.aiConnected ? `Watching what ${ai.name} changes in this project` : `${ai.name} connects once the folder is a Git repo`}
             </p>
@@ -78,7 +78,7 @@ function Skills({ skills }: { skills: CoachView["skills"] }) {
   return (
     <Group title="What You Can Do" footer="Gaide gives less help with a skill each time you do it yourself.">
       {skills.map((k) => (
-        <Row key={k.label} className="min-h-[32px] gap-2.5 py-1.5 text-[12.5px]">
+        <Row key={k.label} className="min-h-[32px] gap-2.5 py-1.5 text-[13px]">
           <span className="min-w-0 flex-1 truncate" title={`${k.label}: ${k.solo} by yourself, ${k.helped} with help`}>
             {k.label}
           </span>

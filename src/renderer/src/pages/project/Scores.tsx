@@ -41,8 +41,8 @@ function Section({ rows, unit, heading, lower, twice }: { rows: Row[]; unit: str
   const what = (s: Row) => (twice.has(s.step) ? `${s.step} · ${s.label.replace(/\s*(error|accuracy)$/, "").replace(/^net$/, "network")}` : s.step);
   return (
     <div>
-      {heading && unit && <p className="mb-1.5 text-[12px] font-semibold text-label-2">In {unit}</p>}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(80px,1.2fr)_auto] items-center gap-x-3 gap-y-1.5 text-[12.5px]">
+      {heading && unit && <p className="mb-1.5 text-[13px] font-semibold text-label-2">In {unit}</p>}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(80px,1.2fr)_auto] items-center gap-x-3 gap-y-1.5 text-[13px]">
         {rows.map((s, i) => {
           const cut = s.value > top;
           const isBest = rows.length > 1 && s.value === best;

@@ -6,7 +6,8 @@ import type { RunnerView } from "../../../../shared/ipc.ts";
 import type { Check, Step } from "../../../../shared/plan.ts";
 
 /** Calm hues, one per part, in order. Each holds 3:1 against white for icons and the path. */
-const HUES = ["#7a6ae6", "#2f6fed", "#0f8f84", "#d4573c", "#b87500", "#b8458a", "#2f8f4a"];
+/** One look: every part in the same ink. The accent colour is kept for the main button. */
+const HUES = ["#1d1d1f"];
 
 type Part = { title: string; steps: RunnerView["steps"]; hue: string };
 
@@ -38,9 +39,9 @@ export function Journey({ steps, currentId }: { steps: RunnerView["steps"]; curr
   const left = (p: Part) => p.steps.filter((s) => s.status === "todo").length;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-4 text-[12px]">
+      <div className="flex items-baseline justify-between gap-4 text-[13px]">
         <p className="min-w-0 truncate text-label-2">
-          Part {index + 1} of {parts.length} · <span className="font-medium text-label">{parts[index]?.title}</span>
+          Part {index + 1} of {parts.length} · <span className="font-normal text-label">{parts[index]?.title}</span>
         </p>
         {at >= 0 && (
           <p className="shrink-0 text-label-2 tabular-nums">

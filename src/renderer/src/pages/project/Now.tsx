@@ -113,7 +113,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
           )}
           {/* Guiding started past step 1: say why, until the learner moves on from the step it landed on. */}
           {guide.alreadyDone && guide.alreadyDone.projectId === run.projectId && guide.alreadyDone.stepId === run.current?.id && (
-            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+            <p className="-mb-3 flex items-start gap-2 text-[13px] leading-snug text-label-2">
               <StepMark status="done" />
               <span className="min-w-0 flex-1">
                 <span className="font-semibold text-label">
@@ -125,7 +125,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
           )}
           {guiding && partDone && !guide.alreadyDone?.count && <PartDone title={partDone.part.title} index={partDone.index} count={partDone.parts.length} style={partDone.style} />}
           {guiding && guide.coach.lastWin && !partDone && (
-            <p key={`${cur?.id}-${guide.coach.lastWin.title}`} className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+            <p key={`${cur?.id}-${guide.coach.lastWin.title}`} className="-mb-3 flex items-start gap-2 text-[13px] leading-snug text-label-2">
               <span className="win-mark inline-flex">
                 <StepMark status="done" />
               </span>
@@ -135,7 +135,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
             </p>
           )}
           {guiding && guide.coach.lastGuess && (
-            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+            <p className="-mb-3 flex items-start gap-2 text-[13px] leading-snug text-label-2">
               <StepMark status="done" />
               <span className="selectable min-w-0 flex-1">
                 <span className="font-semibold text-label">Your guess.</span> {guide.coach.lastGuess.text}
@@ -195,8 +195,8 @@ function PartDone({ title, index, count, style }: { title: string; index: number
         <Check size={22} strokeWidth={2.5} />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-[15px] font-semibold">You finished “{title}”</h2>
-        <p className="mt-0.5 text-[12.5px] text-label-2">
+        <h2 className="text-[13px] font-semibold">You finished “{title}”</h2>
+        <p className="mt-0.5 text-[13px] text-label-2">
           Part {index + 1} of {count} is done. {index + 1 < count ? "On to the next part." : ""}
         </p>
       </div>
@@ -210,17 +210,17 @@ function StartPage({ title, steps }: { title: string; steps: RunnerView["steps"]
   return (
     <section className="mx-auto flex max-w-[460px] flex-col items-center pt-14 text-center">
       <GuidePreview className="step-sheet !bg-white" />
-      <h2 className="mt-7 text-[26px] leading-tight font-semibold tracking-[-0.015em] text-balance">{title}</h2>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-label-2">
+      <h2 className="mt-7 text-[20px] leading-tight font-semibold tracking-[-0.015em] text-balance">{title}</h2>
+      <p className="mt-2 text-[13px] leading-relaxed text-label-2">
         Gaide shows you each step on your screen. A small arrow points where to click, and the step ticks off by itself when it’s done.
       </p>
       <Button variant="primary" size="pill" className="mt-6" onClick={() => void window.api.guide.start()}>
         Start Guiding
       </Button>
-      <p className="mt-3 text-[12px] text-label-2">You can pause at any time</p>
+      <p className="mt-3 text-[13px] text-label-2">You can pause at any time</p>
       {/* The whole journey, before the first step: every part waiting, in its own colour. */}
       <div className="mt-12 w-full text-left">
-        <p className="mb-2 text-[12px] text-label-2">
+        <p className="mb-2 text-[13px] text-label-2">
           {parts.length} {parts.length === 1 ? "part" : "parts"} · {steps.length} steps
         </p>
         <ol className="journey" aria-label={`${parts.length} parts`}>
@@ -228,7 +228,7 @@ function StartPage({ title, steps }: { title: string; steps: RunnerView["steps"]
             <li key={`${i}-${p.title}`} className="journey-part" style={{ flexGrow: p.steps.length, "--part": p.hue, "--pct": "0%" } as CSSProperties} title={p.title} />
           ))}
         </ol>
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-label-2">
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-label-2">
           {parts.map((p, i) => (
             <li key={`${i}-${p.title}`} className="flex items-center gap-1.5">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.hue }} />
@@ -299,7 +299,7 @@ function CurrentStep({
     <section key={cur.id} aria-label="Current step" className="step-sheet px-7 pt-6 pb-4">
       <div className="flex items-center gap-3.5">
         <StepIcon step={step} />
-        <h2 className="min-w-0 text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance">{cur.title}</h2>
+        <h2 className="min-w-0 text-[20px] leading-tight font-semibold tracking-[-0.01em] text-balance">{cur.title}</h2>
       </div>
       {help && (
         <div className="mt-3 max-w-[640px]">
@@ -322,7 +322,7 @@ function CurrentStep({
         </div>
       )}
       {/* One short instruction first (polish item 4); the why and what to expect are a click away, under the command. */}
-      {!fromMemory && <p className="selectable mt-2.5 max-w-[640px] text-[13.5px] leading-relaxed">{inline(cur.instructions)}</p>}
+      {!fromMemory && <p className="selectable mt-2.5 max-w-[640px] text-[13px] leading-relaxed">{inline(cur.instructions)}</p>}
 
       {guiding && coach.setup && (
         <SetupOffer setup={coach.setup} auto={coach.autoSetup} minutes={minutes} />
@@ -334,9 +334,9 @@ function CurrentStep({
       )}
       {help?.typed && (
         <div className="mt-4 max-w-[640px]">
-          <p className="text-[12px] font-semibold">Type this yourself</p>
+          <p className="text-[13px] font-semibold">Type this yourself</p>
           {/* Not selectable: typing it is the practice. "Show Me" gives the Copy button back. */}
-          <pre className="mt-1 rounded-[7px] border border-sep px-3 py-2 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all select-none">{help.typed}</pre>
+          <pre className="mt-1 rounded-[7px] border border-sep px-3 py-2 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-all select-none">{help.typed}</pre>
         </div>
       )}
       {teach?.prompt && teach.prompt.stepId === cur.id && !hidden && (
@@ -346,9 +346,9 @@ function CurrentStep({
       )}
       {(cur.why || expect) && (
         <details className="mt-4 max-w-[640px]" id="step-more">
-          <summary className="cursor-default text-[12.5px] font-semibold text-label-2">{cur.why && expect ? "Why, and what you’ll see" : cur.why ? "Why this step" : "What you’ll see"}</summary>
+          <summary className="cursor-default text-[13px] font-semibold text-label-2">{cur.why && expect ? "Why, and what you’ll see" : cur.why ? "Why this step" : "What you’ll see"}</summary>
           {cur.why && (
-            <p className="selectable mt-2 text-[13.5px] leading-relaxed">
+            <p className="selectable mt-2 text-[13px] leading-relaxed">
               <span className="font-semibold">Why:</span> {inline(cur.why)}
             </p>
           )}
@@ -366,7 +366,7 @@ function CurrentStep({
       <div className="mt-5 flex items-center gap-2 border-t border-sep pt-3">
         {guiding && cur.ask ? (
           <>
-            <p className="selectable min-w-0 flex-1 text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
+            <p className="selectable min-w-0 flex-1 text-[13px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
               Gaide can’t check this step by itself. Click Done when {inline(midSentence(cur.doneWhen))}
             </p>
             <Button variant="primary" size="pill" onClick={() => void window.api.guide.confirm()}>
@@ -380,11 +380,11 @@ function CurrentStep({
           <>
             <Dot state="live" />
             <div className="min-w-0 flex-1">
-              <p className="selectable text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
+              <p className="selectable text-[13px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
                 Waiting until {inline(midSentence(cur.doneWhen))}
               </p>
               {/* Gaide checked their work: what to look at, in their own files or commands. */}
-              {cur.hinted && <p className="selectable mt-0.5 text-[12.5px] leading-snug text-label">Gaide checked: {cur.detail}</p>}
+              {cur.hinted && <p className="selectable mt-0.5 text-[13px] leading-snug text-label">Gaide checked: {cur.detail}</p>}
             </div>
             <Button variant="plain" size="small" onClick={() => void window.api.guide.pause()}>
               Pause
@@ -393,7 +393,7 @@ function CurrentStep({
         ) : (
           // Paused: the one thing to do is to resume. Nothing shows on the screen until then.
           <>
-            <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-label-2">Guiding is paused. Done when {inline(midSentence(cur.doneWhen))}</p>
+            <p className="min-w-0 flex-1 text-[13px] leading-snug text-label-2">Guiding is paused. Done when {inline(midSentence(cur.doneWhen))}</p>
             <Button variant="primary" size="pill" onClick={() => void window.api.guide.start()}>
               Resume Guiding
             </Button>
@@ -408,7 +408,7 @@ function CurrentStep({
           {warned ? "Skip Anyway" : "Skip Step"}
         </Button>
       </div>
-      {warned && <p className="selectable mt-2 text-[12.5px] leading-snug text-label">{cur.skipWarning}</p>}
+      {warned && <p className="selectable mt-2 text-[13px] leading-snug text-label">{cur.skipWarning}</p>}
     </section>
   );
 }
@@ -436,11 +436,11 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
   const runningFor = useRunningFor(setup.state === "running");
   const failed = (
     <Row className="flex-col items-stretch gap-1.5 py-2.5">
-      <p className="text-[12.5px] text-red">It didn’t work. Do the step yourself with the command below, or press ⌥G to ask about it.</p>
-      {setup.output.trim() && <pre className="selectable max-h-[140px] overflow-auto font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-label-2">{setup.output.trim()}</pre>}
+      <p className="text-[13px] text-red">It didn’t work. Do the step yourself with the command below, or press ⌥G to ask about it.</p>
+      {setup.output.trim() && <pre className="selectable max-h-[140px] overflow-auto font-mono text-[13px] leading-snug whitespace-pre-wrap text-label-2">{setup.output.trim()}</pre>}
     </Row>
   );
-  const command = <pre className="selectable min-w-0 flex-1 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all">{setup.command}</pre>;
+  const command = <pre className="selectable min-w-0 flex-1 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-all">{setup.command}</pre>;
   const footer = auto ? (
     <>
       Gaide does setup steps like this by itself, because you said yes to all of them.{" "}
@@ -462,7 +462,7 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
         </Row>
         {setup.state === "offer" && (
           <Row className="gap-2">
-            <p className="min-w-0 flex-1 text-[12.5px] text-label-2">It runs exactly this, and nothing else.</p>
+            <p className="min-w-0 flex-1 text-[13px] text-label-2">It runs exactly this, and nothing else.</p>
             <Button size="small" variant="primary" onClick={() => void window.api.guide.doSetup(false)}>
               Do It for Me
             </Button>
@@ -472,12 +472,12 @@ function SetupOffer({ setup, auto, minutes }: { setup: NonNullable<CoachView["se
           </Row>
         )}
         {setup.state === "running" && (
-          <Row className="text-[12.5px] text-label-2">
+          <Row className="text-[13px] text-label-2">
             <Spinner size={12} /> Gaide is running this for you… <span className="tabular-nums">{runningFor}</span>
             {minutes && minutes > 1 ? ` (about ${minutes} min)` : ""}
           </Row>
         )}
-        {setup.state === "ran" && <Row className="text-[12.5px] text-label-2">Gaide ran it. The step ticks off when its check passes.</Row>}
+        {setup.state === "ran" && <Row className="text-[13px] text-label-2">Gaide ran it. The step ticks off when its check passes.</Row>}
 
       </Group>
     </div>
@@ -541,7 +541,7 @@ function Finished({ title, children, action }: { title: string; children: string
     <section className="flex items-start gap-4 pt-2">
       <DoneMark size={36} />
       <div className="min-w-0 flex-1">
-        <h2 className="text-[17px] font-semibold">{title}</h2>
+        <h2 className="text-[20px] font-semibold">{title}</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-label-2">{children}</p>
         <div className="mt-3.5">{action}</div>
       </div>
@@ -555,11 +555,11 @@ function UpNext({ run, goTab }: { run: RunnerView; goTab: (t: Tab) => void }) {
   const next = run.steps.slice(i + 1).find((s) => s.status === "todo");
   if (i < 0 || !next) return null;
   return (
-    <p className="-mt-3 flex items-center gap-1.5 text-[12px] text-label-2">
+    <p className="-mt-3 flex items-center gap-1.5 text-[13px] text-label-2">
       <span className="min-w-0 truncate">
         Next: <span className="text-label">{next.title}</span>
       </span>
-      <button type="button" className="shrink-0 text-accent hover:underline" onClick={() => goTab("plan")}>
+      <button type="button" className="shrink-0 underline underline-offset-2" onClick={() => goTab("plan")}>
         See the whole plan
       </button>
     </p>

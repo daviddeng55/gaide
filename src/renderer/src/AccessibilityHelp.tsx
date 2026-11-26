@@ -21,13 +21,13 @@ export default function AccessibilityHelp({ allowed }: { allowed: boolean }) {
 
   if (allowed)
     return wasMissing.current ? (
-      <div role="status" className="rounded-[8px] bg-green-soft px-3 py-2 text-[12.5px]">
+      <div role="status" className="rounded-[8px] bg-green-soft px-3 py-2 text-[13px]">
         Done: Gaide can point at things now.
       </div>
     ) : null;
 
   return (
-    <div role="alert" className="flex flex-col gap-2.5 rounded-[8px] bg-orange-soft px-3.5 py-3 text-[12.5px] leading-snug">
+    <div role="alert" className="flex flex-col gap-2.5 rounded-[8px] bg-orange-soft px-3.5 py-3 text-[13px] leading-snug">
       <p className="font-semibold">Let Gaide point at things</p>
       <p>Gaide needs your Mac’s Accessibility permission to point at buttons and read errors on your screen. Until then, you see the card without the arrow.</p>
       <ol className="ml-4 flex list-decimal flex-col gap-1">

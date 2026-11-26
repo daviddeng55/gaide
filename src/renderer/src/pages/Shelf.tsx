@@ -176,7 +176,7 @@ function CarArt() {
       {dots.map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r="4.2" fill="rgb(255 255 255 / 0.85)" />
       ))}
-      <line x1="20" y1="42" x2="300" y2="150" stroke="#ff6b4a" strokeWidth="5" strokeLinecap="round" />
+      <line x1="20" y1="42" x2="300" y2="150" stroke="rgb(255 255 255 / 0.95)" strokeWidth="4" strokeLinecap="round" />
     </>,
   );
 }
@@ -232,7 +232,7 @@ function SongArt() {
           width="9"
           height={h}
           rx="4.5"
-          fill={i % 5 === 3 ? "#ffd2c6" : "rgb(255 255 255 / 0.8)"}
+          fill={i % 5 === 3 ? "rgb(255 255 255 / 0.45)" : "rgb(255 255 255 / 0.8)"}
         />
       ))}
     </>,
