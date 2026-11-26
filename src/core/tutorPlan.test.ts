@@ -459,3 +459,15 @@ test("a long file name never makes a check's hint too long (a tester's plan fail
     for (const s of out.flatMap((m) => m.steps)) assert.doesNotThrow(() => CheckSchema.parse(s.check), s.title);
   }
 });
+
+test("the transfer part keeps no line notes on its write steps (less help), whatever the AI wrote", async () => {
+  const { lessHelp } = await import("./tutorPlan.ts");
+  const ms = [{ title: "New data", goal: "g", steps: [
+    { type: "write", title: "Load", why: "w", file: "wine.py", code: "import pandas as pd", notes: ["pandas reads tables"] },
+    { type: "run", title: "Run", why: "w", file: "wine.py", makes: "out.txt" },
+  ] }] as unknown as Parameters<typeof lessHelp>[0];
+  const out = lessHelp(ms);
+  assert.equal("notes" in out[0]!.steps[0]!, false);
+  assert.equal(out[0]!.steps[0]!.code, "import pandas as pd");
+  assert.deepEqual(out[0]!.steps[1], ms[0]!.steps[1]);
+});

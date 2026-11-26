@@ -809,6 +809,14 @@ export function outlineProblems(o: Outline, stack: string): string[] {
   return out;
 }
 
+/**
+ * The transfer part is the same ideas on new data with less help (prompts/tutorPlan.ts): its write steps keep no line
+ * notes, even when the AI wrote some. Plain code, so the promise holds whatever the AI did.
+ */
+export function lessHelp(ms: TutorMilestone[]): TutorMilestone[] {
+  return ms.map((m) => ({ ...m, steps: m.steps.map((s) => (s.type === "write" && s.notes ? (({ notes: _, ...rest }) => rest)(s) : s)) }));
+}
+
 /** What the finished course (its kept steps) is short of. Empty: enough to learn. */
 export function courseProblems(ms: TutorMilestone[], start: Files = new Map()): string[] {
   const out: string[] = [];

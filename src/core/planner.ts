@@ -34,6 +34,7 @@ import {
   settleSteps,
   settleTutorPlan,
   type TutorMilestone,
+  lessHelp,
   type TutorPlanResult,
   TutorPartSchema,
   TutorReplanSchema,
@@ -338,7 +339,7 @@ export async function writePart(ai: AiClient, idea: ProjectIdea, outline: Outlin
       /* keep the first */
     }
   }
-  return s;
+  return outline.milestones[i]?.kind === "transfer" ? { ...s, kept: lessHelp(s.kept) } : s;
 }
 
 export async function generateIdeas(ai: AiClient, profile: Profile, opts: { previousTitles?: string[]; tweak?: string } = {}): Promise<ProjectIdea[]> {
