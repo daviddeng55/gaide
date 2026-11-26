@@ -481,7 +481,7 @@
   },
   {
    "title": "Do it again on new data: chess",
-   "goal": "By the end of this part you will have used the ideas of this course on new data, with less help: 19,000 online chess games, a tree that predicts the winner from the two ratings, and the rule it found.",
+   "goal": "By the end of this part you will have used the ideas of this course on new data, with less help: 18,225 online chess games, a tree that predicts the winner from the two ratings, and the rule it found.",
    "steps": [
     {
      "type": "write",
