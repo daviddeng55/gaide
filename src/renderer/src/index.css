@@ -1070,12 +1070,7 @@ select:focus {
 .app-main {
   background: var(--bg);
 }
-/* The page you're on, in the sidebar: tinted blue. */
-.app aside button[aria-current="page"],
-.app aside [data-active] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
+/* The page you're on, in the sidebar: a white card on the grey (App.tsx). */
 /* A panel: Settings' and New Project's groups, and other boxes on the pages. White, with a hairline. */
 .glass {
   border: 1px solid var(--sep);

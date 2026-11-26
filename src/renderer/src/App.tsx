@@ -9,7 +9,7 @@ import NewProject from "./pages/NewProject.tsx";
 import Pick from "./pages/Pick.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
-import { cx, Dot, IconButton, Pie } from "./ui.tsx";
+import { Button, cx, Dot, Pie } from "./ui.tsx";
 
 export default function App() {
   const [route, go] = useRoute();
@@ -52,15 +52,22 @@ function SidebarItem({ active, icon, children, onClick, trailing }: { active: bo
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={cx("flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[13px]", active ? "bg-fill-3" : "hover:bg-fill-2")}
+      className={cx(
+        "flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px]",
+        active ? "bg-elevated font-semibold shadow-control" : "text-label-2 hover:bg-fill-2 hover:text-label",
+      )}
     >
-      <span className="flex w-4 shrink-0 justify-center text-accent">{icon}</span>
+      <span className="flex w-4 shrink-0 justify-center">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trailing}
     </button>
   );
 }
 
+/**
+ * The sidebar, in three bands: an action (New Project), where you can go (your projects), and the guide's status
+ * with its one button, then Ideas and Settings. Selected rows are a white card on the grey, like the tabs.
+ */
 function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void }) {
   const home = useHome();
   const guide = useGuide();
@@ -68,64 +75,71 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
   const guiding = !!guide?.started && !!run && !run.paused && !run.finished;
   const active = home?.projects.find((p) => p.active);
   const skipped = run?.steps.filter((s) => s.status === "skipped").length ?? 0;
+  const status = guiding
+    ? "Guiding"
+    : run?.finished
+      ? run.hasBuild
+        ? skipped
+          ? "At the end of the plan"
+          : "All steps done"
+        : "Your Mac is ready"
+      : guide?.started
+        ? "Paused"
+        : "Not guiding";
   return (
-    <aside className="flex w-[216px] shrink-0 flex-col bg-sidebar">
+    <aside className="flex w-[232px] shrink-0 flex-col bg-sidebar">
       {/* Room for the window buttons, and somewhere to drag the window from. */}
       <div className="drag h-[52px] shrink-0" />
-      <nav className="flex flex-col gap-px px-2.5" aria-label="Main">
-        <SidebarItem active={route.page === "pick" || route.page === "new"} icon={<Plus size={15} strokeWidth={1.75} />} onClick={() => go("pick")}>
+      <div className="px-3">
+        <Button className="w-full" size="large" onClick={() => go("pick")} aria-current={route.page === "pick" || route.page === "new" ? "page" : undefined}>
+          <Plus size={15} strokeWidth={2} />
           New Project
-        </SidebarItem>
-      </nav>
+        </Button>
+      </div>
 
-      <div className="mt-4 flex min-h-0 flex-1 flex-col">
+      <div className="mt-6 flex min-h-0 flex-1 flex-col">
         {!!home?.projects.length && (
           <>
-            <p className="px-[18px] pb-1 text-[13px] font-semibold text-label-3">Projects</p>
-            <div className="flex min-h-0 flex-col gap-px overflow-y-auto px-2.5">
+            <p className="px-[22px] pb-1.5 text-[13px] text-label-2">Projects</p>
+            <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-3" aria-label="Projects">
               {home.projects.map((p) => (
                 <SidebarItem
                   key={p.id}
                   active={route.page === "project" && route.id === p.id}
-                  icon={<Pie value={p.done} max={p.total} size={13} />}
+                  icon={<Pie value={p.done} max={p.total} size={14} />}
                   onClick={() => go({ page: "project", id: p.id, tab: "now" })}
                   trailing={p.active && guiding ? <Dot state="live" /> : undefined}
                 >
                   {p.title}
                 </SidebarItem>
               ))}
-            </div>
+            </nav>
           </>
         )}
       </div>
 
-      <div className="px-2.5 pb-2.5">
+      <div className="flex flex-col gap-0.5 px-3 pb-3">
         {active && run && run.projectId === active.id && (
-          <div className="mb-1.5 flex items-center gap-2 border-t border-sep px-2 pt-2.5 pb-1">
-            <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-normal">
-                {guiding ? "Guiding" : run.finished ? (run.hasBuild ? (skipped ? "At the end of the plan" : "All steps done") : "Your Mac is ready") : guide?.started ? "Paused" : "Not guiding"}
-              </p>
-              {/* A skipped step isn't a done one: say so, and where to go back to it. */}
-              {run.finished && skipped > 0 && (
-                <p className="truncate text-[13px] text-label-2">
-                  {skipped} skipped: see the Plan
-                </p>
-              )}
-              {run.current && <p className="truncate text-[13px] text-label-2">{run.current.title}</p>}
+          <div className="mb-3 rounded-[12px] border border-sep bg-elevated p-3">
+            <div className="flex items-center gap-2">
+              <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
+              <p className="text-[13px] font-semibold">{status}</p>
             </div>
+            {/* A skipped step isn't a done one: say so, and where to go back to it. */}
+            {run.finished && skipped > 0 && <p className="mt-1 text-[13px] text-label-2">{skipped} skipped: see the Plan</p>}
+            {run.current && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-label-2">{run.current.title}</p>}
             {!run.finished && (
-              <IconButton label={guiding ? "Pause guiding" : "Start guiding"} onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>
-                {guiding ? <Pause size={12} fill="currentColor" strokeWidth={1} /> : <Play size={12} fill="currentColor" strokeWidth={1} />}
-              </IconButton>
+              <Button className="mt-2.5 w-full" onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>
+                {guiding ? <Pause size={11} fill="currentColor" strokeWidth={1} /> : <Play size={11} fill="currentColor" strokeWidth={1} />}
+                {guiding ? "Pause" : guide?.started ? "Resume" : "Start"}
+              </Button>
             )}
           </div>
         )}
-        <SidebarItem active={route.page === "ideas"} icon={<Lightbulb size={14} strokeWidth={1.75} />} onClick={() => go("ideas")}>
+        <SidebarItem active={route.page === "ideas"} icon={<Lightbulb size={16} strokeWidth={1.75} />} onClick={() => go("ideas")}>
           Ideas
         </SidebarItem>
-        <SidebarItem active={route.page === "settings"} icon={<SettingsIcon size={14} strokeWidth={1.75} />} onClick={() => go("settings")}>
+        <SidebarItem active={route.page === "settings"} icon={<SettingsIcon size={16} strokeWidth={1.75} />} onClick={() => go("settings")}>
           Settings
         </SidebarItem>
       </div>
