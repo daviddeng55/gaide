@@ -47,7 +47,17 @@ const [appDir] = await packager({
   extraResource: ["bin/ax-helper", "resources/gaide-vscode"],
   // Developer ID: hardened runtime and Electron's own entitlements (osx-sign's defaults), the helper included.
   // A self-signed certificate (trusted for code signing only) isn't in osx-sign's list of valid names: skip its check.
-  ...(identity ? { osxSign: { identity, continueOnError: false, ...(selfSigned ? { identityValidation: false } : {}) } } : {}),
+  // It also has no Team ID. With hardened runtime, library validation then refuses Electron's framework and the app
+  // crashes at start ("different Team IDs"). Hardened runtime is only for notarizing, so a self-signed build goes without it.
+  ...(identity
+    ? {
+        osxSign: {
+          identity,
+          continueOnError: false,
+          ...(selfSigned ? { identityValidation: false, optionsForFile: () => ({ hardenedRuntime: false }) } : {}),
+        },
+      }
+    : {}),
   ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
   ignore: [
