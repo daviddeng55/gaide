@@ -1018,10 +1018,10 @@ select:focus {
  */
 .app {
   --ink: #1d1d1f;
-  --holo: rgb(0 0 0 / 0.42); /* grey: labels, the orb, steps still to come (the Home figure reads it) */
-  --warm: var(--ink); /* ink: steps you finished */
-  --violet: rgb(0 0 0 / 0.42);
-  --coral: var(--ink);
+  --holo: #8b7ff0; /* violet, the second colour: labels, the orb, steps still to come (the Home figure reads it) */
+  --warm: #ff6b4a; /* coral: steps you finished */
+  --violet: #8b7ff0;
+  --coral: #ff6b4a;
   --holo-2: color-mix(in srgb, var(--holo) 62%, transparent);
   --holo-3: color-mix(in srgb, var(--holo) 30%, transparent);
   --glass: #ffffff;
@@ -1029,7 +1029,7 @@ select:focus {
   --faint: color-mix(in srgb, var(--ink) 8%, transparent);
   --soft: color-mix(in srgb, var(--ink) 10%, transparent);
   --bg: #ffffff;
-  --sidebar: #f5f5f7;
+  --sidebar: #f7f6fd; /* a breath of violet */
   --elevated: #ffffff;
   --fill: rgb(0 0 0 / 0.03);
   --fill-2: rgb(0 0 0 / 0.05);
@@ -1040,18 +1040,18 @@ select:focus {
   --sep: rgb(0 0 0 / 0.08);
   --field: #ffffff;
   --field-border: rgb(0 0 0 / 0.14);
-  /* One accent colour, on the main button only (`--cta`). Everything else that was tinted (selection, links, the
-     step you're on, ticks, warnings) is ink on grey. Red stays for errors, so a failure can't be missed. */
+  /* Colour: Gaide's blue for the thing to do next (links, the step you're on, the main button), green for ticks,
+     orange for warnings, red for errors. */
   --cta: #2f6fed; /* Gaide's blue: the main button */
   --cta-hover: color-mix(in srgb, var(--cta) 88%, black);
-  --accent: var(--ink);
-  --accent-hover: color-mix(in srgb, var(--ink) 80%, white);
-  --accent-soft: rgb(0 0 0 / 0.06);
-  --brand: var(--ink);
-  --green: var(--ink);
-  --green-soft: rgb(0 0 0 / 0.05);
-  --orange: var(--ink);
-  --orange-soft: rgb(0 0 0 / 0.05);
+  --accent: #2f6fed; /* Gaide's blue: the thing to do next */
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, black);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --brand: #2f6fed;
+  --green: #248a3d;
+  --green-soft: rgb(52 199 89 / 0.12);
+  --orange: #c93400;
+  --orange-soft: rgb(255 149 0 / 0.12);
   --red: #d70015;
   --red-soft: rgb(255 59 48 / 0.1);
   --shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 12px 32px -8px rgb(0 0 0 / 0.14);
