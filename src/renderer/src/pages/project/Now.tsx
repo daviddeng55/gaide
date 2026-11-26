@@ -290,7 +290,7 @@ function CurrentStep({
             <p className="selectable min-w-0 flex-1 text-[12.5px] leading-snug text-label-2" title={cur.detail ? `Last check: ${cur.detail}` : undefined}>
               Gaide can’t check this step by itself. Click Done when {inline(midSentence(cur.doneWhen))}
             </p>
-            <Button variant="primary" size="small" onClick={() => void window.api.guide.confirm()}>
+            <Button variant="primary" size="pill" onClick={() => void window.api.guide.confirm()}>
               Done
             </Button>
             <Button variant="plain" size="small" onClick={() => void window.api.guide.pause()}>
@@ -315,7 +315,7 @@ function CurrentStep({
           // Paused: the one thing to do is to resume. Nothing shows on the screen until then.
           <>
             <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-label-2">Guiding is paused. Done when {inline(midSentence(cur.doneWhen))}</p>
-            <Button variant="primary" size="small" onClick={() => void window.api.guide.start()}>
+            <Button variant="primary" size="pill" onClick={() => void window.api.guide.start()}>
               Resume Guiding
             </Button>
           </>
