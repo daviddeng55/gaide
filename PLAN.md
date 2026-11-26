@@ -1156,5 +1156,5 @@ Branches, each on the one before: `fix/lost-permission` → `fix/next-click` (em
 - **Dropped:** a transfer-learning course on CIFAR-10. Its download ran at about 6 MB a minute (170 MB): half an hour before a learner could start.
 - **Two more courses:** **Taylor Swift Era Detective** (36 steps: the luck of one split on 191 songs, 70.8% to 83.3%; cross-validation 76.9% give or take 5.7; candy) and **See the Earth from Space** (36 steps: EuroSAT satellite pictures, a network from scratch 67.8%, ResNet18 transfer learning 88.4%; on 300 pictures 85.0% against 38.5%; clothes).
 - **Card:** a code line too long for the card wrapped like a new line; now its rest is indented.
-- **The start page shows 3 courses** (`Pick.tsx` `slice(0, 3)`): there are 14 tested courses now. A layout is David's call.
+- **Start page (David chose option B):** every tested course as a card, in `Pick.tsx` ORDER (Car Fuel, Spam Catcher, Write a Netflix Plot first), then Your idea. Spam and space-rocks art kept clear of the length badge.
 - **Final regression (2026-11-26, about 7am, final build):** the learner check passes in the app for all 14 tested courses (car 47/47, clothes 49/49, Spotify 52/52, and every new course end to end); the pretend AI's plan passes By Hand and With Claude (8/8 each); `check:courses` passes for all 14 (235 runs); 496 tests pass.

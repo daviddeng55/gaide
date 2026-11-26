@@ -252,12 +252,12 @@ function SongArt() {
 
 /** Texts: message bubbles, left and right, and one caught as spam (crossed out in coral). */
 function SpamArt() {
+  // Three bubbles, kept clear of the length badge at the bottom right.
   const bubbles: [number, number, number, boolean, boolean][] = [
     // x, y, width, from me (right side), spam
     [24, 22, 150, false, false],
-    [146, 58, 150, true, false],
-    [24, 94, 190, false, true],
-    [176, 132, 120, true, false],
+    [146, 62, 150, true, false],
+    [24, 102, 190, false, true],
   ];
   return svg(
     <>
@@ -390,7 +390,7 @@ function RockArt() {
       {dots.map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r="3.5" fill="rgb(255 255 255 / 0.6)" />
       ))}
-      <circle cx="286" cy="136" r="10" fill="none" stroke="#ffe08a" strokeWidth="2.5" />
+      <circle cx="70" cy="150" r="10" fill="none" stroke="#ffe08a" strokeWidth="2.5" />
       <path d="M60 30 L190 92" stroke="rgb(255 255 255 / 0.5)" strokeWidth="6" strokeLinecap="round" />
       <circle cx="200" cy="96" r="13" fill="#fff" />
     </>,

@@ -1,4 +1,4 @@
-// The start page: one goal, pick what to build. Three tested courses and "Make your own project" side by side.
+// The start page: one goal, pick what to build. Every tested course (in ORDER) and "Make your own project".
 // A course goes on to one more page (who writes the code), then opens. "Make your own" goes to New Project.
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +7,10 @@ import { useHome, usePlan, type Route } from "../hooks.ts";
 import { Button } from "../ui.tsx";
 import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
 import { CourseShelf } from "./Shelf.tsx";
+
+/** The start page's order: easy first picks, then the rest by kind (numbers, words, pictures, groups). A course not listed comes at the end. */
+const ORDER = ["car-mpg", "spam-filter", "plot-writer", "diamonds", "everest", "rain-tomorrow", "olympic-sport", "watch-next", "spotify-genres", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups", "space-rocks"];
+const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 
 export default function Pick({ go }: { go: (r: Route | string) => void }) {
   const plan = usePlan();
@@ -58,7 +62,7 @@ export default function Pick({ go }: { go: (r: Route | string) => void }) {
       <div className="pick-shelf">
         <CourseShelf
           go={go}
-          courses={plan.courses.slice(0, 3)}
+          courses={[...plan.courses].sort((a, b) => rank(a.id) - rank(b.id))}
           projects={home.projects}
           aiReady={home.aiReady}
           title=""
