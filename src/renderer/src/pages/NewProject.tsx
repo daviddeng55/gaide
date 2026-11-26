@@ -1,5 +1,7 @@
-// New project (PRD §5.1): a few answers, then three suggestions to choose from (like a template chooser), then a plan.
+// New project (PRD §5.1), one question on each page: what you like, what to learn, your time, who writes the code.
+// Then three suggestions to pick from, then Gaide writes the plan. Without the AI, the first page connects it.
 import {
+  ArrowRight,
   ChartColumn,
   FlaskConical,
   Image,
@@ -9,33 +11,27 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { IdeaPreview } from "../../../shared/ipc.ts";
-import { MODE_WORDS, type Mode } from "../../../shared/mode.ts";
+import type { Mode } from "../../../shared/mode.ts";
 import {
   isSetupOnly,
   type IdeaMock,
   type ProjectIdea,
 } from "../../../shared/plan.ts";
 import { STACK_LABEL } from "../../../shared/stacks.ts";
-import { useAi, useHome, usePlan, type Route } from "../hooks.ts";
-import { CourseShelf } from "./Shelf.tsx";
+import { useAi, usePlan, type Route } from "../hooks.ts";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
 import { WaitShow } from "./WaitShow.tsx";
+import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
 import {
   arrowKeys,
   Button,
   ChipPicker,
   type ChipPreset,
   cx,
-  FormRow,
   Group,
   Input,
-  Lead,
   Notice,
-  Page,
-  Segmented,
   TagInput,
-  Toolbar,
-  Where,
 } from "../ui.tsx";
 
 /** The basics of ML to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
@@ -48,15 +44,7 @@ const SKILL_PRESETS: ChipPreset[] = [
   { label: "Text", icon: MessageSquareText, hint: "Teach a model to sort sentences" },
 ];
 
-/** The last choice, kept in this window only. */
-const MODE_KEY = "gaide.mode";
-function savedMode(): Mode {
-  try {
-    return localStorage.getItem(MODE_KEY) === "claude" ? "claude" : "hand";
-  } catch {
-    return "hand";
-  }
-}
+type Q = "ai" | "likes" | "skills" | "time" | "mode" | "ideas";
 
 export default function NewProject({
   go,
@@ -64,14 +52,19 @@ export default function NewProject({
   go: (r: Route | string) => void;
 }) {
   const view = usePlan();
-  const home = useHome();
   const [interests, setInterests] = useState<string[]>([]);
-  const [apps, setApps] = useState<string[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
   const [hours, setHours] = useState(5);
   const [tweak, setTweak] = useState("");
   const [chosen, setChosen] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>(savedMode);
+  const [at, setAt] = useState(0);
+  const [nudge, setNudge] = useState(false);
+  /** The suggestions on screen came from a "Suggest Again": keep them (dimmed) while the new ones come. */
+  const [again, setAgain] = useState(false);
+  // Without the AI on the first look, the first page connects it; it stays in the list once connected, so Back works.
+  const needsAi = useRef<boolean | null>(null);
+  if (view && needsAi.current === null) needsAi.current = !view.aiReady;
 
   // Fill in last time's answers once they arrive.
   const saved = view?.profile;
@@ -80,7 +73,6 @@ export default function NewProject({
     setInterests((v) =>
       v.length ? v : saved.interests.filter((i) => i !== "(not chosen yet)"),
     );
-    setApps((v) => (v.length ? v : saved.dailyApps));
     setSkills((v) => (v.length ? v : saved.skills));
     setHours(saved.hoursPerWeek);
   }, [saved]);
@@ -93,262 +85,192 @@ export default function NewProject({
     if (chosen !== null) void window.api.plan.preview(chosen);
   }, [chosen]);
 
-  // The wait and the new cards appear below the form, often off screen: scroll them into view, so the
-  // learner sees that Gaide is working (a tester saw nothing happen until they scrolled).
-  const waitRef = useRef<HTMLDivElement>(null);
-  const ideasRef = useRef<HTMLElement>(null);
-  const waiting = view?.busy === "ideas";
-  const waited = useRef(false);
-  useEffect(() => {
-    if (waiting) (waitRef.current ?? ideasRef.current)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    // The wait just ended with cards: show them (not when the page opens with last time's cards).
-    else if (waited.current && ideasKey) ideasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    waited.current = waiting;
-  }, [waiting]);
+  if (!view) return null;
 
-  const stage = view?.busy === "plan" ? 2 : view?.ideas.length ? 1 : 0;
-  const toolbar = (
-    <>
-      <Toolbar title="Make Your Own Project" />
-      <Where
-        trail={[{ label: "Make your own project" }]}
-        steps={["Tell Gaide what you like", "Pick an idea", "Gaide writes the plan"]}
-        at={stage}
-      >
-        {stage === 0
-          ? "Fill in the boxes, then click Suggest Projects."
-          : stage === 1
-            ? "Click an idea to see it, then click Create Project."
-            : "Wait about half a minute. Your project opens by itself."}
-      </Where>
-    </>
-  );
-  if (!view) return toolbar;
+  const pages: Q[] = [...(needsAi.current ? (["ai"] as const) : []), "likes", "skills", "time", "mode", "ideas"];
+  const q = pages[Math.min(at, pages.length - 1)];
+  const next = () => setAt((n) => Math.min(n + 1, pages.length - 1));
+  const back = at > 0 ? () => setAt((n) => n - 1) : () => go("pick");
 
-  const profile = { interests, dailyApps: apps, skills, hoursPerWeek: hours };
-  const canAsk = interests.length > 0 && view.aiReady && !view.busy;
+  const profile = { interests, dailyApps: saved?.dailyApps ?? [], skills, hoursPerWeek: hours };
   const filling = view.plan && isSetupOnly(view.plan) ? view.plan : null;
   const hasIdeas = view.ideas.length > 0;
-  const suggest = () =>
-    canAsk && void window.api.plan.ideas(profile, hasIdeas ? tweak : undefined);
+  const suggest = (change?: string) => {
+    if (!view.aiReady || view.busy || !interests.length) return;
+    setAgain(!!change);
+    void window.api.plan.ideas(profile, change);
+  };
   const create = async (i: number) => {
     if (view.busy) return;
-    try {
-      localStorage.setItem(MODE_KEY, mode);
-    } catch {
-      /* not remembered: fine */
-    }
+    saveMode(mode);
     const id = await window.api.plan.pick(i, mode);
     if (id) go({ page: "project", id, tab: "now" });
   };
 
-  const startCourse = async (courseId: string) => {
-    if (view.busy) return;
-    try {
-      localStorage.setItem(MODE_KEY, mode);
-    } catch {
-      /* not remembered: fine */
-    }
-    const id = await window.api.plan.pickCourse(courseId, mode);
-    if (id) go({ page: "project", id, tab: "now" });
-  };
+  const frame = { at: Math.min(at, pages.length - 1), of: pages.length, onBack: back };
+  const cont = (onClick: () => void, label = "Continue", disabled = false) => (
+    <Button variant="primary" size="pill" disabled={disabled || !!view.busy} busy={view.busy === "ideas" && q === "mode"} onClick={onClick}>
+      {label} <ArrowRight size={15} strokeWidth={2.25} aria-hidden />
+    </Button>
+  );
 
   if (view.busy === "plan")
     return (
-      <>
-        {toolbar}
-        <Page>
-          <div className="mt-20">
-            <WaitShow
-              title="Writing your plan…"
-              note="First the outline: every part of the course, about half a minute. Then your project opens and you start setting up, while Gaide writes the parts one by one."
-            />
-          </div>
-        </Page>
-      </>
+      <StepFrame {...frame} onBack={undefined} title="Writing your plan…">
+        <WaitShow
+          title="About half a minute"
+          note="First the outline: every part of the project. Then your project opens and you start setting up, while Gaide writes the parts one by one."
+        />
+      </StepFrame>
     );
 
+  if (q === "ai")
+    return (
+      <StepFrame
+        {...frame}
+        title="Connect the free AI"
+        note="Gaide’s AI thinks up projects about what you like. It takes about 2 minutes."
+        action={cont(next, "Continue", !view.aiReady)}
+      >
+        <ConnectAi />
+      </StepFrame>
+    );
+
+  if (q === "likes")
+    return (
+      <StepFrame
+        {...frame}
+        title="What do you like?"
+        note="Type a few things and press Return after each one. Gaide finds real data about them."
+        action={cont(() => (interests.length ? next() : setNudge(true)))}
+      >
+        <TagInput value={interests} onChange={(v) => (setInterests(v), setNudge(false))} placeholder="climbing, film photos, F1" />
+        {nudge && !interests.length && <p className="flow-hint">Add one thing you like first.</p>}
+      </StepFrame>
+    );
+
+  if (q === "skills")
+    return (
+      <StepFrame
+        {...frame}
+        title="What do you want to learn?"
+        note="Pick one or more. You can skip this."
+        action={cont(next, skills.length ? "Continue" : "Skip")}
+      >
+        <ChipPicker presets={SKILL_PRESETS} value={skills} onChange={setSkills} placeholder="Add your own, like “predicting prices”" />
+      </StepFrame>
+    );
+
+  if (q === "time")
+    return (
+      <StepFrame
+        {...frame}
+        title="How much time each week?"
+        note="Gaide picks projects you can finish in two or three weeks at this pace."
+        action={cont(next)}
+      >
+        <div className="flow-hours">
+          <b>
+            {hours} {hours === 1 ? "hour" : "hours"}
+          </b>
+          <input
+            type="range"
+            min={1}
+            max={20}
+            value={hours}
+            aria-label="Hours each week"
+            onChange={(e) => setHours(Number(e.target.value))}
+            className="slider w-full"
+            style={{ "--pct": `${((hours - 1) / 19) * 100}%` } as CSSProperties}
+          />
+        </div>
+      </StepFrame>
+    );
+
+  if (q === "mode")
+    return (
+      <StepFrame
+        {...frame}
+        title="Who writes the code?"
+        note="You can change this later on the project page."
+        action={cont(() => {
+          saveMode(mode);
+          suggest();
+          next();
+        }, "Suggest Projects")}
+      >
+        <ModeChoice value={mode} onChange={setMode} />
+      </StepFrame>
+    );
+
+  // q === "ideas"
+  const waiting = view.busy === "ideas" && (!hasIdeas || !again);
   return (
-    <>
-      {toolbar}
-      <Page className="new-project max-w-[880px]">
-        <Lead>
-          Tell Gaide what you like. It suggests three ML projects with real data about it. Pick one, and Gaide writes
-          a step-by-step plan for you. If you want a course that is already tested, scroll to the bottom.
-        </Lead>
-        <div className="mb-6 flex flex-col gap-2 empty:hidden">
-          {!view.aiReady && <ConnectAi />}
+    <StepFrame
+      {...frame}
+      wide
+      title={waiting ? "Thinking of projects for you…" : "Pick a project"}
+      note={waiting ? undefined : "Click one to see it. Then click Create Project."}
+      action={
+        !waiting &&
+        hasIdeas &&
+        cont(() => chosen !== null && void create(chosen), filling ? "Use This Project" : "Create Project", chosen === null)
+      }
+    >
+      {waiting ? (
+        <WaitShow title="About ten seconds" />
+      ) : (
+        <>
           {filling && (
-            <Notice>
-              The project you choose goes into “{filling.idea.title}”, after its
-              setup steps, in the same folder.
-            </Notice>
+            <div className="mb-4">
+              <Notice>
+                The project you choose goes into “{filling.idea.title}”, after its setup steps, in the same folder.
+              </Notice>
+            </div>
           )}
-          {view.error && <Notice tone="bad">{view.error}</Notice>}
-        </div>
-
-        <div className="mb-6 flex flex-col gap-6">
-        <Group title="Who writes the code" footer={MODE_WORDS[mode]}>
-          <FormRow label="Code">
-            {() => (
-              <Segmented
-                label="Who writes the code"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: "hand", label: "By Hand" },
-                  { value: "claude", label: "With Claude Code" },
-                ]}
-              />
-            )}
-          </FormRow>
-        </Group>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            suggest();
-          }}
-        >
-          <div className="flex flex-col gap-6">
-            <Group
-              title="About you"
-              footer="Press Return after each one. Gaide finds data about what you like, so your ML project feels like yours."
-            >
-              <FormRow label="Interests">
-                {(id) => (
-                  <TagInput
-                    id={id}
-                    value={interests}
-                    onChange={setInterests}
-                    placeholder="climbing, film photos, F1"
-                  />
-                )}
-              </FormRow>
-              <FormRow label="Apps you use daily">
-                {(id) => (
-                  <TagInput
-                    id={id}
-                    value={apps}
-                    onChange={setApps}
-                    placeholder="Strava, Spotify"
-                  />
-                )}
-              </FormRow>
-            </Group>
-            <Group
-              title="What you want to learn"
-              footer="Pick a few, or add your own. Every suggestion is a beginner ML project that practises at least one of them."
-            >
-              <FormRow label="Skills" align="start">
-                {(id) => (
-                  <ChipPicker
-                    id={id}
-                    presets={SKILL_PRESETS}
-                    value={skills}
-                    onChange={setSkills}
-                    placeholder="Add your own, like “predicting prices”"
-                  />
-                )}
-              </FormRow>
-            </Group>
-            <Group
-              title="Your time"
-              footer="Gaide suggests three ML projects, each one you could finish in two or three weeks at this pace."
-            >
-              <FormRow label="Time each week">
-                {(id) => (
-                  <div className="flex items-center gap-3">
-                    <input
-                      id={id}
-                      type="range"
-                      min={1}
-                      max={20}
-                      value={hours}
-                      onChange={(e) => setHours(Number(e.target.value))}
-                      className="slider w-full max-w-[280px]"
-                      style={
-                        {
-                          "--pct": `${((hours - 1) / 19) * 100}%`,
-                        } as CSSProperties
-                      }
-                    />
-                    <span className="text-[12.5px] text-label-2 tabular-nums">
-                      {hours} {hours === 1 ? "hour" : "hours"}
-                    </span>
-                  </div>
-                )}
-              </FormRow>
-            </Group>
-          </div>
-          {!hasIdeas && (
-            <div className="mt-4 flex justify-end">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={!canAsk}
-                busy={view.busy === "ideas"}
+          {view.error && (
+            <div className="mb-4 flex items-center gap-3">
+              <Notice tone="bad">
+                {view.error}
+                {hasIdeas && " These are still the suggestions from before."}
+              </Notice>
+              {!hasIdeas && <Button onClick={() => suggest()}>Try Again</Button>}
+            </div>
+          )}
+          {hasIdeas && (
+            <>
+              <div
+                role="radiogroup"
+                aria-label="Suggested projects"
+                aria-busy={view.busy === "ideas"}
+                className={cx("grid grid-cols-3 gap-3 transition-opacity", view.busy === "ideas" && "opacity-50")}
+                onKeyDown={(e) =>
+                  arrowKeys(
+                    e,
+                    view.ideas.map((_, i) => ({ value: String(i) })),
+                    String(chosen ?? 0),
+                    (v) => setChosen(Number(v)),
+                  )
+                }
               >
-                Suggest Projects
-              </Button>
-            </div>
-          )}
-        </form>
-
-        {view.busy === "ideas" && !hasIdeas && (
-          <div ref={waitRef} className="mt-12">
-            <WaitShow title="Thinking of projects that fit…" />
-          </div>
-        )}
-
-        {hasIdeas && (
-          <section ref={ideasRef} className="mt-8 scroll-mt-4" aria-busy={view.busy === "ideas"}>
-            <h2 className="glass-title mb-2 px-1">Suggestions</h2>
-            <div
-              role="radiogroup"
-              aria-label="Suggested projects"
-              className={cx(
-                "grid grid-cols-3 gap-3 transition-opacity",
-                view.busy === "ideas" && "opacity-50",
-              )}
-              onKeyDown={(e) =>
-                arrowKeys(
-                  e,
-                  view.ideas.map((_, i) => ({ value: String(i) })),
-                  String(chosen ?? 0),
-                  (v) => setChosen(Number(v)),
-                )
-              }
-            >
-              {view.ideas.map((idea, i) => (
-                <IdeaTile
-                  key={idea.title}
-                  idea={idea}
-                  preview={view.previews[i]}
-                  value={String(i)}
-                  selected={chosen === i}
-                  tabbable={(chosen ?? 0) === i}
-                  onSelect={() => setChosen(i)}
-                  onOpen={() => void create(i)}
-                />
-              ))}
-            </div>
-
-            {/* A failed "Suggest Again" leaves the old cards: say so next to them (the page's notice is scrolled away). */}
-            {view.error && !view.busy && (
-              <div className="mt-4">
-                <Notice tone="bad">
-                  {view.error} These are still the suggestions from before.
-                </Notice>
+                {view.ideas.map((idea, i) => (
+                  <IdeaTile
+                    key={idea.title}
+                    idea={idea}
+                    preview={view.previews[i]}
+                    value={String(i)}
+                    selected={chosen === i}
+                    tabbable={(chosen ?? 0) === i}
+                    onSelect={() => setChosen(i)}
+                    onOpen={() => void create(i)}
+                  />
+                ))}
               </div>
-            )}
-            <div className="mt-4 flex items-center gap-2">
               <form
-                className="flex min-w-0 flex-1 gap-2"
+                className="mt-5 flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  suggest();
+                  suggest(tweak);
                 }}
               >
                 <Input
@@ -357,42 +279,15 @@ export default function NewProject({
                   placeholder="Not quite right? Say what to change, like “more about photos”"
                   aria-label="What to change"
                 />
-                <Button
-                  type="submit"
-                  disabled={!canAsk}
-                  busy={view.busy === "ideas"}
-                >
+                <Button type="submit" disabled={!view.aiReady || !!view.busy} busy={view.busy === "ideas"}>
                   Suggest Again
                 </Button>
               </form>
-              <Button
-                variant="primary"
-                className="ml-6"
-                disabled={chosen === null || !!view.busy}
-                onClick={() => chosen !== null && void create(chosen)}
-              >
-                {filling ? "Use This Project" : "Create Project"}
-              </Button>
-            </div>
-          </section>
-        )}
-
-        <div className="new-shelf mt-12 -mx-9">
-          <CourseShelf
-            go={go}
-            courses={view.courses}
-            projects={home?.projects ?? []}
-            aiReady={view.aiReady}
-            own={false}
-            title="Or pick a tested course"
-            note="No AI needed. Every step was run with real Python and real data."
-            onStart={startCourse}
-            startLabel={filling ? "Use This Course" : "Start"}
-            disabled={!!view.busy}
-          />
-        </div>
-      </Page>
-    </>
+            </>
+          )}
+        </>
+      )}
+    </StepFrame>
   );
 }
 
@@ -569,11 +464,11 @@ function ConnectAi() {
   const ai = useAi();
   return (
     <Group
-      title="Connect the AI (free, about 2 minutes)"
+      title="Get your free key"
       footer={
         <>
           {ai?.keyNote && <span className="mb-1 block text-label">{ai.keyNote}</span>}
-          Your own project ideas, the help on the card and ⌥G need it. The tested courses below start without it. Gaide keeps the key in your Mac’s Keychain.
+          Your own project ideas, the help on the card and ⌥G need it. Gaide keeps the key in your Mac’s Keychain.
         </>
       }
     >

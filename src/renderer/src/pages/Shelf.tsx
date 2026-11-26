@@ -34,6 +34,7 @@ export function CourseShelf({
   courses: CourseCard[];
   projects: ProjectSummary[];
   aiReady: boolean;
+  /** Empty: no header (the page says it). */
   title?: string;
   note?: ReactNode;
   /** Show the "Make your own project" card. */
@@ -63,10 +64,12 @@ export function CourseShelf({
 
   return (
     <section className="shelf" aria-label={title}>
-      <header className="shelf-head">
-        <h2>{title}</h2>
-        {note && <p>{note}</p>}
-      </header>
+      {title && (
+        <header className="shelf-head">
+          <h2>{title}</h2>
+          {note && <p>{note}</p>}
+        </header>
+      )}
       <ul className="shelf-grid">
         {courses.map((c) => {
           // A course you started is a project with its title: open it, don't start a copy.

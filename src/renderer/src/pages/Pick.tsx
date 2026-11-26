@@ -1,0 +1,80 @@
+// The start page: one goal, pick what to build. Three tested courses and "Make your own project" side by side.
+// A course goes on to one more page (who writes the code), then opens. "Make your own" goes to New Project.
+import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import type { Mode } from "../../../shared/mode.ts";
+import { useHome, usePlan, type Route } from "../hooks.ts";
+import { Button } from "../ui.tsx";
+import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
+import { CourseShelf } from "./Shelf.tsx";
+
+export default function Pick({ go }: { go: (r: Route | string) => void }) {
+  const plan = usePlan();
+  const home = useHome();
+  const [course, setCourse] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>(savedMode);
+  const [starting, setStarting] = useState(false);
+  if (!plan || !home) return null;
+
+  if (course) {
+    const title = plan.courses.find((c) => c.id === course)?.title ?? "this course";
+    const start = async () => {
+      if (starting) return;
+      setStarting(true);
+      saveMode(mode);
+      try {
+        const id = await window.api.plan.pickCourse(course, mode);
+        if (id) go({ page: "project", id, tab: "now" });
+      } finally {
+        setStarting(false);
+      }
+    };
+    return (
+      <StepFrame
+        at={1}
+        of={2}
+        onBack={() => setCourse(null)}
+        title="Who writes the code?"
+        note={<>For “{title}”. You can change this later on the project page.</>}
+        action={
+          <Button variant="primary" size="pill" busy={starting} onClick={() => void start()}>
+            Start Course <ArrowRight size={15} strokeWidth={2.25} aria-hidden />
+          </Button>
+        }
+      >
+        <ModeChoice value={mode} onChange={setMode} />
+      </StepFrame>
+    );
+  }
+
+  return (
+    <StepFrame
+      at={0}
+      of={2}
+      wide
+      title="What do you want to build?"
+      note="Pick one to start. Each course was tested with real data. Or make a project about something you like."
+    >
+      <div className="pick-shelf">
+        <CourseShelf
+          go={go}
+          courses={plan.courses.slice(0, 3)}
+          projects={home.projects}
+          aiReady={home.aiReady}
+          title=""
+          onStart={async (id) => setCourse(id)}
+        />
+      </div>
+      <p className="pick-foot">
+        New to code? Try the{" "}
+        <button
+          className="sheet-link"
+          onClick={async () => go({ page: "project", id: await window.api.projects.startStarter(), tab: "now" })}
+        >
+          one-hour starter
+        </button>{" "}
+        first: every line is given.
+      </p>
+    </StepFrame>
+  );
+}

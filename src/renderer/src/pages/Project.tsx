@@ -81,7 +81,7 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       <>
         <Toolbar title="Project" />
         <Page>
-          <EmptyState title="This project isn’t in Gaide anymore" actions={<Button onClick={() => go("new")}>Make a Project</Button>} />
+          <EmptyState title="This project isn’t in Gaide anymore" actions={<Button onClick={() => go("pick")}>Make a Project</Button>} />
         </Page>
       </>
     );

@@ -70,7 +70,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
           <Finished
             title="Your Mac is ready"
             action={
-              <Button variant="primary" onClick={() => (location.hash = "#/new")}>
+              <Button variant="primary" onClick={() => (location.hash = "#/pick")}>
                 Choose a Project…
               </Button>
             }

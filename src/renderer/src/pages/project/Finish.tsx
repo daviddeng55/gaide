@@ -23,7 +23,7 @@ export default function Finish({ view }: { view: PlanView }) {
       <EmptyState
         title="Nothing to wrap up yet"
         actions={
-          <Button variant="primary" onClick={() => (location.hash = "#/new")}>
+          <Button variant="primary" onClick={() => (location.hash = "#/pick")}>
             Choose a Project…
           </Button>
         }

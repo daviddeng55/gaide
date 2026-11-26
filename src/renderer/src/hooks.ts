@@ -44,6 +44,7 @@ export function useStatus(): AppStatus | null {
 
 export type Route =
   | { page: "home" }
+  | { page: "pick" }
   | { page: "new" }
   | { page: "project"; id: string; tab: "now" | "plan" | "finish" }
   | { page: "settings" }
@@ -51,6 +52,7 @@ export type Route =
 
 export function parseRoute(hash: string): Route {
   const [page, id, tab] = hash.replace(/^#\/?/, "").split("/");
+  if (page === "pick") return { page: "pick" };
   if (page === "new") return { page: "new" };
   if (page === "settings") return { page: "settings" };
   if (page === "ideas") return { page: "ideas" };
