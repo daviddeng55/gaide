@@ -443,6 +443,12 @@ else {
     overlay.onDone = () => void guide.doneClicked();
     overlay.onTutor = (action) => {
       if (action === "line") return void guide.showLine();
+      // The permission is off: System Settings at Accessibility, and Gaide's window at its three-step help.
+      if (action === "permission") {
+        const id = projects?.view().plan?.id;
+        showMain(id ? `project/${id}/now` : undefined);
+        return void openAccessibilityPane();
+      }
       // "See it": Gaide's window, at the active project's step, where the interactive picture is.
       if (action === "see") {
         const id = projects?.view().plan?.id;

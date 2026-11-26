@@ -640,6 +640,18 @@ export function CursorCard({
         </div>
       )}
       {card?.tutor && <TutorBlock t={card.tutor} />}
+      {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
+      {card?.noPermission && (
+        <div className="cc-hint" role="alert">
+          <span className="cc-label">Gaide can’t point</span>
+          <p>Your Mac turned off Gaide’s Accessibility switch, so there is no arrow. The steps and checks still work.</p>
+          <div className="cc-tutor-row">
+            <TutorButton action="permission" primary>
+              Fix in Settings
+            </TutorButton>
+          </div>
+        </div>
+      )}
       <footer className="cc-foot">
         {askable && (
           <>

@@ -69,6 +69,8 @@ export type StepCard = {
   tutor?: CardTutor;
   /** With an AI and no tutor block yet: a check's hint (`hint`) gets a button to have Gaide look at the cause. */
   canAsk?: boolean;
+  /** macOS doesn't let Gaide use Accessibility (never given, or lost after an update): no arrow, and a way to fix it. */
+  noPermission?: boolean;
 };
 
 /** `pause`: the part before was just finished: a good place to stop for today, and how long this part takes. */
@@ -77,7 +79,8 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
 /** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
 /** `see`: bring Gaide's window forward at the step, where its interactive picture is (shared/concepts.ts). */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see"] as const;
+/** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**

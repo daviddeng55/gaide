@@ -883,6 +883,17 @@ test("help that fades: other words and no Copy; 'Show me' brings the step back; 
   runner.stop();
 });
 
+test("no Accessibility: the card says so (to offer the fix), and says nothing once it's back", async () => {
+  let allowed = false;
+  const t = setup(["a"], {}, undefined, {}, {}, undefined, () => (allowed ? { button: "copy" } : { button: "copy", noPermission: true }));
+  await t.runner.start();
+  assert.equal(t.cards.at(-1)?.noPermission, true);
+  allowed = true;
+  await t.runner.reshow();
+  assert.equal(t.cards.at(-1)?.noPermission, undefined);
+  t.runner.stop();
+});
+
 test("a step with blanks: the card shows the blanks; 'Show me' shows and copies the full answer", async () => {
   const t = setup(["a"], {}, undefined, { a: "nn.Linear(___, 32)" }, { a: { solution: "nn.Linear(64, 32)" } }, undefined, () => ({ button: "show" }));
   await t.runner.start();

@@ -442,6 +442,8 @@ export class GuideService {
     const t = this.tutor?.stepId === step.id ? this.tutor : null;
     if (t?.card) h = { ...(h ?? { button: "copy" }), tutor: t.card };
     else if (t?.ai) h = { ...(h ?? { button: "copy" }), canAsk: true };
+    // No Accessibility (never given, or lost after an update): the card says so, with a way to fix it.
+    if (!this.accessibility) h = { ...(h ?? { button: "copy" }), noPermission: true };
     return h;
   }
 
@@ -950,21 +952,24 @@ export class GuideService {
     const now = !!(await this.ax()?.hasPermission().catch(() => false));
     if (now !== this.accessibility) {
       this.accessibility = now;
+      if (this.started) void this.runner?.reshow(); // the card's permission line comes or goes
       this.push();
     }
     return now;
   }
 
-  /** Notices when the learner grants Accessibility in System Settings (no restart needed). */
+  /**
+   * Notices when the learner grants Accessibility in System Settings (no restart needed), and when macOS takes it away
+   * while Gaide runs (the switch turned off, or an update that left an old switch behind): the card says so at once.
+   */
   private async refreshAccessibility() {
-    if (this.accessibility) return;
     const now = !!(await this.ax()?.hasPermission().catch(() => false));
-    if (now) {
-      this.accessibility = true;
-      await this.warmAx();
-      void this.runner?.reshow(); // the arrow can point now, instead of the bubble alone
-      this.push();
-    }
+    if (now === this.accessibility) return;
+    this.accessibility = now;
+    if (now) await this.warmAx();
+    else console.log("[guide] Accessibility permission lost");
+    void this.runner?.reshow(); // the arrow can point now, or the card says why it can't
+    this.push();
   }
 
   view(): GuideView {
