@@ -153,6 +153,7 @@ function Art({ id }: { id: string }) {
   if (id === "spotify-genres") return <SongArt />;
   if (id === "spam-filter") return <SpamArt />;
   if (id === "everest") return <PeakArt />;
+  if (id === "pokemon-groups") return <GroupsArt />;
   return null;
 }
 
@@ -274,6 +275,29 @@ function PeakArt() {
       <path d="M176 34 L154 62 L166 58 L176 68 L188 58 L198 64 Z" fill="#fff" />
       <line x1="176" y1="34" x2="176" y2="10" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
       <path d="M176 10 L196 16 L176 22 Z" fill="#ff6b4a" />
+    </>,
+  );
+}
+
+/** Groups found with no labels: three clouds of dots, each with its centre marked. */
+function GroupsArt() {
+  const clouds: [number, number, string][] = [
+    [80, 110, "rgb(255 255 255 / 0.85)"],
+    [170, 60, "#ffe08a"],
+    [250, 120, "#ffb3a1"],
+  ];
+  // Fixed offsets, the same for every cloud: no randomness, so the picture never changes.
+  const spots = [[-22, -8], [-12, 14], [0, -18], [8, 6], [18, -4], [-4, 24], [24, 16], [-26, 10], [12, -20], [30, -2], [-16, -24], [4, 30]];
+  return svg(
+    <>
+      {clouds.map(([cx, cy, fill], i) => (
+        <g key={i}>
+          {spots.map(([dx, dy], j) => (
+            <circle key={j} cx={cx + dx * 1.3} cy={cy + dy * 1.2} r="5" fill={fill} />
+          ))}
+          <circle cx={cx} cy={cy} r="10" fill="none" stroke="#fff" strokeWidth="3" />
+        </g>
+      ))}
     </>,
   );
 }

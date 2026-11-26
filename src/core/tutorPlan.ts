@@ -192,7 +192,7 @@ const CORE: [RegExp, string][] = [
   [/\.backward\s*\(/, "the training step"],
   [/\.fit\s*\(/, "fitting the model"],
   [/\.predict\s*\(/, "the model's predictions"],
-  [/\b(?:accuracy_score|mean_squared_error|f1_score|r2_score)\b/, "the score"],
+  [/\b(?:accuracy_score|mean_squared_error|f1_score|r2_score|silhouette_score)\b/, "the score"],
   [/\b(?:RandomForest|LogisticRegression|LinearRegression|DecisionTree|KNeighbors|SVC|GradientBoosting)\w*\s*\(/, "the model"],
 ];
 
@@ -835,7 +835,7 @@ export function courseProblems(ms: TutorMilestone[], start: Files = new Map()): 
   if (steps.length < COURSE.minSteps) out.push(`${steps.length} steps`);
   if (steps.filter((s) => s.type === "change").length < COURSE.minChanges) out.push("fewer than 2 experiments");
   const typed = steps.filter((s) => s.type === "write").map((s) => s.code ?? "").join("\n");
-  if (!/\b(?:accuracy_score|mean_squared_error|mean_absolute_error|f1_score|r2_score|\.score\s*\()/.test(typed)) out.push("no score the learner types");
+  if (!/\b(?:accuracy_score|mean_squared_error|mean_absolute_error|f1_score|r2_score|silhouette_score|\.score\s*\()/.test(typed)) out.push("no score the learner types");
   if (!hasRealData(ms, start)) out.push("no real data");
   return out;
 }
