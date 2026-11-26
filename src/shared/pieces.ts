@@ -21,3 +21,12 @@ export function codePieces(code: string): { from: number; lines: string[] }[] {
   }
   return out;
 }
+
+/**
+ * The change on a line, in words. When the whole new line is long and the code box below already shows it, the words
+ * point there instead of repeating it (a 150-character line was on the card twice, four lines each).
+ */
+export function lineChangeWords(change: string, shown: string | undefined): string {
+  const whole = /^make it `(.+)`$/.exec(change)?.[1];
+  return whole && whole.length > 60 && shown?.trim() === whole.trim() ? "make it the line below" : change;
+}

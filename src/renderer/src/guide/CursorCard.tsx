@@ -24,7 +24,7 @@ import {
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
-import { codePieces } from "../../../shared/pieces.ts";
+import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
@@ -446,7 +446,7 @@ export function CursorCard({
             <div className="cc-change">
               <span className="cc-label">Line {card.line.n} of your file</span>
               <p>
-                <Words text={`On line ${card.line.n}, ${card.line.change}.`} />
+                <Words text={`On line ${card.line.n}, ${lineChangeWords(card.line.change, card.type)}.`} />
               </p>
               <div className="cc-tutor-row">
                 <TutorButton action="line" primary>
