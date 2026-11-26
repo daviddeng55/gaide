@@ -1,0 +1,524 @@
+{
+ "idea": {
+  "title": "Taylor Swift Era Detective",
+  "pitch": "Teach a forest to hear which era a Taylor Swift song is from, country, pop or folk, from Spotify's measures of its sound, and learn why small data needs cross-validation.",
+  "whyItFits": "A dataset you can hear, and small enough to show a trap most courses skip: with 191 songs, the test score jumps by over 12 points just by shuffling. Cross-validation fixes it, and the candy face-off ends it.",
+  "skillsTaught": [
+   "Grouping labels into classes",
+   "Comparing classes by their averages",
+   "The luck of one split",
+   "Cross-validation",
+   "Feature importance",
+   "Many classes against few"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that sort 191 songs into three eras, compare how each era sounds, show one split's luck, cross-validate a forest to an honest score with its spread, find what gives an era away, and rank Halloween candy.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Taylor Swift Era Detective"
+    },
+    {
+     "kind": "chart",
+     "label": "Acousticness against energy, by era"
+    },
+    {
+     "kind": "table",
+     "label": "Three splits, three scores"
+    },
+    {
+     "kind": "table",
+     "label": "Five folds and the average"
+    },
+    {
+     "kind": "chart",
+     "label": "What gives an era away"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the songs",
+   "goal": "By the end of this part you will have songs.csv: every song on 10 Taylor Swift albums with how it sounds, and its era: country, pop or folk.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2023/2023-10-17/taylor_album_songs.csv\"\nprint(\"Downloading the songs...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_songs.csv\", index=False)\nprint(f\"Saved {len(df)} songs to raw_songs.csv\")",
+     "explain": "The songs of Taylor Swift's albums with Spotify's measures of their sound, from the taylor package for R, shared by the TidyTuesday project. danceability, energy, acousticness and valence (how happy it sounds) go from 0 to 1; tempo is in beats a minute."
+    },
+    {
+     "type": "run",
+     "title": "Download the songs",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_songs.csv.",
+     "expect": "Downloading the songs..., then: Saved 194 songs to raw_songs.csv.",
+     "makes": "raw_songs.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the songs",
+     "file": "look.py",
+     "why": "Before a model, you look: how many songs, which albums, what is missing.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_songs.csv\")\nprint(df.shape)\nprint(df[[\"album_name\", \"track_name\", \"energy\", \"acousticness\"]].head())\nprint(df[\"album_name\"].value_counts())\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nprint(df[sound].isna().sum())\ndf[\"album_name\"].value_counts().to_csv(\"albums.csv\")",
+     "explain": "`value_counts()` counts the songs on each album. `isna().sum()` counts the gaps in each sound measure.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_songs.csv\")\nprint(df.shape)\nprint(df[[\"album_name\", \"track_name\", \"energy\", \"acousticness\"]].head())\nprint(df[\"album_name\"].___())\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nprint(df[sound].isna().sum())\ndf[\"album_name\"].value_counts().to_csv(\"albums.csv\")",
+     "think": "Which method counts how many rows have each value?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the songs",
+     "file": "look.py",
+     "why": "How many songs? How many albums?",
+     "expect": "(194, 29), the first songs (Tim McGraw, Picture To Burn…), then 10 albums from Red (Taylor's Version) with 30 songs to reputation with 15. 3 songs have no sound measures.",
+     "makes": "albums.csv",
+     "recall": "Why does a small dataset need extra care?",
+     "recallChoices": [
+      "It is faster",
+      "With few rows, the test part is small, and its score depends on luck",
+      "It has no gaps"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "With 191 songs, a test of 48 songs can be easy or hard by chance. You will see it, and fix it.",
+     "guess": {
+      "question": "How many songs do you think the data has, on all its albums?",
+      "choices": [
+       "About 50",
+       "About 200",
+       "About 2,000"
+      ],
+      "answer": 1,
+      "explain": "About 200: 194 songs on 10 albums. Small for machine learning: a test quarter is only about 48 songs."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Give each album its era",
+     "file": "clean.py",
+     "why": "Ten albums are too many to start. Group them into three eras with very different sounds: country, pop and folk.",
+     "expect": "Twenty lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\ndf = df.dropna(subset=sound)\neras = {\n    \"Taylor Swift\": \"country\",\n    \"Fearless (Taylor's Version)\": \"country\",\n    \"Speak Now\": \"country\",\n    \"Red (Taylor's Version)\": \"country\",\n    \"1989\": \"pop\",\n    \"reputation\": \"pop\",\n    \"Lover\": \"pop\",\n    \"Midnights\": \"pop\",\n    \"folklore\": \"folk\",\n    \"evermore\": \"folk\",\n}\ndf[\"era\"] = df[\"album_name\"].map(eras)\nprint(df[\"era\"].value_counts())\ndf.to_csv(\"songs.csv\", index=False)",
+     "explain": "eras is a dictionary from each album to its era. `map(eras)` swaps each album name for its era.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\ndf = df.dropna(subset=sound)\neras = {\n    \"Taylor Swift\": \"country\",\n    \"Fearless (Taylor's Version)\": \"country\",\n    \"Speak Now\": \"country\",\n    \"Red (Taylor's Version)\": \"country\",\n    \"1989\": \"pop\",\n    \"reputation\": \"pop\",\n    \"Lover\": \"pop\",\n    \"Midnights\": \"pop\",\n    \"folklore\": \"folk\",\n    \"evermore\": \"folk\",\n}\ndf[\"era\"] = df[\"album_name\"].___(eras)\nprint(df[\"era\"].value_counts())\ndf.to_csv(\"songs.csv\", index=False)",
+     "think": "Which pandas method swaps each value using a dictionary?"
+    },
+    {
+     "type": "run",
+     "title": "Give the eras",
+     "file": "clean.py",
+     "why": "How many songs in each era?",
+     "expect": "country 88, pop 69, folk 34.",
+     "makes": "songs.csv"
+    }
+   ]
+  },
+  {
+   "title": "Hear the eras in numbers",
+   "goal": "By the end of this part you will have compared how each era sounds, in numbers and in a picture.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Compare the eras",
+     "file": "sounds.py",
+     "why": "If the eras sound different, their numbers differ: average each measure by era.",
+     "expect": "Thirteen lines in colour. The tab of sounds.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\npd.set_option(\"display.max_columns\", 10, \"display.width\", 200)\ndf = pd.read_csv(\"songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nprint(df.groupby(\"era\")[sound].mean().round(2))\nfor era, songs in df.groupby(\"era\"):\n    plt.scatter(songs[\"acousticness\"], songs[\"energy\"], label=era)\nplt.xlabel(\"acousticness\")\nplt.ylabel(\"energy\")\nplt.legend()\nplt.savefig(\"eras.png\")",
+     "explain": "`groupby(\"era\")[sound].mean()` is each era's average song. The loop draws each era in its own colour: acousticness across, energy up."
+    },
+    {
+     "type": "run",
+     "title": "Compare the eras",
+     "file": "sounds.py",
+     "why": "Read the table: what makes each era its own?",
+     "expect": "Each era's average: folk acousticness 0.76 against 0.19 for country; pop speechiness 0.09 against 0.04 for country; country is the loudest (-5.93) and fastest (129.75).",
+     "makes": "eras.png",
+     "look": "Folk songs sit at the right and low: acoustic and calm. Pop sits at the left and higher: electronic and energetic. Country is spread in between.",
+     "guess": {
+      "question": "Which era do you think is the most acoustic?",
+      "choices": [
+       "Country",
+       "Pop",
+       "Folk"
+      ],
+      "answer": 2,
+      "explain": "Folk: acousticness 0.76, against 0.27 for pop and 0.19 for country. folklore and evermore were made with guitars and pianos."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Draw speechiness instead",
+     "file": "sounds.py",
+     "why": "An experiment: put speechiness, how much a song sounds like talking, across.",
+     "expect": "The scatter line now uses songs[\"speechiness\"]. The tab shows no white dot.",
+     "replaces": "    plt.scatter(songs[\"acousticness\"], songs[\"energy\"], label=era)",
+     "line": "    plt.scatter(songs[\"speechiness\"], songs[\"energy\"], label=era)"
+    },
+    {
+     "type": "run",
+     "title": "Draw speechiness against energy",
+     "file": "sounds.py",
+     "why": "Do the eras sit apart on this one too?",
+     "expect": "The same table. eras.png now has speechiness across.",
+     "makes": "eras.png",
+     "look": "Pop songs reach further to the right: more talking-like vocals. Folk and country stay at the left."
+    }
+   ]
+  },
+  {
+   "title": "One test, one score",
+   "goal": "By the end of this part you will have trained a forest to tell the era from the sound, scored on one test part, against a baseline of always saying country.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train a forest and score it once",
+     "file": "one_split.py",
+     "why": "The usual way: keep a quarter of the songs back, train on the rest, score on the quarter.",
+     "expect": "Fifteen lines in colour, with words in place of the ___. The tab of one_split.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nprint(f\"Always say country: {(df['era'] == 'country').mean() * 100:.1f}% right\")\ntrain_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=0, stratify=df[\"era\"])\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nforest.fit(train_x, train_y)\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"On {len(test_y)} test songs: {right:.1f}% right\")\njson.dump({\"split_accuracy\": round(right, 1)}, open(\"one_split.json\", \"w\"))",
+     "explain": "`random_state=0` picks which songs go to the test. Remember it: it matters more than you think.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nprint(f\"Always say country: {(df['era'] == 'country').mean() * 100:.1f}% right\")\ntrain_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=0, stratify=df[\"era\"])\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nforest.___(train_x, train_y)\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"On {len(test_y)} test songs: {right:.1f}% right\")\njson.dump({\"split_accuracy\": round(right, 1)}, open(\"one_split.json\", \"w\"))",
+     "think": "Which method trains the forest?"
+    },
+    {
+     "type": "run",
+     "title": "Score it once",
+     "file": "one_split.py",
+     "why": "Compare with always saying country.",
+     "expect": "Always say country: 46.1% right. On 48 test songs: 70.8% right.",
+     "makes": "one_split.json",
+     "guess": {
+      "question": "Always saying country is right 46.1% of the time. From the sound alone, how often will the forest be right?",
+      "choices": [
+       "About 50%",
+       "About 70%",
+       "About 99%"
+      ],
+      "answer": 1,
+      "explain": "70.8% of 48 test songs, against 46.1% for always saying country. The sound says a lot about the era."
+     }
+    },
+    {
+     "type": "write",
+     "title": "See which eras it mixes up",
+     "file": "one_split.py",
+     "why": "A confusion matrix: for each real era (a row), how many test songs were guessed as each era (a column).",
+     "expect": "Four more lines in colour. The tab shows no white dot.",
+     "code": "from sklearn.metrics import confusion_matrix\n\nlabels = [\"country\", \"pop\", \"folk\"]\nprint(pd.DataFrame(confusion_matrix(test_y, forest.predict(test_x), labels=labels), index=labels, columns=labels))",
+     "explain": "The same confusion_matrix as on the Olympic course, if you did it: right guesses on the diagonal."
+    },
+    {
+     "type": "run",
+     "title": "Read the mix-ups",
+     "file": "one_split.py",
+     "why": "Which two eras get mixed up most?",
+     "expect": "The two lines again, then the table: 16 country songs right, 4 guessed as pop; 12 pop right; 6 folk right, 3 guessed as pop.",
+     "makes": "one_split.json"
+    }
+   ]
+  },
+  {
+   "title": "The luck of the split",
+   "goal": "By the end of this part you will have changed only which songs go to the test, and seen the score jump by over 12 points: with small data, one split is luck.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Split the songs another way",
+     "file": "one_split.py",
+     "why": "An experiment: the same model, the same songs, only another shuffle for the test part.",
+     "expect": "The split line now says random_state=1. The tab shows no white dot.",
+     "replaces": "train_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=0, stratify=df[\"era\"])",
+     "line": "train_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=1, stratify=df[\"era\"])"
+    },
+    {
+     "type": "run",
+     "title": "Score the other split",
+     "file": "one_split.py",
+     "why": "Compare with the first split.",
+     "expect": "On 48 test songs: 83.3% right. 22 of 22 country songs right this time.",
+     "makes": "one_split.json",
+     "guess": {
+      "question": "Only the shuffle changed. What happens to the score?",
+      "choices": [
+       "It stays the same",
+       "It changes by a few tenths",
+       "It jumps by over 10 points"
+      ],
+      "answer": 2,
+      "explain": "It jumps: 83.3% against 70.8%, over 12 points, with the same model. Only the luck of which songs were tested changed."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Split them a third way",
+     "file": "one_split.py",
+     "why": "One more shuffle.",
+     "expect": "The split line now says random_state=4. The tab shows no white dot.",
+     "replaces": "train_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=1, stratify=df[\"era\"])",
+     "line": "train_x, test_x, train_y, test_y = train_test_split(df[sound], df[\"era\"], test_size=0.25, random_state=4, stratify=df[\"era\"])"
+    },
+    {
+     "type": "run",
+     "title": "Score the third split",
+     "file": "one_split.py",
+     "why": "Which of the three scores is the true one?",
+     "expect": "On 48 test songs: 70.8% right again. Three splits: 70.8, 83.3, 70.8.",
+     "makes": "one_split.json",
+     "recall": "Why did the score change when only the split changed?",
+     "recallChoices": [
+      "The model got worse",
+      "With 48 test songs, which songs land in the test decides much of the score",
+      "It is a bug"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A small test part is a small sample: some splits are easy, some hard. One split's score is partly luck."
+    }
+   ]
+  },
+  {
+   "title": "Cross-validation: every song tests once",
+   "goal": "By the end of this part you will have scored the forest with cross-validation, five tests that each use a different fifth of the songs, and an honest average with how much it varies.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Score it five times",
+     "file": "cv.py",
+     "why": "Cut the songs into 5 parts (folds). Train on 4, test on the 5th, five times, so every song is tested once. The average is fairer than any one split.",
+     "expect": "Thirteen lines in colour, with words in place of the ___. The tab of cv.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import cross_val_score, StratifiedKFold\nfrom sklearn.ensemble import RandomForestClassifier\n\ndf = pd.read_csv(\"songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nscores = cross_val_score(forest, df[sound], df[\"era\"], cv=folds) * 100\nprint(f\"Each fold: {scores.round(1)}\")\nprint(f\"Average: {scores.mean():.1f}%, give or take {scores.std():.1f}\")\njson.dump({\"cv_accuracy\": round(scores.mean(), 1)}, open(\"cv.json\", \"w\"))",
+     "explain": "`StratifiedKFold(n_splits=5, shuffle=True)` cuts the songs into 5 folds with the same share of each era. `cross_val_score` trains and scores the forest once per fold. `.std()` says how far the five scores usually are from their average.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import cross_val_score, StratifiedKFold\nfrom sklearn.ensemble import RandomForestClassifier\n\ndf = pd.read_csv(\"songs.csv\")\nsound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]\nfolds = StratifiedKFold(n_splits=___, shuffle=True, random_state=0)\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nscores = ___(forest, df[sound], df[\"era\"], cv=folds) * 100\nprint(f\"Each fold: {scores.round(1)}\")\nprint(f\"Average: {scores.mean():.1f}%, give or take {scores.std():.1f}\")\njson.dump({\"cv_accuracy\": round(scores.mean(), 1)}, open(\"cv.json\", \"w\"))",
+     "think": "Which scikit-learn function trains and scores once per fold? And how many folds does the step ask for?",
+     "search": "cross_val_score"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate",
+     "file": "cv.py",
+     "why": "Read the five scores, then the average.",
+     "expect": "Each fold: 84.6, 81.6, 73.7, 76.3, 68.4. Average: 76.9%, give or take 5.7.",
+     "makes": "cv.json",
+     "recall": "What does cross-validation give you that one split doesn't?",
+     "recallChoices": [
+      "A faster model",
+      "Every row tested once, an average score, and how much it varies",
+      "More data"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Five tests instead of one: the average is fairer, and the spread tells you how much to trust it.",
+     "guess": {
+      "question": "Five folds, five scores. How far apart do you think they are?",
+      "choices": [
+       "All the same",
+       "Spread over about 15 points"
+      ],
+      "answer": 1,
+      "explain": "Spread over about 15 points: from 68.4 to 84.6. That is why one split can't be trusted, and the average can."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Use 10 folds",
+     "file": "cv.py",
+     "why": "An experiment: 10 folds. Each test is smaller, and there are more of them.",
+     "expect": "The folds line now says n_splits=10. The tab shows no white dot.",
+     "replaces": "folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)",
+     "line": "folds = StratifiedKFold(n_splits=10, shuffle=True, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate with 10 folds",
+     "file": "cv.py",
+     "why": "Compare the average and the spread with 5 folds.",
+     "expect": "Ten scores from 63.2 to 90. Average: 76.9%, give or take 8.6: the same average, a wider spread, as each test is smaller.",
+     "makes": "cv.json"
+    }
+   ]
+  },
+  {
+   "title": "What gives an era away",
+   "goal": "By the end of this part you will know which sound measures tell the eras apart the most.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Rank the measures",
+     "file": "cv.py",
+     "why": "Cross-validation scored the forest; now train it once on every song and ask what it leaned on.",
+     "expect": "Eight more lines in colour. The tab shows no white dot.",
+     "code": "import matplotlib.pyplot as plt\n\nforest.fit(df[sound], df[\"era\"])\nimportance = pd.Series(forest.feature_importances_, index=sound).sort_values()\nprint(importance.round(2))\nimportance.plot.barh(title=\"What gives an era away\")\nplt.tight_layout()\nplt.savefig(\"importance.png\")",
+     "explain": "`feature_importances_` holds one number per measure, adding up to 1. The bigger, the more the trees used it."
+    },
+    {
+     "type": "run",
+     "title": "Rank the measures",
+     "file": "cv.py",
+     "why": "Read the list from the bottom up.",
+     "expect": "The ten folds again, then the measures from least to most: tempo 0.08 … loudness 0.18, speechiness 0.25.",
+     "makes": "importance.png",
+     "look": "The longest bars are speechiness, loudness and acousticness: how much talking, how loud, how acoustic. Tempo hardly matters.",
+     "guess": {
+      "question": "Which measure do you think helps the most?",
+      "choices": [
+       "Tempo",
+       "Speechiness: how much the song sounds like talking",
+       "Valence: how happy it sounds"
+      ],
+      "answer": 1,
+      "explain": "Speechiness: 0.25. Pop songs sound more like talking (0.09 on average, against 0.04 for country), as in rap-like verses."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Two more experiments: albums, and one measure less",
+   "goal": "By the end of this part you will have asked the forest for the album itself, 10 choices instead of 3, and taken away the measure it leaned on most.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Predict the album, not the era",
+     "file": "cv.py",
+     "why": "An experiment: the same cross-validation, with album_name as the answer.",
+     "expect": "The scores line now uses df[\"album_name\"]. The tab shows no white dot.",
+     "replaces": "scores = cross_val_score(forest, df[sound], df[\"era\"], cv=folds) * 100",
+     "line": "scores = cross_val_score(forest, df[sound], df[\"album_name\"], cv=folds) * 100"
+    },
+    {
+     "type": "run",
+     "title": "Guess the album",
+     "file": "cv.py",
+     "why": "Compare with the eras.",
+     "expect": "Ten folds from 10.5 to 57.9. Average: 29.4%, give or take 14.6.",
+     "makes": "importance.png",
+     "guess": {
+      "question": "10 albums instead of 3 eras. How will the score do?",
+      "choices": [
+       "About the same",
+       "Much lower: albums of one era sound alike"
+      ],
+      "answer": 1,
+      "explain": "Much lower: 29.4%, with a huge spread. Albums of one era sound alike: folklore and evermore are hard to tell apart even for fans."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Back to the eras",
+     "file": "cv.py",
+     "why": "Back to three eras, the question the sound can answer.",
+     "expect": "The scores line uses df[\"era\"] again. The tab shows no white dot.",
+     "replaces": "scores = cross_val_score(forest, df[sound], df[\"album_name\"], cv=folds) * 100",
+     "line": "scores = cross_val_score(forest, df[sound], df[\"era\"], cv=folds) * 100"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate the eras again",
+     "file": "cv.py",
+     "why": "The score you trust for this model.",
+     "expect": "Average: 76.9%, give or take 8.6: the eras again.",
+     "makes": "importance.png"
+    },
+    {
+     "type": "change",
+     "title": "Leave out speechiness",
+     "file": "cv.py",
+     "why": "An experiment: if speechiness helps most, how much does the score fall without it?",
+     "expect": "The sound line no longer has speechiness. The tab shows no white dot.",
+     "replaces": "sound = [\"danceability\", \"energy\", \"loudness\", \"speechiness\", \"acousticness\", \"valence\", \"tempo\"]",
+     "line": "sound = [\"danceability\", \"energy\", \"loudness\", \"acousticness\", \"valence\", \"tempo\"]"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate without speechiness",
+     "file": "cv.py",
+     "why": "Compare the average with all seven measures.",
+     "expect": "Ten folds from 57.9 to 68.4. Average: 65.4%, give or take 3.4: much lower than 76.9% with speechiness.",
+     "makes": "importance.png"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: Halloween candy",
+   "goal": "By the end of this part you will have used cross-validation on new data, with less help: 83 candies, and what makes people pick one over another.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the candy",
+     "file": "candy.py",
+     "why": "New data, even smaller: 85 candies, and how often people picked each in a face-off with another. Two are coins, as a joke: they go.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of candy.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import cross_val_score, KFold\nfrom sklearn.ensemble import RandomForestRegressor\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/fivethirtyeight/data/master/candy-power-ranking/candy-data.csv\")\ndf = df[~df[\"competitorname\"].isin([\"One dime\", \"One quarter\"])]\ninputs = [\"chocolate\", \"fruity\", \"caramel\", \"peanutyalmondy\", \"nougat\", \"crispedricewafer\", \"hard\", \"bar\", \"pluribus\", \"sugarpercent\", \"pricepercent\"]\nprint(f\"{len(df)} candies. The favourite: {df.loc[df['winpercent'].idxmax(), 'competitorname']}\")\ndf.to_csv(\"candy.csv\", index=False)",
+     "explain": "The candy ranking is from FiveThirtyEight. winpercent is how often people picked it, from 0 to 100. The other columns are 1 if the candy has it (chocolate, caramel…). `~` means not.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import cross_val_score, KFold\nfrom sklearn.ensemble import RandomForestRegressor\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/fivethirtyeight/data/master/candy-power-ranking/candy-data.csv\")\ndf = df[~df[\"competitorname\"].___([\"One dime\", \"One quarter\"])]\ninputs = [\"chocolate\", \"fruity\", \"caramel\", \"peanutyalmondy\", \"nougat\", \"crispedricewafer\", \"hard\", \"bar\", \"pluribus\", \"sugarpercent\", \"pricepercent\"]\nprint(f\"{len(df)} candies. The favourite: {df.loc[df['winpercent'].idxmax(), 'competitorname']}\")\ndf.to_csv(\"candy.csv\", index=False)",
+     "think": "Which method checks if each value is in a list?"
+    },
+    {
+     "type": "run",
+     "title": "Load the candy",
+     "file": "candy.py",
+     "why": "Which candy wins?",
+     "expect": "83 candies. The favourite: Reese's Peanut Butter cup.",
+     "makes": "candy.csv"
+    },
+    {
+     "type": "write",
+     "title": "Cross-validate a forest on the candy",
+     "file": "candy.py",
+     "why": "With 83 rows, one split would be pure luck: use cross-validation from the start. The answer is a number, so the score is the average error.",
+     "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "folds = KFold(n_splits=5, shuffle=True, random_state=0)\nforest = RandomForestRegressor(n_estimators=200, min_samples_leaf=3, random_state=0)\nerrors = -cross_val_score(forest, df[inputs], df[\"winpercent\"], cv=folds, scoring=\"neg_mean_absolute_error\")\nguess = (df[\"winpercent\"] - df[\"winpercent\"].mean()).abs().mean()\nprint(f\"The same guess for every candy: off by {guess:.1f} points. Forest: off by {errors.mean():.1f}, give or take {errors.std():.1f}\")\nforest.fit(df[inputs], df[\"winpercent\"])\nprint(pd.Series(forest.feature_importances_, index=inputs).sort_values(ascending=False).head(3).round(2))\njson.dump({\"candy_mae\": round(errors.mean(), 1)}, open(\"candy.json\", \"w\"))",
+     "explain": "`KFold` is the plain version, for a number answer. `scoring=\"neg_mean_absolute_error\"` scores each fold by its average error; scikit-learn makes it negative (bigger is better), so the minus turns it back.",
+     "blanks": "folds = KFold(n_splits=___, shuffle=True, random_state=0)\nforest = RandomForestRegressor(n_estimators=200, min_samples_leaf=3, random_state=0)\nerrors = -___(forest, df[inputs], df[\"winpercent\"], cv=folds, scoring=\"neg_mean_absolute_error\")\nguess = (df[\"winpercent\"] - df[\"winpercent\"].mean()).abs().mean()\nprint(f\"The same guess for every candy: off by {guess:.1f} points. Forest: off by {errors.mean():.1f}, give or take {errors.std():.1f}\")\nforest.fit(df[inputs], df[\"winpercent\"])\nprint(pd.Series(forest.feature_importances_, index=inputs).sort_values(ascending=False).head(3).round(2))\njson.dump({\"candy_mae\": round(errors.mean(), 1)}, open(\"candy.json\", \"w\"))",
+     "think": "Which function scores once per fold? And how many folds?"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate the candy",
+     "file": "candy.py",
+     "why": "Compare with the same guess for every candy, then read what matters.",
+     "expect": "The same guess for every candy: off by 12.2 points. Forest: off by 8.9, give or take 0.8. Then what matters: chocolate 0.49, sugarpercent 0.16, pricepercent 0.16.",
+     "makes": "candy.json",
+     "recall": "What did you do again on the candy, with less help?",
+     "recallChoices": [
+      "One split and a score",
+      "Cleaned, cross-validated with an average and a spread, and read what mattered",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Small data, cross-validation from the start: the same idea on new data.",
+     "guess": {
+      "question": "What do you think matters most for a candy to win?",
+      "choices": [
+       "Being fruity",
+       "Chocolate",
+       "Being hard"
+      ],
+      "answer": 1,
+      "explain": "Chocolate: 0.49 of the importance, three times anything else. The winner, Reese's Peanut Butter cup, is chocolate and peanut."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Use 10 folds on the candy",
+     "file": "candy.py",
+     "why": "Your own experiment: 10 folds.",
+     "expect": "The folds line now says n_splits=10. The tab shows no white dot.",
+     "replaces": "folds = KFold(n_splits=5, shuffle=True, random_state=0)",
+     "line": "folds = KFold(n_splits=10, shuffle=True, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Cross-validate with 10 folds",
+     "file": "candy.py",
+     "why": "Does the average move? The spread?",
+     "expect": "Forest: off by 8.9, give or take 1.5: the same average, a wider spread with smaller folds.",
+     "makes": "candy.json"
+    }
+   ]
+  }
+ ]
+}

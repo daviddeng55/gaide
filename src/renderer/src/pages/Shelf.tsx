@@ -160,6 +160,7 @@ function Art({ id }: { id: string }) {
   if (id === "plot-writer") return <WriteArt />;
   if (id === "olympic-sport") return <PodiumArt />;
   if (id === "space-rocks") return <RockArt />;
+  if (id === "swift-eras") return <ErasArt />;
   return null;
 }
 
@@ -391,6 +392,19 @@ function RockArt() {
       <circle cx="286" cy="136" r="10" fill="none" stroke="#ffe08a" strokeWidth="2.5" />
       <path d="M60 30 L190 92" stroke="rgb(255 255 255 / 0.5)" strokeWidth="6" strokeLinecap="round" />
       <circle cx="200" cy="96" r="13" fill="#fff" />
+    </>,
+  );
+}
+
+/** A sound wave in three stretches, one per era: tall and even, sharp, then soft. */
+function ErasArt() {
+  const bars = [60, 72, 64, 78, 66, 74, 40, 96, 30, 104, 36, 90, 26, 34, 22, 38, 28, 30];
+  const colours = ["rgb(255 255 255 / 0.9)", "#ffe08a", "#cfe3ff"];
+  return svg(
+    <>
+      {bars.map((h, i) => (
+        <rect key={i} x={26 + i * 15.5} y={90 - h / 2} width="9" height={h} rx="4.5" fill={colours[Math.floor(i / 6)]} />
+      ))}
     </>,
   );
 }
