@@ -2070,6 +2070,9 @@ select:focus {
 .shelf-thumb[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
+.shelf-thumb[data-art="everest"] {
+  background: linear-gradient(160deg, #1b2a4a, #3a5a8c 55%, #7fa6d6);
+}
 .shelf-thumb[data-art="spam-filter"] {
   background: linear-gradient(140deg, #0f7a5c, #1fa37a 55%, #4cc79a);
 }

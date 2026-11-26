@@ -152,6 +152,7 @@ function Art({ id }: { id: string }) {
   if (id === "clothes-images") return <ClothesArt />;
   if (id === "spotify-genres") return <SongArt />;
   if (id === "spam-filter") return <SpamArt />;
+  if (id === "everest") return <PeakArt />;
   return null;
 }
 
@@ -260,6 +261,19 @@ function SpamArt() {
           {spam && <line x1={x - 6} y1={y + 14} x2={x + w + 6} y2={y + 14} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
         </g>
       ))}
+    </>,
+  );
+}
+
+/** A peak: two ridges, snow on the top, and a small flag where few get to. */
+function PeakArt() {
+  return svg(
+    <>
+      <path d="M0 180 L70 96 L104 128 L176 34 L250 118 L280 96 L320 140 L320 180 Z" fill="rgb(255 255 255 / 0.35)" />
+      <path d="M0 180 L96 120 L140 150 L206 84 L320 168 L320 180 Z" fill="rgb(255 255 255 / 0.22)" />
+      <path d="M176 34 L154 62 L166 58 L176 68 L188 58 L198 64 Z" fill="#fff" />
+      <line x1="176" y1="34" x2="176" y2="10" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M176 10 L196 16 L176 22 Z" fill="#ff6b4a" />
     </>,
   );
 }

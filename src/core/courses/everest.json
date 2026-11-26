@@ -1,0 +1,562 @@
+{
+ "idea": {
+  "title": "Everest or Bust",
+  "pitch": "Predict who reaches the top of the Himalaya's highest peaks, from 73,007 real climbers: trees you can read, a column that cheats, a forest, and your own chance on Everest.",
+  "whyItFits": "Real stakes and a real record: every Himalayan climber since 1905. Decision trees show their reasoning as plain questions, so you see what the model learned, and one tempting column teaches the most common mistake in ML.",
+  "skillsTaught": [
+   "Cleaning real data",
+   "Words into 0-or-1 columns",
+   "Decision trees you can read",
+   "Overfitting and depth",
+   "Leaks: columns from the future",
+   "Random forests and what matters",
+   "Using a model on your own plan"
+  ],
+  "estimatedHours": 4,
+  "finishedLooksLike": "Python scripts that clean 73,007 real climbers and train trees and a forest on them, from a 61.5% baseline to 78.5%, a tree's rules you can read, a leak caught, a chart of what decides a climb, your own chance on Everest, and a chess tree.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Everest or Bust"
+    },
+    {
+     "kind": "text",
+     "label": "73,007 climbers, 1905 to 2019"
+    },
+    {
+     "kind": "table",
+     "label": "The tree's rules"
+    },
+    {
+     "kind": "chart",
+     "label": "What decides who reaches the top"
+    },
+    {
+     "kind": "text",
+     "label": "Your chance on Everest"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the climbers",
+   "goal": "By the end of this part you will have clean_climbers.csv: 73,007 real climbers on Himalayan peaks from 1905 to 2019, and you will know the one thing that most changes who reaches the top.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy in your folder. Every later script reads the copy: no wait, no internet.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-09-22/members.csv\"\nprint(\"Downloading the climbers...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_climbers.csv\", index=False)\nprint(f\"Saved {len(df)} climbers to raw_climbers.csv\")",
+     "explain": "This is the Himalayan Database: every climber on every expedition to the big Nepal peaks since 1905, kept by the journalist Elizabeth Hawley for over 50 years, and shared by the TidyTuesday project. One row is one climber on one expedition."
+    },
+    {
+     "type": "run",
+     "title": "Download the climbers",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_climbers.csv (about 9 MB).",
+     "expect": "Downloading the climbers..., then: Saved 76519 climbers to raw_climbers.csv.",
+     "makes": "raw_climbers.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the climbers before you use them",
+     "file": "look.py",
+     "why": "Before a model, you look: how many climbers, how many reached the top, which peaks, what is missing, and one first question for the data.",
+     "expect": "Eleven lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_climbers.csv\")\nprint(df.shape)\nprint(df[[\"peak_name\", \"year\", \"season\", \"age\", \"oxygen_used\", \"success\"]].head())\nprint(f\"Reached the top: {df['success'].mean() * 100:.1f}%\")\nprint(df[\"peak_name\"].value_counts().head(5))\nprint(df[[\"age\", \"sex\", \"peak_name\"]].isna().sum())\nprint(df.groupby(\"oxygen_used\")[\"success\"].mean().round(3))\ndf.groupby(\"oxygen_used\")[\"success\"].mean().to_csv(\"oxygen.csv\")",
+     "explain": "`df[[...]].head()` shows only the columns named, for the first 5 climbers. success is True or False, and its mean is the share that is True. `isna().sum()` counts the empty cells. `groupby(\"oxygen_used\")` splits the climbers into those with and without bottled oxygen, and `[\"success\"].mean()` is each group's share that reached the top.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_climbers.csv\")\nprint(df.shape)\nprint(df[[\"peak_name\", \"year\", \"season\", \"age\", \"oxygen_used\", \"success\"]].head())\nprint(f\"Reached the top: {df['success'].mean() * 100:.1f}%\")\nprint(df[\"peak_name\"].value_counts().head(5))\nprint(df[[\"age\", \"sex\", \"peak_name\"]].isna().sum())\nprint(df.groupby(\"___\")[\"success\"].mean().round(3))\ndf.groupby(\"oxygen_used\")[\"success\"].mean().to_csv(\"oxygen.csv\")",
+     "think": "You want the share of climbers who reached the top, for those with bottled oxygen and those without. Which column do you group by?",
+     "search": "pandas groupby mean"
+    },
+    {
+     "type": "run",
+     "title": "Look at the climbers",
+     "file": "look.py",
+     "why": "Read the last lines: the first real question you asked the data.",
+     "expect": "(76519, 21), then the first 5 climbers (an Ama Dablam expedition in 1978). Reached the top: 38.2%. Everest 21813, Cho Oyu 8890, Ama Dablam 8406. Missing: age 3497, sex 2, peak_name 15. Then by oxygen: False 0.259, True 0.775.",
+     "makes": "oxygen.csv",
+     "recall": "Why do you look at the data before you train a model?",
+     "recallChoices": [
+      "A model can't read CSV files",
+      "To find what is missing and get a first feel for the answer",
+      "It makes training faster"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Looking found the missing ages and the first big pattern: oxygen.",
+     "guess": {
+      "question": "Climbers with bottled oxygen against climbers without: how different is their share that reaches the top?",
+      "choices": [
+       "About the same",
+       "With oxygen about twice as many",
+       "With oxygen about three times as many"
+      ],
+      "answer": 2,
+      "explain": "About three times as many: 77.5% of climbers with bottled oxygen reached the top, and 25.9% without. Your first finding, before any model."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Clean the climbers",
+     "file": "clean.py",
+     "why": "A model needs every input in every row. Climbers with no age are dropped. Words become numbers, and the many small peaks become one group, Other.",
+     "expect": "Twelve lines in colour. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_climbers.csv\")\ndf = df.dropna(subset=[\"age\", \"sex\", \"peak_name\"])\ndf = df[df[\"season\"] != \"Unknown\"]\ndf[\"male\"] = (df[\"sex\"] == \"M\").astype(int)\ntop = [\"Everest\", \"Cho Oyu\", \"Ama Dablam\", \"Manaslu\"]\ndf[\"peak\"] = df[\"peak_name\"].where(df[\"peak_name\"].isin(top), \"Other\")\nprint(f\"{len(df)} climbers left\")\nprint(df[\"peak\"].value_counts())\ndf.to_csv(\"clean_climbers.csv\", index=False)",
+     "explain": "`dropna(subset=[...])` drops a row only when one of those columns is empty. `df[df[\"season\"] != \"Unknown\"]` keeps the rows with a known season. `where(..., \"Other\")` keeps the peak's name if it is one of the 4 most climbed, else puts Other.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_climbers.csv\")\ndf = df.___(subset=[\"age\", \"sex\", \"peak_name\"])\ndf = df[df[\"season\"] != \"Unknown\"]\ndf[\"male\"] = (df[\"sex\"] == \"M\").astype(int)\ntop = [\"Everest\", \"Cho Oyu\", \"Ama Dablam\", \"Manaslu\"]\ndf[\"peak\"] = df[\"peak_name\"].where(df[\"peak_name\"].isin(top), \"Other\")\nprint(f\"{len(df)} climbers left\")\nprint(df[\"peak\"].value_counts())\ndf.to_csv(\"clean_climbers.csv\", index=False)",
+     "think": "Which pandas method drops the rows that have an empty cell?",
+     "search": "pandas dropna subset"
+    },
+    {
+     "type": "run",
+     "title": "Clean the climbers",
+     "file": "clean.py",
+     "why": "Every later script reads clean_climbers.csv.",
+     "expect": "73007 climbers left. Other 30656, Everest 20997, Cho Oyu 8608, Ama Dablam 8236, Manaslu 4510.",
+     "makes": "clean_climbers.csv"
+    }
+   ]
+  },
+  {
+   "title": "A baseline to beat",
+   "goal": "By the end of this part you will know the score of a guess with no model: say nobody makes it, and you are right 61.5% of the time.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Turn the climbers into numbers, and split them",
+     "file": "baseline.py",
+     "why": "A model needs numbers. get_dummies turns each season and peak into its own 0-or-1 column. Then a quarter of the climbers are kept back to test on.",
+     "expect": "Twelve lines in colour, with a word in place of the ___. The tab of baseline.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nprint(f\"{len(train_x)} climbers to learn from, {len(test_x)} to test on, {x.shape[1]} columns\")\nright = (test_y == 0).mean() * 100\nprint(f\"Always say they don't make it: {right:.1f}% right\")\njson.dump({\"baseline_accuracy\": round(right, 1)}, open(\"baseline.json\", \"w\"))",
+     "explain": "`get_dummies` makes one column per season (season_Spring, season_Autumn…) and per peak, with 1 where it is that one. `astype(int)` turns True and False into 1 and 0. `train_test_split` keeps 25% back for the test. The baseline always says 0, not made it: `(test_y == 0).mean()` is how often that is right.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"___\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nprint(f\"{len(train_x)} climbers to learn from, {len(test_x)} to test on, {x.shape[1]} columns\")\nright = (test_y == 0).mean() * 100\nprint(f\"Always say they don't make it: {right:.1f}% right\")\njson.dump({\"baseline_accuracy\": round(right, 1)}, open(\"baseline.json\", \"w\"))",
+     "think": "Two of the inputs are words, not numbers: season is one. What is the other?",
+     "search": "pandas get_dummies"
+    },
+    {
+     "type": "run",
+     "title": "Score the baseline",
+     "file": "baseline.py",
+     "why": "Every model after this must beat this number.",
+     "expect": "54755 climbers to learn from, 18252 to test on, 15 columns. Always say they don't make it: 61.5% right.",
+     "makes": "baseline.json",
+     "guess": {
+      "question": "Fewer than half the climbers reach the top. If you always say \"doesn't make it\", how often are you right?",
+      "choices": [
+       "About 39%",
+       "About 62%",
+       "About 90%"
+      ],
+      "answer": 1,
+      "explain": "61.5%: most climbers don't reach the top, so 'no' every time is right more often than not. A model must beat that."
+     }
+    }
+   ]
+  },
+  {
+   "title": "A tree with one question",
+   "goal": "By the end of this part you will have trained a decision tree that may ask only one question, read the question it chose, and seen it beat the baseline by far.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the climbers in tree.py",
+     "file": "tree.py",
+     "why": "The same numbers and the same split as the baseline, so the test climbers are the same ones.",
+     "expect": "Eleven lines in colour. The tab of tree.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier, export_text\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)",
+     "explain": "The same lines as in baseline.py. `export_text` will print the tree's questions as text."
+    },
+    {
+     "type": "write",
+     "title": "Train a tree that asks one question",
+     "file": "tree.py",
+     "why": "A decision tree asks yes-or-no questions about the inputs, like a game of 20 questions. max_depth=1 lets it ask only one. Which question will it pick?",
+     "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "tree = DecisionTreeClassifier(max_depth=1, random_state=0)\ntree.fit(train_x, train_y)\ntrain_right = accuracy_score(train_y, tree.predict(train_x)) * 100\ntest_right = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(export_text(tree, feature_names=list(x.columns)))\nprint(f\"Depth {tree.get_depth()}: {train_right:.1f}% right on the training climbers, {test_right:.1f}% on the test\")\nwith open(\"tree_rules.txt\", \"w\") as f:\n    f.write(export_text(tree, feature_names=list(x.columns)))",
+     "explain": "`DecisionTreeClassifier(max_depth=1)` may ask one question. `fit` tries every question on every column and keeps the one that splits the climbers best. `export_text` prints the questions it chose, and `get_depth()` how many it asks one after another. The rules are also saved in tree_rules.txt.",
+     "blanks": "tree = DecisionTreeClassifier(max_depth=1, random_state=0)\ntree.___(train_x, train_y)\ntrain_right = accuracy_score(train_y, tree.___(train_x)) * 100\ntest_right = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(export_text(tree, feature_names=list(x.columns)))\nprint(f\"Depth {tree.get_depth()}: {train_right:.1f}% right on the training climbers, {test_right:.1f}% on the test\")\nwith open(\"tree_rules.txt\", \"w\") as f:\n    f.write(export_text(tree, feature_names=list(x.columns)))",
+     "think": "The two methods every scikit-learn model has: one learns, one guesses.",
+     "search": "DecisionTreeClassifier"
+    },
+    {
+     "type": "run",
+     "title": "Train the one-question tree",
+     "file": "tree.py",
+     "why": "Read the tree's question, then its score against the baseline's 61.5%.",
+     "expect": "The tree's one question: oxygen_used <= 0.50, then class 0 (no) or class 1 (yes). Then: Depth 1: 75.0% right on the training climbers, 75.4% on the test.",
+     "makes": "tree_rules.txt",
+     "recall": "How does a decision tree pick its question?",
+     "recallChoices": [
+      "At random",
+      "It tries every question and keeps the one that splits the data best",
+      "You give it the question"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "fit tries every column and every cut, and keeps the question whose two groups are the most alike inside.",
+     "guess": {
+      "question": "The tree may ask one yes-or-no question about a climber. Which one do you think it picks?",
+      "choices": [
+       "Their age",
+       "Did they use bottled oxygen?",
+       "Which peak"
+      ],
+      "answer": 1,
+      "explain": "Oxygen. Of every question it could ask, \"did they use bottled oxygen?\" splits the climbers best. That one question takes it from 61.5% to 75.4%."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Deeper trees, and a tree that learns by heart",
+   "goal": "By the end of this part you will have let the tree ask more questions, read its rules, and seen a tree with no limit learn the training climbers by heart: 87.0% on them, worse than a small tree on new ones.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Let it ask three questions",
+     "file": "tree.py",
+     "why": "An experiment: three questions, one after another. Each answer leads to its own next question.",
+     "expect": "The tree line now says max_depth=3. The tab shows no white dot.",
+     "replaces": "tree = DecisionTreeClassifier(max_depth=1, random_state=0)",
+     "line": "tree = DecisionTreeClassifier(max_depth=3, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Read the three-question tree",
+     "file": "tree.py",
+     "why": "Follow one path from the top: what does it ask a climber without oxygen?",
+     "expect": "Longer rules: without oxygen, it asks about Ama Dablam and the season; with oxygen, about the year and hired help. Then: Depth 3: 76.2% right on the training climbers, 76.6% on the test.",
+     "makes": "tree_rules.txt",
+     "guess": {
+      "question": "Three questions instead of one. How much better on the test climbers?",
+      "choices": [
+       "A lot: about 90%",
+       "A little: under one point more",
+       "Worse"
+      ],
+      "answer": 1,
+      "explain": "A little: 76.6% against 75.4%. The first question did most of the work. More questions add less and less."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Take the limit away",
+     "file": "tree.py",
+     "why": "max_depth=None lets the tree ask as many questions as it wants, until every group is pure or can't be split.",
+     "expect": "The tree line now says max_depth=None. The tab shows no white dot.",
+     "replaces": "tree = DecisionTreeClassifier(max_depth=3, random_state=0)",
+     "line": "tree = DecisionTreeClassifier(max_depth=None, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Train the tree with no limit",
+     "file": "tree.py",
+     "why": "The rules are now very long: look only at the last line, and compare the two numbers.",
+     "expect": "Pages of rules, then: Depth 36: 87.0% right on the training climbers, 74.9% on the test.",
+     "makes": "tree_rules.txt",
+     "recall": "A model is much better on its training data than on the test. What is that called?",
+     "recallChoices": [
+      "Underfitting",
+      "Overfitting: it learned the training data by heart",
+      "A baseline"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "With no limit, the tree made a rule for almost every training climber. Those rules don't hold for new climbers.",
+     "guess": {
+      "question": "A tree with no limit on its questions. What happens?",
+      "choices": [
+       "Best on both",
+       "Much better on the training climbers, worse on the test",
+       "Worse on both"
+      ],
+      "answer": 1,
+      "explain": "87.0% on the training climbers, but 74.9% on the test: worse than the one-question tree. 36 questions deep, it made rules for single climbers that don't hold for new ones."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Put a sensible limit back",
+     "file": "tree.py",
+     "why": "Between too simple and learned by heart: 10 questions deep.",
+     "expect": "The tree line now says max_depth=10. The tab shows no white dot.",
+     "replaces": "tree = DecisionTreeClassifier(max_depth=None, random_state=0)",
+     "line": "tree = DecisionTreeClassifier(max_depth=10, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Train the depth-10 tree",
+     "file": "tree.py",
+     "why": "Look at the last line: is this the best test score so far?",
+     "expect": "Depth 10: 79.5% right on the training climbers, 78.5% on the test. The best test score so far.",
+     "makes": "tree_rules.txt"
+    }
+   ]
+  },
+  {
+   "title": "The column that cheats",
+   "goal": "By the end of this part you will have seen a model score 88.4% by cheating: it used a number that is only known after the climb. You will know to ask of every input: would I have it before?",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Add the highest point each climber reached",
+     "file": "leak.py",
+     "why": "The data has one more column: highpoint_metres, the highest point each climber reached. It looks like a great input. Try it.",
+     "expect": "Eighteen lines in colour, with a word in place of the ___. The tab of leak.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\nx[\"highpoint\"] = df[\"highpoint_metres\"].fillna(0)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\ntree = DecisionTreeClassifier(max_depth=3, random_state=0)\ntree.fit(train_x, train_y)\ncheat = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(f\"With the highest point they reached: {cheat:.1f}% right\")\npd.Series({\"cheat_accuracy\": cheat}).to_csv(\"cheat.csv\")",
+     "explain": "The same inputs as before, plus highpoint, the highest point reached in metres (0 where it is empty). A depth-3 tree, as in the last part. The score is saved in cheat.csv.",
+     "blanks": "import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\nx[\"highpoint\"] = df[\"highpoint_metres\"].___(0)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\ntree = DecisionTreeClassifier(max_depth=3, random_state=0)\ntree.fit(train_x, train_y)\ncheat = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(f\"With the highest point they reached: {cheat:.1f}% right\")\npd.Series({\"cheat_accuracy\": cheat}).to_csv(\"cheat.csv\")",
+     "think": "Which pandas method puts a value, here 0, in every empty cell?"
+    },
+    {
+     "type": "run",
+     "title": "Train with the extra column",
+     "file": "leak.py",
+     "why": "Compare with the depth-3 tree without it.",
+     "expect": "With the highest point they reached: 88.4% right.",
+     "makes": "cheat.csv",
+     "recall": "Why can't you use highpoint_metres to predict who reaches the top?",
+     "recallChoices": [
+      "It has empty cells",
+      "It is only known after the climb: at the start, you don't have it",
+      "Trees can't use metres"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A model can only use what you would know when you ask it. A column from the future gives the answer away: that is called a leak.",
+     "guess": {
+      "question": "With highpoint_metres added, how often will the depth-3 tree be right?",
+      "choices": [
+       "About the same, 77%",
+       "Much more often, about 89%",
+       "Less often"
+      ],
+      "answer": 1,
+      "explain": "88.4%, far better than 76.6%. Too good: a climber who got to 8,849 m reached the top of Everest. The model reads the answer, it doesn't predict it."
+     }
+    }
+   ]
+  },
+  {
+   "title": "A forest, and what really matters",
+   "goal": "By the end of this part you will have trained 100 trees that vote, about as good as the best single tree without having to find its depth, and a picture of what decides who reaches the top.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train a forest of 100 trees",
+     "file": "forest.py",
+     "why": "One tree makes mistakes of its own. A forest trains 100 trees, each on a different random part of the climbers, and they vote. Their mistakes cancel out.",
+     "expect": "Seventeen lines in colour, with words in place of the ___. The tab of forest.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nforest = RandomForestClassifier(n_estimators=100, min_samples_leaf=20, random_state=0)\nforest.fit(train_x, train_y)\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"Forest of 100 trees: {right:.1f}% right\")\njson.dump({\"forest_accuracy\": round(right, 1)}, open(\"forest.json\", \"w\"))",
+     "explain": "`RandomForestClassifier(n_estimators=100)` is 100 trees. `min_samples_leaf=20` stops each tree from making a rule for fewer than 20 climbers, so no tree learns them by heart. `random_state=0` makes it the same every time.",
+     "blanks": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nforest = RandomForestClassifier(n_estimators=___, min_samples_leaf=20, random_state=0)\nforest.___(train_x, train_y)\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"Forest of 100 trees: {right:.1f}% right\")\njson.dump({\"forest_accuracy\": round(right, 1)}, open(\"forest.json\", \"w\"))",
+     "think": "How many trees, as the step's title says? And which method trains?",
+     "search": "RandomForestClassifier"
+    },
+    {
+     "type": "write",
+     "title": "Find what matters most",
+     "file": "forest.py",
+     "why": "A forest also tells you how much each input helped its trees decide. That turns a model into an answer to a real question: what makes a climb succeed?",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "importance = pd.Series(forest.feature_importances_, index=x.columns).sort_values()\nprint(importance.tail(6).round(3))\nimportance.tail(10).plot.barh(title=\"What decides who reaches the top\")\nplt.tight_layout()\nplt.savefig(\"importance.png\")",
+     "explain": "`feature_importances_` holds one number per column: how much it helped the trees' questions, all adding up to 1. `tail(10)` keeps the 10 biggest, and `barh` draws them as bars."
+    },
+    {
+     "type": "run",
+     "title": "Train the forest",
+     "file": "forest.py",
+     "why": "Your best score so far, and the picture of what matters.",
+     "expect": "Forest of 100 trees: 78.3% right. Then the 6 inputs that matter most, ending with year 0.141 and oxygen_used 0.476.",
+     "makes": "importance.png",
+     "look": "The longest bar by far is oxygen_used, then hired and year. The peak and age matter much less.",
+     "guess": {
+      "question": "Which input do you think helps the forest the most?",
+      "choices": [
+       "Age",
+       "Bottled oxygen",
+       "The season"
+      ],
+      "answer": 1,
+      "explain": "Bottled oxygen, by far: 0.476 of all the importance, more than the next five together. Then year (0.141): climbs got safer over time, and hired help (0.132)."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Let every tree learn by heart",
+     "file": "forest.py",
+     "why": "An experiment: min_samples_leaf=1 lets each tree make a rule for a single climber, like the tree with no limit that learned by heart.",
+     "expect": "The forest line now says min_samples_leaf=1. The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=100, min_samples_leaf=20, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=100, min_samples_leaf=1, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Train the forest of deep trees",
+     "file": "forest.py",
+     "why": "Compare with the forest before, and with the single tree with no limit (74.9% on the test).",
+     "expect": "Forest of 100 trees: 75.4% right. The list changes: year 0.299, age 0.275, oxygen_used 0.247.",
+     "makes": "importance.png",
+     "guess": {
+      "question": "Each tree now learns its climbers by heart. What happens to the forest's test score?",
+      "choices": [
+       "It falls a lot, like the single tree",
+       "It falls only a little: the votes cancel much of it out",
+       "It goes up to 90%"
+      ],
+      "answer": 1,
+      "explain": "It falls from 78.3% to 75.4%, still better than the single deep tree's 74.9%. Look at the list too: deep trees now rank age and year above oxygen. Trees that learn by heart find patterns in noise."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Plan your own climb",
+   "goal": "By the end of this part you will have a model that gives your own chance of reaching the top for any plan you choose, and you will have seen how much each choice changes it.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Write your plan",
+     "file": "my_climb.py",
+     "why": "The forest learns from every climber now, then gives the chance for one plan: yours. Put your own age in the plan when it works.",
+     "expect": "Twenty-one lines in colour. The tab of my_climb.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.ensemble import RandomForestClassifier\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\nforest = RandomForestClassifier(n_estimators=100, min_samples_leaf=20, random_state=0)\nforest.fit(x, y)\nplan = {\n    \"year\": 2019,\n    \"age\": 25,\n    \"male\": 1,\n    \"oxygen_used\": 1,\n    \"hired\": 0,\n    \"solo\": 0,\n    \"season\": \"Spring\",\n    \"peak\": \"Everest\",\n}\nmine = pd.get_dummies(pd.DataFrame([plan]), columns=[\"season\", \"peak\"]).reindex(columns=x.columns, fill_value=0)\nchance = forest.predict_proba(mine)[0, 1] * 100\nprint(f\"Your chance of reaching the top: {chance:.0f}%\")\nwith open(\"my_chance.txt\", \"w\") as f:\n    f.write(f\"{plan}\\n{chance:.0f}%\\n\")",
+     "explain": "To judge a new plan, the forest learns from all the climbers: there is no test part here. `plan` is one climber as a dictionary: year, age, male (1 or 0), oxygen_used, hired (a paid guide or porter), solo, season and peak. `reindex(columns=x.columns, fill_value=0)` gives it the same columns as the training data, with 0 for the seasons and peaks it isn't. `predict_proba(...)[0, 1]` is the chance of 1, reaching the top."
+    },
+    {
+     "type": "run",
+     "title": "Get your chance",
+     "file": "my_climb.py",
+     "why": "A 25-year-old on Everest in spring, with oxygen.",
+     "expect": "Your chance of reaching the top: 81%",
+     "makes": "my_chance.txt"
+    },
+    {
+     "type": "change",
+     "title": "Go without oxygen",
+     "file": "my_climb.py",
+     "why": "An experiment: the same plan, with no bottled oxygen, as the best climbers do.",
+     "expect": "The plan now has \"oxygen_used\": 0. The tab shows no white dot.",
+     "replaces": "\"oxygen_used\": 1,",
+     "line": "\"oxygen_used\": 0,"
+    },
+    {
+     "type": "run",
+     "title": "Get your chance without oxygen",
+     "file": "my_climb.py",
+     "why": "Compare with the run before.",
+     "expect": "Your chance of reaching the top: 11%",
+     "makes": "my_chance.txt",
+     "guess": {
+      "question": "Everest in spring, with no bottled oxygen. With oxygen it was 81%: what will your chance be now?",
+      "choices": [
+       "70%",
+       "40%",
+       "11%"
+      ],
+      "answer": 2,
+      "explain": "11%. Without bottled oxygen, the air at the top of Everest has a third of the oxygen at sea level. Few people manage it."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Try Ama Dablam instead",
+     "file": "my_climb.py",
+     "why": "Everest is the highest. Ama Dablam is lower, 6,812 m, and loved by climbers. Same plan, no oxygen, another peak.",
+     "expect": "The plan now says \"peak\": \"Ama Dablam\". The tab shows no white dot.",
+     "replaces": "\"peak\": \"Everest\",",
+     "line": "\"peak\": \"Ama Dablam\","
+    },
+    {
+     "type": "run",
+     "title": "Get your chance on Ama Dablam",
+     "file": "my_climb.py",
+     "why": "Now change the plan to your own: your age, your peak, your season.",
+     "expect": "Your chance of reaching the top: 32%. Lower peak, no oxygen, about three times the chance of Everest.",
+     "makes": "my_chance.txt"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: chess",
+   "goal": "By the end of this part you will have used the ideas of this course on new data, with less help: 19,000 online chess games, a tree that predicts the winner from the two ratings, and the rule it found.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load and clean the games",
+     "file": "chess.py",
+     "why": "New data: games played on Lichess, with both players' ratings. A tree will predict if white wins. Games that ended in a draw are left out.",
+     "expect": "Fifteen lines in colour, with words in place of the ___. The tab of chess.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier, export_text\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-10-01/chess.csv\")\ndf = df.drop_duplicates(\"game_id\")\ndf = df[df[\"winner\"] != \"draw\"]\ndf[\"white_won\"] = (df[\"winner\"] == \"white\").astype(int)\ndf[\"difference\"] = df[\"white_rating\"] - df[\"black_rating\"]\nprint(f\"{len(df)} games, white won {df['white_won'].mean() * 100:.1f}%\")\ndf.to_csv(\"clean_games.csv\", index=False)",
+     "explain": "A rating says how strong a player is: the higher, the stronger. The same game is in the file twice now and then, so `drop_duplicates(\"game_id\")` keeps one. difference is white's rating minus black's.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier, export_text\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-10-01/chess.csv\")\ndf = df.___(\"game_id\")\ndf = df[df[\"winner\"] ___ \"draw\"]\ndf[\"white_won\"] = (df[\"winner\"] == \"white\").astype(int)\ndf[\"difference\"] = df[\"white_rating\"] - df[\"black_rating\"]\nprint(f\"{len(df)} games, white won {df['white_won'].mean() * 100:.1f}%\")\ndf.to_csv(\"clean_games.csv\", index=False)",
+     "think": "Which method drops rows in twice? And which sign keeps the rows that are NOT a draw?"
+    },
+    {
+     "type": "run",
+     "title": "Load the games",
+     "file": "chess.py",
+     "why": "How often does white win? Is it a coin toss?",
+     "expect": "18225 games, white won 52.4%. Close to a coin toss: white moves first, which helps a little.",
+     "makes": "clean_games.csv"
+    },
+    {
+     "type": "write",
+     "title": "Split, get a baseline, and grow a tree",
+     "file": "chess.py",
+     "why": "The same three ideas as for the climbers: keep a test part, find the score to beat, and train a small tree you can read.",
+     "expect": "Eleven more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "x = df[[\"white_rating\", \"black_rating\", \"difference\"]]\ny = df[\"white_won\"]\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nbaseline = max(test_y.mean(), 1 - test_y.mean()) * 100\ntree = DecisionTreeClassifier(max_depth=2, random_state=0)\ntree.fit(train_x, train_y)\nright = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(f\"Baseline: {baseline:.1f}% right. Tree: {right:.1f}% right\")\nprint(export_text(tree, feature_names=list(x.columns)))\njson.dump({\"chess_accuracy\": round(right, 1)}, open(\"chess.json\", \"w\"))",
+     "explain": "The baseline always says whichever answer is more common. A depth-2 tree asks two questions about the ratings.",
+     "blanks": "x = df[[\"white_rating\", \"black_rating\", \"difference\"]]\ny = df[\"white_won\"]\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nbaseline = max(test_y.mean(), 1 - test_y.mean()) * 100\ntree = DecisionTreeClassifier(max_depth=___, random_state=0)\ntree.___(train_x, train_y)\nright = accuracy_score(test_y, tree.predict(test_x)) * 100\nprint(f\"Baseline: {baseline:.1f}% right. Tree: {right:.1f}% right\")\nprint(___(tree, feature_names=list(x.columns)))\njson.dump({\"chess_accuracy\": round(right, 1)}, open(\"chess.json\", \"w\"))",
+     "think": "How deep is a tree with two questions? Which method trains it? And which function prints its rules as text?"
+    },
+    {
+     "type": "run",
+     "title": "Read the chess tree",
+     "file": "chess.py",
+     "why": "Look at the scores, then read the first question of the tree.",
+     "expect": "The first line again, then: Baseline: 51.6% right. Tree: 63.9% right. Then the rules: every question is about difference, first difference <= 47.50.",
+     "makes": "chess.json",
+     "guess": {
+      "question": "Which question do you think the tree asks first?",
+      "choices": [
+       "How high is white's rating?",
+       "Is the rating difference above about 0?",
+       "How high is black's rating?"
+      ],
+      "answer": 1,
+      "explain": "The difference: is white about 48 points or more above black? It never asks about one rating alone. Who is stronger matters, not how strong both are."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Let the chess tree ask more",
+     "file": "chess.py",
+     "why": "Your own experiment, as on the climbers: a deeper tree.",
+     "expect": "The tree line now says max_depth=6. The tab shows no white dot.",
+     "replaces": "tree = DecisionTreeClassifier(max_depth=2, random_state=0)",
+     "line": "tree = DecisionTreeClassifier(max_depth=6, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Run the deeper chess tree",
+     "file": "chess.py",
+     "why": "Does the extra depth help? Read the score.",
+     "expect": "Baseline: 51.6% right. Tree: 63.5% right, a little worse than the depth-2 tree, and longer rules. More depth found nothing more.",
+     "makes": "chess.json",
+     "recall": "What did you do again on the chess games, with less help?",
+     "recallChoices": [
+      "Only the forest",
+      "Clean, split, baseline, grow a tree and read its rules",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The ideas of the course on new data, on your own. That is how you know you have them."
+    }
+   ]
+  }
+ ]
+}
