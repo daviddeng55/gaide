@@ -65,3 +65,21 @@ test("a write step's \"N lines in colour\" is its real number of lines (blank li
       assert.equal(words.indexOf(said), s.code.split("\n").length, `${c.id}: ${s.title}`);
     }
 });
+
+test("every check of every tested course fits the plan's limits (a contains pattern is at most 200 characters)", async () => {
+  const { toTutorMilestones } = await import("../tutorPlan.ts");
+  const long: string[] = [];
+  const walk = (c: { contains?: string; checks?: unknown[] } | undefined, where: string) => {
+    if (!c) return;
+    if (c.contains && c.contains.length > 200) long.push(`${where}: ${c.contains.length}`);
+    for (const x of c.checks ?? []) walk(x as typeof c, where);
+  };
+  for (const c of COURSES)
+    for (const m of toTutorMilestones(c.milestones, new Map(), "hand")) for (const s of m.steps) walk(s.check as never, `${c.id}: ${s.title}`);
+  assert.deepEqual(long, []);
+  // And every check parses as the database will parse it, in both modes (a course that fails here can't be started).
+  const { CheckSchema } = await import("../../shared/plan.ts");
+  for (const c of COURSES)
+    for (const mode of ["hand", "claude"] as const)
+      for (const m of toTutorMilestones(c.milestones, new Map(), mode)) for (const s of m.steps) assert.ok(CheckSchema.safeParse(s.check).success, `${c.id} (${mode}): ${s.title}`);
+});

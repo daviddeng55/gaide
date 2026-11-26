@@ -110,7 +110,7 @@ export function withoutComment(line: string): string {
  * quote, a comment of the learner's own allowed at the end. A line at the left edge starts with ^ (so "indented by
  * mistake" can be said); an indented one with ^\s+. A long line is checked up to where the pattern fits.
  */
-export function linePattern(line: string): string {
+export function linePattern(line: string, most = MAX_PATTERN): string {
   const indented = /^\s/.test(line);
   const code = samePython(withoutComment(line)).trim();
   const parts: string[] = [];
@@ -129,9 +129,9 @@ export function linePattern(line: string): string {
   }
   const start = indented ? "^\\s+" : "^";
   let body = parts.join("");
-  if ((start + body + END).length <= MAX_PATTERN) return start + body + END;
+  if ((start + body + END).length <= most) return start + body + END;
   // Too long: as many whole pieces as fit (a separator never ends it).
-  while (parts.length > 1 && (start + parts.join("")).length > MAX_PATTERN) parts.splice(-2, 2);
+  while (parts.length > 1 && (start + parts.join("")).length > most) parts.splice(-2, 2);
   body = parts.join("");
   return start + body;
 }
@@ -155,7 +155,9 @@ export function linesWanted(code: string, blanks?: string): Line[] {
     const pattern = Array(times).fill(linePattern(l)).join("[\\s\\S]*?");
     if (hole?.includes(BLANK)) {
       // First that the line is there at all, then that the ___ holds the right thing.
-      const skeleton = linePattern(hole.split(BLANK).join("\u0000")).split(esc("\u0000")).join(".+?");
+      // Each ___ becomes .+? (2 characters longer than its stand-in): leave room, so the check fits in MAX_PATTERN.
+      const holes = hole.split(BLANK).length - 1;
+      const skeleton = linePattern(hole.split(BLANK).join("\u0000"), MAX_PATTERN - 2 * holes).split(esc("\u0000")).join(".+?");
       want.push([skeleton, `The line ${shown(hole)} isn't there yet.`]);
       want.push([pattern, `Look again at what you put in place of the ___ in: ${shown(hole)}`]);
     } else want.push([pattern, `The line ${shown(l)} isn't there yet.`]);
