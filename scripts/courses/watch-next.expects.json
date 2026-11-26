@@ -5,7 +5,7 @@
  "clean": "The first 3 titles (3%, 7:19, 23:59) with their genres and people, each person as one word, like BiancaComparato.",
  "tiny": "A table: one row per text, one column per word. \"the\" is 0.35 in texts 1 and 2; dragon is 0.44 in text 1. In text 3, the is 0.63: it is there twice.",
  "tiny_guess": "dragon and detective (0.40 each) are below the (0.63) here: the is in text 3 twice, and TF-IDF counts that. Over many texts, a word in all of them gets a low weight; with only 3 texts, the little words still weigh a lot. That is why the next step leaves them out.",
- "tiny2": "and and the are gone: 6 columns. Text 3 now has only detective and dragon, 0.71 each.",
+ "tiny2": "\"and\" and \"the\" are gone: 6 columns. Text 3 now has only detective and dragon, 0.71 each.",
  "alike": "The weights again, then a table of how alike: text 1 and text 2 0.00 (no word in common), text 3 with each of them 0.33.",
  "alike_guess": "Text 3 with each of the others: 0.33. Text 1 and text 2 share no word left, so they score 0.00.",
  "rec1": "Like Stranger Things: Rowdy Rathore, Sakho & Mangane, The Autopsy of Jane Doe, Big Stone Gap, Come and Find Me. A strange mix.",

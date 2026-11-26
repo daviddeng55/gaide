@@ -154,7 +154,7 @@
      "type": "change",
      "title": "Leave out the little words",
      "file": "words.py",
-     "why": "Words like the, and and a are in every text in English. scikit-learn has a list of them, stop words, to leave out.",
+     "why": "Words like \"the\", \"and\" and \"a\" are in every text in English. scikit-learn has a list of them, stop words, to leave out.",
      "expect": "The vec line now says stop_words=\"english\". The tab shows no white dot.",
      "replaces": "vec = TfidfVectorizer()",
      "line": "vec = TfidfVectorizer(stop_words=\"english\")"
@@ -164,7 +164,7 @@
      "title": "Weigh the words without the little ones",
      "file": "words.py",
      "why": "Which columns are gone?",
-     "expect": "and and the are gone: 6 columns. Text 3 now has only detective and dragon, 0.71 each.",
+     "expect": "\"and\" and \"the\" are gone: 6 columns. Text 3 now has only detective and dragon, 0.71 each.",
      "makes": "tiny_weights.csv"
     },
     {
@@ -207,7 +207,7 @@
      "why": "The same two ideas on 7,787 descriptions: weigh the words, then find the 5 titles whose weights are most alike.",
      "expect": "Fourteen lines in colour, with words in place of the ___. The tab of recommend.py shows no white dot.",
      "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.metrics.pairwise import cosine_similarity\n\ndf = pd.read_csv(\"clean_titles.csv\").fillna(\"\")\ntext = df[\"description\"]\nweights = TfidfVectorizer(stop_words=\"english\").fit_transform(text)\nfavourite = \"Stranger Things\"\ni = df.index[df[\"title\"] == favourite][0]\nalike = cosine_similarity(weights[i], weights)[0]\ntop = alike.argsort()[::-1][1:6]\nprint(f\"Like {favourite}:\", list(df[\"title\"].iloc[top]))\nwith open(\"picks.txt\", \"w\") as f:\n    f.write(\"\\n\".join(df[\"title\"].iloc[top]))",
-     "explain": "`stop_words=\"english\"` leaves out words like the and and. `weights[i]` is your favourite's row. `cosine_similarity(weights[i], weights)[0]` compares it with every title. `argsort()[::-1]` puts the most alike first; the first is the title itself, so `[1:6]` keeps the next 5.",
+     "explain": "`stop_words=\"english\"` leaves out words like \"the\" and \"and\". `weights[i]` is your favourite's row. `cosine_similarity(weights[i], weights)[0]` compares it with every title. `argsort()[::-1]` puts the most alike first; the first is the title itself, so `[1:6]` keeps the next 5.",
      "blanks": "import pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.metrics.pairwise import cosine_similarity\n\ndf = pd.read_csv(\"clean_titles.csv\").fillna(\"\")\ntext = df[\"description\"]\nweights = ___(stop_words=\"english\").fit_transform(text)\nfavourite = \"Stranger Things\"\ni = df.index[df[\"title\"] == favourite][0]\nalike = ___(weights[i], weights)[0]\ntop = alike.argsort()[::-1][1:6]\nprint(f\"Like {favourite}:\", list(df[\"title\"].iloc[top]))\nwith open(\"picks.txt\", \"w\") as f:\n    f.write(\"\\n\".join(df[\"title\"].iloc[top]))",
      "think": "Which tool weighs the words? And which function gives a score from 0 to 1 for how alike two rows are?",
      "search": "cosine_similarity"

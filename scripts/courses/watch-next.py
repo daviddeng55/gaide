@@ -148,7 +148,7 @@ m2 = {"title": "Words that matter, and how alike two texts are", "goal": "By the
     R("Weigh the words", "words.py", "Compare the weight of \"the\" with the weight of \"dragon\" in text 3.", ex("tiny"), "tiny_weights.csv",
       guess=("Text 3 is \"the dragon and the detective\". Which of its words gets the lowest weight?", ["dragon", "the", "detective"], 1, ex("tiny_guess", "")),
       recall=("Why does TF-IDF give \"the\" a low weight?", ["It is short", "It is in almost every text, so it says nothing about any one of them", "It is at the start"], 1, "A word that is everywhere can't tell texts apart. Rare words can.")),
-    C("Leave out the little words", "words.py", "Words like the, and and a are in every text in English. scikit-learn has a list of them, stop words, to leave out.",
+    C("Leave out the little words", "words.py", "Words like \"the\", \"and\" and \"a\" are in every text in English. scikit-learn has a list of them, stop words, to leave out.",
       "The vec line now says stop_words=\"english\". The tab shows no white dot.",
       "vec = TfidfVectorizer()", 'vec = TfidfVectorizer(stop_words="english")'),
     R("Weigh the words without the little ones", "words.py", "Which columns are gone?", ex("tiny2"), "tiny_weights.csv"),
@@ -162,7 +162,7 @@ m2 = {"title": "Words that matter, and how alike two texts are", "goal": "By the
 m3 = {"title": "A first recommender: descriptions only", "goal": "By the end of this part you will have a recommender that finds the 5 titles whose descriptions are most like your favourite's, and a number that judges it against random picks.", "steps": [
     W("Find the titles most like your favourite", "recommend.py", "The same two ideas on 7,787 descriptions: weigh the words, then find the 5 titles whose weights are most alike.",
       "Some lines in colour, with words in place of the ___. The tab of recommend.py shows no white dot.", RECOMMEND,
-      "`stop_words=\"english\"` leaves out words like the and and. `weights[i]` is your favourite's row. `cosine_similarity(weights[i], weights)[0]` compares it with every title. `argsort()[::-1]` puts the most alike first; the first is the title itself, so `[1:6]` keeps the next 5.",
+      "`stop_words=\"english\"` leaves out words like \"the\" and \"and\". `weights[i]` is your favourite's row. `cosine_similarity(weights[i], weights)[0]` compares it with every title. `argsort()[::-1]` puts the most alike first; the first is the title itself, so `[1:6]` keeps the next 5.",
       blanks=blank(RECOMMEND, ('weights = TfidfVectorizer(stop_words="english").fit_transform(text)', 'weights = ___(stop_words="english").fit_transform(text)'), ('alike = cosine_similarity(weights[i], weights)[0]', 'alike = ___(weights[i], weights)[0]')),
       think="Which tool weighs the words? And which function gives a score from 0 to 1 for how alike two rows are?", search="cosine_similarity"),
     R("Get your first picks", "recommend.py", "Would you watch these after Stranger Things?", ex("rec1"), "picks.txt"),

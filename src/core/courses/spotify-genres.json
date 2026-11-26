@@ -978,7 +978,7 @@
      "type": "write",
      "title": "Clean penguins data and separate features",
      "file": "transfer.py",
-     "why": "Real datasets contain missing missing values (NaNs). You must drop missing values and separate the target labels from the numeric measurements.",
+     "why": "Real datasets contain missing values (NaNs). You must drop missing values and separate the target labels from the numeric measurements.",
      "expect": "transfer.py grows by loading raw_penguins.csv, dropping missing values, and separating features from target.",
      "code": "df = pd.read_csv(\"raw_penguins.csv\")\ndf = df.dropna()\nfeatures = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\nX = df[features]\ny = df[\"species\"]",
      "blanks": "df = pd.read_csv(\"raw_penguins.csv\")\ndf = df.___\nfeatures = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\nX = df[features]\ny = df[\"species\"]",
