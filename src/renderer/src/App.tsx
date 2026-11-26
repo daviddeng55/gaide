@@ -1,5 +1,5 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { Award, Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
+import { Award, Lightbulb, Pause, Play, House, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 // Home.tsx (the design page with the orb and the course shelf) stays in the repo for the website later; the app
@@ -67,7 +67,7 @@ function SidebarItem({ active, icon, children, onClick, trailing }: { active: bo
 }
 
 /**
- * The sidebar, in three bands: an action (New Project), where you can go (your projects), and the guide's status
+ * The sidebar, in three bands: an action (Home: the start page), where you can go (your projects), and the guide's status
  * with its one button, then Ideas and Settings. Selected rows are a white card on the grey, like the tabs.
  */
 function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void }) {
@@ -94,8 +94,8 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
       <div className="drag h-[52px] shrink-0" />
       <div className="px-3">
         <Button className="w-full rounded-[10px] border-[1.5px] border-field-border bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.06)] font-semibold hover:bg-fill" size="large" onClick={() => go("pick")} aria-current={route.page === "pick" || route.page === "new" ? "page" : undefined}>
-          <Plus size={15} strokeWidth={2} />
-          New Project
+          <House size={15} strokeWidth={2} />
+          Home
         </Button>
       </div>
 
