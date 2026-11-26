@@ -53,8 +53,8 @@ function SidebarItem({ active, icon, children, onClick, trailing }: { active: bo
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px]",
-        active ? "bg-elevated font-semibold shadow-control" : "text-label-2 hover:bg-fill-2 hover:text-label",
+        "flex h-9 w-full items-center gap-2.5 rounded-[10px] border-[1.5px] px-2.5 text-left text-[13px]",
+        active ? "border-[1.5px] border-field-border bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.06)] font-semibold" : "border-transparent text-label-2 hover:bg-fill-2 hover:text-label",
       )}
     >
       <span className="flex w-4 shrink-0 justify-center">{icon}</span>
@@ -91,7 +91,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
       {/* Room for the window buttons, and somewhere to drag the window from. */}
       <div className="drag h-[52px] shrink-0" />
       <div className="px-3">
-        <Button className="w-full" size="large" onClick={() => go("pick")} aria-current={route.page === "pick" || route.page === "new" ? "page" : undefined}>
+        <Button className="w-full rounded-[10px] border-[1.5px] border-field-border bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.06)] font-semibold hover:bg-fill" size="large" onClick={() => go("pick")} aria-current={route.page === "pick" || route.page === "new" ? "page" : undefined}>
           <Plus size={15} strokeWidth={2} />
           New Project
         </Button>
@@ -120,7 +120,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
 
       <div className="flex flex-col gap-0.5 px-3 pb-3">
         {active && run && run.projectId === active.id && (
-          <div className="mb-3 rounded-[12px] border border-sep bg-elevated p-3">
+          <div className="mb-3 rounded-[12px] p-3 border-[1.5px] border-field-border bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
             <div className="flex items-center gap-2">
               <Dot state={guiding ? "live" : run.finished ? "good" : "off"} />
               <p className="text-[13px] font-semibold">{status}</p>
@@ -129,7 +129,7 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
             {run.finished && skipped > 0 && <p className="mt-1 text-[13px] text-label-2">{skipped} skipped: see the Plan</p>}
             {run.current && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-label-2">{run.current.title}</p>}
             {!run.finished && (
-              <Button className="mt-2.5 w-full" onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>
+              <Button className="mt-2.5 w-full border-[1.5px] border-field-border bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:bg-fill" onClick={() => void (guiding ? window.api.guide.pause() : window.api.guide.start())}>
                 {guiding ? <Pause size={11} fill="currentColor" strokeWidth={1} /> : <Play size={11} fill="currentColor" strokeWidth={1} />}
                 {guiding ? "Pause" : guide?.started ? "Resume" : "Start"}
               </Button>
