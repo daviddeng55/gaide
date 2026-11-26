@@ -11,6 +11,7 @@ import { COURSES, courseById } from "../core/courses/index.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
+import { skillsFrom, type SkillView } from "../core/skills.ts";
 import { generateIdeas, generatePlan, isTutorStack, replan, writeOutline, writePart } from "../core/planner.ts";
 import { OutlineSchema, toTutorMilestones, type Outline, type TutorMilestone, type TutorStep } from "../core/tutorPlan.ts";
 import { codingAiStepRole, codingAiSteps, type CodingAiRole } from "../core/setup/milestone0.ts";
@@ -119,6 +120,11 @@ export class ProjectService {
   }
 
   // ---------- views ----------
+
+  /** Your skills, across every project (core/skills.ts). */
+  skills(): SkillView[] {
+    return skillsFrom(this.db.listProjects().flatMap((p) => this.db.getPlan(p.id) ?? []));
+  }
 
   home(): HomeView {
     const active = this.activeId();

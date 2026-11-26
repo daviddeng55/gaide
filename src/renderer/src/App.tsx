@@ -1,5 +1,5 @@
 // The app window: a sidebar (where you are, your projects, the guide's status) and the page.
-import { Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
+import { Award, Lightbulb, Pause, Play, Plus, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useGuide, useHome, useRoute, useSystemAccent, type Route } from "./hooks.ts";
 // Home.tsx (the design page with the orb and the course shelf) stays in the repo for the website later; the app
@@ -9,6 +9,7 @@ import NewProject from "./pages/NewProject.tsx";
 import Pick from "./pages/Pick.tsx";
 import Project from "./pages/Project.tsx";
 import Settings from "./pages/Settings.tsx";
+import Skills from "./pages/Skills.tsx";
 import { Button, cx, Dot, Pie } from "./ui.tsx";
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
           {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
           {route.page === "settings" && <Settings />}
           {route.page === "ideas" && <Ideas />}
+          {route.page === "skills" && <Skills go={go} />}
         </div>
       </main>
     </div>
@@ -138,6 +140,9 @@ function Sidebar({ route, go }: { route: Route; go: (r: Route | string) => void 
         )}
         <SidebarItem active={route.page === "ideas"} icon={<Lightbulb size={16} strokeWidth={1.75} />} onClick={() => go("ideas")}>
           Ideas
+        </SidebarItem>
+        <SidebarItem active={route.page === "skills"} icon={<Award size={16} strokeWidth={1.75} />} onClick={() => go("skills")}>
+          Skills
         </SidebarItem>
         <SidebarItem active={route.page === "settings"} icon={<SettingsIcon size={16} strokeWidth={1.75} />} onClick={() => go("settings")}>
           Settings

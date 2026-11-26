@@ -29,6 +29,7 @@ const api: Api = {
   guideAssets: () => ipcRenderer.invoke("guide:assets"),
   projects: {
     home: () => ipcRenderer.invoke("projects:home"),
+    skills: () => ipcRenderer.invoke("projects:skills"),
     open: (id) => ipcRenderer.invoke("projects:open", id),
     remove: (id) => ipcRenderer.invoke("projects:remove", id),
     startSetup: () => ipcRenderer.invoke("projects:start-setup"),

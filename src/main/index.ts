@@ -313,6 +313,7 @@ function registerIpc() {
   ipcMain.on("overlay:hidden", (e) => overlay.showAgain(e.sender));
 
   ipcMain.handle("projects:home", () => projects.home());
+  ipcMain.handle("projects:skills", () => projects.skills());
   ipcMain.handle("projects:open", (_e, id: unknown) => projects.open(str(id, 100)));
   ipcMain.handle("projects:remove", (_e, id: unknown) => projects.remove(str(id, 100)));
   ipcMain.handle("projects:start-setup", () => projects.startSetupOnly());

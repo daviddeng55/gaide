@@ -1,4 +1,5 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
+import type { SkillView } from "../core/skills.ts";
 import type { Copyable } from "./bubble.ts";
 import type { CodingAiId } from "./codingAi.ts";
 import type { Point, Rect } from "./pointing.ts";
@@ -400,6 +401,8 @@ export type Api = {
   guideAssets: () => Promise<{ name: string; data: Uint8Array }[]>;
   projects: {
     home: () => Promise<HomeView>;
+    /** Your skills, from the done steps of every project (core/skills.ts). */
+    skills: () => Promise<SkillView[]>;
     /** Makes it the active project (the one the guide follows). */
     open: (id: string) => Promise<void>;
     /** Setup first (no AI needed): a project with only "Get your Mac ready". Resolves to its id. */
