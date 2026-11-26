@@ -173,9 +173,23 @@ function FitLine() {
         <text x={PAD + 8} y={12} className="fill-current text-label-2" fontSize={13}>
           mpg
         </text>
-        <text x={W - PAD} y={H - 4} textAnchor="end" className="fill-current text-label-2" fontSize={13}>
-          weight (1,000 pounds)
+        <text x={W - PAD} y={12} textAnchor="end" className="fill-current text-label-2" fontSize={13}>
+          weight (1,000 pounds) →
         </text>
+        {/* Numbers on both axes, so a line's height in mpg can be read off the picture. */}
+        {[10, 20, 30, 40, 50].map((v) => (
+          <g key={`y${v}`}>
+            <line x1={PAD + 6} x2={W - PAD} y1={sy(v)} y2={sy(v)} stroke="currentColor" className="text-label-3" strokeWidth={0.5} opacity={0.35} />
+            <text x={PAD + 2} y={sy(v) + 4} textAnchor="end" className="fill-current text-label-3" fontSize={11}>
+              {v}
+            </text>
+          </g>
+        ))}
+        {[2, 3, 4].map((v) => (
+          <text key={`x${v}`} x={sx(v)} y={H - 4} textAnchor="middle" className="fill-current text-label-3" fontSize={11}>
+            {v}
+          </text>
+        ))}
         {CARS.map(([x, y], i) => (
           <line key={`e${i}`} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(lineY(x))} stroke="var(--orange)" strokeWidth={1} opacity={0.7} />
         ))}
