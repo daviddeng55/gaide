@@ -38,12 +38,20 @@ const TermsCtx = createContext<{ seen: Set<string>; open: Meaning | null; toggle
 function Termed({ text }: { text: string }) {
   const ctx = useContext(TermsCtx);
   if (!ctx) return text;
-  return termParts(text, ctx.seen).map((p, i) =>
-    p.kind === "text" ? (
-      p.text
-    ) : (
+  const parts = termParts(text, ctx.seen);
+  // Punctuation right after a hard word stays on its line (a button is a box: a comma could wrap alone).
+  const stuck = (i: number) => {
+    const next = parts[i + 1];
+    return next?.kind === "text" ? (/^[.,;:!?)”’]+/.exec(next.text)?.[0] ?? "") : "";
+  };
+  return parts.map((p, i) => {
+    if (p.kind === "text") {
+      const prev = i > 0 ? stuck(i - 1) : "";
+      return prev ? p.text.slice(prev.length) : p.text;
+    }
+    const after = stuck(i);
+    const button = (
       <button
-        key={i}
         type="button"
         tabIndex={-1}
         className="cc-term"
@@ -57,8 +65,16 @@ function Termed({ text }: { text: string }) {
       >
         {p.text}
       </button>
-    ),
-  );
+    );
+    return after ? (
+      <span key={i} className="whitespace-nowrap">
+        {button}
+        {after}
+      </span>
+    ) : (
+      <span key={i}>{button}</span>
+    );
+  });
 }
 
 /** The card's width: 336 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
@@ -356,7 +372,7 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
     <div className="cc-claude" role="status" aria-live="polite">
       <span className="cc-label">What {c.ai} changed</span>
       <p className="cc-claude-file">
-        {files.map((f) => `${where(f.path)} +${f.added} −${f.removed}`).join(" · ")}
+        {files.map((f) => `${where(f.path)} +${f.added}${f.removed ? ` −${f.removed}` : ""}`).join(" · ")}
         {c.files.length > files.length ? ` · ${c.files.length - files.length} more` : ""}
       </p>
       {c.error ? (

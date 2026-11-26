@@ -138,6 +138,19 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(1600);
   await shot("card-review.png");
 
+  // 3b. With Claude: Claude's turn on the card. While it writes, the guess after the turn, then what it changed.
+  const claudeStep = { title: "Train the network", n: 22, of: 36, say: "Paste the request into Claude Code and press Return", app: "VS Code", owner: "codingAi" as const };
+  const claudeCards = [
+    { state: "live" as const, text: "The training loop: it goes over all the cars 20 times, and each time the network gets a little better.", file: "train.py", line: 14, follow: false },
+    { state: "guess" as const, file: "train.py", line: "for epoch in range(EPOCHS):", question: "What does this line do?", options: ["Loads the data once", "Repeats the whole training pass EPOCHS times", "Saves the model"], picked: null },
+    { state: "explained" as const, ai: "Claude Code", files: [{ path: "train.py", added: 31, removed: 0 }, { path: "net.py", added: 4, removed: 1 }], text: "train.py now trains the network: a loop that goes over the data 20 times, works out the loss, and moves each weight a little to make it smaller. At the end it prints the score on test cars.", done: true },
+  ];
+  for (const [i, claude] of claudeCards.entries()) {
+    await c.overlay.point({ x: 260, y: 160 }, claudeStep.say, { card: { ...claudeStep, claude } });
+    await wait(1400);
+    await shot(`card-claude-${i + 1}.png`);
+  }
+
   // 4. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
   const id = c.projects.startStarter();
   await c.guide.resume();
