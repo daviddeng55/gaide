@@ -15,6 +15,7 @@ export function StepFrame({
   action,
   wide,
   hint,
+  count = true,
 }: {
   /** This page's number (0 is the first), and how many pages there are: the bar on top. */
   at: number;
@@ -29,6 +30,8 @@ export function StepFrame({
   wide?: boolean;
   /** A short line beside the button ("Pick 2 or 3 for the best ideas"). */
   hint?: ReactNode;
+  /** False: the bar only, no "1 of 2" (the start page, where the number of pages depends on the pick). */
+  count?: boolean;
 }) {
   const pct = Math.round(((at + 1) / of) * 100);
   return (
@@ -44,9 +47,7 @@ export function StepFrame({
         <div className="flow-bar" role="progressbar" aria-valuenow={at + 1} aria-valuemin={1} aria-valuemax={of} aria-label={`Step ${at + 1} of ${of}`}>
           <i style={{ width: `${pct}%` }} />
         </div>
-        <span className="flow-count">
-          {at + 1} of {of}
-        </span>
+        <span className="flow-count">{count ? `${at + 1} of ${of}` : ""}</span>
       </div>
       <div className={cx("flow-body", wide && "flow-body-wide")}>
         <h1 className="flow-title">{title}</h1>

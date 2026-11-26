@@ -118,7 +118,8 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   };
 
   /** Drags the card by its top bar (through the overlay's own path), then double-clicks it to give placing back. */
-  const dragCard = async (tag: string) => {
+  const dragCard = async (tag: string, again = true): Promise<void> => {
+    const realStart = real();
     const g = o.overlay.peeking.zones.grip;
     const before = o.overlay.peeking.zones.bubble;
     if (!g || !before) return fail(`${tag}: the card has no top bar to drag by`);
@@ -141,7 +142,18 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     await wait(500);
     const after = o.overlay.peeking.zones.bubble;
     const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
-    if (!moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
+    // Real mouse events reach the overlay too while it takes the mouse: if the Mac's own pointer moved during the drag
+    // (someone using the Mac), it can end the drag where that pointer was. Not the card's fault: put it back, try again.
+    const realEnd = real();
+    const wrong = !moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4;
+    if (wrong && again && Math.hypot(realEnd.x - realStart.x, realEnd.y - realStart.y) > 2) {
+      log(`  the Mac's own pointer moved during the drag (the card moved by ${JSON.stringify(moved)}): trying again`);
+      fake = null;
+      await undrag();
+      await wait(500);
+      return dragCard(tag, false);
+    }
+    if (wrong) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
     if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
     log(`  dragged the card by ${JSON.stringify(moved)}`);
     fake = null;

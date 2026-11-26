@@ -102,7 +102,8 @@ export function CourseShelf({
                 <span className="shelf-text">
                   <b>{c.title}</b>
                   <span className="shelf-meta">
-                    {c.parts} parts · {c.steps} steps · {c.skills[0]}
+                    {/* The project adds a setup part first (its size depends on the Mac and the mode), so the project counts more. */}
+                    {c.parts} parts · {c.steps} steps + setup · {c.skills[0]}
                   </span>
                   <span className={cx("shelf-action", mine && "shelf-action-mine")}>
                     {starting === c.id

@@ -58,6 +58,7 @@ export default function Pick({ go }: { go: (r: Route | string) => void }) {
     <StepFrame
       at={0}
       of={2}
+      count={false}
       wide
       title="What do you want to build?"
       note="Pick one to start. Each course was tested with real data. Or make a project about something you like."

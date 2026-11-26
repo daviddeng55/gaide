@@ -108,7 +108,8 @@ export default function NewProject({
     if (id) go({ page: "project", id, tab: "now" });
   };
 
-  const frame = { at: Math.min(at, pages.length - 1), of: pages.length, onBack: back };
+  // Page 1 is the start page, where "Your idea" was picked: these pages go on from 2.
+  const frame = { at: Math.min(at, pages.length - 1) + 1, of: pages.length + 1, onBack: back };
   const cont = (onClick: () => void, label = "Continue", disabled = false) => (
     <Button variant="primary" size="pill" disabled={disabled || !!view.busy} busy={view.busy === "ideas" && q === "mode"} onClick={onClick}>
       {label} <ArrowRight size={15} strokeWidth={2.25} aria-hidden />
