@@ -124,3 +124,42 @@ export function knnErrors(k: number): { train: number; test: number } {
   const err = (pts: typeof SPLIT) => pts.reduce((s, p) => s + Math.abs(knnAt(p.x, k) - p.y), 0) / pts.length;
   return { train: err(SPLIT.filter((p) => !p.test)), test: err(SPLIT.filter((p) => p.test)) };
 }
+
+// ---------- k-means, one step at a time ----------
+
+/** 60 fixed points in three loose clouds (a small, repeatable stand-in for Pokémon stats). */
+export const BLOBS: { x: number; y: number }[] = (() => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1; // the same numbers every time
+  const centres = [[-1.6, -0.9], [1.4, -1.1], [0.1, 1.5]];
+  return centres.flatMap(([cx, cy]) => Array.from({ length: 20 }, () => ({ x: cx! + rnd() * 0.9, y: cy! + rnd() * 0.8 })));
+})();
+
+/** Where the three centres start: all on one side, so the steps have work to do. */
+export const KMEANS_START: { x: number; y: number }[] = [{ x: -2.4, y: 1.9 }, { x: -2.0, y: 2.3 }, { x: -1.6, y: 1.8 }];
+
+const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+
+/** Step 1 of k-means: each point goes to its nearest centre. */
+export function assign(points: { x: number; y: number }[], centres: { x: number; y: number }[]): number[] {
+  return points.map((p) => centres.reduce((best, c, i) => (dist2(p, c) < dist2(p, centres[best]!) ? i : best), 0));
+}
+
+/** Step 2: each centre moves to the middle of its points (a centre with none stays where it is). */
+export function moveCentres(points: { x: number; y: number }[], labels: number[], centres: { x: number; y: number }[]) {
+  return centres.map((c, i) => {
+    const mine = points.filter((_, j) => labels[j] === i);
+    return mine.length ? { x: mine.reduce((s, p) => s + p.x, 0) / mine.length, y: mine.reduce((s, p) => s + p.y, 0) / mine.length } : c;
+  });
+}
+
+/** The spread k-means makes smaller (inertia_): each point's squared distance to its centre, added up. */
+export function spreadOf(points: { x: number; y: number }[], labels: number[], centres: { x: number; y: number }[]): number {
+  return points.reduce((s, p, j) => s + dist2(p, centres[labels[j]!]!), 0);
+}
+
+// ---------- where to draw the line: the spam filter's real test messages ----------
+
+/** Spam Catcher's Naive Bayes on its 1,293 test messages (163 spam): [line, spam caught, normal messages blocked]. */
+export const SPAM_LINES: [number, number, number][] = [[0.01, 156, 94], [0.05, 156, 45], [0.1, 156, 28], [0.2, 155, 20], [0.3, 154, 12], [0.4, 153, 9], [0.5, 149, 7], [0.6, 146, 5], [0.7, 145, 4], [0.8, 144, 3], [0.9, 141, 2], [0.95, 139, 1], [0.99, 138, 0], [0.999, 132, 0], [0.9999, 120, 0]];
+export const SPAM_TOTAL = 163;

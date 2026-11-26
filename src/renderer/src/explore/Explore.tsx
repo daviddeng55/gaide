@@ -2,7 +2,7 @@
 // computes live, in plain code, from a small example: no AI, no network.
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import type { ConceptId } from "../../../shared/concepts.ts";
-import { bendNet, BOOT, CARS, convAt, convolve, FILTERS, knnAt, knnErrors, SPLIT, type FilterId } from "../../../shared/explore.ts";
+import { assign, BLOBS, bendNet, BOOT, CARS, convAt, convolve, FILTERS, KMEANS_START, knnAt, knnErrors, moveCentres, SPAM_LINES, SPAM_TOTAL, SPLIT, spreadOf, type FilterId } from "../../../shared/explore.ts";
 import { Button } from "../ui.tsx";
 
 export function Explore({ id }: { id: ConceptId }) {
@@ -12,6 +12,8 @@ export function Explore({ id }: { id: ConceptId }) {
   if (id === "network") return <Bends />;
   if (id === "conv") return <Filter />;
   if (id === "split") return <KeepBack />;
+  if (id === "kmeans") return <KMeansSteps />;
+  if (id === "threshold") return <Threshold />;
   return <Confusion />;
 }
 
@@ -534,6 +536,102 @@ function KeepBack() {
       <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
         {verdict}
       </p>
+    </div>
+  );
+}
+
+// ---------- k-means, one step at a time ----------
+
+const GROUP_COLOURS = ["var(--accent)", "var(--orange)", "var(--green)"];
+
+function KMeansSteps() {
+  // `phase`: what the next click does. Each click is one half of a round: give the dots to centres, or move the centres.
+  const [state, setState] = useState(() => ({ centres: KMEANS_START, labels: null as number[] | null, rounds: 0, phase: "assign" as "assign" | "move" }));
+  const { centres, labels, rounds, phase } = state;
+  const sx = (x: number) => PAD + ((x + 3) / 6) * (W - 2 * PAD);
+  const sy = (y: number) => H / 2 - (y / 3) * (H / 2 - 12);
+  const spread = labels ? spreadOf(BLOBS, labels, centres) : null;
+  const settled = labels !== null && phase === "assign" && assign(BLOBS, centres).every((l, i) => l === labels[i]);
+  const step = () =>
+    setState((s) =>
+      s.phase === "assign"
+        ? { ...s, labels: assign(BLOBS, s.centres), phase: "move" }
+        : { ...s, centres: moveCentres(BLOBS, s.labels!, s.centres), phase: "assign", rounds: s.rounds + 1 },
+    );
+  const said =
+    labels === null
+      ? "Three centres (the crosses) start in the top left. No dot belongs to any group yet. Click Step."
+      : settled
+        ? `Done after ${rounds} rounds: a new round would change nothing. Each cloud is one group, and no one told k-means where the clouds were.`
+        : phase === "move"
+          ? "Each dot took the colour of its nearest centre. Next: each centre moves to the middle of its dots."
+          : "The centres moved to the middle of their dots. Next: each dot picks its nearest centre again.";
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        K-means repeats two steps: give each dot to its nearest centre, then move each centre to the middle of its dots. Watch the groups find the three clouds by themselves.
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Dots in three clouds, and three group centres">
+        {BLOBS.map((p, i) => (
+          <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={4} fill={labels ? GROUP_COLOURS[labels[i]!] : "currentColor"} className="text-label-2" opacity={0.85} />
+        ))}
+        {centres.map((c, i) => (
+          <g key={`c${i}`} stroke={GROUP_COLOURS[i]} strokeWidth={3.5} strokeLinecap="round">
+            <line x1={sx(c.x) - 8} y1={sy(c.y) - 8} x2={sx(c.x) + 8} y2={sy(c.y) + 8} />
+            <line x1={sx(c.x) - 8} y1={sy(c.y) + 8} x2={sx(c.x) + 8} y2={sy(c.y) - 8} />
+          </g>
+        ))}
+      </svg>
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
+        {said} {spread !== null && <span className="text-label-2 tabular-nums">Spread: {spread.toFixed(1)}.</span>}
+      </p>
+      <div className="mt-3 flex gap-2">
+        <Button size="small" variant="primary" onClick={step} disabled={settled}>
+          Step
+        </Button>
+        <Button size="small" onClick={() => setState({ centres: KMEANS_START, labels: null, rounds: 0, phase: "assign" })}>
+          Start Again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- where to draw the line: spam caught against messages lost ----------
+
+function Threshold() {
+  const [i, setI] = useState(SPAM_LINES.findIndex((l) => l[0] === 0.5));
+  const [line, caught, blocked] = SPAM_LINES[i]!;
+  const missed = SPAM_TOTAL - caught;
+  const bar = (v: number, of: number) => `${Math.min(100, (v / of) * 100)}%`;
+  const said =
+    blocked === 0
+      ? `No message from a friend is lost. The price: ${missed} spam texts get through.`
+      : caught >= 155
+        ? `It catches almost all spam, and blocks ${blocked} normal messages: on a real phone, ${blocked} texts you never see.`
+        : `A middle way: ${missed} spam texts get through, and ${blocked} normal message${blocked === 1 ? " is" : "s are"} lost.`;
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        The filter gives each message a chance of being spam. You choose the line: above it, the message is blocked. These are the Spam Catcher course's real test messages, 163 of them spam.
+      </p>
+      <Slider label="Block when the chance is over" min={0} max={SPAM_LINES.length - 1} step={1} value={i} onChange={setI} show={String(line)} />
+      <div className="mt-3 grid max-w-[520px] grid-cols-[170px_1fr_70px] items-center gap-x-3 gap-y-1.5 text-[13px]">
+        <span className="text-label-2">Spam caught</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(caught, SPAM_TOTAL), background: "var(--green)" }} />
+        </span>
+        <span className="tabular-nums">{caught} of {SPAM_TOTAL}</span>
+        <span className="text-label-2">Normal messages blocked</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(blocked, 94), background: "var(--orange)" }} />
+        </span>
+        <span className="tabular-nums">{blocked}</span>
+      </div>
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
+        {said}
+      </p>
+      <p className="mt-2 text-[13px] leading-snug text-label-2">No line is right for everyone. For a phone, a lost text from a friend is often worse than one more spam.</p>
     </div>
   );
 }

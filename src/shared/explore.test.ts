@@ -33,3 +33,31 @@ test("the filter picture: each filter lights up where its words say", () => {
   const b = convolve(BOOT, FILTERS.blur.k);
   assert.ok(b.flat().every((x) => x >= 0 && x <= 1 + 1e-9));
 });
+
+test("the k-means picture: each round of assign and move never makes the spread bigger, and it settles on the three clouds", async () => {
+  const { BLOBS, KMEANS_START, assign, moveCentres, spreadOf } = await import("./explore.ts");
+  let centres = KMEANS_START;
+  let labels = assign(BLOBS, centres);
+  let last = spreadOf(BLOBS, labels, centres);
+  for (let i = 0; i < 12; i++) {
+    centres = moveCentres(BLOBS, labels, centres);
+    labels = assign(BLOBS, centres);
+    const now = spreadOf(BLOBS, labels, centres);
+    assert.ok(now <= last + 1e-9, `round ${i}`);
+    last = now;
+  }
+  // Settled: each cloud of 20 is one group.
+  for (let c = 0; c < 3; c++) assert.equal(new Set(labels.slice(c * 20, c * 20 + 20)).size, 1, `cloud ${c}`);
+  assert.equal(new Set(labels).size, 3);
+});
+
+test("the threshold picture: a higher line blocks fewer normal messages and catches no more spam", async () => {
+  const { SPAM_LINES } = await import("./explore.ts");
+  for (let i = 1; i < SPAM_LINES.length; i++) {
+    assert.ok(SPAM_LINES[i]![1] <= SPAM_LINES[i - 1]![1]);
+    assert.ok(SPAM_LINES[i]![2] <= SPAM_LINES[i - 1]![2]);
+  }
+  // The course's own numbers (nb.py at 0.5 and 0.99).
+  assert.deepEqual(SPAM_LINES.find((l) => l[0] === 0.5), [0.5, 149, 7]);
+  assert.deepEqual(SPAM_LINES.find((l) => l[0] === 0.99), [0.99, 138, 0]);
+});
