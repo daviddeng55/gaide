@@ -26,6 +26,14 @@ export function lineOf(text: string, line: string): number | null {
 export function whatChanges(from: string, to: string): string {
   const { cost, first } = diff(tokens(from.trim()), tokens(to.trim()));
   if (cost === 1 && first?.kind === "swap") return `change \`${first.typed}\` to \`${first.want}\``;
+  // A short piece taken out, and nothing put in (".shift(1)" in a long line): name the piece, not the whole line.
+  const [a, b] = [from.trim(), to.trim()];
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let q = 0;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  const cut = a.slice(p, a.length - q);
+  if (b.length === a.length - cut.length && cut.trim() && cut.length <= 40 && a.indexOf(cut) === a.lastIndexOf(cut)) return `take out \`${cut}\``;
   return `make it \`${to.trim()}\``;
 }
 

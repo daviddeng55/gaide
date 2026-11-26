@@ -45,3 +45,12 @@ test("before a write step is skipped: the later step that needs its lines is nam
   assert.equal(neededLater(plan(run, write), write as never), null, "only later steps");
   assert.equal(neededLater(plan(run), run as never), null, "not a write step");
 });
+
+test("a short piece taken out of a line is named, not the whole new line", () => {
+  const before = 'games["form"] = games.groupby("team")["points"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())';
+  const after = 'games["form"] = games.groupby("team")["points"].transform(lambda s: s.rolling(5, min_periods=1).mean())';
+  assert.equal(whatChanges(before, after), "take out `shift(1).`");
+  // A piece put back in, or a whole new line, stays "make it".
+  assert.equal(whatChanges(after, before), `make it \`${before}\``);
+  assert.equal(whatChanges('inputs["APPEARANCES"] = df["APPEARANCES"].fillna(1)', 'inputs["APPEARANCES"] = 0'), 'make it `inputs["APPEARANCES"] = 0`');
+});
