@@ -164,6 +164,7 @@ function Art({ id }: { id: string }) {
   if (id === "earth-from-space") return <SatelliteArt />;
   if (id === "football-match") return <PitchArt />;
   if (id === "ramen-rating") return <BowlArt />;
+  if (id === "hero-villain") return <MaskArt />;
   return null;
 }
 
@@ -273,6 +274,28 @@ function SpamArt() {
           {spam && <line x1={x - 6} y1={y + 14} x2={x + w + 6} y2={y + 14} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
         </g>
       ))}
+    </>,
+  );
+}
+
+/** A mask, half hero (white, blue eye) and half villain (dark, red eye), with a lightning bolt. Clear of both badges. */
+function MaskArt() {
+  const mask = "M160 58 C120 50 82 62 74 92 C70 112 92 128 116 126 C136 124 148 114 160 104 C172 114 184 124 204 126 C228 128 250 112 246 92 C238 62 200 50 160 58 Z";
+  return svg(
+    <>
+      <defs>
+        <clipPath id="mask-left">
+          <rect x="0" y="0" width="160" height="180" />
+        </clipPath>
+        <clipPath id="mask-right">
+          <rect x="160" y="0" width="160" height="180" />
+        </clipPath>
+      </defs>
+      <path d={mask} fill="#fff" clipPath="url(#mask-left)" />
+      <path d={mask} fill="#1a1030" clipPath="url(#mask-right)" />
+      <ellipse cx="118" cy="94" rx="16" ry="9" fill="#4a8cff" />
+      <ellipse cx="202" cy="94" rx="16" ry="9" fill="#ff3b3b" />
+      <path d="M272 36 L258 70 L270 70 L262 100 L286 60 L273 60 L282 36 Z" fill="#ffe08a" />
     </>,
   );
 }

@@ -9,7 +9,7 @@ import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
 import { CourseShelf } from "./Shelf.tsx";
 
 /** The start page's order: easy first picks, then the rest by kind (numbers, words, pictures, groups). A course not listed comes at the end. */
-const ORDER = ["car-mpg", "football-match", "ramen-rating", "spam-filter", "plot-writer", "everest", "olympic-sport", "watch-next", "spotify-genres", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups"];
+const ORDER = ["car-mpg", "football-match", "ramen-rating", "spam-filter", "plot-writer", "hero-villain", "everest", "olympic-sport", "watch-next", "spotify-genres", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups"];
 // Tested courses kept off the start page: their topics speak to few people (David, 2026-11-26). They still work, and
 // a project already started from one stays in the sidebar.
 const HIDDEN = new Set(["diamonds", "rain-tomorrow", "space-rocks"]);

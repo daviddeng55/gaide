@@ -2108,6 +2108,9 @@ select:focus {
 .shelf-thumb[data-art="spam-filter"] {
   background: linear-gradient(140deg, #0f7a5c, #1fa37a 55%, #4cc79a);
 }
+.shelf-thumb[data-art="hero-villain"] {
+  background: linear-gradient(150deg, #3a1d8a, #6b2fc0 55%, #b04ad8);
+}
 .shelf-thumb[data-art="ramen-rating"] {
   background: linear-gradient(150deg, #a8321c, #d9572b 55%, #f28a4a);
 }

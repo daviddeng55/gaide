@@ -1,0 +1,481 @@
+{
+ "idea": {
+  "title": "Hero or Villain?",
+  "pitch": "Teach a forest to tell Marvel's heroes from its villains by their eyes, hair and secrets, catch it learning by heart, and ask it about characters you make up.",
+  "whyItFits": "16,000 real characters make clues you can see: red eyes, no hair, a secret identity. A forest that scores 96% on what it trained on and 70% on new characters shows overfitting better than any chart.",
+  "skillsTaught": [
+   "Turning words into columns",
+   "Shares by group",
+   "Random forests",
+   "Overfitting and tree depth",
+   "Feature importance",
+   "Chances, not only answers"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that find the looks of a villain in 11,000 Marvel characters, train a forest and tame it, find what it leans on, rate characters you make up, and do it again on DC.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Hero or Villain?"
+    },
+    {
+     "kind": "table",
+     "label": "Villains by eye colour"
+    },
+    {
+     "kind": "table",
+     "label": "Training score against test score"
+    },
+    {
+     "kind": "table",
+     "label": "Your character's chance"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get 16,000 Marvel characters",
+   "goal": "By the end of this part you will have characters.csv: every Marvel hero and villain on the fan wiki, with their eyes, hair, identity and how often they appear.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/fivethirtyeight/data/master/comic-characters/marvel-wikia-data.csv\"\nprint(\"Downloading the Marvel characters...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_marvel.csv\", index=False)\nprint(f\"Saved {len(df)} characters to raw_marvel.csv\")",
+     "explain": "Every character on the Marvel fan wiki, collected by FiveThirtyEight. ALIGN says good, bad or neutral. ID is a secret or public identity. APPEARANCES is how many comics they are in; Year is their first."
+    },
+    {
+     "type": "run",
+     "title": "Download the characters",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_marvel.csv.",
+     "expect": "Downloading the Marvel characters..., then: Saved 16376 characters to raw_marvel.csv.",
+     "makes": "raw_marvel.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the characters",
+     "file": "look.py",
+     "why": "Before a model, you look. Then keep the heroes and villains (the neutral and unknown ones go), and make the answer: villain, True or False.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_marvel.csv\")\nprint(df.shape)\nprint(df[[\"name\", \"ALIGN\", \"EYE\", \"HAIR\", \"APPEARANCES\"]].head())\nprint(df[\"ALIGN\"].value_counts())\ndf = df[df[\"ALIGN\"].isin([\"Good Characters\", \"Bad Characters\"])].copy()\ndf[\"villain\"] = df[\"ALIGN\"] == \"Bad Characters\"\nprint(f\"Kept {len(df)} heroes and villains, {df['villain'].mean() * 100:.1f}% villains\")\ndf.to_csv(\"characters.csv\", index=False)",
+     "explain": "`isin([…])` keeps the rows whose ALIGN is one of the two. `df[\"ALIGN\"] == \"Bad Characters\"` is True for each villain: the answer the model learns.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_marvel.csv\")\nprint(df.shape)\nprint(df[[\"name\", \"ALIGN\", \"EYE\", \"HAIR\", \"APPEARANCES\"]].head())\nprint(df[\"ALIGN\"].value_counts())\ndf = df[df[\"ALIGN\"].___([\"Good Characters\", \"Bad Characters\"])].copy()\ndf[\"villain\"] = df[\"ALIGN\"] == \"Bad Characters\"\nprint(f\"Kept {len(df)} heroes and villains, {df['villain'].mean() * 100:.1f}% villains\")\ndf.to_csv(\"characters.csv\", index=False)",
+     "think": "Which method checks if each value is in a list?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the characters",
+     "file": "look.py",
+     "why": "Who is first? And are there more heroes or villains?",
+     "expect": "(16376, 13), the first five: Spider-Man (4043 appearances), Captain America, Wolverine, Iron Man, Thor. Then Bad 6720, Good 4636, Neutral 2208. Kept 11356 heroes and villains, 59.2% villains.",
+     "makes": "characters.csv",
+     "guess": {
+      "question": "In Marvel comics, which side do you think is bigger?",
+      "choices": [
+       "The heroes",
+       "The villains",
+       "About the same"
+      ],
+      "answer": 1,
+      "explain": "More villains: 6,720 against 4,636. Kept to heroes and villains, 59.2% are villains. Most villains appear in only a few comics: a hero needs someone new to fight."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Clues: eyes, hair and secrets",
+   "goal": "By the end of this part you will know which looks give a villain away, from the share of villains in each group.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Read the eyes",
+     "file": "clues.py",
+     "why": "For each eye colour, the share of villains. The mean of True and False is the share of True.",
+     "expect": "Six lines in colour, with a word in place of the ___. The tab of clues.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"characters.csv\")\nclue = df.groupby(\"EYE\")[\"villain\"].agg([\"mean\", \"count\"])\nprint(clue[clue[\"count\"] >= 100].sort_values(\"mean\").round(2))\nclue.to_csv(\"clue.csv\")",
+     "explain": "`groupby(\"EYE\")[\"villain\"].agg([\"mean\", \"count\"])` gives each eye colour's share of villains and how many characters have it. Only colours with 100 or more are shown.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"characters.csv\")\nclue = df.___(\"EYE\")[\"villain\"].agg([\"mean\", \"count\"])\nprint(clue[clue[\"count\"] >= 100].sort_values(\"mean\").round(2))\nclue.to_csv(\"clue.csv\")",
+     "think": "Which pandas method puts the rows in groups by a column's value?"
+    },
+    {
+     "type": "run",
+     "title": "Read the eyes",
+     "file": "clues.py",
+     "why": "Which eyes are the most villainous?",
+     "expect": "From Blue Eyes (0.40, 40% villains) up to Yellow Eyes 0.78 and Red Eyes 0.81.",
+     "makes": "clue.csv",
+     "guess": {
+      "question": "Which eye colour do you think is the most likely to be a villain's?",
+      "choices": [
+       "Blue",
+       "Red",
+       "Green"
+      ],
+      "answer": 1,
+      "explain": "Red: 81% of red-eyed characters are villains, against 40% for blue eyes."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Read the hair",
+     "file": "clues.py",
+     "why": "The same question for hair.",
+     "expect": "The groupby line now groups by HAIR. The tab shows no white dot.",
+     "replaces": "clue = df.groupby(\"EYE\")[\"villain\"].agg([\"mean\", \"count\"])",
+     "line": "clue = df.groupby(\"HAIR\")[\"villain\"].agg([\"mean\", \"count\"])"
+    },
+    {
+     "type": "run",
+     "title": "Read the hair",
+     "file": "clues.py",
+     "why": "Which hair is the most villainous?",
+     "expect": "From Blond Hair (0.42) up to Bald 0.75 and No Hair 0.79.",
+     "makes": "clue.csv"
+    },
+    {
+     "type": "change",
+     "title": "Read the identity",
+     "file": "clues.py",
+     "why": "A secret identity, a public one, or none at all?",
+     "expect": "The groupby line now groups by ID. The tab shows no white dot.",
+     "replaces": "clue = df.groupby(\"HAIR\")[\"villain\"].agg([\"mean\", \"count\"])",
+     "line": "clue = df.groupby(\"ID\")[\"villain\"].agg([\"mean\", \"count\"])"
+    },
+    {
+     "type": "run",
+     "title": "Read the identity",
+     "file": "clues.py",
+     "why": "Do villains keep their names secret?",
+     "expect": "No Dual Identity 0.42, Public Identity 0.47, Secret Identity 0.67.",
+     "makes": "clue.csv",
+     "guess": {
+      "question": "Who do you think is more often a villain?",
+      "choices": [
+       "A character with a secret identity",
+       "A character with a public identity"
+      ],
+      "answer": 0,
+      "explain": "A secret identity: 67% are villains, against 47% with a public one."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Read men and women",
+     "file": "clues.py",
+     "why": "One more clue: are the men or the women more often villains?",
+     "expect": "The groupby line now groups by SEX. The tab shows no white dot.",
+     "replaces": "clue = df.groupby(\"ID\")[\"villain\"].agg([\"mean\", \"count\"])",
+     "line": "clue = df.groupby(\"SEX\")[\"villain\"].agg([\"mean\", \"count\"])"
+    },
+    {
+     "type": "run",
+     "title": "Read men and women",
+     "file": "clues.py",
+     "why": "Compare the two shares, and how many of each.",
+     "expect": "Female Characters 0.39 of 2513, Male Characters 0.64 of 8304: three times as many men, and more often villains.",
+     "makes": "clue.csv"
+    }
+   ]
+  },
+  {
+   "title": "The guess to beat",
+   "goal": "By the end of this part you will have the baseline on a test part kept back: always saying villain.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Always say villain",
+     "file": "baseline.py",
+     "why": "Keep a quarter of the characters back for the test, with the same share of villains (stratify). The simplest guess: villain, every time.",
+     "expect": "Nine lines in colour. The tab of baseline.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"characters.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=0, stratify=df[\"villain\"])\nright = test[\"villain\"].mean() * 100\nprint(f\"Always say villain: {right:.1f}% right on {len(test)} characters\")\njson.dump({\"always_villain\": round(right, 1)}, open(\"baseline.json\", \"w\"))",
+     "explain": "`stratify=df[\"villain\"]` keeps the share of villains the same in both parts. The mean of the test's True and False is how often 'villain' is right."
+    },
+    {
+     "type": "run",
+     "title": "Score the baseline",
+     "file": "baseline.py",
+     "why": "Any model must beat this.",
+     "expect": "Always say villain: 59.2% right on 2839 characters.",
+     "makes": "baseline.json"
+    }
+   ]
+  },
+  {
+   "title": "A forest that learns by heart",
+   "goal": "By the end of this part you will have trained a forest, caught it learning the training characters by heart, and tamed it.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train a forest",
+     "file": "forest.py",
+     "why": "A forest of 200 trees, from the looks, the first year and the appearances. Score it on the characters it trained on, and on new ones.",
+     "expect": "Eighteen lines in colour, with words in place of the ___. The tab of forest.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"characters.csv\")\nlooks = [\"SEX\", \"EYE\", \"HAIR\", \"ID\", \"ALIVE\"]\ninputs = pd.get_dummies(df[looks].fillna(\"Unknown\"))\ninputs[\"Year\"] = df[\"Year\"].fillna(df[\"Year\"].median())\ninputs[\"APPEARANCES\"] = df[\"APPEARANCES\"].fillna(1)\ntrain_x, test_x, train_y, test_y = train_test_split(inputs, df[\"villain\"], test_size=0.25, random_state=0, stratify=df[\"villain\"])\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nforest.fit(train_x, train_y)\nprint(f\"On characters it trained on: {accuracy_score(train_y, forest.predict(train_x)) * 100:.1f}% right\")\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"On new characters: {right:.1f}% right\")\njson.dump({\"forest_accuracy\": round(right, 1)}, open(\"forest.json\", \"w\"))",
+     "explain": "`pd.get_dummies` turns each look into columns of 0 and 1 (EYE_Red Eyes, EYE_Blue Eyes…), as a model needs numbers. A missing year gets the middle year; missing appearances count as 1.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"characters.csv\")\nlooks = [\"SEX\", \"EYE\", \"HAIR\", \"ID\", \"ALIVE\"]\ninputs = pd.___(df[looks].fillna(\"Unknown\"))\ninputs[\"Year\"] = df[\"Year\"].fillna(df[\"Year\"].median())\ninputs[\"APPEARANCES\"] = df[\"APPEARANCES\"].fillna(1)\ntrain_x, test_x, train_y, test_y = train_test_split(inputs, df[\"villain\"], test_size=0.25, random_state=0, stratify=df[\"villain\"])\nforest = RandomForestClassifier(n_estimators=200, random_state=0)\nforest.___(train_x, train_y)\nprint(f\"On characters it trained on: {accuracy_score(train_y, forest.predict(train_x)) * 100:.1f}% right\")\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"On new characters: {right:.1f}% right\")\njson.dump({\"forest_accuracy\": round(right, 1)}, open(\"forest.json\", \"w\"))",
+     "think": "Which pandas function turns words into columns of 0 and 1? And which method trains the forest?",
+     "search": "pandas get_dummies"
+    },
+    {
+     "type": "run",
+     "title": "Score the forest",
+     "file": "forest.py",
+     "why": "Compare the two lines, and the baseline.",
+     "expect": "On characters it trained on: 96.4% right. On new characters: 70.0% right.",
+     "makes": "forest.json",
+     "recall": "What does a big gap between the training score and the test score mean?",
+     "recallChoices": [
+      "The test is broken",
+      "The model learned the training rows by heart, not rules that hold for new ones",
+      "More trees are needed"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Overfitting: deep trees can remember each training character. The test score is the one that counts.",
+     "guess": {
+      "question": "On the characters it trained on, the forest will be right very often. On new characters?",
+      "choices": [
+       "Just as often",
+       "Much less often, about 70%"
+      ],
+      "answer": 1,
+      "explain": "Much less often: 96.4% on what it trained on, 70.0% on new characters. The deep trees remembered each training character."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Keep the trees short",
+     "file": "forest.py",
+     "why": "An experiment: no tree deeper than 8 questions. Short trees can't remember each character.",
+     "expect": "The forest line now says max_depth=8. The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=200, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=200, max_depth=8, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Score the short trees",
+     "file": "forest.py",
+     "why": "Look at the gap between the two lines now.",
+     "expect": "On characters it trained on: 73.7% right. On new characters: 69.7% right. The gap is gone: now the training score tells the truth, and the test score hardly moved.",
+     "makes": "forest.json"
+    }
+   ]
+  },
+  {
+   "title": "What gives a villain away",
+   "goal": "By the end of this part you will know what the forest leans on, and how much it loses without it.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Rank the clues",
+     "file": "forest.py",
+     "why": "A forest says how much it used each input. Read the top 6.",
+     "expect": "Two more lines in colour. The tab shows no white dot.",
+     "code": "importance = pd.Series(forest.feature_importances_, index=inputs.columns).sort_values()\nprint(importance.tail(6).round(3))",
+     "explain": "`feature_importances_` holds one number per column, adding up to 1. The bigger, the more the trees used it."
+    },
+    {
+     "type": "run",
+     "title": "Rank the clues",
+     "file": "forest.py",
+     "why": "Is it the eyes? The hair?",
+     "expect": "The two scores, then the top 6: Male 0.056, Secret Identity 0.056, Public Identity 0.064, Female 0.112, Year 0.116, APPEARANCES 0.193.",
+     "makes": "forest.json",
+     "guess": {
+      "question": "Which input do you think helps the forest most?",
+      "choices": [
+       "Red eyes",
+       "How many comics they appear in",
+       "Blond hair"
+      ],
+      "answer": 1,
+      "explain": "The appearances: 0.193. Villains are often in a few comics, then gone; heroes come back. Red eyes are a strong clue, but few characters have them."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Hide the appearances",
+     "file": "forest.py",
+     "why": "An experiment: give every character 0 appearances, so the forest can't use them.",
+     "expect": "The APPEARANCES line now sets 0 for everyone. The tab shows no white dot.",
+     "replaces": "inputs[\"APPEARANCES\"] = df[\"APPEARANCES\"].fillna(1)",
+     "line": "inputs[\"APPEARANCES\"] = 0"
+    },
+    {
+     "type": "run",
+     "title": "Score without appearances",
+     "file": "forest.py",
+     "why": "How much does the score fall?",
+     "expect": "On new characters: 69.0% right, from 69.7%. The Year moves up to 0.148: the forest leans on what is left.",
+     "makes": "forest.json"
+    },
+    {
+     "type": "change",
+     "title": "Bring the appearances back",
+     "file": "forest.py",
+     "why": "Back to the real appearances.",
+     "expect": "The APPEARANCES line reads them from the data again. The tab shows no white dot.",
+     "replaces": "inputs[\"APPEARANCES\"] = 0",
+     "line": "inputs[\"APPEARANCES\"] = df[\"APPEARANCES\"].fillna(1)"
+    },
+    {
+     "type": "run",
+     "title": "Score with appearances",
+     "file": "forest.py",
+     "why": "The forest you keep.",
+     "expect": "On new characters: 69.7% right, APPEARANCES 0.193 again.",
+     "makes": "forest.json"
+    }
+   ]
+  },
+  {
+   "title": "Hero or villain: your own character",
+   "goal": "By the end of this part you will have described characters you make up, and asked the forest how likely each is to be a villain.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Describe a character",
+     "file": "forest.py",
+     "why": "Make up a character: their looks, their first year and how often they appear. Ask for the chance they are a villain.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "mine = pd.DataFrame({\"SEX\": [\"Male Characters\"], \"EYE\": [\"Red Eyes\"], \"HAIR\": [\"No Hair\"], \"ID\": [\"Secret Identity\"], \"ALIVE\": [\"Living Characters\"]})\nmine_x = pd.get_dummies(mine).reindex(columns=inputs.columns, fill_value=0)\nmine_x[\"Year\"] = 1975\nmine_x[\"APPEARANCES\"] = 20\nprint(f\"Chance your character is a villain: {forest.predict_proba(mine_x)[0][1] * 100:.0f}%\")",
+     "explain": "mine has the same five looks. `get_dummies` then `reindex(columns=inputs.columns, fill_value=0)` gives it exactly the forest's columns, 0 where it has none. `predict_proba(…)[0][1]` is the chance of True: villain."
+    },
+    {
+     "type": "run",
+     "title": "Ask about your character",
+     "file": "forest.py",
+     "why": "Red eyes, no hair, a secret: villain?",
+     "expect": "The lines before, then: Chance your character is a villain: 70%.",
+     "makes": "forest.json"
+    },
+    {
+     "type": "change",
+     "title": "Make a hero",
+     "file": "forest.py",
+     "why": "Your own experiment: blue eyes, blond hair, a woman with a public identity.",
+     "expect": "The mine line now describes a blond, blue-eyed woman with a public identity. The tab shows no white dot.",
+     "replaces": "mine = pd.DataFrame({\"SEX\": [\"Male Characters\"], \"EYE\": [\"Red Eyes\"], \"HAIR\": [\"No Hair\"], \"ID\": [\"Secret Identity\"], \"ALIVE\": [\"Living Characters\"]})",
+     "line": "mine = pd.DataFrame({\"SEX\": [\"Female Characters\"], \"EYE\": [\"Blue Eyes\"], \"HAIR\": [\"Blond Hair\"], \"ID\": [\"Public Identity\"], \"ALIVE\": [\"Living Characters\"]})"
+    },
+    {
+     "type": "run",
+     "title": "Ask about your hero",
+     "file": "forest.py",
+     "why": "Lower than the red-eyed one?",
+     "expect": "Chance your character is a villain: 18%.",
+     "makes": "forest.json",
+     "guess": {
+      "question": "How likely will the forest think she is a villain?",
+      "choices": [
+       "Under 30%",
+       "About 50%",
+       "Over 80%"
+      ],
+      "answer": 0,
+      "explain": "The lowest: 18%, from 70% for the red-eyed one. Every clue points to a hero: blue eyes, blond hair, a woman, a public identity."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Make them a star",
+     "file": "forest.py",
+     "why": "One more: the same character in 500 comics, like a main hero.",
+     "expect": "The appearances line for your character now says 500. The tab shows no white dot.",
+     "replaces": "mine_x[\"APPEARANCES\"] = 20",
+     "line": "mine_x[\"APPEARANCES\"] = 500"
+    },
+    {
+     "type": "run",
+     "title": "Ask about the star",
+     "file": "forest.py",
+     "why": "Does fame change the answer?",
+     "expect": "Chance your character is a villain: 14%. Fame makes a hero more likely still.",
+     "makes": "forest.json"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: DC",
+   "goal": "By the end of this part you will have done it again on DC's heroes and villains, with less help.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the DC characters",
+     "file": "dc.py",
+     "why": "The same data for DC: Batman, Superman and their villains, from the same fan-wiki study.",
+     "expect": "Seven lines in colour, with a word in place of the ___. The tab of dc.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/fivethirtyeight/data/master/comic-characters/dc-wikia-data.csv\")\ndf = df[df[\"ALIGN\"].isin([\"Good Characters\", \"Bad Characters\"])].copy()\ndf[\"villain\"] = df[\"ALIGN\"] == \"Bad Characters\"\nprint(f\"{len(df)} DC heroes and villains, {df['villain'].mean() * 100:.1f}% villains\")\ndf.to_csv(\"dc.csv\", index=False)",
+     "explain": "The same columns as Marvel's, except the year: YEAR in capitals. The same two lines make the answer.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/fivethirtyeight/data/master/comic-characters/dc-wikia-data.csv\")\ndf = df[df[\"ALIGN\"].isin([\"Good Characters\", \"Bad Characters\"])].copy()\ndf[\"villain\"] = df[\"ALIGN\"] == \"___\"\nprint(f\"{len(df)} DC heroes and villains, {df['villain'].mean() * 100:.1f}% villains\")\ndf.to_csv(\"dc.csv\", index=False)",
+     "think": "Which ALIGN value means a villain?"
+    },
+    {
+     "type": "run",
+     "title": "Load DC",
+     "file": "dc.py",
+     "why": "Are villains the bigger side in DC too?",
+     "expect": "5727 DC heroes and villains, 50.6% villains.",
+     "makes": "dc.csv",
+     "guess": {
+      "question": "At Marvel, 59.2% are villains. At DC?",
+      "choices": [
+       "More villains, about 70%",
+       "About half and half",
+       "Mostly heroes"
+      ],
+      "answer": 1,
+      "explain": "About half and half: 50.6% villains. So the baseline on DC is about 50%, not 59.2%."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Train a forest on DC",
+     "file": "dc.py",
+     "why": "Your own forest on DC: the looks and the appearances, short trees.",
+     "expect": "Eleven more lines in colour. The tab shows no white dot.",
+     "code": "from sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\nlooks = [\"SEX\", \"EYE\", \"HAIR\", \"ID\", \"ALIVE\"]\ninputs = pd.get_dummies(df[looks].fillna(\"Unknown\"))\ninputs[\"APPEARANCES\"] = df[\"APPEARANCES\"].fillna(1)\ntrain_x, test_x, train_y, test_y = train_test_split(inputs, df[\"villain\"], test_size=0.25, random_state=0, stratify=df[\"villain\"])\nforest = RandomForestClassifier(n_estimators=200, max_depth=8, random_state=0)\nforest.fit(train_x, train_y)\nprint(f\"DC, new characters: {accuracy_score(test_y, forest.predict(test_x)) * 100:.1f}% right\")",
+     "explain": "The same steps as forest.py, without the year. The baseline here is about 50%: always saying villain is right half the time."
+    },
+    {
+     "type": "run",
+     "title": "Score the DC forest",
+     "file": "dc.py",
+     "why": "Compare with half and half.",
+     "expect": "The line before, then: DC, new characters: 68.6% right, against about 50% for one guess.",
+     "makes": "dc.csv",
+     "recall": "What did you do again on DC, with less help?",
+     "recallChoices": [
+      "Trained a network",
+      "Kept two sides, made a yes-or-no answer, checked the baseline, and trained short trees",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The same steps on new data: the baseline changed, so the score means something else."
+    },
+    {
+     "type": "change",
+     "title": "Shorter trees on DC",
+     "file": "dc.py",
+     "why": "Your own experiment: trees of 4 questions at most.",
+     "expect": "The forest line now says max_depth=4. The tab shows no white dot.",
+     "replaces": "forest = RandomForestClassifier(n_estimators=200, max_depth=8, random_state=0)",
+     "line": "forest = RandomForestClassifier(n_estimators=200, max_depth=4, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Score the shorter trees",
+     "file": "dc.py",
+     "why": "Better or worse than 8?",
+     "expect": "DC, new characters: 66.9% right: a little worse. Trees of 4 questions are too short here.",
+     "makes": "dc.csv"
+    }
+   ]
+  }
+ ]
+}

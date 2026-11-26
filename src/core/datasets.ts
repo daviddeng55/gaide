@@ -636,6 +636,17 @@ export const DATASETS: Dataset[] = [
       "Total, Men, Women and ShareWomen are missing for one major; some medians rest on very few people (look at Sample_size); P25th and P75th are close cousins of Median, so they give the answer away; Major is in CAPITALS",
   },
   {
+    id: "dc",
+    topics: ["dc", "dc comics", "superheroes", "comics", "batman", "superman", "heroes"],
+    title: "DC comic characters",
+    source: "FiveThirtyEight, from the DC Wikia fan site (the same study as the Marvel list)",
+    urls: ["https://raw.githubusercontent.com/fivethirtyeight/data/master/comic-characters/dc-wikia-data.csv"],
+    rows: "6,896 characters",
+    columns: ["name", "ID", "ALIGN", "EYE", "HAIR", "SEX", "ALIVE", "APPEARANCES", "YEAR"],
+    predict: "ALIGN (good, bad or neutral) from sex, eyes, hair, appearances and the year they first appeared",
+    messy: "the same columns as the Marvel file, but the year is YEAR in capitals; good and bad are about half and half",
+  },
+  {
     id: "marvel",
     topics: ["marvel", "superheroes", "comics", "avengers", "spider-man", "movies", "heroes"],
     title: "Marvel comic characters",

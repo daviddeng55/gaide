@@ -21,6 +21,7 @@ import swiftEras from "./swift-eras.json" with { type: "json" };
 import earthFromSpace from "./earth-from-space.json" with { type: "json" };
 import footballMatch from "./football-match.json" with { type: "json" };
 import ramenRating from "./ramen-rating.json" with { type: "json" };
+import heroVillain from "./hero-villain.json" with { type: "json" };
 
 export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[] };
 
@@ -31,7 +32,7 @@ const CourseSchema = z.object({
 
 const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.parse(data) });
 
-export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter), course("everest", everest), course("pokemon-groups", pokemonGroups), course("rain-tomorrow", rainTomorrow), course("diamonds", diamonds), course("watch-next", watchNext), course("plot-writer", plotWriter), course("olympic-sport", olympicSport), course("space-rocks", spaceRocks), course("swift-eras", swiftEras), course("earth-from-space", earthFromSpace), course("football-match", footballMatch), course("ramen-rating", ramenRating)];
+export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter), course("everest", everest), course("pokemon-groups", pokemonGroups), course("rain-tomorrow", rainTomorrow), course("diamonds", diamonds), course("watch-next", watchNext), course("plot-writer", plotWriter), course("olympic-sport", olympicSport), course("space-rocks", spaceRocks), course("swift-eras", swiftEras), course("earth-from-space", earthFromSpace), course("football-match", footballMatch), course("ramen-rating", ramenRating), course("hero-villain", heroVillain)];
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;
 
