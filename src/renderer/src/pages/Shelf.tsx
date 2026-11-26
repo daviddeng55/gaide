@@ -163,6 +163,7 @@ function Art({ id }: { id: string }) {
   if (id === "swift-eras") return <ErasArt />;
   if (id === "earth-from-space") return <SatelliteArt />;
   if (id === "football-match") return <PitchArt />;
+  if (id === "ramen-rating") return <BowlArt />;
   return null;
 }
 
@@ -272,6 +273,24 @@ function SpamArt() {
           {spam && <line x1={x - 6} y1={y + 14} x2={x + w + 6} y2={y + 14} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
         </g>
       ))}
+    </>,
+  );
+}
+
+/** A bowl of noodles with steam, and a star. Clear of both badges. */
+function BowlArt() {
+  return svg(
+    <>
+      {[128, 160, 192].map((x, i) => (
+        <path key={i} d={`M${x} 70 q-10 -12 0 -24 q10 -12 0 -24`} fill="none" stroke="rgb(255 255 255 / 0.55)" strokeWidth="4" strokeLinecap="round" />
+      ))}
+      {[0, 1, 2, 3].map((i) => (
+        <path key={i} d={`M${104 + i * 8} 96 q24 ${i % 2 ? -10 : 10} 48 0 t48 0`} fill="none" stroke="#ffe08a" strokeWidth="4" strokeLinecap="round" />
+      ))}
+      <path d="M86 92 L234 92 Q230 150 160 156 Q90 150 86 92 Z" fill="#fff" />
+      <rect x="86" y="92" width="148" height="9" rx="4.5" fill="rgb(255 255 255 / 0.9)" />
+      <path d="M100 112 Q160 124 220 112" fill="none" stroke="#e0485e" strokeWidth="4" strokeLinecap="round" />
+      <path d="M262 40 l6 13 14 1.5 -10.5 9.5 3 14 -12.5 -7 -12.5 7 3 -14 -10.5 -9.5 14 -1.5 Z" fill="#ffe08a" />
     </>,
   );
 }
