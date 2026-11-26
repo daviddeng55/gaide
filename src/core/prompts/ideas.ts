@@ -1,7 +1,7 @@
 // Three project cards from two or three quick inputs (PRD §5.1). Adapted from Buildpath's lib/prompts/ideas.ts.
 import type { Profile } from "../../shared/plan.ts";
 import { ML_STACKS } from "../../shared/stacks.ts";
-import { datasetMenu } from "../datasets.ts";
+import { datasetMenu, matchDatasets, matchPictures } from "../datasets.ts";
 import { stackMenu } from "../stacks.ts";
 import { AUDIENCE, DATA_NOT_INSTRUCTIONS, describeProfile, HOW_THEY_BUILD, hoursBudget, SCOPE_RULES } from "./shared.ts";
 
@@ -44,6 +44,19 @@ export function ideasPrompt(profile: Profile, opts: { previousTitles?: string[];
     describeProfile(profile),
     `TIME BUDGET: each idea should take between ${budget.min} and ${budget.max} hours in total.`,
   ];
+  // Plain code first: which datasets are about their interests. The AI is told, so it can't stretch a weak match.
+  const likes = [...profile.interests, ...profile.dailyApps];
+  const matched = matchDatasets(likes);
+  const pictures = matchPictures(likes);
+  const found = [
+    ...(matched.length ? [datasetMenu(false, matched)] : []),
+    ...pictures.map((p) => `- Pictures: torchvision's ${p}.`),
+  ];
+  parts.push(
+    found.length
+      ? `DATA ON THEIR TOPICS (matched to their interests by the app): at least 2 of the 3 ideas use one of these, best fit first:\n${found.join("\n")}`
+      : `NO DATASET IS ABOUT THEIR INTERESTS (checked by the app). Use the dataset whose question is closest to what they like, and say plainly in "whyItFits" that there is no data on ${profile.interests.join(", ")} yet, so this is the nearest.`,
+  );
   if (opts.previousTitles?.length) {
     parts.push(`They've already seen these, so do NOT suggest them or close variations:\n${opts.previousTitles.map((t) => `- ${t}`).join("\n")}`);
   }

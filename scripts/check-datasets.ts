@@ -20,7 +20,9 @@ for (const d of DATASETS) {
       await reader.cancel();
       const header = head.split(/\r?\n/)[0]!.replace(/^﻿/, "");
       const cols = header.split(d.sep ?? ",").map((c) => c.trim().replace(/^"|"$/g, ""));
-      const missing = d.columns.filter((c) => !cols.includes(c));
+      // A file with no header row: its first line is data, so check it has one value per name.
+      if (d.names && cols.length !== d.names.length) throw new Error(`${cols.length} values in the first line, not ${d.names.length}`);
+      const missing = d.names ? [] : d.columns.filter((c) => !cols.includes(c));
       if (missing.length) throw new Error(`no column ${missing.join(", ")}`);
       console.log(`ok   ${d.id}  ${url}`);
     } catch (e) {
