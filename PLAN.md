@@ -1158,3 +1158,16 @@ Branches, each on the one before: `fix/lost-permission` → `fix/next-click` (em
 - **Card:** a code line too long for the card wrapped like a new line; now its rest is indented.
 - **Start page (David chose option B):** every tested course as a card, in `Pick.tsx` ORDER (Car Fuel, Spam Catcher, Write a Netflix Plot first), then Your idea. Spam and space-rocks art kept clear of the length badge.
 - **Final regression (2026-11-26, about 7am, final build):** the learner check passes in the app for all 14 tested courses (car 47/47, clothes 49/49, Spotify 52/52, and every new course end to end); the pretend AI's plan passes By Hand and With Claude (8/8 each); `check:courses` passes for all 14 (235 runs); 496 tests pass.
+
+## Courses for every interest (2026-11-26, morning, `fix/morning-polish`)
+
+David: "focus on things that many people would be interested in so any kind of user would find something." Each course on the start page now speaks to a group: cars, football, food, texting, TV, comics and films, adventure, sport, music (two), fashion, space, games.
+
+- **Who Wins the Match?** (36 steps, football fans): two Premier League seasons. Always home win 46.1%, shots on target 63.7% (a leak: counted during the match), form from the last 5 matches 48.5%, the same form without `shift(1)` 70.6% (a leak in one line), 4 of 82 draws right, the bookmakers 58.6%, form and odds 56.2%, the chances of any match, then Spain with less help (home 43.9%).
+- **Rate My Ramen** (35 steps, food): 3,166 instant noodles. Malaysia 4.16 stars, UK 2.99; pack 3.74, cup 3.49; one guess 0.763 off, the name's words with Ridge 0.728 (mushroom -0.77, goreng 0.58), brand, country and style 0.680; rate your own ramen; great or not 70.2% against 56.2%; coffee with less help (Ethiopia 85.48).
+- **Hero or Villain?** (36 steps, comics and films): 11,356 Marvel characters. Red eyes 81% villains; always villain 59.2%; a forest 96.4% on its training characters, 70.0% on new ones; short trees 73.7/69.7; appearances lead; your own characters (70%, 18%, 14%); DC with less help (50.6% villains, 68.6%).
+- **Hidden from the start page** (`Pick.tsx` HIDDEN; still built and tested): Diamonds, Will It Rain Tomorrow?, Strange Space Rocks.
+- Data added to the checked list: La Liga 2023-24, DC characters.
+- `check:courses` passes for each; learner check in the app: football 36/36, ramen 35/35.
+- **Also fixed:** "Your project waits where you left it" on Ideas and Skills only when there is one; Spam and Clothes art clear of the Tested badge; numbers on the Fitting a line picture's axes; "missing missing values" (Spotify) and "the, and and a" (Netflix recommender), with a test for doubled words.
+- **Open:** a course card says "6 parts · 36 steps", the project then says "Part 2 of 7", "8 of 44 done" (Gaide adds the setup part, whose size depends on the Mac).
