@@ -1,0 +1,546 @@
+{
+ "idea": {
+  "title": "Is This Diamond a Rip-off?",
+  "pitch": "Price 53,920 real diamonds from their size and grades, solve a price puzzle, catch a straight line pricing diamonds below zero, then train gradient boosting and use it to find bargains and rip-offs.",
+  "whyItFits": "Price is a number, so errors are in dollars you can feel. The data hides a puzzle (the best cut is cheapest on average), a line breaks in a way you can see, and gradient boosting, the model behind most wins on tables, does far better.",
+  "skillsTaught": [
+   "Grades with an order",
+   "Hidden causes in averages",
+   "Errors in dollars",
+   "Where a straight line breaks",
+   "Gradient boosting",
+   "Using a model to find outliers"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that clean 53,920 diamonds and price them, from a baseline 2,790 dollars off to gradient boosting 282 dollars off, a solved price puzzle, a list of bargains and rip-offs, your own diamond's price, and California house prices.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Is This Diamond a Rip-off?"
+    },
+    {
+     "kind": "chart",
+     "label": "Price against size"
+    },
+    {
+     "kind": "table",
+     "label": "The cut puzzle"
+    },
+    {
+     "kind": "chart",
+     "label": "Model price against real price"
+    },
+    {
+     "kind": "table",
+     "label": "Bargains and rip-offs"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the diamonds",
+   "goal": "By the end of this part you will have clean_diamonds.csv: 53,920 real diamonds with their price, and their grades turned into numbers in the right order.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/diamonds.csv\"\nprint(\"Downloading the diamonds...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_diamonds.csv\", index=False)\nprint(f\"Saved {len(df)} diamonds to raw_diamonds.csv\")",
+     "explain": "Almost 54,000 diamonds and their prices, a classic dataset kept by the makers of the ggplot2 and seaborn chart tools. carat is the weight (1 carat = 0.2 grams). cut, color and clarity are quality grades in words. x, y and z are the size in millimetres."
+    },
+    {
+     "type": "run",
+     "title": "Download the diamonds",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_diamonds.csv.",
+     "expect": "Downloading the diamonds..., then: Saved 53940 diamonds to raw_diamonds.csv.",
+     "makes": "raw_diamonds.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the diamonds",
+     "file": "look.py",
+     "why": "Before a model, you look: the prices, the grades, and anything that can't be true.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_diamonds.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"price\"].describe().round(0))\nprint(df[\"cut\"].value_counts())\nno_size = ((df[\"x\"] == 0) | (df[\"y\"] == 0) | (df[\"z\"] == 0)).sum()\nprint(f\"Diamonds with a size of 0 mm: {no_size}\")\ndf[\"cut\"].value_counts().to_csv(\"cut_counts.csv\")",
+     "explain": "`describe()` gives the cheapest, the dearest and the middle price. `value_counts()` counts each cut. The `|` means or: a diamond with any size of 0 mm is counted.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_diamonds.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"price\"].describe().round(0))\nprint(df[\"cut\"].___())\nno_size = ((df[\"x\"] == 0) | (df[\"y\"] == 0) | (df[\"z\"] == 0)).sum()\nprint(f\"Diamonds with a size of 0 mm: {no_size}\")\ndf[\"cut\"].value_counts().to_csv(\"cut_counts.csv\")",
+     "think": "Which method counts how many times each word is in a column?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the diamonds",
+     "file": "look.py",
+     "why": "Read the prices, then the last line.",
+     "expect": "(53940, 10) and the first 5 diamonds. Prices from 326.0 to 18823.0 dollars, the middle one 2401.0. Ideal 21551, Premium 13791 … Fair 1610. Diamonds with a size of 0 mm: 20.",
+     "makes": "cut_counts.csv",
+     "guess": {
+      "question": "A diamond can't have a size of 0 mm. Will any of the 53,940 have one?",
+      "choices": [
+       "None",
+       "About 20",
+       "About 5,000"
+      ],
+      "answer": 1,
+      "explain": "About 20: exactly 20 diamonds have a size of 0 mm, a mistake made when the data was typed in. Few, but a model would believe them."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Clean the diamonds, and turn grades into numbers",
+     "file": "clean.py",
+     "why": "The impossible sizes go. Then each grade becomes a number in its own order: Fair 0 up to Ideal 4. A model can use an order, not a word.",
+     "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_diamonds.csv\")\ndf = df[(df[\"x\"] > 0) & (df[\"y\"] > 0) & (df[\"z\"] > 0)]\ncuts = [\"Fair\", \"Good\", \"Very Good\", \"Premium\", \"Ideal\"]\ncolors = [\"J\", \"I\", \"H\", \"G\", \"F\", \"E\", \"D\"]\nclarities = [\"I1\", \"SI2\", \"SI1\", \"VS2\", \"VS1\", \"VVS2\", \"VVS1\", \"IF\"]\ndf[\"cut_n\"] = df[\"cut\"].map({name: i for i, name in enumerate(cuts)})\ndf[\"color_n\"] = df[\"color\"].map({name: i for i, name in enumerate(colors)})\ndf[\"clarity_n\"] = df[\"clarity\"].map({name: i for i, name in enumerate(clarities)})\nprint(f\"{len(df)} diamonds left\")\nprint(df[[\"cut\", \"cut_n\", \"color\", \"color_n\", \"clarity\", \"clarity_n\"]].head())\ndf.to_csv(\"clean_diamonds.csv\", index=False)",
+     "explain": "Each list goes from worst to best. `enumerate` numbers them 0, 1, 2… and `{name: i …}` makes a dictionary from each name to its number. `map` uses it to swap each word for its number. Colour D is the best (no colour), J the worst; clarity IF is flawless.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_diamonds.csv\")\ndf = df[(df[\"x\"] > 0) & (df[\"y\"] > 0) & (df[\"z\"] > 0)]\ncuts = [\"Fair\", \"Good\", \"Very Good\", \"Premium\", \"Ideal\"]\ncolors = [\"J\", \"I\", \"H\", \"G\", \"F\", \"E\", \"D\"]\nclarities = [\"I1\", \"SI2\", \"SI1\", \"VS2\", \"VS1\", \"VVS2\", \"VVS1\", \"IF\"]\ndf[\"cut_n\"] = df[\"cut\"].___({name: i for i, name in enumerate(cuts)})\ndf[\"color_n\"] = df[\"color\"].map({name: i for i, name in enumerate(colors)})\ndf[\"clarity_n\"] = df[\"clarity\"].map({name: i for i, name in enumerate(clarities)})\nprint(f\"{len(df)} diamonds left\")\nprint(df[[\"cut\", \"cut_n\", \"color\", \"color_n\", \"clarity\", \"clarity_n\"]].head())\ndf.to_csv(\"clean_diamonds.csv\", index=False)",
+     "think": "Which pandas method swaps each value of a column using a dictionary?",
+     "search": "pandas map dictionary"
+    },
+    {
+     "type": "run",
+     "title": "Clean the diamonds",
+     "file": "clean.py",
+     "why": "Check the first rows: does each grade have its number?",
+     "expect": "53920 diamonds left. The first rows with each grade's number: Ideal 4, Premium 3, Good 1; colour E 5, J 0; clarity SI2 1, VS1 4.",
+     "makes": "clean_diamonds.csv",
+     "recall": "Why turn Fair, Good, Very Good, Premium, Ideal into 0 to 4, and not into 5 columns of 0 and 1?",
+     "recallChoices": [
+      "Numbers are shorter",
+      "The grades have an order, and 0 to 4 keeps it: better is bigger",
+      "Models can't read 0 and 1"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Grades with an order can be one column of numbers in that order. Words with no order, like a season, get one 0-or-1 column each."
+    }
+   ]
+  },
+  {
+   "title": "Size, and a price puzzle",
+   "goal": "By the end of this part you will have seen how price grows with size, and solved a puzzle: the best cut has the lowest average price.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Draw price against size",
+     "file": "size.py",
+     "why": "One picture shows how much size matters, and that price doesn't grow in a straight line.",
+     "expect": "Eight lines in colour. The tab of size.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\nplt.scatter(df[\"carat\"], df[\"price\"], s=1, alpha=0.2)\nplt.xlabel(\"carat (1 carat = 0.2 grams)\")\nplt.ylabel(\"price (dollars)\")\nplt.savefig(\"price_by_size.png\")",
+     "explain": "One dot per diamond: tiny (`s=1`) and see-through (`alpha=0.2`), as there are 53,920 of them."
+    },
+    {
+     "type": "run",
+     "title": "Draw the picture",
+     "file": "size.py",
+     "why": "Look at the shape of the cloud.",
+     "expect": "Nothing printed: price_by_size.png is in your folder.",
+     "makes": "price_by_size.png",
+     "look": "Price climbs faster and faster with size: a curve, not a line. Dots also pile up at round sizes like 1.0, 1.5 and 2.0 carats, which buyers like."
+    },
+    {
+     "type": "write",
+     "title": "Average price by cut",
+     "file": "paradox.py",
+     "why": "Ideal is the best cut. So Ideal diamonds should cost the most on average. Check.",
+     "expect": "Seven lines in colour. The tab of paradox.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\nby_cut = df.groupby(\"cut_n\")[[\"price\", \"carat\"]].mean().round(2)\nby_cut.index = [\"Fair\", \"Good\", \"Very Good\", \"Premium\", \"Ideal\"]\nprint(by_cut)\nby_cut.to_csv(\"by_cut.csv\")",
+     "explain": "`groupby(\"cut_n\")` groups by the cut's number, so the rows come out in order from Fair to Ideal. `[[\"price\", \"carat\"]].mean()` is each cut's average price and average size. The index line gives the rows their names back."
+    },
+    {
+     "type": "run",
+     "title": "Average the price by cut",
+     "file": "paradox.py",
+     "why": "Read the price column, then the carat column.",
+     "expect": "Fair 4357.50 dollars on average, Ideal 3456.94: the best cut is the cheapest! The carat column: Fair 1.05, Ideal 0.70.",
+     "makes": "by_cut.csv",
+     "guess": {
+      "question": "Which cut do you think has the highest average price?",
+      "choices": [
+       "Ideal, the best cut",
+       "Fair, the worst cut"
+      ],
+      "answer": 1,
+      "explain": "Fair: 4357.50 dollars on average, and Ideal only 3456.94. Look at the carat column: Fair diamonds are 1.05 carats on average, Ideal 0.70. The bad cuts are bigger stones."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Compare diamonds of the same size",
+     "file": "paradox.py",
+     "why": "If size hides the cut's effect, compare like with like: only diamonds of about 1 carat.",
+     "expect": "Six more lines in colour. The tab shows no white dot.",
+     "code": "similar = df[(df[\"carat\"] >= 0.9) & (df[\"carat\"] <= 1.1)]\nsame_size = similar.groupby(\"cut_n\")[\"price\"].mean().round(0)\nsame_size.index = by_cut.index\nprint(f\"Only the {len(similar)} diamonds of 0.9 to 1.1 carat:\")\nprint(same_size)\nsame_size.to_csv(\"same_size.csv\")",
+     "explain": "`similar` keeps the diamonds from 0.9 to 1.1 carat. Then the same average by cut, on those only."
+    },
+    {
+     "type": "run",
+     "title": "Compare at the same size",
+     "file": "paradox.py",
+     "why": "Read the new table at the end.",
+     "expect": "The first table again, then: Only the 10325 diamonds of 0.9 to 1.1 carat: Fair 3854.0, Good 4626.0, Very Good 5178.0, Premium 5045.0, Ideal 5810.0.",
+     "makes": "same_size.csv",
+     "recall": "Fair diamonds cost more on average than Ideal ones. Why?",
+     "recallChoices": [
+      "Fair is a better cut",
+      "Fair diamonds are bigger on average, and size matters most; at the same size, the better cut costs more",
+      "The data is wrong"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A hidden cause, size, was behind the average. Compare like with like before you trust a difference.",
+     "guess": {
+      "question": "Among diamonds of about 1 carat only, which cut costs the most on average?",
+      "choices": [
+       "Fair",
+       "Premium or Ideal"
+      ],
+      "answer": 1,
+      "explain": "Ideal: 5810.0 dollars, and Fair the cheapest at 3854.0. At the same size, a better cut costs more, as it should. Size was hiding it."
+     }
+    }
+   ]
+  },
+  {
+   "title": "A baseline to beat",
+   "goal": "By the end of this part you will know the error of a guess with no model: the middle price for every diamond, about 2,800 dollars off.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Guess the middle price for every diamond",
+     "file": "baseline.py",
+     "why": "A price model is judged by how far off it is in dollars. The simplest guess gives every diamond the middle price of the training diamonds.",
+     "expect": "Twelve lines in colour, with a word in place of the ___. The tab of baseline.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nmiddle = train_y.median()\nerror = mean_absolute_error(test_y, [middle] * len(test_y))\nprint(f\"Guess {middle:.0f} dollars for every diamond: off by {error:.0f} dollars\")\njson.dump({\"baseline_mae\": round(error)}, open(\"baseline.json\", \"w\"))",
+     "explain": "`median()` is the middle price: half the diamonds cost less. `mean_absolute_error` is the average distance between the guesses and the real prices, in dollars.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nmiddle = train_y.___()\nerror = mean_absolute_error(test_y, [middle] * len(test_y))\nprint(f\"Guess {middle:.0f} dollars for every diamond: off by {error:.0f} dollars\")\njson.dump({\"baseline_mae\": round(error)}, open(\"baseline.json\", \"w\"))",
+     "think": "Which pandas method gives the middle value, with half below and half above?",
+     "search": "mean_absolute_error"
+    },
+    {
+     "type": "run",
+     "title": "Score the baseline",
+     "file": "baseline.py",
+     "why": "Every model after this must be closer.",
+     "expect": "Guess 2400 dollars for every diamond: off by 2790 dollars.",
+     "makes": "baseline.json",
+     "guess": {
+      "question": "Guess the middle price for every diamond. How far off on average?",
+      "choices": [
+       "About 300 dollars",
+       "About 2,800 dollars",
+       "About 10,000 dollars"
+      ],
+      "answer": 1,
+      "explain": "About 2,800: off by 2790 dollars on average. Diamonds go from 326 to 18,823 dollars, so one price for all is far off."
+     }
+    }
+   ]
+  },
+  {
+   "title": "A straight line, and where it breaks",
+   "goal": "By the end of this part you will have priced diamonds with a straight line, from size and then from everything, and caught it giving prices below zero.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Price diamonds with a line",
+     "file": "line.py",
+     "why": "Bigger diamonds cost more. A straight line through price against size is the first model to try.",
+     "expect": "Sixteen lines in colour, with words in place of the ___. The tab of line.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nline = LinearRegression()\nline.fit(train_x, train_y)\nguesses = line.predict(test_x)\nerror = mean_absolute_error(test_y, guesses)\nprint(f\"A line with {len(inputs)} inputs: off by {error:.0f} dollars\")\nprint(f\"Diamonds it prices below 0 dollars: {(guesses < 0).sum()}\")\njson.dump({\"line_mae\": round(error)}, open(\"line.json\", \"w\"))",
+     "explain": "`LinearRegression` finds the straight line closest to the training diamonds. The last print counts the diamonds whose price from the line is below 0 dollars.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nline = LinearRegression()\nline.___(train_x, train_y)\nguesses = line.___(test_x)\nerror = mean_absolute_error(test_y, guesses)\nprint(f\"A line with {len(inputs)} inputs: off by {error:.0f} dollars\")\nprint(f\"Diamonds it prices below 0 dollars: {(guesses < 0).sum()}\")\njson.dump({\"line_mae\": round(error)}, open(\"line.json\", \"w\"))",
+     "think": "The two methods every scikit-learn model has: one learns from the training diamonds, one gives prices for new ones.",
+     "search": "LinearRegression"
+    },
+    {
+     "type": "run",
+     "title": "Price them by size",
+     "file": "line.py",
+     "why": "Compare with the baseline, then read the last line.",
+     "expect": "A line with 1 inputs: off by 993 dollars. Diamonds it prices below 0 dollars: 344.",
+     "makes": "line.json",
+     "guess": {
+      "question": "A straight line on size alone. How far off now, against about 2,800 dollars for the baseline?",
+      "choices": [
+       "About 2,500 dollars",
+       "About 1,000 dollars",
+       "About 100 dollars"
+      ],
+      "answer": 1,
+      "explain": "About 1,000: 993 dollars, almost three times better than the baseline from size alone. But look at the second line: 344 diamonds below 0 dollars."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Give the line every input",
+     "file": "line.py",
+     "why": "An experiment: size, the three grades, and the shape (depth and table).",
+     "expect": "The inputs line now has 6 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"carat\"]",
+     "line": "inputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]"
+    },
+    {
+     "type": "run",
+     "title": "Price them with everything",
+     "file": "line.py",
+     "why": "Read both lines of output.",
+     "expect": "A line with 6 inputs: off by 837 dollars. Diamonds it prices below 0 dollars: 1356.",
+     "makes": "line.json",
+     "recall": "Why does a straight line give small diamonds a price below zero?",
+     "recallChoices": [
+      "A bug in scikit-learn",
+      "Price grows in a curve; a straight line through the big ones goes below 0 for the smallest",
+      "Small diamonds are free"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A line can only be straight. Where the real shape bends, it misses, and here it misses below zero.",
+     "guess": {
+      "question": "With every input, the line is closer on average. Will it still give some diamonds a price below 0 dollars?",
+      "choices": [
+       "No: more inputs fixed that",
+       "Yes: over a thousand of them"
+      ],
+      "answer": 1,
+      "explain": "Yes, and more: 1356 diamonds below 0 dollars, against 344. The line is closer on average, and more wrong on the small diamonds."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Gradient boosting",
+   "goal": "By the end of this part you will have trained gradient boosting, the kind of model that wins most contests on tables, and brought the error down to about 280 dollars.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train gradient boosting",
+     "file": "boost.py",
+     "why": "Gradient boosting trains small trees one after another, each one fixing what the trees before it still get wrong. It can follow curves that a line can't.",
+     "expect": "Seventeen lines in colour, with words in place of the ___. The tab of boost.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import HistGradientBoostingRegressor\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nboost = HistGradientBoostingRegressor(max_iter=100, random_state=0)\nboost.fit(train_x, train_y)\nguesses = boost.predict(test_x)\nerror = mean_absolute_error(test_y, guesses)\nprint(f\"Gradient boosting: off by {error:.0f} dollars\")\nprint(f\"Diamonds it prices below 0 dollars: {(guesses < 0).sum()}\")\njson.dump({\"boost_mae\": round(error)}, open(\"boost.json\", \"w\"))",
+     "explain": "`HistGradientBoostingRegressor` is scikit-learn's fast gradient boosting for numbers. `max_iter=100` is how many trees it adds, one after another.",
+     "blanks": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import HistGradientBoostingRegressor\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"price\"], test_size=0.25, random_state=42)\nboost = HistGradientBoostingRegressor(max_iter=100, random_state=0)\nboost.___(train_x, train_y)\nguesses = boost.predict(test_x)\nerror = ___(test_y, guesses)\nprint(f\"Gradient boosting: off by {error:.0f} dollars\")\nprint(f\"Diamonds it prices below 0 dollars: {(guesses < 0).sum()}\")\njson.dump({\"boost_mae\": round(error)}, open(\"boost.json\", \"w\"))",
+     "think": "Which method trains? And which function measures the average error in dollars?",
+     "search": "HistGradientBoostingRegressor"
+    },
+    {
+     "type": "run",
+     "title": "Train it",
+     "file": "boost.py",
+     "why": "Compare with the line's error.",
+     "expect": "Gradient boosting: off by 282 dollars. Diamonds it prices below 0 dollars: 0.",
+     "makes": "boost.json",
+     "guess": {
+      "question": "The line with every input was about 840 dollars off. How far off will gradient boosting be?",
+      "choices": [
+       "About 800 dollars",
+       "About 280 dollars",
+       "0 dollars"
+      ],
+      "answer": 1,
+      "explain": "About 280: 282 dollars, three times better than the line, and not one price below 0. Small trees, one after another, can follow the curve."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Draw its prices against the real ones",
+     "file": "boost.py",
+     "why": "On the red line, the model's price is the real price. The closer the dots to it, the better.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "plt.scatter(test_y, guesses, s=2, alpha=0.3)\nplt.plot([0, 19000], [0, 19000], color=\"red\")\nplt.xlabel(\"real price (dollars)\")\nplt.ylabel(\"the model's price (dollars)\")\nplt.savefig(\"boost_vs_real.png\")",
+     "explain": "x is the real price, y the model's. The red line is where they are equal."
+    },
+    {
+     "type": "run",
+     "title": "Draw the picture",
+     "file": "boost.py",
+     "why": "Where do the dots spread out most?",
+     "expect": "The same two lines again. boost_vs_real.png is in your folder.",
+     "makes": "boost_vs_real.png",
+     "look": "A tight band along the red line for cheap diamonds, spreading out for expensive ones: a few hundred dollars off on a 10,000-dollar diamond is a small part of its price."
+    },
+    {
+     "type": "change",
+     "title": "Add more trees",
+     "file": "boost.py",
+     "why": "An experiment: 500 trees instead of 100.",
+     "expect": "The boost line now says max_iter=500. The tab shows no white dot.",
+     "replaces": "boost = HistGradientBoostingRegressor(max_iter=100, random_state=0)",
+     "line": "boost = HistGradientBoostingRegressor(max_iter=500, random_state=0)"
+    },
+    {
+     "type": "run",
+     "title": "Train with 500 trees",
+     "file": "boost.py",
+     "why": "Compare the error with 100 trees.",
+     "expect": "Gradient boosting: off by 281 dollars: 1 dollar better with 5 times the trees. 100 was already enough.",
+     "makes": "boost_vs_real.png"
+    }
+   ]
+  },
+  {
+   "title": "Find the bargains and the rip-offs",
+   "goal": "By the end of this part you will have used the model as a price checker: test diamonds that sold for much less, or much more, than the model's price.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Compare each price with the model's",
+     "file": "boost.py",
+     "why": "A good model gives a fair price. A real price far below it is a bargain, far above it a rip-off, or a flaw the data doesn't show.",
+     "expect": "Eight more lines in colour. The tab shows no white dot.",
+     "code": "test = test_x.assign(price=test_y, model_price=guesses.round(0))\ntest[\"ratio\"] = (test[\"price\"] / test[\"model_price\"]).round(2)\ncolumns = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"price\", \"model_price\", \"ratio\"]\nprint(\"Bargains: sold for much less than the model's price\")\nprint(test.sort_values(\"ratio\")[columns].head(3))\nprint(\"Rip-offs: sold for much more\")\nprint(test.sort_values(\"ratio\")[columns].tail(3))\ntest.sort_values(\"ratio\").to_csv(\"deals.csv\")",
+     "explain": "`assign` adds the real price and the model's price as columns. ratio is real over model: 0.5 is half the model's price. The smallest ratios are bargains, the biggest rip-offs."
+    },
+    {
+     "type": "run",
+     "title": "Find the deals",
+     "file": "boost.py",
+     "why": "Read the two tables at the end.",
+     "expect": "Two tables. Bargains: a 1.27-carat diamond sold for 2845 dollars, where the model says 5464.0 (ratio 0.52). Rip-offs: a 0.51-carat Fair diamond sold for 3920 dollars, where the model says 1893.0 (ratio 2.07).",
+     "makes": "deals.csv",
+     "guess": {
+      "question": "The model's price is about 280 dollars off on average. Will some diamonds sell for half, or double, its price?",
+      "choices": [
+       "No: about 280 dollars off is the most",
+       "Yes: an average hides a few big misses"
+      ],
+      "answer": 1,
+      "explain": "Yes: one diamond sold for 0.52 of the model's price, another for 2.07 times it. An average error hides the biggest misses. Maybe a flaw, maybe a great deal: the data can't say which."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Price your own diamond",
+   "goal": "By the end of this part you will have a price for any diamond you describe, and seen how fast the price grows with size.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Describe a diamond",
+     "file": "quote.py",
+     "why": "The model learns from every diamond now, then prices one you describe: 1 carat, Ideal cut, colour G, clarity VS1.",
+     "expect": "Nineteen lines in colour. The tab of quote.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.ensemble import HistGradientBoostingRegressor\n\ndf = pd.read_csv(\"clean_diamonds.csv\")\ninputs = [\"carat\", \"cut_n\", \"color_n\", \"clarity_n\", \"depth\", \"table\"]\nboost = HistGradientBoostingRegressor(max_iter=100, random_state=0)\nboost.fit(df[inputs], df[\"price\"])\nmine = {\n    \"carat\": 1.0,\n    \"cut_n\": 4,\n    \"color_n\": 3,\n    \"clarity_n\": 4,\n    \"depth\": 61.8,\n    \"table\": 57.0,\n}\nprice = boost.predict(pd.DataFrame([mine])[inputs])[0]\nprint(f\"The model's price for your diamond: {price:.0f} dollars\")\nwith open(\"quote.txt\", \"w\") as f:\n    f.write(f\"{mine}\\n{price:.0f}\\n\")",
+     "explain": "`mine` is one diamond as a dictionary, with grades as numbers: cut_n 4 is Ideal, color_n 3 is G, clarity_n 4 is VS1. depth and table are its shape, in percent. `pd.DataFrame([mine])[inputs]` makes it a one-row table, in the model's order."
+    },
+    {
+     "type": "run",
+     "title": "Get your price",
+     "file": "quote.py",
+     "why": "A 1-carat Ideal diamond.",
+     "expect": "The model's price for your diamond: 6983 dollars.",
+     "makes": "quote.txt"
+    },
+    {
+     "type": "change",
+     "title": "Make it twice as heavy",
+     "file": "quote.py",
+     "why": "An experiment: the same diamond, 2 carats.",
+     "expect": "The carat line now says 2.0. The tab shows no white dot.",
+     "replaces": "\"carat\": 1.0,",
+     "line": "\"carat\": 2.0,"
+    },
+    {
+     "type": "run",
+     "title": "Price the 2-carat diamond",
+     "file": "quote.py",
+     "why": "Compare with the 1-carat price.",
+     "expect": "The model's price for your diamond: 18021 dollars.",
+     "makes": "quote.txt",
+     "guess": {
+      "question": "Twice the weight. What happens to the price?",
+      "choices": [
+       "It doubles",
+       "It goes up more than 2 times",
+       "It stays about the same"
+      ],
+      "answer": 1,
+      "explain": "More than 2 times: from 6983 to 18021 dollars, about 2.6 times. Big diamonds are rare, so each extra carat costs more than the one before."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: house prices",
+   "goal": "By the end of this part you will have used the ideas of this course on California house prices, with less help: a baseline, gradient boosting, and one input you make yourself.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the houses",
+     "file": "houses.py",
+     "why": "New data: 20,640 neighbourhoods of California in 1990, with the middle house value of each.",
+     "expect": "Eleven lines in colour, with words in place of the ___. The tab of houses.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import HistGradientBoostingRegressor\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv\")\ndf = df.dropna(subset=[\"total_bedrooms\"])\ndf[\"rooms_per_home\"] = df[\"total_rooms\"] / df[\"households\"]\nprint(f\"{len(df)} neighbourhoods, middle house value {df['median_house_value'].median():.0f} dollars\")\ndf.to_csv(\"clean_houses.csv\", index=False)",
+     "explain": "The data is from the 1990 US census, shared by the book Hands-On Machine Learning. total_rooms is for the whole neighbourhood, so rooms per home divides it by the households.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import HistGradientBoostingRegressor\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv\")\ndf = df.___(subset=[\"total_bedrooms\"])\ndf[\"rooms_per_home\"] = df[\"total_rooms\"] / df[\"___\"]\nprint(f\"{len(df)} neighbourhoods, middle house value {df['median_house_value'].median():.0f} dollars\")\ndf.to_csv(\"clean_houses.csv\", index=False)",
+     "think": "Which method drops rows with a gap? And what do you divide a neighbourhood's rooms by to get the rooms of one home?"
+    },
+    {
+     "type": "run",
+     "title": "Load the houses",
+     "file": "houses.py",
+     "why": "What is the middle house value?",
+     "expect": "20433 neighbourhoods, middle house value 179700 dollars.",
+     "makes": "clean_houses.csv"
+    },
+    {
+     "type": "write",
+     "title": "Baseline and gradient boosting",
+     "file": "houses.py",
+     "why": "The same two steps as for diamonds: the middle value for every place, then gradient boosting.",
+     "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "inputs = [\"median_income\", \"housing_median_age\", \"rooms_per_home\", \"latitude\", \"longitude\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"median_house_value\"], test_size=0.25, random_state=42)\nbaseline = mean_absolute_error(test_y, [train_y.median()] * len(test_y))\nboost = HistGradientBoostingRegressor(max_iter=100, random_state=0)\nboost.fit(train_x, train_y)\nerror = mean_absolute_error(test_y, boost.predict(test_x))\nprint(f\"Baseline: off by {baseline:.0f} dollars. Gradient boosting: off by {error:.0f} dollars\")\njson.dump({\"houses_mae\": round(error)}, open(\"houses.json\", \"w\"))",
+     "explain": "Latitude and longitude are where the neighbourhood is: gradient boosting can learn that the coast costs more.",
+     "blanks": "inputs = [\"median_income\", \"housing_median_age\", \"rooms_per_home\", \"latitude\", \"longitude\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"median_house_value\"], test_size=0.25, random_state=42)\nbaseline = mean_absolute_error(test_y, [train_y.___()] * len(test_y))\nboost = HistGradientBoostingRegressor(max_iter=100, random_state=0)\nboost.___(train_x, train_y)\nerror = mean_absolute_error(test_y, boost.predict(test_x))\nprint(f\"Baseline: off by {baseline:.0f} dollars. Gradient boosting: off by {error:.0f} dollars\")\njson.dump({\"houses_mae\": round(error)}, open(\"houses.json\", \"w\"))",
+     "think": "The baseline guesses the middle value. Which method gives it? And which method trains?"
+    },
+    {
+     "type": "run",
+     "title": "Price the houses",
+     "file": "houses.py",
+     "why": "Compare the two errors.",
+     "expect": "The first line again, then: Baseline: off by 89420 dollars. Gradient boosting: off by 32965 dollars.",
+     "makes": "houses.json",
+     "recall": "What did you do again on the houses, with less help?",
+     "recallChoices": [
+      "Only the line",
+      "Clean, make an input, baseline, gradient boosting, and compare the errors",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The same ideas on new data, on your own: that is how you know you have them.",
+     "guess": {
+      "question": "Gradient boosting on income, age, rooms and place. How much smaller than the baseline's error?",
+      "choices": [
+       "About the same",
+       "About a third of it",
+       "Ten times smaller"
+      ],
+      "answer": 1,
+      "explain": "About a third: 32965 dollars against 89420. Income and place say a lot about a house's value."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Leave out where the houses are",
+     "file": "houses.py",
+     "why": "Your own experiment: does the place matter? Take latitude and longitude out.",
+     "expect": "The inputs line now has 3 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"median_income\", \"housing_median_age\", \"rooms_per_home\", \"latitude\", \"longitude\"]",
+     "line": "inputs = [\"median_income\", \"housing_median_age\", \"rooms_per_home\"]"
+    },
+    {
+     "type": "run",
+     "title": "Price the houses without the map",
+     "file": "houses.py",
+     "why": "Compare the error with the run before.",
+     "expect": "Baseline: off by 89420 dollars. Gradient boosting: off by 53540 dollars. Without the map it is much worse: where a house is matters.",
+     "makes": "houses.json"
+    }
+   ]
+  }
+ ]
+}

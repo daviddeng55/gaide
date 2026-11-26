@@ -155,6 +155,7 @@ function Art({ id }: { id: string }) {
   if (id === "everest") return <PeakArt />;
   if (id === "pokemon-groups") return <GroupsArt />;
   if (id === "rain-tomorrow") return <RainArt />;
+  if (id === "diamonds") return <GemArt />;
   return null;
 }
 
@@ -314,6 +315,17 @@ function RainArt() {
       ))}
       <rect x={20 + days.length * 22} y="70" width="14" height="78" rx="4" fill="none" stroke="#ffe08a" strokeWidth="2.5" strokeDasharray="5 4" />
       <text x={27 + days.length * 22} y="58" textAnchor="middle" fontSize="26" fontWeight="700" fill="#ffe08a">?</text>
+    </>,
+  );
+}
+
+/** A cut diamond: its crown and pavilion facets, with a price tag line. */
+function GemArt() {
+  return svg(
+    <>
+      <path d="M118 52 L202 52 L230 82 L160 150 L90 82 Z" fill="rgb(255 255 255 / 0.25)" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M90 82 L230 82 M118 52 L138 82 L160 150 L182 82 L202 52 M138 82 L160 52 L182 82" fill="none" stroke="rgb(255 255 255 / 0.8)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M236 40 l12 -12 M246 52 l16 0 M236 64 l12 12" stroke="#ffe08a" strokeWidth="3" strokeLinecap="round" />
     </>,
   );
 }
