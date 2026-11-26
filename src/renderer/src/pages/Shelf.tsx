@@ -151,6 +151,7 @@ function Art({ id }: { id: string }) {
   if (id === "car-mpg") return <CarArt />;
   if (id === "clothes-images") return <ClothesArt />;
   if (id === "spotify-genres") return <SongArt />;
+  if (id === "spam-filter") return <SpamArt />;
   return null;
 }
 
@@ -234,6 +235,30 @@ function SongArt() {
           rx="4.5"
           fill={i % 5 === 3 ? "#ffd2c6" : "rgb(255 255 255 / 0.8)"}
         />
+      ))}
+    </>,
+  );
+}
+
+/** Texts: message bubbles, left and right, and one caught as spam (crossed out in coral). */
+function SpamArt() {
+  const bubbles: [number, number, number, boolean, boolean][] = [
+    // x, y, width, from me (right side), spam
+    [24, 22, 150, false, false],
+    [146, 58, 150, true, false],
+    [24, 94, 190, false, true],
+    [176, 132, 120, true, false],
+  ];
+  return svg(
+    <>
+      {bubbles.map(([x, y, w, mine, spam], i) => (
+        <g key={i}>
+          <rect x={x} y={y} width={w} height="28" rx="14" fill={spam ? "#ff6b4a" : mine ? "rgb(255 255 255 / 0.92)" : "rgb(255 255 255 / 0.6)"} />
+          {[0, 1].map((j) => (
+            <rect key={j} x={x + 14} y={y + 9 + j * 7} width={(w - 28) * (j ? 0.55 : 0.85)} height="3.5" rx="1.75" fill={spam ? "rgb(255 255 255 / 0.85)" : "rgb(20 40 90 / 0.35)"} />
+          ))}
+          {spam && <line x1={x - 6} y1={y + 14} x2={x + w + 6} y2={y + 14} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
+        </g>
       ))}
     </>,
   );

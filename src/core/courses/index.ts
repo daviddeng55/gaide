@@ -8,6 +8,7 @@ import { z } from "zod";
 import carMpg from "./car-mpg.json" with { type: "json" };
 import clothesImages from "./clothes-images.json" with { type: "json" };
 import spotifyGenres from "./spotify-genres.json" with { type: "json" };
+import spamFilter from "./spam-filter.json" with { type: "json" };
 
 export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[] };
 
@@ -18,7 +19,7 @@ const CourseSchema = z.object({
 
 const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.parse(data) });
 
-export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages)];
+export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter)];
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;
 

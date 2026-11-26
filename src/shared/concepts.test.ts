@@ -33,7 +33,7 @@ test("the network, filter and split pictures: on the steps that build them, and 
   const where = (id: string) => COURSES.flatMap((c) => c.milestones.flatMap((m) => m.steps).filter((s) => conceptIn(s.title, s.why, s.explain, s.code)?.id === id).map((s) => `${c.id}: ${s.title}`));
   assert.ok(where("network").includes("car-mpg: Build the network"), "not the learning rate, though its code has lr=");
   assert.ok(where("conv").includes("clothes-images: Build a network with filters"));
-  assert.deepEqual(where("split"), ["spotify-genres: Split dataset into train and test sets", "spotify-genres: Load data and split into train and test sets", "car-mpg: Keep some cars for the test"]);
+  assert.deepEqual(where("split"), ["spotify-genres: Split dataset into train and test sets", "spotify-genres: Load data and split into train and test sets", "car-mpg: Keep some cars for the test", "spam-filter: Keep some messages for the test"]);
   assert.equal(conceptIn("Filter for target genres and save", "df = df[df.genre.isin(g)]"), null, "a pandas filter isn't a convolution");
 });
 
