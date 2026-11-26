@@ -1,6 +1,7 @@
 // The course shelf: the tested courses as video-style cards (a picture, its length in a corner, a progress bar when
-// you started it), and a card to make your own project. Home and New Project show it. A course you started opens
-// its project again, so a click never makes a second copy.
+// you started it), and a card to make your own project. Home and the start page show it. A new course opens its
+// pages (overview, skills, plan, who writes the code: Pick.tsx); a course you started opens its project again, so a
+// click never makes a second copy.
 import { Check, Play, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CourseCard, ProjectSummary } from "../../../shared/ipc.ts";
@@ -8,15 +9,6 @@ import type { Route } from "../hooks.ts";
 import { cx } from "../ui.tsx";
 
 type Go = (r: Route | string) => void;
-
-/** The way the learner picked last on New Project, or By Hand. */
-const lastMode = (): "hand" | "claude" => {
-  try {
-    return localStorage.getItem("gaide.mode") === "claude" ? "claude" : "hand";
-  } catch {
-    return "hand";
-  }
-};
 
 export function CourseShelf({
   go,
@@ -39,7 +31,7 @@ export function CourseShelf({
   note?: ReactNode;
   /** Show the "Make your own project" card. */
   own?: boolean;
-  /** Starts a course (New Project passes its own, with its mode); else Home's: the last mode. */
+  /** Picks a course (the start page shows its pages); else Home's: go to the start page's pages for it. */
   onStart?: (id: string) => Promise<void>;
   /** The play label on a course not started yet ("Start", "Use This Course"). */
   startLabel?: string;
@@ -53,10 +45,7 @@ export function CourseShelf({
     setStarting(id);
     try {
       if (onStart) await onStart(id);
-      else {
-        const project = await window.api.plan.pickCourse(id, lastMode());
-        if (project) go({ page: "project", id: project, tab: "now" });
-      }
+      else go({ page: "pick", course: id });
     } finally {
       setStarting(null);
     }
@@ -148,7 +137,7 @@ export function CourseShelf({
 // ---------- the pictures on the cards ----------
 
 /** Each course's picture: what its data looks like. Decoration only; the title says the same in words. */
-function Art({ id }: { id: string }) {
+export function Art({ id }: { id: string }) {
   if (id === "car-mpg") return <CarArt />;
   if (id === "clothes-images") return <ClothesArt />;
   if (id === "spotify-genres") return <SongArt />;

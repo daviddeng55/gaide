@@ -97,6 +97,14 @@ export function runDevChecks(c: DevContext) {
         await wait(400);
         writeFileSync(file!.replace(/\.png$/, `-${part}.png`), (await win.webContents.capturePage()).toPNG());
       }
+      // GAIDE_SHOT_NEXT=<n>: and the next n pages of a flow (its bottom button clicked each time; open parts open).
+      for (let n = 1; n <= Number(env.GAIDE_SHOT_NEXT ?? 0); n++) {
+        await win.webContents.executeJavaScript(`document.querySelector(".flow-act button")?.click()`);
+        await wait(600);
+        await win.webContents.executeJavaScript(`document.querySelector(".flow details")?.setAttribute("open", "")`);
+        await wait(200);
+        writeFileSync(file!.replace(/\.png$/, `-next${n}.png`), (await win.webContents.capturePage()).toPNG());
+      }
       console.log("SHOT", file);
     })());
   }

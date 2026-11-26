@@ -26,7 +26,7 @@ export default function App() {
       <main className="app-main flex min-w-0 flex-1 flex-col bg-bg">
         <div className="min-h-0 flex-1 overflow-y-auto" key={route.page === "project" ? `project-${route.id}` : route.page}>
           {route.page === "home" && <Start go={go} />}
-          {route.page === "pick" && <Pick go={go} />}
+          {route.page === "pick" && <Pick key={route.course ?? ""} go={go} course={route.course} />}
           {route.page === "new" && <NewProject go={go} />}
           {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
           {route.page === "settings" && <Settings />}

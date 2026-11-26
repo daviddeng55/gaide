@@ -286,7 +286,20 @@ export type PlanView = {
 };
 
 /** A tested course on the new-project page. */
-export type CourseCard = { id: string; title: string; pitch: string; skills: string[]; parts: number; steps: number; hours: number };
+export type CourseCard = {
+  id: string;
+  title: string;
+  pitch: string;
+  /** Why this project teaches well, and what the learner has at the end: the overview page (Pick.tsx). */
+  whyItFits: string;
+  finished: string;
+  skills: string[];
+  parts: number;
+  steps: number;
+  hours: number;
+  /** Each part's title, goal and step titles: the plan page. */
+  outline: { title: string; goal: string; steps: string[] }[];
+};
 
 export type StepPatch = Partial<{
   title: string;

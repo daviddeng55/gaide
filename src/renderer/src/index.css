@@ -2813,3 +2813,96 @@ button.flow-back:hover {
   .journey-dot,
   .now-wash { transition: none; }
 }
+
+/* A picked course's pages (Pick.tsx): overview, what you learn, the plan. */
+.intro {
+  display: grid;
+  gap: 20px;
+}
+.intro-thumb {
+  max-width: 360px;
+}
+.intro h2,
+.intro-plan b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label);
+}
+.intro p {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--label-2);
+  text-wrap: pretty;
+}
+.intro-skills {
+  display: grid;
+  gap: 10px;
+}
+.intro-skills li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--label);
+}
+.intro-skills svg {
+  flex: none;
+  color: var(--accent);
+}
+.intro-plan {
+  display: grid;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.intro-plan details {
+  border: 1px solid var(--sep);
+  border-radius: 12px;
+}
+.intro-plan summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.intro-plan summary::-webkit-details-marker {
+  display: none;
+}
+.intro-plan-num {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.intro-plan-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.intro-plan-text span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.intro-plan-count {
+  flex: none;
+  font-size: 13px;
+  color: var(--label-3);
+}
+.intro-steps {
+  display: grid;
+  gap: 4px;
+  padding: 0 14px 12px 50px;
+  list-style: decimal;
+  font-size: 14px;
+  color: var(--label);
+}

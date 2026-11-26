@@ -167,7 +167,18 @@ export class ProjectService {
       aiReady: this.aiReady(),
       courses: COURSES.map((c) => {
         const steps = c.milestones.reduce((n, m) => n + m.steps.length, 0);
-        return { id: c.id, title: c.idea.title, pitch: c.idea.pitch, skills: c.idea.skillsTaught, parts: c.milestones.length, steps, hours: Math.max(1, Math.round(steps / 9)) };
+        return {
+          id: c.id,
+          title: c.idea.title,
+          pitch: c.idea.pitch,
+          whyItFits: c.idea.whyItFits,
+          finished: c.idea.finishedLooksLike,
+          skills: c.idea.skillsTaught,
+          parts: c.milestones.length,
+          steps,
+          hours: Math.max(1, Math.round(steps / 9)),
+          outline: c.milestones.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.map((st) => st.title) })),
+        };
       }),
       memory: plan ? memoryFor(this.db, plan.id) : null,
       pictures: plan && this.pictures ? this.pictures.forPlan(plan) : [],

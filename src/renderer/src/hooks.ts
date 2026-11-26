@@ -44,7 +44,8 @@ export function useStatus(): AppStatus | null {
 
 export type Route =
   | { page: "home" }
-  | { page: "pick" }
+  /** course: a course picked on a card, so its pages show (Pick.tsx). */
+  | { page: "pick"; course?: string }
   | { page: "new" }
   | { page: "project"; id: string; tab: "now" | "plan" | "finish" }
   | { page: "settings" }
@@ -53,7 +54,7 @@ export type Route =
 
 export function parseRoute(hash: string): Route {
   const [page, id, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (page === "pick") return { page: "pick" };
+  if (page === "pick") return id ? { page: "pick", course: id } : { page: "pick" };
   if (page === "new") return { page: "new" };
   if (page === "settings") return { page: "settings" };
   if (page === "ideas") return { page: "ideas" };
@@ -63,6 +64,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export function routeHash(r: Route): string {
+  if (r.page === "pick" && r.course) return `#/pick/${r.course}`;
   if (r.page === "project") return `#/project/${r.id}${r.tab === "now" ? "" : `/${r.tab}`}`;
   return `#/${r.page}`;
 }
