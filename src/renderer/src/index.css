@@ -2070,6 +2070,9 @@ select:focus {
 .shelf-thumb[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
+.shelf-thumb[data-art="watch-next"] {
+  background: linear-gradient(150deg, #5a1020, #a01c34 55%, #e0485e);
+}
 .shelf-thumb[data-art="diamonds"] {
   background: linear-gradient(150deg, #0f5f73, #1d8aa3 55%, #5ec4d6);
 }
