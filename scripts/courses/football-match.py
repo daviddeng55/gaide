@@ -233,7 +233,7 @@ m8 = {"title": "Do it again on new data: Spain's league", "goal": "By the end of
       blanks=blank(SPAIN1, ('favourite = df[["AvgH", "AvgD", "AvgA"]].idxmin(axis=1).str[-1]', 'favourite = df[["AvgH", "AvgD", "AvgA"]].___(axis=1).str[-1]')),
       think="Which method gives the name of the column with the smallest value?"),
     R("Score Spain's baselines", "spain.py", "Compare with England: home win 46.1%, bookmakers 58.6%.", ex("spain"), "spain.csv",
-      guess=("Is home advantage bigger or smaller in Spain than in England?", ["Bigger", "Smaller", "The same"], 1, ex("spain_guess", "")),
+      guess=("How do you think home advantage in Spain compares with England?", ["Bigger", "Smaller", "The same"], 1, ex("spain_guess", "")),
       recall=("What did you do again, with less help?", ["Trained a network", "Measured a baseline and the bookmakers on new data before any model", "Nothing new"], 1, "A baseline first, on any new data: it tells you what a model has to beat.")),
     W("Count Spain's goals", "spain.py", "Your own check: do home teams in Spain score more, as in England?",
       "One more line in colour. The tab shows no white dot.", SPAIN2,

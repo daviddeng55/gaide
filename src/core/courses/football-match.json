@@ -480,7 +480,7 @@
      "recallAnswer": 1,
      "recallExplain": "A baseline first, on any new data: it tells you what a model has to beat.",
      "guess": {
-      "question": "Is home advantage bigger or smaller in Spain than in England?",
+      "question": "How do you think home advantage in Spain compares with England?",
       "choices": [
        "Bigger",
        "Smaller",
