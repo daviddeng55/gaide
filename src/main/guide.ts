@@ -86,6 +86,7 @@ export class GuideService {
 
   private observer: ProjectObserver;
   private lastChange: GuideView["lastChange"] = null;
+  private alreadyDone: GuideView["alreadyDone"] = null;
   private listener: GuideListener = {};
   private lastStepId: string | null | undefined = undefined;
   private lastDetail = "";
@@ -977,6 +978,7 @@ export class GuideService {
       accessibility: this.accessibility,
       aiConnected: this.observer.connected,
       lastChange: this.lastChange,
+      alreadyDone: this.alreadyDone,
       coach: this.coachView(),
       look: this.look(),
     };
@@ -1105,7 +1107,13 @@ export class GuideService {
     clearInterval(this.frontTimer);
     this.front = "";
     this.frontTimer = setInterval(() => void this.watchFront(), FRONT_MS);
+    // Steps whose checks pass at the start tick off at once: count them, so the page can say why it isn't step 1.
+    const doneCount = () => this.runner?.view().steps.filter((s) => s.status === "done").length ?? 0;
+    const before = doneCount();
     await this.runner!.start();
+    const after = this.runner?.view();
+    const count = doneCount() - before;
+    this.alreadyDone = after?.current && count > 0 ? { projectId: after.projectId, stepId: after.current.id, count } : null;
     this.push();
   }
 

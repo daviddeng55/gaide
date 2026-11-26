@@ -83,6 +83,18 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
       ) : (
         <>
           {!guiding && <GuideOff />}
+          {/* Guiding started past step 1: say why, until the learner moves on from the step it landed on. */}
+          {guide.alreadyDone && guide.alreadyDone.projectId === run.projectId && guide.alreadyDone.stepId === run.current?.id && (
+            <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
+              <StepMark status="done" />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold text-label">
+                  {guide.alreadyDone.count} {guide.alreadyDone.count === 1 ? "step was" : "steps were"} already done on your Mac.
+                </span>{" "}
+                Gaide checked {guide.alreadyDone.count === 1 ? "it" : "them"} and ticked {guide.alreadyDone.count === 1 ? "it" : "them"} off. You can see {guide.alreadyDone.count === 1 ? "it" : "them"} in the Plan.
+              </span>
+            </p>
+          )}
           {guiding && guide.coach.lastWin && (
             <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
               <StepMark status="done" />

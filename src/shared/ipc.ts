@@ -175,6 +175,8 @@ export type GuideView = {
   aiConnected: boolean;
   /** What Claude Code changed in its last turn (file names and line counts only). */
   lastChange: { at: string; files: { path: string; status: string; added: number; removed: number }[] } | null;
+  /** Steps whose checks already passed when guiding started (done on this Mac before), and the step it landed on. */
+  alreadyDone: { projectId: string; stepId: string; count: number } | null;
   /** The coach (core/coach.ts), for the step on screen. */
   coach: CoachView;
   /** Settings → Guide: the cursor and its card, or the 3D character. */
