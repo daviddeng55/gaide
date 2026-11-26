@@ -158,6 +158,7 @@ function Art({ id }: { id: string }) {
   if (id === "diamonds") return <GemArt />;
   if (id === "watch-next") return <WatchArt />;
   if (id === "plot-writer") return <WriteArt />;
+  if (id === "olympic-sport") return <PodiumArt />;
   return null;
 }
 
@@ -357,6 +358,23 @@ function WriteArt() {
         return r;
       })}
       <rect x={34 + 46 + 12 + 28 + 12 + 70 + 12} y="96" width="14" height="26" rx="3" fill="#ffe08a" />
+    </>,
+  );
+}
+
+/** A podium: three steps, with a figure of a different build on each (tall, small, broad). */
+function PodiumArt() {
+  return svg(
+    <>
+      <rect x="100" y="104" width="60" height="56" fill="rgb(255 255 255 / 0.9)" />
+      <rect x="40" y="124" width="60" height="36" fill="rgb(255 255 255 / 0.6)" />
+      <rect x="160" y="136" width="60" height="24" fill="rgb(255 255 255 / 0.45)" />
+      <rect x="122" y="40" width="16" height="58" rx="8" fill="#ffe08a" />
+      <circle cx="130" cy="30" r="9" fill="#ffe08a" />
+      <rect x="64" y="94" width="12" height="26" rx="6" fill="#fff" />
+      <circle cx="70" cy="86" r="7" fill="#fff" />
+      <rect x="176" y="98" width="28" height="34" rx="10" fill="#fff" />
+      <circle cx="190" cy="88" r="9" fill="#fff" />
     </>,
   );
 }

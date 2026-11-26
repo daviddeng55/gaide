@@ -2070,6 +2070,9 @@ select:focus {
 .shelf-thumb[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
+.shelf-thumb[data-art="olympic-sport"] {
+  background: linear-gradient(150deg, #8a5a00, #c98a12 55%, #f0b84a);
+}
 .shelf-thumb[data-art="plot-writer"] {
   background: linear-gradient(150deg, #22313f, #3b5468 55%, #6d8aa0);
 }

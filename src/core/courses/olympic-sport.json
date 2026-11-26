@@ -1,0 +1,527 @@
+{
+ "idea": {
+  "title": "Which Olympic Sport Fits You?",
+  "pitch": "Guess an Olympian's sport from their height, weight and age, with the athletes most like them, then put in your own body and see which sport fits you.",
+  "whyItFits": "120 years of real Olympians, and a question about you. The nearest neighbours are the simplest model to understand, the confusion matrix shows which bodies get mixed up, and Athletics shows why one label can hide many groups.",
+  "skillsTaught": [
+   "One row per person",
+   "Many classes at once",
+   "k nearest neighbours",
+   "Chances for each class",
+   "Confusion matrices",
+   "When one label hides many groups"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that clean the Olympians since 1960, guess the sport of five very different sports from body and age, read where the model gets mixed up, give your own body's best sport, and tell penguin species apart.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Which Olympic Sport Fits You?"
+    },
+    {
+     "kind": "chart",
+     "label": "Height and weight, by sport"
+    },
+    {
+     "kind": "table",
+     "label": "Your body: chance of each sport"
+    },
+    {
+     "kind": "table",
+     "label": "Who gets mixed up"
+    },
+    {
+     "kind": "text",
+     "label": "Penguins, told apart"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get the athletes",
+   "goal": "By the end of this part you will have athletes.csv: every Olympian since 1960 in five sports with very different bodies, once each, with height and weight.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy. This one is big, about 40 MB.",
+     "expect": "fetch_data.py is in your folder, with 7 lines.",
+     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-07-27/olympics.csv\"\nprint(\"Downloading 120 years of Olympians...\")\ndf = pd.read_csv(url)\ndf.to_csv(\"raw_olympics.csv\", index=False)\nprint(f\"Saved {len(df)} rows to raw_olympics.csv\")",
+     "explain": "Every athlete at the Olympic Games from 1896 to 2016, collected from sports-reference.com and shared by the TidyTuesday project. One row is one athlete in one event: a swimmer in 5 races has 5 rows."
+    },
+    {
+     "type": "run",
+     "title": "Download the Olympians",
+     "file": "fetch_data.py",
+     "why": "Wait for the download: the file is big.",
+     "expect": "Downloading 120 years of Olympians..., then: Saved 271116 rows to raw_olympics.csv.",
+     "makes": "raw_olympics.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the Olympians",
+     "file": "look.py",
+     "why": "Before a model, you look: rows against people, and what is missing when.",
+     "expect": "Ten lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_olympics.csv\")\nprint(df.shape)\nprint(f\"Different athletes: {df['id'].nunique()}\")\nprint(f\"Rows for Michael Phelps: {(df['name'] == 'Michael Fred Phelps, II').sum()}\")\nprint(df[[\"height\", \"weight\"]].isna().mean().round(2))\nmissing = df.groupby(df[\"year\"] // 20 * 20)[\"height\"].apply(lambda h: h.isna().mean()).round(2)\nprint(missing)\nmissing.to_csv(\"missing_by_years.csv\")",
+     "explain": "`nunique()` counts the different ids: different athletes. `isna().mean()` is the share of empty cells. `df[\"year\"] // 20 * 20` rounds each year down to 1880, 1900, 1920…, and groupby gives each 20 years' share of missing heights.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_olympics.csv\")\nprint(df.shape)\nprint(f\"Different athletes: {df['id'].___()}\")\nprint(f\"Rows for Michael Phelps: {(df['name'] == 'Michael Fred Phelps, II').sum()}\")\nprint(df[[\"height\", \"weight\"]].isna().mean().round(2))\nmissing = df.groupby(df[\"year\"] // 20 * 20)[\"height\"].apply(lambda h: h.isna().mean()).round(2)\nprint(missing)\nmissing.to_csv(\"missing_by_years.csv\")",
+     "think": "Which pandas method counts the different values in a column?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the Olympians",
+     "file": "look.py",
+     "why": "Read Michael Phelps's line, then the missing heights by years.",
+     "expect": "(271116, 15). Different athletes: 135571. Rows for Michael Phelps: 30. Missing heights: 0.22 of all rows; 0.88 in the 1880s group, 0.74 in the 1940s, then 0.06 from 1960.",
+     "makes": "missing_by_years.csv",
+     "recall": "Why count athletes with drop_duplicates before you train?",
+     "recallChoices": [
+      "To make it faster",
+      "One row is one event: a swimmer with 30 events would count 30 times",
+      "Duplicates are errors"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A model learns from rows. One person in 30 rows would weigh 30 times as much as anyone else.",
+     "guess": {
+      "question": "One row is one athlete in one event. How many rows do you think Michael Phelps has?",
+      "choices": [
+       "1",
+       "About 30",
+       "About 500"
+      ],
+      "answer": 1,
+      "explain": "About 30: Michael Phelps has 30 rows, one per event, over 5 Games. Counted by rows, he would be 30 athletes."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Keep five sports, one row per athlete",
+     "file": "clean.py",
+     "why": "Five sports with very different bodies, since 1960 (when heights were noted), and each athlete once.",
+     "expect": "Eleven lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_olympics.csv\")\ndf = df[df[\"year\"] >= 1960].dropna(subset=[\"height\", \"weight\"])\nsports = [\"Gymnastics\", \"Basketball\", \"Swimming\", \"Weightlifting\", \"Rowing\"]\ndf = df[df[\"sport\"].isin(sports)]\ndf = df.drop_duplicates(\"id\")\ndf[\"male\"] = (df[\"sex\"] == \"M\").astype(int)\nprint(f\"{len(df)} athletes\")\nprint(df[\"sport\"].value_counts())\ndf.to_csv(\"athletes.csv\", index=False)",
+     "explain": "`isin(sports)` keeps the rows of the five sports. `drop_duplicates(\"id\")` keeps each athlete's first row. male is 1 for men and 0 for women: a model needs numbers.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_olympics.csv\")\ndf = df[df[\"year\"] >= 1960].dropna(subset=[\"height\", \"weight\"])\nsports = [\"Gymnastics\", \"Basketball\", \"Swimming\", \"Weightlifting\", \"Rowing\"]\ndf = df[df[\"sport\"].___(sports)]\ndf = df.drop_duplicates(\"id\")\ndf[\"male\"] = (df[\"sex\"] == \"M\").astype(int)\nprint(f\"{len(df)} athletes\")\nprint(df[\"sport\"].value_counts())\ndf.to_csv(\"athletes.csv\", index=False)",
+     "think": "Which pandas method keeps the rows whose value is in a list?"
+    },
+    {
+     "type": "run",
+     "title": "Clean the Olympians",
+     "file": "clean.py",
+     "why": "How many athletes in each sport?",
+     "expect": "18220 athletes: Swimming 6396, Rowing 5128, Basketball 2531, Gymnastics 2101, Weightlifting 2064.",
+     "makes": "athletes.csv"
+    }
+   ]
+  },
+  {
+   "title": "Bodies by sport",
+   "goal": "By the end of this part you will have a picture of every athlete's height and weight, coloured by sport, and seen that each sport has its own body.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Draw height against weight, by sport",
+     "file": "bodies.py",
+     "why": "Before a model, your eyes: if the sports sit in different places, a model can tell them apart.",
+     "expect": "Eleven lines in colour. The tab of bodies.py shows no white dot.",
+     "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"athletes.csv\")\nprint(df.groupby([\"sport\", \"sex\"])[[\"height\", \"weight\"]].mean().round(0))\nfor sport, group in df.groupby(\"sport\"):\n    plt.scatter(group[\"height\"], group[\"weight\"], s=3, alpha=0.3, label=sport)\nplt.xlabel(\"height (cm)\")\nplt.ylabel(\"weight (kg)\")\nplt.legend(markerscale=5)\nplt.savefig(\"bodies.png\")",
+     "explain": "The first print is each sport's average height and weight, for women (F) and men (M). The loop draws each sport in its own colour, with its name in the legend."
+    },
+    {
+     "type": "run",
+     "title": "Draw the bodies",
+     "file": "bodies.py",
+     "why": "Find each sport's place in the picture.",
+     "expect": "Each sport's average height and weight for women (F) and men (M): men's basketball 195.0 cm and 92.0 kg, women's gymnastics 156.0 cm and 47.0 kg. bodies.png is in your folder.",
+     "makes": "bodies.png",
+     "look": "Gymnasts sit at the bottom left: short and light. Basketball players at the top right. Weightlifters are short but heavy, and rowers and swimmers overlap in the middle.",
+     "guess": {
+      "question": "Which sport do you think has the tallest men on average?",
+      "choices": [
+       "Rowing",
+       "Basketball",
+       "Swimming"
+      ],
+      "answer": 1,
+      "explain": "Basketball: 195.0 cm for men, 182.0 cm for women. Rowers come next (187.0 cm for men)."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Draw the women only",
+     "file": "bodies.py",
+     "why": "Men and women overlap in the picture. Draw the women alone: are the sports still in their own places?",
+     "expect": "The read_csv line now keeps male == 0. The tab shows no white dot.",
+     "replaces": "df = pd.read_csv(\"athletes.csv\")",
+     "line": "df = pd.read_csv(\"athletes.csv\").query(\"male == 0\")"
+    },
+    {
+     "type": "run",
+     "title": "Draw the women",
+     "file": "bodies.py",
+     "why": "Compare with the picture of everyone.",
+     "expect": "The table for women only: Basketball 182.0 cm, Gymnastics 156.0, Rowing 176.0, Swimming 171.0, Weightlifting 160.0.",
+     "makes": "bodies.png",
+     "look": "The same order with smaller bodies: gymnasts small and light, basketball players tall, weightlifters short and heavy. Each sport still has its own place."
+    }
+   ]
+  },
+  {
+   "title": "The nearest athletes",
+   "goal": "By the end of this part you will have guessed each athlete's sport from the athletes most like them, and found how many neighbours to ask.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Ask the nearest athlete",
+     "file": "knn.py",
+     "why": "k nearest neighbours is the simplest model: to guess your sport, find the athletes most like you in height, weight and sex, and take their sport.",
+     "expect": "Eighteen lines in colour, with words in place of the ___. The tab of knn.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"athletes.csv\")\ninputs = [\"height\", \"weight\", \"male\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"sport\"], test_size=0.25, random_state=42, stratify=df[\"sport\"])\nmost = train_y.mode()[0]\nprint(f\"Always say {most}: {(test_y == most).mean() * 100:.1f}% right\")\nscaler = StandardScaler().fit(train_x)\nknn = KNeighborsClassifier(n_neighbors=1)\nknn.fit(scaler.transform(train_x), train_y)\nright = accuracy_score(test_y, knn.predict(scaler.transform(test_x))) * 100\nprint(f\"{knn.n_neighbors} nearest athletes: {right:.1f}% right\")\njson.dump({\"knn_accuracy\": round(right, 1)}, open(\"knn.json\", \"w\"))",
+     "explain": "The baseline always says the most common sport (`mode()`). Height in cm and weight in kg are on different scales, so the scaler comes first, as for Pokémon. `KNeighborsClassifier(n_neighbors=1)` takes the sport of the one nearest training athlete.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"athletes.csv\")\ninputs = [\"height\", \"weight\", \"male\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"sport\"], test_size=0.25, random_state=42, stratify=df[\"sport\"])\nmost = train_y.mode()[0]\nprint(f\"Always say {most}: {(test_y == most).mean() * 100:.1f}% right\")\nscaler = StandardScaler().fit(train_x)\nknn = KNeighborsClassifier(n_neighbors=1)\nknn.___(scaler.___(train_x), train_y)\nright = accuracy_score(test_y, knn.predict(scaler.transform(test_x))) * 100\nprint(f\"{knn.n_neighbors} nearest athletes: {right:.1f}% right\")\njson.dump({\"knn_accuracy\": round(right, 1)}, open(\"knn.json\", \"w\"))",
+     "think": "Which method trains? And which scaler method uses what it learned to scale new numbers?",
+     "search": "KNeighborsClassifier"
+    },
+    {
+     "type": "run",
+     "title": "Ask one neighbour",
+     "file": "knn.py",
+     "why": "Compare with the baseline.",
+     "expect": "Always say Swimming: 35.1% right. 1 nearest athletes: 53.6% right.",
+     "makes": "knn.json",
+     "guess": {
+      "question": "The baseline always says the most common sport. How will one nearest athlete do?",
+      "choices": [
+       "Worse than the baseline",
+       "Better, about 66%",
+       "Perfect"
+      ],
+      "answer": 1,
+      "explain": "Better: 53.6% against 35.1% for always saying Swimming. One nearest athlete already says a lot."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Ask 25 neighbours",
+     "file": "knn.py",
+     "why": "One neighbour can be an odd one. 25 neighbours vote: the sport most of them do wins.",
+     "expect": "The knn line now says n_neighbors=25. The tab shows no white dot.",
+     "replaces": "knn = KNeighborsClassifier(n_neighbors=1)",
+     "line": "knn = KNeighborsClassifier(n_neighbors=25)"
+    },
+    {
+     "type": "run",
+     "title": "Ask 25 neighbours",
+     "file": "knn.py",
+     "why": "Compare with one neighbour.",
+     "expect": "Always say Swimming: 35.1% right. 25 nearest athletes: 65.5% right.",
+     "makes": "knn.json",
+     "recall": "Why do 25 neighbours do better than 1?",
+     "recallChoices": [
+      "They are faster",
+      "One neighbour can be an odd case; a vote of 25 follows the pattern",
+      "25 is always best"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "One nearest neighbour copies every odd athlete: it overfits. A vote smooths that out.",
+     "guess": {
+      "question": "25 neighbours vote instead of 1. What happens?",
+      "choices": [
+       "It gets better",
+       "It gets worse",
+       "No change"
+      ],
+      "answer": 0,
+      "explain": "Better: 65.5%, from 53.6%. The vote of 25 ignores the odd athlete next to you."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Ask 100 neighbours",
+     "file": "knn.py",
+     "why": "If 25 beat 1, do 100 beat 25?",
+     "expect": "The knn line now says n_neighbors=100. The tab shows no white dot.",
+     "replaces": "knn = KNeighborsClassifier(n_neighbors=25)",
+     "line": "knn = KNeighborsClassifier(n_neighbors=100)"
+    },
+    {
+     "type": "run",
+     "title": "Ask 100 neighbours",
+     "file": "knn.py",
+     "why": "Compare with 25.",
+     "expect": "Always say Swimming: 35.1% right. 100 nearest athletes: 65.2% right: no better than 25.",
+     "makes": "knn.json"
+    }
+   ]
+  },
+  {
+   "title": "Which sport fits you?",
+   "goal": "By the end of this part you will have given the model your own height and weight and read the chance of each sport for your body.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Describe your body",
+     "file": "my_sport.py",
+     "why": "The model learns from every athlete now, and gives the chance of each sport for one body: yours, when you change the numbers.",
+     "expect": "Twenty lines in colour. The tab of my_sport.py shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.neighbors import KNeighborsClassifier\n\ndf = pd.read_csv(\"athletes.csv\")\ninputs = [\"height\", \"weight\", \"male\"]\nscaler = StandardScaler().fit(df[inputs])\nknn = KNeighborsClassifier(n_neighbors=25)\nknn.fit(scaler.transform(df[inputs]), df[\"sport\"])\nme = {\n    \"height\": 178,\n    \"weight\": 72,\n    \"male\": 1,\n}\nchances = knn.predict_proba(scaler.transform(pd.DataFrame([me])[inputs]))[0]\nranked = sorted(zip(knn.classes_, chances), key=lambda pair: -pair[1])\nfor sport, chance in ranked:\n    print(f\"{sport}: {chance * 100:.0f}%\")\nwith open(\"my_sport.txt\", \"w\") as f:\n    f.write(f\"{me}\\n{ranked[0][0]}\\n\")",
+     "explain": "`predict_proba` gives one chance per sport: the share of your 25 nearest athletes in it. `sorted(..., key=lambda pair: -pair[1])` puts the biggest chance first."
+    },
+    {
+     "type": "run",
+     "title": "Find your sport",
+     "file": "my_sport.py",
+     "why": "A 178 cm, 72 kg man.",
+     "expect": "Swimming: 64%, Rowing: 28%, Gymnastics: 8%, Basketball: 0%, Weightlifting: 0%.",
+     "makes": "my_sport.txt"
+    },
+    {
+     "type": "change",
+     "title": "Try a tall body",
+     "file": "my_sport.py",
+     "why": "An experiment: 200 cm.",
+     "expect": "The height line now says 200. The tab shows no white dot.",
+     "replaces": "\"height\": 178,",
+     "line": "\"height\": 200,"
+    },
+    {
+     "type": "run",
+     "title": "Find the tall body's sport",
+     "file": "my_sport.py",
+     "why": "Which sport wins now?",
+     "expect": "Swimming: 52%, Basketball: 28%, Rowing: 20%.",
+     "makes": "my_sport.txt",
+     "guess": {
+      "question": "200 cm and 72 kg: tall and very light. Which sport do you think wins?",
+      "choices": [
+       "Weightlifting",
+       "Basketball",
+       "Swimming"
+      ],
+      "answer": 2,
+      "explain": "Swimming, 52%: tall but light. Basketball players are tall and heavy, 92.0 kg on average for men. One number alone doesn't make a sport."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Put in your own body",
+     "file": "my_sport.py",
+     "why": "Now a short body, 160 cm, to see the other end. Then put in your own height and weight.",
+     "expect": "The height line now says 160. The tab shows no white dot.",
+     "replaces": "\"height\": 200,",
+     "line": "\"height\": 160,"
+    },
+    {
+     "type": "run",
+     "title": "Find the short body's sport",
+     "file": "my_sport.py",
+     "why": "Then change the numbers to your own and run it again.",
+     "expect": "Weightlifting: 72%, Swimming: 20%, Gymnastics: 8%: short and heavy, like a weightlifter.",
+     "makes": "my_sport.txt"
+    }
+   ]
+  },
+  {
+   "title": "A forest, and who gets mixed up",
+   "goal": "By the end of this part you will have trained a forest with age as well, and read a confusion matrix: which sports the model mixes up, and why.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Train a forest and count its mix-ups",
+     "file": "forest.py",
+     "why": "A forest can use age too, and a confusion matrix shows each sport's real athletes and where they were guessed.",
+     "expect": "Eighteen lines in colour, with a word in place of the ___. The tab of forest.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score, confusion_matrix\n\npd.set_option(\"display.max_columns\", 10, \"display.width\", 200)\ndf = pd.read_csv(\"athletes.csv\")\ninputs = [\"height\", \"weight\", \"male\", \"age\"]\ndf = df.dropna(subset=inputs)\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"sport\"], test_size=0.25, random_state=42, stratify=df[\"sport\"])\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=20, random_state=0)\nforest.fit(train_x, train_y)\nguesses = forest.predict(test_x)\nprint(f\"Forest: {accuracy_score(test_y, guesses) * 100:.1f}% right\")\ntable = pd.DataFrame(confusion_matrix(test_y, guesses, labels=forest.classes_), index=forest.classes_, columns=forest.classes_)\nprint(table)\njson.dump({\"forest_accuracy\": round(accuracy_score(test_y, guesses) * 100, 1)}, open(\"forest.json\", \"w\"))",
+     "explain": "Trees don't need scaling: each question is about one input. `confusion_matrix(real, guesses, labels=…)` counts, for each real sport (a row), how many were guessed as each sport (a column).",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score, confusion_matrix\n\npd.set_option(\"display.max_columns\", 10, \"display.width\", 200)\ndf = pd.read_csv(\"athletes.csv\")\ninputs = [\"height\", \"weight\", \"male\", \"age\"]\ndf = df.dropna(subset=inputs)\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"sport\"], test_size=0.25, random_state=42, stratify=df[\"sport\"])\nforest = RandomForestClassifier(n_estimators=200, min_samples_leaf=20, random_state=0)\nforest.fit(train_x, train_y)\nguesses = forest.predict(test_x)\nprint(f\"Forest: {accuracy_score(test_y, guesses) * 100:.1f}% right\")\ntable = pd.DataFrame(___(test_y, guesses, labels=forest.classes_), index=forest.classes_, columns=forest.classes_)\nprint(table)\njson.dump({\"forest_accuracy\": round(accuracy_score(test_y, guesses) * 100, 1)}, open(\"forest.json\", \"w\"))",
+     "think": "Which scikit-learn function counts each real class against each guessed class?",
+     "search": "confusion_matrix"
+    },
+    {
+     "type": "run",
+     "title": "Train the forest",
+     "file": "forest.py",
+     "why": "Read the score, then the table row by row.",
+     "expect": "Forest: 70.4% right. Then the table: 238 basketball players were guessed right, 288 as rowers; 958 rowers right, 208 as swimmers; 1240 swimmers right, 242 as rowers.",
+     "makes": "forest.json",
+     "recall": "What does a confusion matrix show that one accuracy number doesn't?",
+     "recallChoices": [
+      "How fast it runs",
+      "Which classes are mixed up with which, and how often",
+      "The best number of trees"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Accuracy is one number for all. The matrix shows where the mistakes are: here, between similar bodies.",
+     "guess": {
+      "question": "Which two sports do you think the forest mixes up the most?",
+      "choices": [
+       "Gymnastics and Basketball",
+       "Rowing and Swimming",
+       "Weightlifting and Basketball"
+      ],
+      "answer": 1,
+      "explain": "Rowing and Swimming: 208 rowers guessed as swimmers and 242 swimmers as rowers. Tall, long-armed, fit bodies in both."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Leave out age",
+     "file": "forest.py",
+     "why": "An experiment: does age help? Gymnasts are often young; rowers older.",
+     "expect": "The inputs line now has 3 names. The tab shows no white dot.",
+     "replaces": "inputs = [\"height\", \"weight\", \"male\", \"age\"]",
+     "line": "inputs = [\"height\", \"weight\", \"male\"]"
+    },
+    {
+     "type": "run",
+     "title": "Train without age",
+     "file": "forest.py",
+     "why": "Compare the score with age.",
+     "expect": "Forest: 65.7% right, against 70.4% with age: age helps. Gymnasts are often teenagers.",
+     "makes": "forest.json"
+    }
+   ]
+  },
+  {
+   "title": "A sport with every body",
+   "goal": "By the end of this part you will have added Athletics, the sport with sprinters, jumpers and throwers, and seen why one label can hide many groups.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Add Athletics",
+     "file": "clean.py",
+     "why": "An experiment: Athletics is running, jumping and throwing. Add it to the sports.",
+     "expect": "The sports line now has Athletics at the end. The tab shows no white dot.",
+     "replaces": "sports = [\"Gymnastics\", \"Basketball\", \"Swimming\", \"Weightlifting\", \"Rowing\"]",
+     "line": "sports = [\"Gymnastics\", \"Basketball\", \"Swimming\", \"Weightlifting\", \"Rowing\", \"Athletics\"]"
+    },
+    {
+     "type": "run",
+     "title": "Clean again, with Athletics",
+     "file": "clean.py",
+     "why": "How many athletes is Athletics alone?",
+     "expect": "34127 athletes: Athletics 15910 alone, almost half.",
+     "makes": "athletes.csv"
+    },
+    {
+     "type": "run",
+     "title": "Ask the neighbours again",
+     "file": "knn.py",
+     "why": "Compare the score with five sports.",
+     "expect": "Always say Athletics: 46.6% right. 100 nearest athletes: 58.4% right.",
+     "makes": "knn.json",
+     "guess": {
+      "question": "With Athletics added, what happens to the score?",
+      "choices": [
+       "It goes up: more data",
+       "It falls a lot",
+       "It stays the same"
+      ],
+      "answer": 1,
+      "explain": "It falls: from 65.2% to 58.4%, and only about 12 points above always saying Athletics (46.6%), against 30 before."
+     }
+    },
+    {
+     "type": "run",
+     "title": "Train the forest again",
+     "file": "forest.py",
+     "why": "Look at the Athletics row and column.",
+     "expect": "Forest: 58.4% right. Look at the Swimming row: 1123 swimmers guessed as Athletics, and only 203 right.",
+     "makes": "forest.json",
+     "recall": "Why is Athletics so hard to tell apart from the others?",
+     "recallChoices": [
+      "Its athletes are slow",
+      "It holds many kinds of bodies, from small runners to huge throwers, under one label",
+      "It has fewer athletes"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "One label can hide many groups. A model can only separate what has its own shape in the inputs."
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: penguins",
+   "goal": "By the end of this part you will have used the nearest neighbours on new data, with less help: 342 penguins of three species, from their bills, flippers and weight.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load the penguins",
+     "file": "penguins.py",
+     "why": "New data: penguins measured by scientists in Antarctica. Can their measurements tell the species?",
+     "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of penguins.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv\")\ninputs = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\ndf = df.dropna(subset=inputs)\nprint(f\"{len(df)} penguins\")\nprint(df[\"species\"].value_counts())\ndf.to_csv(\"penguins.csv\", index=False)",
+     "explain": "The Palmer penguins, collected by Dr. Kristen Gorman at Palmer Station, Antarctica. A few have no measurements: they are dropped.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv\")\ninputs = [\"bill_length_mm\", \"bill_depth_mm\", \"flipper_length_mm\", \"body_mass_g\"]\ndf = df.___(subset=inputs)\nprint(f\"{len(df)} penguins\")\nprint(df[\"species\"].value_counts())\ndf.to_csv(\"penguins.csv\", index=False)",
+     "think": "Which method drops the rows with a gap?"
+    },
+    {
+     "type": "run",
+     "title": "Load the penguins",
+     "file": "penguins.py",
+     "why": "How many of each species?",
+     "expect": "342 penguins: Adelie 151, Gentoo 123, Chinstrap 68.",
+     "makes": "penguins.csv"
+    },
+    {
+     "type": "write",
+     "title": "Baseline and nearest neighbours",
+     "file": "penguins.py",
+     "why": "The same steps as for the athletes: split, baseline, scale, 5 neighbours.",
+     "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
+     "code": "train_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"species\"], test_size=0.25, random_state=42, stratify=df[\"species\"])\nmost = train_y.mode()[0]\nscaler = StandardScaler().fit(train_x)\nknn = KNeighborsClassifier(n_neighbors=5)\nknn.fit(scaler.transform(train_x), train_y)\nright = accuracy_score(test_y, knn.predict(scaler.transform(test_x))) * 100\nprint(f\"Always say {most}: {(test_y == most).mean() * 100:.1f}% right. {knn.n_neighbors} nearest penguins: {right:.1f}% right\")\njson.dump({\"penguin_accuracy\": round(right, 1)}, open(\"penguins.json\", \"w\"))",
+     "explain": "Bills in millimetres and weight in grams: scaling matters a lot here.",
+     "blanks": "train_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"species\"], test_size=0.25, random_state=42, stratify=df[\"species\"])\nmost = train_y.mode()[0]\nscaler = ___().fit(train_x)\nknn = KNeighborsClassifier(n_neighbors=5)\nknn.___(scaler.transform(train_x), train_y)\nright = accuracy_score(test_y, knn.predict(scaler.transform(test_x))) * 100\nprint(f\"Always say {most}: {(test_y == most).mean() * 100:.1f}% right. {knn.n_neighbors} nearest penguins: {right:.1f}% right\")\njson.dump({\"penguin_accuracy\": round(right, 1)}, open(\"penguins.json\", \"w\"))",
+     "think": "Which tool scales? And which method trains the neighbours?"
+    },
+    {
+     "type": "run",
+     "title": "Tell the penguins apart",
+     "file": "penguins.py",
+     "why": "Compare with the athletes.",
+     "expect": "The counts again, then: Always say Adelie: 44.2% right. 5 nearest penguins: 100.0% right.",
+     "makes": "penguins.json",
+     "recall": "What did you do again on the penguins, with less help?",
+     "recallChoices": [
+      "Trained a network",
+      "Cleaned, split, a baseline, scaled, and asked the nearest neighbours",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "The same steps on new data, on your own.",
+     "guess": {
+      "question": "The athletes' sports were hard to tell apart. What about penguin species from their measurements?",
+      "choices": [
+       "About as hard, about 70%",
+       "Almost perfect",
+       "Worse than the baseline"
+      ],
+      "answer": 1,
+      "explain": "Almost perfect: 100.0% of the test penguins. Each species has its own bill and flipper shape, with no group hiding inside another."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Ask only one penguin",
+     "file": "penguins.py",
+     "why": "Your own experiment: 1 neighbour instead of 5.",
+     "expect": "The knn line now says n_neighbors=1. The tab shows no white dot.",
+     "replaces": "knn = KNeighborsClassifier(n_neighbors=5)",
+     "line": "knn = KNeighborsClassifier(n_neighbors=1)"
+    },
+    {
+     "type": "run",
+     "title": "Ask one penguin",
+     "file": "penguins.py",
+     "why": "Does one neighbour do worse here too?",
+     "expect": "Always say Adelie: 44.2% right. 1 nearest penguins: 97.7% right: one odd penguin now and then.",
+     "makes": "penguins.json"
+    }
+   ]
+  }
+ ]
+}
