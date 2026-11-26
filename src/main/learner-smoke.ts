@@ -31,15 +31,9 @@ import type { GuideService } from "./guide.ts";
 import type { Overlay } from "./overlay.ts";
 import type { ProjectService } from "./projects.ts";
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+import { learnerStyle } from "./learnerStyle.ts";
 
-/** The answer as a learner might type it: no spaces around a plain `=`, single quotes where that's the same string. */
-export function learnerStyle(code: string): string {
-  return code
-    .split("\n")
-    .map((l) => l.replace(/^(\s*[A-Za-z_][\w.]*)\s=\s(?!=)/, "$1=").replace(/"([^"'\\{}]*)"/g, "'$1'"))
-    .join("\n");
-}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const sh = (cmd: string, cwd: string, ms: number) =>
   new Promise<{ ok: boolean; out: string }>((resolve) =>
