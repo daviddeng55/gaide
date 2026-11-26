@@ -326,8 +326,15 @@ function apply(s: TutorStep, files: Files) {
  */
 export function planProblems(ms: TutorMilestone[], start: Files = new Map(), asWritten = false): (string | null)[] {
   const files: Files = new Map(start);
+  // The text of each file at its last run: a run is done when its output is newer than the file, so a second run of
+  // the same text is done before it starts, and Gaide can't tell when the learner ran it.
+  const ranAs = new Map<string, string>();
   return ms.flatMap((m) => m.steps).map((s) => {
-    const p = stepProblem(s, files);
+    let p = stepProblem(s, files);
+    if (!p && s.type === "run") {
+      if (ranAs.get(s.file) === files.get(s.file)) p = `${s.file} hasn't changed since its last run: Gaide can't tell when this run is done. Change a line of it first`;
+      else ranAs.set(s.file, files.get(s.file)!);
+    }
     if (!p || (asWritten && (s.type === "write" || s.type === "given") && s.code?.trim())) apply(s, files);
     return p;
   });
@@ -399,7 +406,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           instructions: `Find the line \`${s.replaces!.trim()}\` and change it to \`${s.line!.trim()}\`.`,
           why: s.why,
           expect: s.expect,
-          want: [[linePattern(changedLine(files.get(s.file) ?? "", s.replaces!, s.line!)), `Change the line ${shown(s.replaces!)} to: ${shown(s.line!)}`]],
+          want: [[linePattern(changedLine(files.get(s.file) ?? "", s.replaces!, s.line!)), hintFit(`Change the line ${shown(s.replaces!)} to: ${shown(s.line!)}`, `Change the line to: ${shown(s.line!)}`)]],
           bubble: fit(`In ${s.file}: change the line to what Gaide shows. Then press ⌘S`),
           search,
         });

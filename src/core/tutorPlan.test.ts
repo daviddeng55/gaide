@@ -492,3 +492,12 @@ test("a ___ past the end of a long line's check is refused: the line would pass 
   const early = { ...late, blanks: code.replace("pd.get_dummies", "pd.___") };
   assert.equal(stepProblem(early, new Map()), null);
 });
+
+test("a run of a script that hasn't changed since its last run is refused: its check would already be true", () => {
+  const w = { type: "write" as const, title: "w", file: "a.py", why: "w", expect: "e", explain: "x", code: 'open("o.txt", "w").write("1")' };
+  const r = { type: "run" as const, title: "r", file: "a.py", why: "w", expect: "e", makes: "o.txt" };
+  const c = { type: "change" as const, title: "c", file: "a.py", why: "w", expect: "e", replaces: 'open("o.txt", "w").write("1")', line: 'open("o.txt", "w").write("2")' };
+  const p = planProblems([{ title: "m", goal: "g", steps: [w, r, { ...r, title: "again" }] }] as TutorMilestone[]);
+  assert.match(p[2] ?? "", /hasn't changed since its last run/);
+  assert.deepEqual(planProblems([{ title: "m", goal: "g", steps: [w, r, c, { ...r, title: "after a change" }] }] as TutorMilestone[]), [null, null, null, null]);
+});

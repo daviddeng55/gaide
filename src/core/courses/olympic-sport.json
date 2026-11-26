@@ -409,11 +409,20 @@
      "makes": "athletes.csv"
     },
     {
+     "type": "change",
+     "title": "Go back to 25 neighbours",
+     "file": "knn.py",
+     "why": "25 did as well as 100, and it is faster. Set it back before you score six sports.",
+     "expect": "The knn line says n_neighbors=25 again. The tab shows no white dot.",
+     "replaces": "knn = KNeighborsClassifier(n_neighbors=100)",
+     "line": "knn = KNeighborsClassifier(n_neighbors=25)"
+    },
+    {
      "type": "run",
      "title": "Ask the neighbours again",
      "file": "knn.py",
      "why": "Compare the score with five sports.",
-     "expect": "Always say Athletics: 46.6% right. 100 nearest athletes: 58.4% right.",
+     "expect": "Always say Athletics: 46.6% right. 25 nearest athletes: 58.0% right.",
      "makes": "knn.json",
      "guess": {
       "question": "With Athletics added, what happens to the score?",
@@ -423,15 +432,24 @@
        "It stays the same"
       ],
       "answer": 1,
-      "explain": "It falls: from 65.2% to 58.4%, and only about 12 points above always saying Athletics (46.6%), against 30 before."
+      "explain": "It falls: from 65.5% to 58.0%, and only about 11 points above always saying Athletics (46.6%), against 30 before."
      }
+    },
+    {
+     "type": "change",
+     "title": "Put age back",
+     "file": "forest.py",
+     "why": "Age helped: put it back before you train on six sports.",
+     "expect": "The inputs line has 4 names again. The tab shows no white dot.",
+     "replaces": "inputs = [\"height\", \"weight\", \"male\"]",
+     "line": "inputs = [\"height\", \"weight\", \"male\", \"age\"]"
     },
     {
      "type": "run",
      "title": "Train the forest again",
      "file": "forest.py",
      "why": "Look at the Athletics row and column.",
-     "expect": "Forest: 58.4% right. Look at the Swimming row: 1123 swimmers guessed as Athletics, and only 203 right.",
+     "expect": "Forest: 66.0% right, against 70.4% for five sports. Look at the Athletics column: 486 rowers and 525 swimmers guessed as Athletics.",
      "makes": "forest.json",
      "recall": "Why is Athletics so hard to tell apart from the others?",
      "recallChoices": [
