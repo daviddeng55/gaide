@@ -4,6 +4,10 @@
 //
 // Without an Apple Developer ID it's ad-hoc signed: enough for this Mac or another account on it. On another Mac,
 // macOS blocks it until the tester allows it once (TESTING.md says how).
+// Each ad-hoc build has a new signature, so macOS may drop Accessibility after an update. A self-signed certificate
+// keeps the same signature from build to build (made 2026-11-25 on David's Mac, in the login keychain):
+//   GAIDE_SIGN_IDENTITY="Gaide Signing" npm run package
+// Testers still allow it once on another Mac (it's not notarized), but Accessibility stays after updates.
 // With one (Apple Developer Program), set these first and the app is signed and notarized, so it opens anywhere:
 //   GAIDE_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"   (security find-identity -v -p codesigning)
 //   GAIDE_NOTARY_PROFILE=gaide   (made once with: xcrun notarytool store-credentials gaide --apple-id … --team-id …)
@@ -22,6 +26,8 @@ if (!existsSync("bin/ax-helper")) throw new Error("bin/ax-helper missing");
 const arch = process.arch === "arm64" ? "arm64" : "x64";
 const identity = process.env.GAIDE_SIGN_IDENTITY?.trim();
 const notaryProfile = process.env.GAIDE_NOTARY_PROFILE?.trim();
+const selfSigned = !!identity && !identity.startsWith("Developer ID Application:");
+if (notaryProfile && selfSigned) throw new Error("Only a Developer ID app can be notarized, not a self-signed one.");
 if (notaryProfile && !identity) throw new Error("GAIDE_NOTARY_PROFILE needs GAIDE_SIGN_IDENTITY too: only a signed app can be notarized.");
 const outDir = "release";
 rmSync(join(outDir, `Gaide-darwin-${arch}`), { recursive: true, force: true });
@@ -40,7 +46,8 @@ const [appDir] = await packager({
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
   extraResource: ["bin/ax-helper", "resources/gaide-vscode"],
   // Developer ID: hardened runtime and Electron's own entitlements (osx-sign's defaults), the helper included.
-  ...(identity ? { osxSign: { identity, continueOnError: false } } : {}),
+  // A self-signed certificate (trusted for code signing only) isn't in osx-sign's list of valid names: skip its check.
+  ...(identity ? { osxSign: { identity, continueOnError: false, ...(selfSigned ? { identityValidation: false } : {}) } } : {}),
   ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
   ignore: [
@@ -66,5 +73,5 @@ const zip = join(outDir, `Gaide-${version}-${arch}.zip`);
 rmSync(zip, { force: true });
 run("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
 
-const how = notaryProfile ? "signed and notarized: opens on any Mac" : identity ? "signed, not notarized: other Macs still block it" : "ad-hoc signed: on another Mac, see TESTING.md to open it";
+const how = notaryProfile ? "signed and notarized: opens on any Mac" : selfSigned ? "self-signed: Accessibility stays after updates; other Macs still block it once" : identity ? "signed, not notarized: other Macs still block it" : "ad-hoc signed: on another Mac, see TESTING.md to open it";
 console.log(`\nBuilt ${app}\nZip for testers: ${zip} (${how})`);

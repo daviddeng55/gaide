@@ -5,7 +5,7 @@ Part 1 is for David, before each test. Part 2 is for the tester. Send them part 
 ## Part 1: before a test (David)
 
 1. **Gemini billing is on, with a spending limit** (for example $5). On the free tier, Google may use what is sent, and that includes the tester's screen text. The free tier also runs out after one or two AI-made courses a day. A session costs about $0.05.
-2. **Build:** `npm run package`. Send `release/Gaide-<version>-arm64.zip`. It runs on Apple silicon Macs only (M1 or later).
+2. **Build:** `GAIDE_SIGN_IDENTITY="Gaide Signing" npm run package` (signed with David's own certificate, so a tester keeps Accessibility after an update). Send `release/Gaide-<version>-arm64.zip`. It runs on Apple silicon Macs only (M1 or later).
 3. **On the tester's Mac**, after they install it: New Project → paste the key in the box at the top → Save (or Settings → AI). Do not send the key in a message. (The tested courses start without a key, but the help on the card and ⌥G need it.)
 4. **Tell them which course to start** (on a new Mac, Gaide opens on New Project; the courses are at the bottom, under **Or pick a tested course**). Car Fuel Use is the shortest path to a neural network. Clothes Pictures has two slow runs (about 1 and 1.5 minutes).
 5. **After the test:** Settings → Testing Gaide → **Save Test Report…**. Then Settings → AI → **Remove** (the key leaves their Keychain). If you think the key was copied, make a new one in Google AI Studio.

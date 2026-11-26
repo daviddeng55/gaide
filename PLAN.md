@@ -1119,3 +1119,10 @@ David chose one great course over many average ones; Car Fuel is it (the shortes
 - **Guess before you run:** 11 guesses before the course's key runs (baseline, the line, weight only, better inputs, the network, tiny learning rate, 3,000 epochs, the big network, early stopping, wine). A course step's `guess` (tutorPlan.ts `guessFrom`) uses the guide's prediction card. "What you'll see" stays hidden until the guess. `check:courses` checks the numbers in each guess's explanation too: all 15 runs pass.
 - **Fitting a line, an interactive picture** (Explore.tsx `FitLine`): 40 real cars, drag the line's height and tilt, watch the error against guessing the average, then "Let the Computer Fit It". It shows on the baseline and straight-line steps and in Ideas.
 - **Your scores, run by run** (core/scores.ts, Scores.tsx): each run step's saved error goes into the project's record with the step's name, so the story stays when a later run overwrites net.json. Shown on Now (last 6) and Finish.
+
+## Signing that keeps Accessibility (2026-11-25, `chore/self-signed`)
+
+- Polish item 2, the signing half. A self-signed code-signing certificate, "Gaide Signing", is in David's login keychain (10 years). `GAIDE_SIGN_IDENTITY="Gaide Signing" npm run package` signs the app and ax-helper with it (hardened runtime). The designated requirement is now `certificate leaf = H"…"`, the same for every build, so macOS keeps Accessibility after an update.
+- osx-sign skips its name check for a self-signed name (`identityValidation: false`): its list (`security find-identity -v`) shows only certificates trusted for everything.
+- The first signed build asks for Accessibility once more (ad-hoc → certificate). Testers still click Open Anyway once on a new Mac (not notarized).
+- Not checked yet: a second build keeping the permission on a Mac that granted it.
