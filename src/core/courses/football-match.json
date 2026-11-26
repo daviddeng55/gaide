@@ -1,0 +1,513 @@
+{
+ "idea": {
+  "title": "Who Wins the Match?",
+  "pitch": "Predict Premier League results from each team's form, catch two leaks that make a model look brilliant, and see if you can beat the bookmakers.",
+  "whyItFits": "Football is a hard, honest test: home advantage is a strong baseline, the obvious inputs leak the answer, and the bookmakers are a real opponent. You learn to predict the future only from the past.",
+  "skillsTaught": [
+   "Splitting by time",
+   "Finding a leak",
+   "Features from the past only",
+   "Logistic regression",
+   "Chances, not only answers",
+   "Comparing with experts"
+  ],
+  "estimatedHours": 3,
+  "finishedLooksLike": "Python scripts that load two Premier League seasons, beat 'home always wins' by a little, show two leaks, read which results are hard, compare with the bookmakers, give the chances of any match, and check Spain.",
+  "mock": {
+   "blocks": [
+    {
+     "kind": "header",
+     "label": "Who Wins the Match?"
+    },
+    {
+     "kind": "table",
+     "label": "Home win, form, bookmakers"
+    },
+    {
+     "kind": "table",
+     "label": "Which results it mixes up"
+    },
+    {
+     "kind": "table",
+     "label": "The chances of your match"
+    }
+   ]
+  },
+  "stack": "ml"
+ },
+ "milestones": [
+  {
+   "title": "Get two seasons of matches",
+   "goal": "By the end of this part you will have raw_matches.csv: every Premier League match of 2022-23 and 2023-24, with its score, its shots and its betting odds.",
+   "steps": [
+    {
+     "type": "given",
+     "title": "Write the download script",
+     "file": "fetch_data.py",
+     "why": "You get the data once and keep a copy: every later script reads the copy.",
+     "expect": "fetch_data.py is in your folder, with 10 lines.",
+     "code": "import pandas as pd\n\nprint(\"Downloading two Premier League seasons...\")\nfirst = pd.read_csv(\"https://www.football-data.co.uk/mmz4281/2223/E0.csv\")\nfirst[\"season\"] = 2223\nsecond = pd.read_csv(\"https://www.football-data.co.uk/mmz4281/2324/E0.csv\")\nsecond[\"season\"] = 2324\ndf = pd.concat([first, second])\ndf.to_csv(\"raw_matches.csv\", index=False)\nprint(f\"Saved {len(df)} matches to raw_matches.csv\")",
+     "explain": "Every Premier League match, from football-data.co.uk. FTHG and FTAG are the full-time goals of the home and away team; FTR is the result: H (home win), D (draw) or A (away win). HST and AST are shots on target. AvgH, AvgD and AvgA are the average betting odds before kick-off."
+    },
+    {
+     "type": "run",
+     "title": "Download the matches",
+     "file": "fetch_data.py",
+     "why": "Now the data is in your folder as raw_matches.csv.",
+     "expect": "Downloading two Premier League seasons..., then: Saved 760 matches to raw_matches.csv.",
+     "makes": "raw_matches.csv"
+    },
+    {
+     "type": "write",
+     "title": "Look at the matches",
+     "file": "look.py",
+     "why": "Before a model, you look: how many matches, how they end, how many goals.",
+     "expect": "Eight lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\nprint(df.shape)\nprint(df[[\"Date\", \"HomeTeam\", \"AwayTeam\", \"FTHG\", \"FTAG\", \"FTR\"]].head())\nprint(df[\"FTR\"].value_counts(normalize=True).round(3))\nprint(f\"Goals a match: home {df['FTHG'].mean():.2f}, away {df['FTAG'].mean():.2f}\")\ndf[\"FTR\"].value_counts().to_csv(\"results.csv\")",
+     "explain": "`value_counts(normalize=True)` gives each result's share instead of a count. `round(3)` keeps 3 decimals.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\nprint(df.shape)\nprint(df[[\"Date\", \"HomeTeam\", \"AwayTeam\", \"FTHG\", \"FTAG\", \"FTR\"]].head())\nprint(df[\"FTR\"].___(normalize=True).round(3))\nprint(f\"Goals a match: home {df['FTHG'].mean():.2f}, away {df['FTAG'].mean():.2f}\")\ndf[\"FTR\"].value_counts().to_csv(\"results.csv\")",
+     "think": "Which method counts how many rows have each value?"
+    },
+    {
+     "type": "run",
+     "title": "Look at the matches",
+     "file": "look.py",
+     "why": "How do matches end?",
+     "expect": "(760, 107), the first matches (Crystal Palace 0 Arsenal 2…), then the results: H 0.472, A 0.305, D 0.222. Goals a match: home 1.72, away 1.35.",
+     "makes": "results.csv",
+     "guess": {
+      "question": "Out of every 100 matches, how many do you think the home team wins?",
+      "choices": [
+       "About 33: a third each",
+       "About 47",
+       "About 70"
+      ],
+      "answer": 1,
+      "explain": "About 47: home wins are 47.2%, away wins 30.5%, draws 22.2%. Home teams also score more: 1.72 goals a match against 1.35."
+     }
+    }
+   ]
+  },
+  {
+   "title": "The guess to beat",
+   "goal": "By the end of this part you will have a baseline: the score of always saying the home team wins, on the 2023-24 season.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Always say home win",
+     "file": "baseline.py",
+     "why": "Train on one season, test on the next, as you would for real: you predict matches that haven't happened yet. First the simplest guess.",
+     "expect": "Eight lines in colour. The tab of baseline.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\ntest = df[df[\"season\"] == 2324]\nright = (test[\"FTR\"] == \"H\").mean() * 100\nprint(f\"Always say home win: {right:.1f}% right on {len(test)} matches\")\njson.dump({\"home_always\": round(right, 1)}, open(\"baseline.json\", \"w\"))",
+     "explain": "`test[\"FTR\"] == \"H\"` is True for each home win. The mean of True and False is the share of True: how often 'home win' is right."
+    },
+    {
+     "type": "run",
+     "title": "Score the baseline",
+     "file": "baseline.py",
+     "why": "Any model must beat this.",
+     "expect": "Always say home win: 46.1% right on 380 matches.",
+     "makes": "baseline.json",
+     "recall": "Why test on 2023-24 and train on 2022-23, not a random mix?",
+     "recallChoices": [
+      "It is faster",
+      "You predict the future from the past: a model must not see later matches",
+      "Random is not allowed"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "In football you only ever know the past. Testing on a later season is how the model will be used."
+    }
+   ]
+  },
+  {
+   "title": "A score that is too good",
+   "goal": "By the end of this part you will have trained a model on shots on target, seen a great score, and found why it can't be used.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Predict from shots on target",
+     "file": "shots.py",
+     "why": "Teams that shoot on target more often win. Try it: a logistic regression from each side's shots on target.",
+     "expect": "Fourteen lines in colour, with a word in place of the ___. The tab of shots.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"raw_matches.csv\")\ntrain = df[df[\"season\"] == 2223]\ntest = df[df[\"season\"] == 2324]\ninputs = [\"HST\", \"AST\"]\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(train[inputs], train[\"FTR\"])\nright = accuracy_score(test[\"FTR\"], model.predict(test[inputs])) * 100\nprint(f\"From shots on target: {right:.1f}% right\")\njson.dump({\"shots_accuracy\": round(right, 1)}, open(\"shots.json\", \"w\"))",
+     "explain": "`LogisticRegression` picks one of the three results and learns how each input pushes towards each one. `max_iter=1000` gives it time to settle.",
+     "blanks": "import json\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"raw_matches.csv\")\ntrain = df[df[\"season\"] == 2223]\ntest = df[df[\"season\"] == 2324]\ninputs = [\"HST\", \"AST\"]\nmodel = LogisticRegression(max_iter=1000)\nmodel.___(train[inputs], train[\"FTR\"])\nright = accuracy_score(test[\"FTR\"], model.predict(test[inputs])) * 100\nprint(f\"From shots on target: {right:.1f}% right\")\njson.dump({\"shots_accuracy\": round(right, 1)}, open(\"shots.json\", \"w\"))",
+     "think": "Which method trains a scikit-learn model?"
+    },
+    {
+     "type": "run",
+     "title": "Score the shots model",
+     "file": "shots.py",
+     "why": "Compare with always saying home win.",
+     "expect": "From shots on target: 63.7% right.",
+     "makes": "shots.json",
+     "recall": "Why can't you use this model to bet on next Saturday's match?",
+     "recallChoices": [
+      "It is too slow",
+      "Shots on target are counted during the match: before kick-off you don't have them",
+      "It needs more seasons"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "That is a leak: an input you only know after the answer. The score looks great and means nothing for prediction.",
+     "guess": {
+      "question": "Always saying home win is right 46.1% of the time. From shots on target, how often will the model be right?",
+      "choices": [
+       "About 46%: no better",
+       "About 64%",
+       "About 95%"
+      ],
+      "answer": 1,
+      "explain": "About 64%: 63.7%, far above 46.1%. It looks brilliant. Then ask when you would know the shots."
+     }
+    }
+   ]
+  },
+  {
+   "title": "Form: only what you know before kick-off",
+   "goal": "By the end of this part you will have each team's form, its points and goal difference over its last 5 matches, counted only from matches before this one.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Work out each team's form",
+     "file": "form.py",
+     "why": "Fans say a team is in form. Make it a number: the average points over the last 5 matches (3 for a win, 1 for a draw), and the goal difference too.",
+     "expect": "Sixteen lines in colour, with words in place of the ___. The tab of form.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\ndf[\"Date\"] = pd.to_datetime(df[\"Date\"], dayfirst=True)\ndf = df.sort_values(\"Date\").reset_index(drop=True)\nhome = pd.DataFrame({\"match\": df.index, \"team\": df[\"HomeTeam\"], \"side\": \"home\", \"points\": df[\"FTR\"].map({\"H\": 3, \"D\": 1, \"A\": 0}), \"goal_diff\": df[\"FTHG\"] - df[\"FTAG\"]})\naway = pd.DataFrame({\"match\": df.index, \"team\": df[\"AwayTeam\"], \"side\": \"away\", \"points\": df[\"FTR\"].map({\"H\": 0, \"D\": 1, \"A\": 3}), \"goal_diff\": df[\"FTAG\"] - df[\"FTHG\"]})\ngames = pd.concat([home, away]).sort_values(\"match\")\ngames[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\ngames[\"goal_form\"] = games.groupby(\"team\")[\"goal_diff\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\nwide = games.pivot(index=\"match\", columns=\"side\", values=[\"form\", \"goal_form\"])\nwide.columns = [f\"{side}_{name}\" for name, side in wide.columns]\ndf = df.join(wide).dropna(subset=wide.columns)\nprint(df[[\"HomeTeam\", \"AwayTeam\", \"home_form\", \"away_form\", \"FTR\"]].tail())\ndf.to_csv(\"matches.csv\", index=False)\ngames.groupby(\"team\").tail(5).groupby(\"team\")[[\"points\", \"goal_diff\"]].mean().to_csv(\"team_form.csv\")",
+     "explain": "home and away make one row per team per match. `groupby(\"team\")` takes each team's matches in order. `shift(1)` moves them down one row, so a match sees only the ones before it. `rolling(5).mean()` averages the last 5. `pivot` puts the home and away form back on one row per match, named home_form, away_form and so on; `join` adds them to the matches, and `dropna` drops a team's first match, which has no form yet. team_form.csv keeps each team's latest form.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\ndf[\"Date\"] = pd.to_datetime(df[\"Date\"], dayfirst=True)\ndf = df.sort_values(\"Date\").reset_index(drop=True)\nhome = pd.DataFrame({\"match\": df.index, \"team\": df[\"HomeTeam\"], \"side\": \"home\", \"points\": df[\"FTR\"].map({\"H\": 3, \"D\": 1, \"A\": 0}), \"goal_diff\": df[\"FTHG\"] - df[\"FTAG\"]})\naway = pd.DataFrame({\"match\": df.index, \"team\": df[\"AwayTeam\"], \"side\": \"away\", \"points\": df[\"FTR\"].map({\"H\": 0, \"D\": 1, \"A\": 3}), \"goal_diff\": df[\"FTAG\"] - df[\"FTHG\"]})\ngames = pd.concat([home, away]).sort_values(\"match\")\ngames[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).___(5, min_periods=1).mean())\ngames[\"goal_form\"] = games.groupby(\"team\")[\"goal_diff\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\nwide = games.pivot(index=\"match\", columns=\"side\", values=[\"form\", \"goal_form\"])\nwide.columns = [f\"{side}_{name}\" for name, side in wide.columns]\ndf = df.join(wide).dropna(subset=wide.columns)\nprint(df[[\"HomeTeam\", \"AwayTeam\", \"home_form\", \"away_form\", \"FTR\"]].tail())\ndf.to_csv(\"matches.csv\", index=False)\ngames.groupby(\"team\").tail(5).groupby(\"team\")[[\"points\", \"goal_diff\"]].mean().to_csv(\"team_form.csv\")",
+     "think": "Which pandas method makes a window over the last few rows?",
+     "search": "pandas rolling"
+    },
+    {
+     "type": "run",
+     "title": "Work out the form",
+     "file": "form.py",
+     "why": "Read the last matches: the form of each side, then the result.",
+     "expect": "The last 5 matches of 2023-24 with each side's form: Arsenal 3.0 at home to Everton 2.6, a home win. Sheffield United 0.0 against Tottenham 0.6.",
+     "makes": "matches.csv"
+    },
+    {
+     "type": "write",
+     "title": "Predict from form",
+     "file": "model.py",
+     "why": "The same model as for shots, with inputs you have before kick-off.",
+     "expect": "Sixteen lines in colour. The tab of model.py shows no white dot.",
+     "code": "import json\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"matches.csv\")\ninputs = [\"home_form\", \"away_form\", \"home_goal_form\", \"away_goal_form\"]\ntrain = df[df[\"season\"] == 2223]\ntest = df[df[\"season\"] == 2324]\nmodel = LogisticRegression(max_iter=1000)\nmodel.fit(train[inputs], train[\"FTR\"])\nguesses = model.predict(test[inputs])\nright = accuracy_score(test[\"FTR\"], guesses) * 100\nprint(f\"From form: {right:.1f}% right on {len(test)} matches\")\nprint(pd.Series(guesses).value_counts())\njson.dump({\"form_accuracy\": round(right, 1)}, open(\"model.json\", \"w\"))",
+     "explain": "The same split: 2022-23 to train, 2023-24 to test. The last two lines count which result the model picks how often."
+    },
+    {
+     "type": "run",
+     "title": "Score the form model",
+     "file": "model.py",
+     "why": "Compare with the baseline and with the shots.",
+     "expect": "From form: 48.5% right on 377 matches. It says H 282 times, A 60 times, D 35 times.",
+     "makes": "model.json",
+     "guess": {
+      "question": "Form is known before kick-off. How will it score?",
+      "choices": [
+       "Better than shots: about 70%",
+       "Just above home win: about 48%",
+       "Below home win"
+      ],
+      "answer": 1,
+      "explain": "Just above home win: 48.5% against 46.1%. Honest inputs, an honest score: football is hard to predict. It mostly says home win (282 of 377)."
+     }
+    }
+   ]
+  },
+  {
+   "title": "The leak you can't see",
+   "goal": "By the end of this part you will have made the most common time-data mistake on purpose: a form that includes the match itself.",
+   "steps": [
+    {
+     "type": "change",
+     "title": "Forget the shift",
+     "file": "form.py",
+     "why": "An experiment: take the shift(1) out of the form line. Then a match's form counts its own result.",
+     "expect": "The form line no longer has shift(1). The tab shows no white dot.",
+     "replaces": "games[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())",
+     "line": "games[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.rolling(5, min_periods=1).mean())"
+    },
+    {
+     "type": "run",
+     "title": "Work out the form without the shift",
+     "file": "form.py",
+     "why": "Look at the form numbers: they now know the result.",
+     "expect": "The same matches, other form numbers: Brentford's form is now 1.4, not 2.0, as it counts the loss it is predicting.",
+     "makes": "matches.csv"
+    },
+    {
+     "type": "change",
+     "title": "Name the leaky run",
+     "file": "model.py",
+     "why": "So you can tell the runs apart: the print now says leaky form.",
+     "expect": "The print line now says From leaky form. The tab shows no white dot.",
+     "replaces": "print(f\"From form: {right:.1f}% right on {len(test)} matches\")",
+     "line": "print(f\"From leaky form: {right:.1f}% right on {len(test)} matches\")"
+    },
+    {
+     "type": "run",
+     "title": "Score the form model again",
+     "file": "model.py",
+     "why": "Compare with 48.5%.",
+     "expect": "From form: 70.6% right on 377 matches. Better than the shots, and just as useless.",
+     "makes": "model.json",
+     "guess": {
+      "question": "The form now counts the match it predicts. What happens to the score?",
+      "choices": [
+       "It stays about 48%",
+       "It jumps well above 60%"
+      ],
+      "answer": 1,
+      "explain": "It jumps to 70.6%. One missing shift(1) let each match see its own result. A leak like this hides in one line: when a score looks too good, look for it."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Put the shift back",
+     "file": "form.py",
+     "why": "Back to the honest form: only matches before this one.",
+     "expect": "The form line has shift(1) again. The tab shows no white dot.",
+     "replaces": "games[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.rolling(5, min_periods=1).mean())",
+     "line": "games[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())"
+    },
+    {
+     "type": "run",
+     "title": "Work out the honest form",
+     "file": "form.py",
+     "why": "matches.csv is honest again.",
+     "expect": "Brentford's form is 2.0 again, Arsenal's 3.0 against Everton's 2.6.",
+     "makes": "matches.csv"
+    },
+    {
+     "type": "change",
+     "title": "Name the honest run",
+     "file": "model.py",
+     "why": "The print says form again.",
+     "expect": "The print line says From form again. The tab shows no white dot.",
+     "replaces": "print(f\"From leaky form: {right:.1f}% right on {len(test)} matches\")",
+     "line": "print(f\"From form: {right:.1f}% right on {len(test)} matches\")"
+    },
+    {
+     "type": "run",
+     "title": "Score the honest model",
+     "file": "model.py",
+     "why": "The score you can trust.",
+     "expect": "From form: 48.5% right on 377 matches.",
+     "makes": "model.json"
+    }
+   ]
+  },
+  {
+   "title": "Draws, and the bookmakers",
+   "goal": "By the end of this part you will know which results your model misses, and how it compares with the betting odds.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "See which results it mixes up",
+     "file": "model.py",
+     "why": "A confusion matrix: for each real result (a row), how many matches the model guessed as each result (a column).",
+     "expect": "Four more lines in colour. The tab shows no white dot.",
+     "code": "from sklearn.metrics import confusion_matrix\n\nlabels = [\"H\", \"D\", \"A\"]\nprint(pd.DataFrame(confusion_matrix(test[\"FTR\"], guesses, labels=labels), index=labels, columns=labels))",
+     "explain": "Right guesses are on the diagonal, from top left. labels puts the rows and columns in the order home win, draw, away win."
+    },
+    {
+     "type": "run",
+     "title": "Read the mix-ups",
+     "file": "model.py",
+     "why": "Look at the D row and the D column.",
+     "expect": "The lines before, then the table: 149 home wins right; only 4 of 82 draws right; 30 away wins right, 70 called home wins.",
+     "makes": "model.json",
+     "guess": {
+      "question": "Out of 82 draws in 2023-24, how many do you think the model calls right?",
+      "choices": [
+       "About 4",
+       "About 40",
+       "About 80"
+      ],
+      "answer": 0,
+      "explain": "About 4: 4 of 82. A draw is never the likeliest result, so the model almost never says draw. Most models, and most fans, miss draws."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Ask the bookmakers",
+     "file": "model.py",
+     "why": "The betting odds are set by people paid to predict matches. The lowest odds is their favourite. How often is it right?",
+     "expect": "Two more lines in colour. The tab shows no white dot.",
+     "code": "favourite = test[[\"AvgH\", \"AvgD\", \"AvgA\"]].idxmin(axis=1).str[-1]\nprint(f\"The betting favourite: {(favourite == test['FTR']).mean() * 100:.1f}% right\")",
+     "explain": "`idxmin(axis=1)` gives, for each row, the name of the column with the lowest odds: AvgH, AvgD or AvgA. `.str[-1]` keeps its last letter: H, D or A, like FTR."
+    },
+    {
+     "type": "run",
+     "title": "Score the bookmakers",
+     "file": "model.py",
+     "why": "Compare their score with your model's.",
+     "expect": "The lines before, then: The betting favourite: 58.6% right.",
+     "makes": "model.json",
+     "recall": "What do the bookmakers know that your model doesn't?",
+     "recallChoices": [
+      "Nothing",
+      "Injuries, team news, transfers, and years of every team's results",
+      "The final score"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "Form over 5 matches is a small part of what makes a result. More, better inputs is how models improve.",
+     "guess": {
+      "question": "Who do you think does better on 2023-24?",
+      "choices": [
+       "Your form model",
+       "The bookmakers",
+       "The same"
+      ],
+      "answer": 1,
+      "explain": "The bookmakers: 58.6% against your 48.5%. They know far more than the last 5 results."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Give your model the odds",
+     "file": "model.py",
+     "why": "An experiment: the odds are known before kick-off, so they are fair inputs. Add the home and away odds to the form.",
+     "expect": "The inputs line now ends with AvgH and AvgA. The tab shows no white dot.",
+     "replaces": "inputs = [\"home_form\", \"away_form\", \"home_goal_form\", \"away_goal_form\"]",
+     "line": "inputs = [\"home_form\", \"away_form\", \"home_goal_form\", \"away_goal_form\", \"AvgH\", \"AvgA\"]"
+    },
+    {
+     "type": "run",
+     "title": "Score form and odds together",
+     "file": "model.py",
+     "why": "Does your model now beat the bookmakers?",
+     "expect": "From form: 56.2% right on 377 matches, then the table: 57 away wins right now, and still only 3 draws. The betting favourite: 58.6% right.",
+     "makes": "model.json",
+     "guess": {
+      "question": "Form and the bookmakers' odds together. How will it score against the bookmakers' 58.6%?",
+      "choices": [
+       "Above 58.6%: it has both",
+       "A little below 58.6%"
+      ],
+      "answer": 1,
+      "explain": "A little below: 56.2% against 58.6%. Up from 48.5%, as the odds carry what the bookmakers know, but your model can't add much to them."
+     }
+    },
+    {
+     "type": "change",
+     "title": "Back to form only",
+     "file": "model.py",
+     "why": "Back to form only, for your own predictions: team_form.csv has no odds for a match you make up.",
+     "expect": "The inputs line has the four form columns again. The tab shows no white dot.",
+     "replaces": "inputs = [\"home_form\", \"away_form\", \"home_goal_form\", \"away_goal_form\", \"AvgH\", \"AvgA\"]",
+     "line": "inputs = [\"home_form\", \"away_form\", \"home_goal_form\", \"away_goal_form\"]"
+    },
+    {
+     "type": "run",
+     "title": "Score form only again",
+     "file": "model.py",
+     "why": "48.5% again.",
+     "expect": "From form: 48.5% right on 377 matches.",
+     "makes": "model.json"
+    }
+   ]
+  },
+  {
+   "title": "Predict a match you care about",
+   "goal": "By the end of this part you will have asked your model for the chances of any match, with your own teams.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Ask for the chances",
+     "file": "model.py",
+     "why": "A model gives more than one answer: a chance for each result. Ask it about a match between two teams, from their latest form.",
+     "expect": "Five more lines in colour. The tab shows no white dot.",
+     "code": "teams = pd.read_csv(\"team_form.csv\", index_col=\"team\")\nhome_team, away_team = \"Arsenal\", \"Man City\"\nmatch = pd.DataFrame([[teams.loc[home_team, \"points\"], teams.loc[away_team, \"points\"], teams.loc[home_team, \"goal_diff\"], teams.loc[away_team, \"goal_diff\"]]], columns=inputs)\nfor result, chance in zip(model.classes_, model.predict_proba(match)[0]):\n    print(f\"{result}: {chance * 100:.0f}%\")",
+     "explain": "team_form.csv has each team's points and goal difference over its last 5 matches. `predict_proba` gives a chance for each result, in the order of `model.classes_`: A, D, H."
+    },
+    {
+     "type": "run",
+     "title": "Predict Arsenal against Man City",
+     "file": "model.py",
+     "why": "Read the three chances: do they add up to 100%?",
+     "expect": "The lines before, then the chances: A 21%, D 24%, H 56%. They add up to about 100%.",
+     "makes": "model.json"
+    },
+    {
+     "type": "change",
+     "title": "Pick your own teams",
+     "file": "model.py",
+     "why": "Your own experiment: put the match you want, with the names as they are in the data. Here, Liverpool at home to Chelsea.",
+     "expect": "The teams line now names your two teams. The tab shows no white dot.",
+     "replaces": "home_team, away_team = \"Arsenal\", \"Man City\"",
+     "line": "home_team, away_team = \"Liverpool\", \"Chelsea\""
+    },
+    {
+     "type": "run",
+     "title": "Predict your match",
+     "file": "model.py",
+     "why": "Is the home side the favourite?",
+     "expect": "A 37%, D 27%, H 36%: a close match, with Chelsea a little ahead on form.",
+     "makes": "model.json"
+    }
+   ]
+  },
+  {
+   "title": "Do it again on new data: Spain's league",
+   "goal": "By the end of this part you will have checked, with less help, if home advantage and the bookmakers work the same in Spain.",
+   "steps": [
+    {
+     "type": "write",
+     "title": "Load La Liga",
+     "file": "spain.py",
+     "why": "New data: every match of Spain's top league in 2023-24, from the same site with the same columns.",
+     "expect": "Nine lines in colour, with a word in place of the ___. The tab of spain.py shows no white dot.",
+     "code": "import pandas as pd\n\ndf = pd.read_csv(\"https://www.football-data.co.uk/mmz4281/2324/SP1.csv\")\nprint(f\"{len(df)} matches in Spain's top league, 2023-24\")\nprint(df[\"FTR\"].value_counts(normalize=True).round(3))\nfavourite = df[[\"AvgH\", \"AvgD\", \"AvgA\"]].idxmin(axis=1).str[-1]\nprint(f\"Always say home win: {(df['FTR'] == 'H').mean() * 100:.1f}% right\")\nprint(f\"The betting favourite: {(favourite == df['FTR']).mean() * 100:.1f}% right\")\ndf.to_csv(\"spain.csv\", index=False)",
+     "explain": "The same columns as the Premier League: FTR for the result, AvgH, AvgD and AvgA for the odds.",
+     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"https://www.football-data.co.uk/mmz4281/2324/SP1.csv\")\nprint(f\"{len(df)} matches in Spain's top league, 2023-24\")\nprint(df[\"FTR\"].value_counts(normalize=True).round(3))\nfavourite = df[[\"AvgH\", \"AvgD\", \"AvgA\"]].___(axis=1).str[-1]\nprint(f\"Always say home win: {(df['FTR'] == 'H').mean() * 100:.1f}% right\")\nprint(f\"The betting favourite: {(favourite == df['FTR']).mean() * 100:.1f}% right\")\ndf.to_csv(\"spain.csv\", index=False)",
+     "think": "Which method gives the name of the column with the smallest value?"
+    },
+    {
+     "type": "run",
+     "title": "Score Spain's baselines",
+     "file": "spain.py",
+     "why": "Compare with England: home win 46.1%, bookmakers 58.6%.",
+     "expect": "380 matches in Spain's top league, 2023-24. H 0.439, D 0.282, A 0.279. Always say home win: 43.9% right. The betting favourite: 55.5% right.",
+     "makes": "spain.csv",
+     "recall": "What did you do again, with less help?",
+     "recallChoices": [
+      "Trained a network",
+      "Measured a baseline and the bookmakers on new data before any model",
+      "Nothing new"
+     ],
+     "recallAnswer": 1,
+     "recallExplain": "A baseline first, on any new data: it tells you what a model has to beat.",
+     "guess": {
+      "question": "Is home advantage bigger or smaller in Spain than in England?",
+      "choices": [
+       "Bigger",
+       "Smaller",
+       "The same"
+      ],
+      "answer": 1,
+      "explain": "Smaller: home teams won 43.9% in Spain against 46.1% in England, and there were more draws (28.2%). The bookmakers were right 55.5% of the time, a little less than in England."
+     }
+    },
+    {
+     "type": "write",
+     "title": "Count Spain's goals",
+     "file": "spain.py",
+     "why": "Your own check: do home teams in Spain score more, as in England?",
+     "expect": "One more line in colour. The tab shows no white dot.",
+     "code": "print(f\"Goals a match: home {df['FTHG'].mean():.2f}, away {df['FTAG'].mean():.2f}\")",
+     "explain": "The same line as in look.py, on the Spanish matches."
+    },
+    {
+     "type": "run",
+     "title": "Count Spain's goals",
+     "file": "spain.py",
+     "why": "Compare with England: home 1.72, away 1.35.",
+     "expect": "The lines before, then: Goals a match: home 1.48, away 1.16. Fewer goals than in England, and home teams still score more.",
+     "makes": "spain.csv"
+    }
+   ]
+  }
+ ]
+}

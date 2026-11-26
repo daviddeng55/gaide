@@ -41,6 +41,17 @@ export const DATASETS: Dataset[] = [
       "short column names to decode (FTHG = full-time home goals, HST = home shots on target, B365H = Bet365's odds of a home win); dates as text (pd.to_datetime with dayfirst=True); and a trap: shots and goals are only known after the match, so a model that predicts before kickoff may use only the betting odds or each team's earlier matches",
   },
   {
+    id: "la-liga",
+    topics: ["football", "soccer", "la liga", "spain", "sports", "betting", "matches"],
+    title: "La Liga (Spain) match results, 2023-24 season",
+    source: "football-data.co.uk, the same site and columns as its Premier League files",
+    urls: ["https://www.football-data.co.uk/mmz4281/2324/SP1.csv"],
+    rows: "380 matches",
+    columns: ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", "HS", "AS", "HST", "AST", "AvgH", "AvgD", "AvgA"],
+    predict: "FTR, the full-time result (H home win, D draw, A away win)",
+    messy: "the same short column names as the Premier League files; shots and goals are only known after the match",
+  },
+  {
     id: "penguins",
     topics: ["animals", "penguins", "birds", "nature", "antarctica", "biology", "wildlife"],
     title: "Palmer penguins",

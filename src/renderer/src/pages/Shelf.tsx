@@ -162,6 +162,7 @@ function Art({ id }: { id: string }) {
   if (id === "space-rocks") return <RockArt />;
   if (id === "swift-eras") return <ErasArt />;
   if (id === "earth-from-space") return <SatelliteArt />;
+  if (id === "football-match") return <PitchArt />;
   return null;
 }
 
@@ -271,6 +272,26 @@ function SpamArt() {
           {spam && <line x1={x - 6} y1={y + 14} x2={x + w + 6} y2={y + 14} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
         </g>
       ))}
+    </>,
+  );
+}
+
+/** A pitch from above: mown stripes, the halfway line and centre circle, and a ball. Clear of both badges. */
+function PitchArt() {
+  return svg(
+    <>
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <rect key={i} x={i * 40} y="0" width="40" height="180" fill={i % 2 ? "rgb(255 255 255 / 0.06)" : "transparent"} />
+      ))}
+      <g fill="none" stroke="rgb(255 255 255 / 0.75)" strokeWidth="2.5">
+        <line x1="160" y1="0" x2="160" y2="180" />
+        <circle cx="160" cy="90" r="34" />
+        <rect x="-4" y="52" width="44" height="76" />
+        <rect x="280" y="52" width="44" height="76" />
+      </g>
+      <circle cx="160" cy="90" r="3" fill="rgb(255 255 255 / 0.75)" />
+      <circle cx="226" cy="62" r="13" fill="#fff" />
+      <path d="M226 55 L232 59.5 L229.7 66.5 L222.3 66.5 L220 59.5 Z" fill="#1d5a2a" />
     </>,
   );
 }
