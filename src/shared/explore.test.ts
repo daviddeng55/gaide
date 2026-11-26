@@ -61,3 +61,11 @@ test("the threshold picture: a higher line blocks fewer normal messages and catc
   assert.deepEqual(SPAM_LINES.find((l) => l[0] === 0.5), [0.5, 149, 7]);
   assert.deepEqual(SPAM_LINES.find((l) => l[0] === 0.99), [0.99, 138, 0]);
 });
+
+test("the alike picture: cosine is 1 for the same direction (whatever the length), 0 with no word in common", async () => {
+  const { cosine } = await import("./explore.ts");
+  assert.equal(cosine([1, 0], [3, 0]), 1, "a longer text with the same words points the same way");
+  assert.equal(cosine([2, 0], [0, 1]), 0);
+  assert.ok(Math.abs(cosine([1, 1], [1, 0])! - Math.SQRT1_2) < 1e-12);
+  assert.equal(cosine([0, 0], [1, 2]), null);
+});

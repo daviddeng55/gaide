@@ -163,3 +163,12 @@ export function spreadOf(points: { x: number; y: number }[], labels: number[], c
 /** Spam Catcher's Naive Bayes on its 1,293 test messages (163 spam): [line, spam caught, normal messages blocked]. */
 export const SPAM_LINES: [number, number, number][] = [[0.01, 156, 94], [0.05, 156, 45], [0.1, 156, 28], [0.2, 155, 20], [0.3, 154, 12], [0.4, 153, 9], [0.5, 149, 7], [0.6, 146, 5], [0.7, 145, 4], [0.8, 144, 3], [0.9, 141, 2], [0.95, 139, 1], [0.99, 138, 0], [0.999, 132, 0], [0.9999, 120, 0]];
 export const SPAM_TOTAL = 163;
+
+// ---------- how alike two texts are: the angle between their arrows ----------
+
+/** Cosine similarity of two count vectors: 1 when they point the same way, 0 when they share no word (null: a text with no words). */
+export function cosine(a: number[], b: number[]): number | null {
+  const dot = a.reduce((s, x, i) => s + x * b[i]!, 0);
+  const na = Math.hypot(...a), nb = Math.hypot(...b);
+  return na && nb ? dot / (na * nb) : null;
+}

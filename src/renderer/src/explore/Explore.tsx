@@ -2,7 +2,7 @@
 // computes live, in plain code, from a small example: no AI, no network.
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import type { ConceptId } from "../../../shared/concepts.ts";
-import { assign, BLOBS, bendNet, BOOT, CARS, convAt, convolve, FILTERS, KMEANS_START, knnAt, knnErrors, moveCentres, SPAM_LINES, SPAM_TOTAL, SPLIT, spreadOf, type FilterId } from "../../../shared/explore.ts";
+import { assign, BLOBS, bendNet, cosine, BOOT, CARS, convAt, convolve, FILTERS, KMEANS_START, knnAt, knnErrors, moveCentres, SPAM_LINES, SPAM_TOTAL, SPLIT, spreadOf, type FilterId } from "../../../shared/explore.ts";
 import { Button } from "../ui.tsx";
 
 export function Explore({ id }: { id: ConceptId }) {
@@ -14,6 +14,7 @@ export function Explore({ id }: { id: ConceptId }) {
   if (id === "split") return <KeepBack />;
   if (id === "kmeans") return <KMeansSteps />;
   if (id === "threshold") return <Threshold />;
+  if (id === "cosine") return <Alike />;
   return <Confusion />;
 }
 
@@ -632,6 +633,66 @@ function Threshold() {
         {said}
       </p>
       <p className="mt-2 text-[13px] leading-snug text-label-2">No line is right for everyone. For a phone, a lost text from a friend is often worse than one more spam.</p>
+    </div>
+  );
+}
+
+// ---------- how alike two texts are ----------
+
+function Alike() {
+  const [a, setA] = useState([2, 1]);
+  const [b, setB] = useState([1, 2]);
+  const c = cosine(a, b);
+  const size = 200, o = 24, unit = (size - 2 * o) / 3;
+  const tip = (v: number[]) => ({ x: o + v[0]! * unit, y: size - o - v[1]! * unit });
+  const angle = c === null ? null : Math.round((Math.acos(Math.min(1, c)) * 180) / Math.PI);
+  const said =
+    c === null
+      ? "A text with no words has no direction: give it a count."
+      : c > 0.999
+        ? "1.00: the same direction. Same words in the same mix, even if one text is longer."
+        : c < 0.001
+          ? "0.00: no word in common. The arrows are at a right angle."
+          : c > 0.8
+            ? "Very alike: mostly the same words, in a similar mix."
+            : "Somewhat alike: they share a word, in a different mix.";
+  const arrow = (v: number[], colour: string, label: string) => {
+    const t = tip(v);
+    return (
+      <g>
+        <line x1={o} y1={size - o} x2={t.x} y2={t.y} stroke={colour} strokeWidth={3} strokeLinecap="round" />
+        <circle cx={t.x} cy={t.y} r={4.5} fill={colour} />
+        <text x={t.x + 6} y={t.y - 6} fontSize={13} fill={colour}>
+          {label}
+        </text>
+      </g>
+    );
+  };
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        Each text is an arrow: how many times it says &ldquo;dragon&rdquo; (across) and &ldquo;detective&rdquo; (up). Cosine similarity is about the angle between two arrows, not their length: a long text and a short one with the same words point the same way.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-5">
+        <svg width={size} height={size} role="img" aria-label="Two texts as arrows">
+          <line x1={o} y1={size - o} x2={size - 8} y2={size - o} stroke="currentColor" className="text-label-2" />
+          <line x1={o} y1={size - o} x2={o} y2={8} stroke="currentColor" className="text-label-2" />
+          <text x={size - 8} y={size - 8} textAnchor="end" fontSize={12} className="fill-current text-label-2">dragon</text>
+          <text x={o + 4} y={14} fontSize={12} className="fill-current text-label-2">detective</text>
+          {arrow(a, "var(--accent)", "A")}
+          {arrow(b, "var(--orange)", "B")}
+        </svg>
+        <div className="min-w-[240px] flex-1">
+          <Slider label="A: dragon" min={0} max={3} step={1} value={a[0]!} onChange={(v) => setA([v, a[1]!])} show={String(a[0])} />
+          <Slider label="A: detective" min={0} max={3} step={1} value={a[1]!} onChange={(v) => setA([a[0]!, v])} show={String(a[1])} />
+          <Slider label="B: dragon" min={0} max={3} step={1} value={b[0]!} onChange={(v) => setB([v, b[1]!])} show={String(b[0])} />
+          <Slider label="B: detective" min={0} max={3} step={1} value={b[1]!} onChange={(v) => setB([b[0]!, v])} show={String(b[1])} />
+        </div>
+      </div>
+      <p className="mt-2 text-[13px] leading-snug tabular-nums" aria-live="polite">
+        {c !== null && <b>{c.toFixed(2)}</b>} {angle !== null && <span className="text-label-2">(an angle of {angle}°) </span>}
+        {said}
+      </p>
     </div>
   );
 }
