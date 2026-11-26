@@ -2,12 +2,16 @@
 // computes live, in plain code, from a small example: no AI, no network.
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import type { ConceptId } from "../../../shared/concepts.ts";
+import { bendNet, BOOT, CARS, convAt, convolve, FILTERS, knnAt, knnErrors, SPLIT, type FilterId } from "../../../shared/explore.ts";
 import { Button } from "../ui.tsx";
 
 export function Explore({ id }: { id: ConceptId }) {
   if (id === "overfit") return <Overfit />;
   if (id === "learning-rate") return <LearningRate />;
   if (id === "fit-line") return <FitLine />;
+  if (id === "network") return <Bends />;
+  if (id === "conv") return <Filter />;
+  if (id === "split") return <KeepBack />;
   return <Confusion />;
 }
 
@@ -123,8 +127,6 @@ function Overfit() {
 
 // ---------- fitting a line: the baseline, your own line, and the computer's ----------
 
-/** 40 real cars from the car course's data (every 10th of the 392 clean ones): weight in 1,000 pounds, and mpg. */
-const CARS: [number, number][] = [[3.50, 18], [3.56, 15], [2.67, 25], [2.26, 28], [4.10, 14], [2.07, 30], [2.23, 21], [2.33, 19], [2.29, 28], [4.46, 13], [2.90, 23], [2.12, 18], [3.40, 15], [2.54, 25], [1.96, 26], [3.26, 19], [3.73, 15], [2.22, 25], [2.46, 28], [3.35, 22], [3.19, 17.5], [4.38, 16.5], [4.06, 17], [4.33, 16], [2.60, 21.5], [3.54, 19.2], [3.42, 19.2], [2.85, 23.8], [2.89, 22.3], [3.94, 18.5], [2.15, 34.5], [2.02, 37.2], [2.11, 46.6], [2.91, 32.7], [1.88, 39], [2.21, 33.7], [3.06, 20.2], [2.02, 37], [2.94, 25], [2.62, 28]];
 /** The line is set by its height at 3,000 pounds and its slope: two sliders that each do one thing. */
 const MID = 3;
 const AVG = CARS.reduce((s, c) => s + c[1], 0) / CARS.length;
@@ -322,6 +324,216 @@ function Confusion() {
         ))}
       </div>
       <p className="mt-3 max-w-[520px] text-[13px] leading-snug">{said}</p>
+    </div>
+  );
+}
+
+// ---------- a network: each ReLU unit adds one bend ----------
+
+/** The cars' weights on the x axis and mpg on the y axis, as in FitLine. */
+const carX = (x: number) => PAD + 8 + ((x - 1.7) / (4.7 - 1.7)) * (W - 2 * PAD - 8);
+const carY = (y: number) => H - 20 - ((Math.max(5, Math.min(52, y)) - 5) / 47) * (H - 34);
+
+function CarAxes() {
+  return (
+    <>
+      <text x={PAD + 8} y={12} className="fill-current text-label-2" fontSize={13}>
+        mpg
+      </text>
+      <text x={W - PAD} y={H - 4} textAnchor="end" className="fill-current text-label-2" fontSize={13}>
+        weight (1,000 pounds)
+      </text>
+    </>
+  );
+}
+
+function Bends() {
+  const [units, setUnits] = useState(1);
+  const [each, setEach] = useState(false);
+  const net = useMemo(() => bendNet(units), [units]);
+  const line = useMemo(() => bendNet(1).error, []);
+  const flat = useMemo(() => bendNet(0).error, []);
+  const xs = Array.from({ length: 121 }, (_, i) => 1.7 + i * 0.025);
+  const path = (f: (x: number) => number) => xs.map((x, i) => `${i ? "L" : "M"}${carX(x).toFixed(1)},${carY(f(x)).toFixed(1)}`).join(" ");
+  const verdict =
+    units === 0
+      ? "No hidden units: the network can only give one number, the average, for every car."
+      : units === 1
+        ? "One unit: one straight line. This is what a network with no hidden layer can do, the same as the line you trained."
+        : net.error < line - 0.2
+          ? `${units} units: the line can bend. Light cars lose mpg fast, heavy ones slowly, and now the network can follow that.`
+          : `${units} units: it bends a little more, but the error hardly moves. The cars don't need more bends than that.`;
+  const bar = (v: number) => `${Math.min(100, (v / 8) * 100)}%`;
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        A ReLU unit gives 0 until the weight passes its own point, then grows in a straight line. The network adds its units up, so each unit is one bend. Add units and watch the line bend to the cars.
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Real cars, weight against mpg, with the network's curve">
+        <CarAxes />
+        {CARS.map(([x, y], i) => (
+          <circle key={i} cx={carX(x)} cy={carY(y)} r={3.5} className="fill-current text-label" />
+        ))}
+        {each &&
+          net.bends.map((b, j) => (
+            <path key={`u${j}`} d={path((x) => net.bias + net.unit(j, x))} fill="none" stroke="var(--violet, var(--accent))" strokeWidth={1} strokeDasharray="3 3" opacity={0.75} />
+          ))}
+        <path d={path(net.at)} fill="none" stroke="var(--accent)" strokeWidth={2.2} />
+        {net.bends.map((b, j) => b >= 1.7 && <circle key={`b${j}`} cx={carX(b)} cy={carY(net.at(b))} r={4} fill="var(--orange)" />)}
+      </svg>
+      <Slider label="Hidden units" min={0} max={8} step={1} value={units} onChange={setUnits} show={`${units} unit${units === 1 ? "" : "s"}`} />
+      <label className="mt-2 flex items-center gap-2 text-[13px] text-label-2">
+        <input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} />
+        Show what each unit adds (dashed)
+      </label>
+      <div className="mt-3 grid max-w-[520px] grid-cols-[150px_1fr_70px] items-center gap-x-3 gap-y-1.5 text-[13px]">
+        <span className="text-label-2">This network is off by</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(net.error), background: "var(--accent)" }} />
+        </span>
+        <span className="tabular-nums">{net.error.toFixed(2)} mpg</span>
+        <span className="text-label-2">A straight line</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(line), background: "var(--green)" }} />
+        </span>
+        <span className="tabular-nums">{line.toFixed(2)} mpg</span>
+        <span className="text-label-2">Guessing the average</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(flat), background: "var(--orange)" }} />
+        </span>
+        <span className="tabular-nums">{flat.toFixed(2)} mpg</span>
+      </div>
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
+        {verdict}
+      </p>
+      <p className="mt-2 text-[13px] leading-snug text-label-2">The orange dots are where units bend. In your code, nn.Linear(…, 32) makes 32 units, and training also moves where each one bends.</p>
+    </div>
+  );
+}
+
+// ---------- a filter sliding over a picture (convolution) ----------
+
+const PX = 15;
+
+function Filter() {
+  const [id, setId] = useState<FilterId>("vertical");
+  const [at, setAt] = useState<[number, number]>([5, 3]);
+  const f = FILTERS[id];
+  const out = useMemo(() => convolve(BOOT, f.k), [f]);
+  const max = Math.max(...out.flat().map(Math.abs), 1e-9);
+  const [r, c] = at;
+  const v = convAt(BOOT, f.k, r, c);
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        A filter is a 3 × 3 grid of numbers. It slides over the picture; at each place it multiplies the 9 pixels under it by its numbers and adds them up. That sum is one pixel of the output. Click the output to see where it came from.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {(Object.keys(FILTERS) as FilterId[]).map((k) => (
+          <Button key={k} size="small" variant={k === id ? "primary" : undefined} onClick={() => setId(k)}>
+            {FILTERS[k].label}
+          </Button>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-start gap-5">
+        <figure>
+          <svg width={BOOT.length * PX} height={BOOT.length * PX} role="img" aria-label="The picture, a boot">
+            {BOOT.map((row, i) => row.map((p, j) => <rect key={`${i}-${j}`} x={j * PX} y={i * PX} width={PX} height={PX} fill={`rgb(${Math.round(p * 255)},${Math.round(p * 255)},${Math.round(p * 255)})`} />))}
+            <rect x={c * PX} y={r * PX} width={3 * PX} height={3 * PX} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
+          </svg>
+          <figcaption className="mt-1 text-center text-[12px] text-label-2">The picture</figcaption>
+        </figure>
+        <figure>
+          <div className="grid grid-cols-3 gap-0.5 text-[12px] tabular-nums">
+            {f.k.flat().map((n, i) => (
+              <span key={i} className="flex h-9 w-9 items-center justify-center rounded bg-fill">
+                {n === 1 / 9 ? "1/9" : n}
+              </span>
+            ))}
+          </div>
+          <figcaption className="mt-1 text-center text-[12px] text-label-2">The filter</figcaption>
+        </figure>
+        <figure>
+          <svg width={out.length * PX} height={out.length * PX} role="img" aria-label="The filter's output">
+            {out.map((row, i) =>
+              row.map((o, j) => (
+                <rect
+                  key={`${i}-${j}`}
+                  x={j * PX}
+                  y={i * PX}
+                  width={PX}
+                  height={PX}
+                  onClick={() => setAt([i, j])}
+                  style={{ cursor: "pointer", fill: `color-mix(in srgb, ${o >= 0 ? "var(--accent)" : "var(--orange)"} ${Math.round((Math.abs(o) / max) * 100)}%, var(--bg, white))` }}
+                />
+              )),
+            )}
+            <rect x={c * PX} y={r * PX} width={PX} height={PX} fill="none" stroke="currentColor" strokeWidth={2} className="text-label" />
+          </svg>
+          <figcaption className="mt-1 text-center text-[12px] text-label-2">The output (blue +, orange −)</figcaption>
+        </figure>
+      </div>
+      <p className="mt-2 text-[13px] leading-snug tabular-nums">
+        Here: {BOOT.slice(r, r + 3).flatMap((row, i) => row.slice(c, c + 3).map((p, j) => `${fmt(Math.round(p * 100) / 100)}×${f.k[i]![j]! === 1 / 9 ? "1/9" : f.k[i]![j]}`)).join(" + ")} = <b>{v.toFixed(2)}</b>
+      </p>
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
+        {f.says}
+      </p>
+      <p className="mt-2 text-[13px] leading-snug text-label-2">You don't choose the numbers: nn.Conv2d(1, 16, 3) starts 16 filters at random, and training finds numbers that help it tell the clothes apart.</p>
+    </div>
+  );
+}
+
+// ---------- keeping cars back for the test ----------
+
+function KeepBack() {
+  const [k, setK] = useState(1);
+  const e = useMemo(() => knnErrors(k), [k]);
+  const best = useMemo(() => {
+    let b = 1;
+    for (let i = 1; i <= 30; i++) if (knnErrors(i).test < knnErrors(b).test) b = i;
+    return b;
+  }, []);
+  const xs = Array.from({ length: 241 }, (_, i) => 1.7 + i * 0.0125);
+  const path = xs.map((x, i) => `${i ? "L" : "M"}${carX(x).toFixed(1)},${carY(knnAt(x, k)).toFixed(1)}`).join(" ");
+  const verdict =
+    k === 1
+      ? "It remembers every training car, so on those cars it is never wrong: 0.00. On new cars it is the worst of all. A score on cars it saw tells you nothing."
+      : e.test < e.train
+        ? "So smooth it misses the pattern: now it is bad on both."
+        : k === best
+          ? `The best on new cars. Note the training error is higher than at 1 neighbour: a good model doesn't remember, it learns the pattern.`
+          : "The training error goes up, but the test error goes down. The test cars are the honest score.";
+  const bar = (v: number) => `${Math.min(100, (v / 8) * 100)}%`;
+  return (
+    <div>
+      <p className="text-[13px] leading-snug text-label-2">
+        This model guesses a car's mpg from the training cars closest in weight. Filled dots train it; hollow dots are kept back for the test, and it never sees them. With 1 neighbour, it simply remembers.
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Training and test cars, with the model's guesses">
+        <CarAxes />
+        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={1.8} />
+        {SPLIT.map((p, i) => (
+          <circle key={i} cx={carX(p.x)} cy={carY(p.y)} r={4} fill={p.test ? "var(--bg, white)" : "currentColor"} stroke={p.test ? "var(--orange)" : "currentColor"} strokeWidth={1.8} className="text-label" />
+        ))}
+      </svg>
+      <Slider label="Neighbours it averages" min={1} max={30} step={1} value={k} onChange={setK} show={`${k}`} />
+      <div className="mt-3 grid max-w-[520px] grid-cols-[150px_1fr_70px] items-center gap-x-3 gap-y-1.5 text-[13px]">
+        <span className="text-label-2">On the 30 it learned from</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(e.train), background: "var(--green)" }} />
+        </span>
+        <span className="tabular-nums">{e.train.toFixed(2)} mpg</span>
+        <span className="text-label-2">On the 10 kept back</span>
+        <span className="h-2 rounded-full bg-fill">
+          <span className="block h-2 rounded-full" style={{ width: bar(e.test), background: "var(--orange)" }} />
+        </span>
+        <span className="tabular-nums">{e.test.toFixed(2)} mpg</span>
+      </div>
+      <p className="mt-2 text-[13px] leading-snug" aria-live="polite">
+        {verdict}
+      </p>
     </div>
   );
 }
