@@ -27,6 +27,8 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   if (!guide || !run || run.projectId !== plan.id) return null;
   const guiding = guide.started && !run.paused;
   const ai = CODING_AIS[plan.codingAi];
+  // Before the first start: one page, one button. The step, the plan and the side panels come after.
+  if (!guide.started && !run.finished) return <StartPage title={plan.idea.title} steps={run.steps.length} />;
 
   const main = (
     <div className="flex min-w-0 flex-col gap-7">
@@ -80,7 +82,7 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
         )
       ) : (
         <>
-          {!guiding && <GuideOff started={guide.started} />}
+          {!guiding && <GuideOff />}
           {guiding && guide.coach.lastWin && (
             <p className="-mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-label-2">
               <StepMark status="done" />
@@ -179,33 +181,35 @@ function CodingAi({ value }: { value: CodingAiId }) {
   );
 }
 
-/** Guiding isn't on: what it does (the first time), or that it's paused. */
-function GuideOff({ started }: { started: boolean }) {
-  if (started)
-    return (
-      <Notice
-        action={
-          <Button size="small" variant="primary" onClick={() => void window.api.guide.start()}>
-            Resume Guiding
-          </Button>
-        }
-      >
-        Guiding is paused. Nothing shows on your screen until you resume.
-      </Notice>
-    );
+/** The first page of a project: what guiding does, and one button to start. */
+function StartPage({ title, steps }: { title: string; steps: number }) {
   return (
-    <div className="glass flex items-center gap-5 rounded-[10px] py-3.5 pr-5 pl-3.5">
+    <section className="mx-auto flex max-w-[440px] flex-col items-center pt-16 text-center">
       <GuidePreview className="bg-fill-2" />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[13px] font-semibold">Guiding is off</h2>
-        <p className="mt-0.5 text-[12.5px] leading-snug text-label-2">
-          While Gaide guides, a small arrow on your screen points at where each step happens, and the step ticks off by itself when it’s done.
-        </p>
-        <Button variant="primary" className="mt-3" onClick={() => void window.api.guide.start()}>
-          Start Guiding
+      <h2 className="mt-6 text-[22px] leading-tight font-semibold tracking-[-0.01em]">{title}</h2>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-label-2">
+        Gaide shows you each step on your screen. A small arrow points where to click, and the step ticks off by itself when it’s done.
+      </p>
+      <Button variant="primary" size="pill" className="mt-6" onClick={() => void window.api.guide.start()}>
+        Start Guiding
+      </Button>
+      <p className="mt-3 text-[12px] text-label-2">{steps} steps · you can pause at any time</p>
+    </section>
+  );
+}
+
+/** Guiding is paused (it started before): one line and a button to resume. */
+function GuideOff() {
+  return (
+    <Notice
+      action={
+        <Button size="small" variant="primary" onClick={() => void window.api.guide.start()}>
+          Resume Guiding
         </Button>
-      </div>
-    </div>
+      }
+    >
+      Guiding is paused. Nothing shows on your screen until you resume.
+    </Notice>
   );
 }
 
