@@ -14,6 +14,8 @@ const OUT = path.join(DIR, "terminal-events.jsonl");
 const FOLLOW = path.join(DIR, "follow.json");
 /** A follow request older than this is old news. */
 const FOLLOW_MS = 10_000;
+/** How long the line Claude is writing stays marked, if no newer line comes first. */
+const MARK_MS = 8_000;
 /** Gaide touches the flag every few seconds while it guides. Older than this: Gaide isn't guiding. */
 const FRESH_MS = 60_000;
 /** How much of a command's output is kept (the end of it). */
@@ -28,21 +30,40 @@ function guiding() {
 }
 
 /**
- * Follow along: opens the file Gaide names (at its line) beside the terminal, with the keyboard left where it is. Only
- * in the window whose folder has the file, and only while Gaide guides.
+ * The line Claude is writing: a soft yellow background over the whole line, a bar on its left edge, and a mark in the
+ * scroll bar, so the eye finds it among Claude's other new lines. One line at a time.
  */
-function watchFollow(context) {
+function makeMark() {
+  return vscode.window.createTextEditorDecorationType({
+    isWholeLine: true,
+    backgroundColor: "rgba(255, 196, 0, 0.16)",
+    borderColor: "rgba(255, 196, 0, 0.9)",
+    borderStyle: "solid",
+    borderWidth: "0 0 0 3px",
+    overviewRulerColor: "rgba(255, 196, 0, 0.9)",
+    overviewRulerLane: vscode.OverviewRulerLane.Full,
+  });
+}
+
+/**
+ * Follow along: opens the file Gaide names (at its line) beside the terminal, with the keyboard left where it is,
+ * puts the line in the middle of the screen and marks it. Only in the window whose folder has the file, and only
+ * while Gaide guides. `now` and `isGuiding` are for tests.
+ */
+function follower(mark, o = {}) {
   let last = 0;
-  const open = async () => {
-    let req;
-    try {
-      req = JSON.parse(fs.readFileSync(FOLLOW, "utf8"));
-    } catch {
-      return;
-    }
+  let marked = null;
+  let timer = null;
+  const unmark = () => {
+    clearTimeout(timer);
+    if (marked) marked.setDecorations(mark, []);
+    marked = null;
+  };
+  const open = async (req) => {
+    const now = o.now ? o.now() : Date.now();
     if (!req || typeof req.path !== "string" || typeof req.at !== "number" || req.at <= last) return;
     last = req.at;
-    if (Date.now() - req.at > FOLLOW_MS || !guiding()) return;
+    if (now - req.at > FOLLOW_MS || !(o.isGuiding ?? guiding)()) return;
     const uri = vscode.Uri.file(req.path);
     if (!vscode.workspace.getWorkspaceFolder(uri) || !fs.existsSync(req.path)) return;
     // Already on screen: show it there. Otherwise beside the editor in front (or the first column if none).
@@ -58,11 +79,33 @@ function watchFollow(context) {
       // vscode.open picks the file's own editor (a notebook opens as a notebook).
       await vscode.commands.executeCommand("vscode.open", uri, options);
     } catch {
-      /* the file can't be opened: nothing to show */
+      return; /* the file can't be opened: nothing to show */
+    }
+    unmark();
+    if (line === null) return;
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === uri.fsPath);
+    if (!editor || line >= editor.document.lineCount) return;
+    const range = new vscode.Range(line, 0, line, 0);
+    editor.setDecorations(mark, [range]);
+    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+    marked = editor;
+    timer = setTimeout(unmark, MARK_MS);
+  };
+  return { open, unmark };
+}
+
+function watchFollow(context) {
+  const mark = makeMark();
+  const f = follower(mark);
+  const read = () => {
+    try {
+      return JSON.parse(fs.readFileSync(FOLLOW, "utf8"));
+    } catch {
+      return null;
     }
   };
-  fs.watchFile(FOLLOW, { interval: 500 }, () => void open());
-  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) });
+  fs.watchFile(FOLLOW, { interval: 500 }, () => void f.open(read()));
+  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) }, { dispose: f.unmark }, mark);
 }
 
 function activate(context) {
@@ -107,4 +150,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, follower, MARK_MS };
