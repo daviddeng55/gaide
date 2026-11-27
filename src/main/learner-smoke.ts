@@ -331,6 +331,14 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
    */
   async function claudeWrites(step: Step, project: string, tag: string): Promise<boolean> {
     if (!o.eventsFile || !o.teach) return fail(`${tag}: a Claude Code step, but the check has no hooks file or teaching to watch`), false;
+    // Decide (step 5): after a few requests the help fades and Copy waits for the learner's own words. This learner
+    // takes the way out, Gaide's version (it doesn't count toward the next level).
+    const d = o.teach.view().decide;
+    if (d && !d.ok) {
+      log(`  Decide at "${d.level}": Copy waits for ${d.checks.filter((c) => !c.ok).map((c) => c.label).join(", ") || "the gaps"}; this learner takes Gaide's version`);
+      o.teach.decideGaide();
+      await wait(800);
+    } else if (d) log(`  Decide at "${d.level}"${d.choices.length ? `: ${d.choices.map((c) => `${c.name} ${c.options.join("/")}`).join(", ")}` : ""}`);
     const text = (await page()?.executeJavaScript(`document.querySelector(".cc-pop")?.textContent ?? ""`)) as string | undefined;
     if (!/What it will write/.test(text ?? "")) fail(`${tag}: the card doesn't say what Claude will write`);
     if (!/Your request/.test(text ?? "")) fail(`${tag}: the card has no request to copy`);
