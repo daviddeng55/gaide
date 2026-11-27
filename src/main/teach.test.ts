@@ -497,6 +497,7 @@ test("the live loss chart: metrics.jsonl read as it grows; an overfitting alert 
     t.teach.readMetrics();
     assert.equal(t.teach.view().metrics?.points.length, 3);
     assert.equal(t.teach.view().metrics?.overfit, null);
+    assert.equal(t.claude.last?.state, "chart", "training now: the chart is on the card");
     lines.push({ epoch: 4, train_loss: 0.5, test_loss: 0.9 }, { epoch: 5, train_loss: 0.4, test_loss: 0.95 });
     writeFileSync(join(dir, "metrics.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
     t.teach.readMetrics();

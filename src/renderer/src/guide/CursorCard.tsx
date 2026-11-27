@@ -29,6 +29,7 @@ import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
+import { LossChart } from "./LossChart.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
@@ -330,6 +331,20 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
           </TutorButton>
           <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
         </div>
+      </div>
+    );
+  if (c.state === "chart")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Training now</span>
+        <p className="cc-claude-file">metrics.jsonl · epoch {c.points.at(-1)?.epoch}</p>
+        <LossChart points={c.points} best={c.overfit?.best} />
+        {c.overfit && (
+          <p className="cc-alert">
+            <b>Overfitting. </b>
+            {c.overfit.text}
+          </p>
+        )}
       </div>
     );
   if (c.state === "review")

@@ -102,6 +102,8 @@ export type CardClaude =
   | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
   /** A problem Gaide's plain-code review found in Claude's line, shown and explained (the first time; no question). */
   | { state: "review"; title: string; file: string; line: number; code: string; why: string; fix: string }
+  /** Training now: the live loss chart (metrics.jsonl), with the overfitting alert when the rule saw it. */
+  | { state: "chart"; points: { epoch: number; train?: number; test?: number }[]; overfit: { best: number; text: string } | null }
   | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string };
 
 export type CardTutor =

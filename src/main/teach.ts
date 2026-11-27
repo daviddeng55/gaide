@@ -89,6 +89,8 @@ export class TeachService {
   private turnSeq = 0;
   /** metrics.jsonl as last read (its size and time): read again only when it changed. */
   private metricsSeen = "";
+  /** When metrics.jsonl last changed: while training writes it, the chart takes the Claude block's place. */
+  private metricsAt = 0;
   private metricsTimer: NodeJS.Timeout | undefined;
   /** The problem the review found this turn, while it is on the card (shown, or asked about in `turnGuess`). */
   private reviewing: Finding | null = null;
@@ -166,6 +168,7 @@ export class TeachService {
     }
     if (seen === this.metricsSeen) return;
     this.metricsSeen = seen;
+    this.metricsAt = Date.now();
     let points: ReturnType<typeof readMetrics> = [];
     try {
       points = seen && path ? readMetrics(readFileSync(path, "utf8")) : [];
@@ -278,6 +281,10 @@ export class TeachService {
   private claudeCard(): CardClaude | null {
     const { live, turnGuess: g, explanation: x, review: r } = this.state;
     if (r) return { state: "review", title: r.title, file: r.file, line: r.line, code: r.code, why: r.why, fix: r.fix };
+    // Training now (metrics.jsonl changed in the last 2 minutes), or nothing else to show: the loss chart.
+    const m = this.state.metrics;
+    const chart = m && { state: "chart" as const, points: m.points, overfit: m.overfit && { best: m.overfit.best, text: m.overfit.text } };
+    if (chart && !(g && g.picked === null) && (Date.now() - this.metricsAt < 120_000 || (!x && !live))) return chart;
     if (g && (g.picked === null || !x)) return { state: "guess", file: g.file, line: g.line, question: g.question, options: g.options, picked: g.picked, ...(g.answer !== undefined ? { answer: g.answer } : {}), ...(g.why ? { why: g.why } : {}), ...(g.label ? { label: g.label } : {}) };
     if (x) {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;

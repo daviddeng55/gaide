@@ -1,6 +1,7 @@
 // The teaching layer (PRD §5.5): what the coding AI just changed, the prompt for this step, predict-before-you-run,
 // the help ladder, and explain-it-back. Each is a grouped list, like the rest of the app.
 import { X } from "lucide-react";
+import { LossChart } from "../../guide/LossChart.tsx";
 import { useState } from "react";
 import type { CoachView, HintLevel, TeachView } from "../../../../shared/ipc.ts";
 import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Tag, Typing } from "../../ui.tsx";
@@ -112,6 +113,17 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
           </button>
         );
       })}
+    </Group>
+  );
+}
+
+/** The live loss chart (step 3): metrics.jsonl as the training writes it, with the overfitting alert. */
+export function Metrics({ v }: { v: NonNullable<TeachView["metrics"]> }) {
+  return (
+    <Group title="Training Now" action={<Tag>epoch {v.points.at(-1)?.epoch}</Tag>} footer={v.overfit && <><span className="font-semibold text-orange">Overfitting. </span>{v.overfit.text}</>}>
+      <div className="px-3 py-2.5 text-[13px]">
+        <LossChart points={v.points} best={v.overfit?.best} />
+      </div>
     </Group>
   );
 }

@@ -144,6 +144,12 @@ export async function smokeCard(c: DevContext, dir: string) {
     { state: "live" as const, text: "The training loop: it goes over all the cars 20 times, and each time the network gets a little better.", file: "train.py", line: 14, follow: false },
     { state: "guess" as const, file: "train.py", line: "for epoch in range(EPOCHS):", question: "What does this line do?", options: ["Loads the data once", "Repeats the whole training pass EPOCHS times", "Saves the model"], picked: null },
     { state: "explained" as const, ai: "Claude Code", files: [{ path: "train.py", added: 31, removed: 0 }, { path: "net.py", added: 4, removed: 1 }], text: "train.py now trains the network: a loop that goes over the data 20 times, works out the loss, and moves each weight a little to make it smaller. At the end it prints the score on test cars.", done: true },
+    { state: "review" as const, title: "It scales the data before the split", file: "train.py", line: 12, code: "X = StandardScaler().fit_transform(X)", why: "The scaler learns the mean and spread of every row, the test rows too. Then the test is not on new data.", fix: "Split first. Fit the scaler on the training rows only, then use it on the test rows." },
+    {
+      state: "chart" as const,
+      points: [1.0, 0.8, 0.66, 0.6, 0.57, 0.59, 0.63, 0.68].map((test, i) => ({ epoch: i + 1, train: 1.05 - i * 0.11 + i * i * 0.004, test })),
+      overfit: { best: 5, text: "The test loss went up 2 epochs in a row while the training loss went down: the model starts to learn the training data by heart (overfitting). The test loss was lowest at epoch 5: stop near there, or train fewer epochs." },
+    },
   ];
   for (const [i, claude] of claudeCards.entries()) {
     await c.overlay.point({ x: 260, y: 160 }, claudeStep.say, { card: { ...claudeStep, claude } });
