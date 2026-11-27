@@ -15,10 +15,13 @@ if (!python) throw new Error("Set GAIDE_PYTHON to a Python with pandas, scikit-l
 const only = process.argv[2];
 
 const runPy = (dir: string, file: string) =>
-  new Promise<{ ok: boolean; out: string }>((resolve) => {
-    execFile(python, [file], { cwd: dir, timeout: 5 * 60_000, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, MPLBACKEND: "Agg" } }, (err, stdout, stderr) =>
-      resolve({ ok: !err, out: `${stdout}${stderr}`.trim() }),
-    );
+  new Promise<{ ok: boolean; out: string; why: string }>((resolve) => {
+    execFile(python, [file], { cwd: dir, timeout: 5 * 60_000, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, MPLBACKEND: "Agg" } }, (err, stdout, stderr) => {
+      // Why it failed: an exit code, a signal (killed: the 5-minute limit, also when the Mac sleeps mid-run), or too much output.
+      const e = err as (NodeJS.ErrnoException & { killed?: boolean; signal?: string | null }) | null;
+      const why = !e ? "" : e.killed ? `stopped after 5 minutes (signal ${e.signal})` : e.signal ? `ended by signal ${e.signal}` : `exit code ${e.code}`;
+      resolve({ ok: !err, out: `${stdout}${stderr}`.trim(), why });
+    });
   });
 
 let failed = 0;
@@ -62,7 +65,7 @@ for (const course of COURSES.filter((c) => !only || c.id === only)) {
           console.log(`FAIL ${n} ${s.title}: the text says ${wrong.join(", ")}, the run didn't print it\n  text: ${s.expect}\n  run:  ${r.out.split("\n").slice(-6).join(" | ")}`);
         } else {
           failed++;
-          console.log(`FAIL ${n} ${s.title}: ${r.ok ? `no new ${s.makes}` : "the script failed"}\n${r.out.split("\n").slice(-12).join("\n")}`);
+          console.log(`FAIL ${n} ${s.title}: ${r.ok ? `no new ${s.makes}` : `the script failed: ${r.why}`}\n${r.out.split("\n").slice(-12).join("\n")}`);
         }
       }
     }
