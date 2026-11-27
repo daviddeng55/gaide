@@ -1172,3 +1172,26 @@ David: "focus on things that many people would be interested in so any kind of u
 - **Also fixed:** "Your project waits where you left it" on Ideas and Skills only when there is one; Spam and Clothes art clear of the Tested badge; numbers on the Fitting a line picture's axes; "missing missing values" (Spotify) and "the, and and a" (Netflix recommender), with a test for doubled words.
 - **Card:** a long new line already in the code box isn't said again ("make it the line below"); a change that only takes a piece out says "take out `shift(1).`". The football course's home and away tables are three short lines each.
 - **Then fixed (`fix/open-items`):** course cards say "36 steps + setup" (the project adds a setup part, sized by the Mac and the mode); the start page's bar is short and has no count, and New Project goes on from it (2 of 7); the learner check puts the card back and drags again if the Mac's own pointer moved during the drag (the one failed drag: the card landed where a real pointer left the screen). Netflix Plot passes again, 36/36.
+
+## You lead, Claude types (plan, 2026-11-27, `docs/lead-engineer-plan`, not built yet)
+
+Why: David's friends would not use Gaide ("not proven"), and David would not either ("looks too easy, not cool"). The direction: build real ML projects with Claude Code and really understand them, with Gaide teaching on the learner's own screen while the AI works. The look waits; the product comes first.
+
+**Rules for every step below**
+- **Every Claude turn has a learner action:** a decision before it, or a prediction or review after it. Watching is never a step on its own. Plain code checks this when a plan is built, like `courseProblems`.
+- **Type it once, then Claude:** the first time a core idea comes up (training loop, split, loss, score), the learner types it By Hand with today's checks. After that, Claude types it and the learner reviews it. The AI's share grows as the learner masters each idea (from the skill record).
+- **Teach before asking, then fade the help:** first time an idea shows up: show and explain it on Claude's real line, no question. Second time: one guided question that uses the rule already taught, with a hint. Later: "one of these lines has a problem, click it".
+- **Plain code decides what and where; it must be exact.** A rule that isn't sure shows nothing. AI may only reword, later, and only with a plain-code check that its words name only what is in the diff.
+
+**Steps (each on its own branch, tests, the With Claude learner check)**
+0. **Accuracy test:** about 30 ML scripts written by Claude Code from different requests, some with planted bugs, labelled by hand (optimizer, split, leak…). Every rule runs on them. Target: zero wrong cards; misses are fine. Kept as a test.
+1. **The line in VS Code:** the VS Code helper marks the exact line (background + border) and scrolls to it; the card is joined to it (look E).
+2. **Review** (`core/review.ts`): plain-code checks on the lines Claude added: scaling/normalising before the split, training on the test set, scoring on training data, no `eval()`/`no_grad()` in the test, no baseline, no seed. Shown at the three levels above.
+3. **Live loss chart:** Claude's request asks for one line per epoch in `metrics.jsonl`; Gaide watches the file and draws train and test loss on the card. Alert (plain code): test loss up 2 epochs in a row while train falls = overfitting, stop near epoch N.
+4. **Deeper live cards** (`liveParts.ts`): read the real values (`lr=`, epochs, `batch_size`, `test_size`, layer sizes, dropout) and say what each does and what 10× bigger or smaller does. A fixed table, no AI.
+5. **Decide:** the learner makes the request to Claude, at three levels: build it from choices (each with why) → fill the gaps in a draft → write it alone. A plain-code checklist (file name, names later steps use, key calls, the split, the metrics line); Send stays locked until it passes. "Show Gaide's version" as a way out.
+6. **Pictures on the card:** when the diff adds something with a tested picture (`nn.ReLU` → how a network bends, `Conv2d` → a filter sliding, a split → keeping data back), the card offers it, opening wider for it.
+
+**After these:** the flagship project "Real or AI? A photo detector" (CIFAKE, fine-tune, Gradio on Hugging Face Spaces, GitHub). Its speed test comes first: the CIFAR course was dropped for a 30-minute download. Then David builds it himself on video, and shows it to 10 people: 3 or more asking to try = keep going.
+
+**Open:** `fix/hide-ramen` (Ramen hidden, TESTING.md fixed, check:courses says why a script failed) is not merged; this branch is on top of it.
