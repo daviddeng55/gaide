@@ -361,6 +361,11 @@ export type TeachView = {
    * and explained. Later times the same problem comes as a question (in `turnGuess`, with a `label`).
    */
   review: { kind: string; title: string; file: string; line: number; code: string; why: string; fix: string } | null;
+  /**
+   * The live loss chart: metrics.jsonl in the project, one point per epoch (core/metrics.ts). `overfit`: the test loss
+   * went up 2 epochs in a row while the train loss went down; `best` is the epoch to stop near.
+   */
+  metrics: { points: { epoch: number; train?: number; test?: number }[]; overfit: { at: number; best: number; text: string } | null } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */

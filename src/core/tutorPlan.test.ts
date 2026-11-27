@@ -403,6 +403,14 @@ test("claude mode: Claude writes the pieces, the learner still runs and changes 
   assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
 });
 
+test("claude mode: a piece with a training loop asks for one metrics.jsonl line per epoch (the live loss chart); others don't", () => {
+  const loop = "import torch\nfor epoch in range(5):\n    loss = step()";
+  const [ask] = toTutorMilestones(ms(write("train.py", loop)), new Map(), "claude")[0]!.steps;
+  assert.match(ask!.copyText!, /After each epoch, add one line to metrics\.jsonl/);
+  const [plot] = toTutorMilestones(ms(write("digit.py", PLOT)), new Map(), "claude")[0]!.steps;
+  assert.doesNotMatch(plot!.copyText!, /metrics\.jsonl/);
+});
+
 test("claude mode: done only when Claude has stopped and the file has the piece, in its own words", async () => {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");

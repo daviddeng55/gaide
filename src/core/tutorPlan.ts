@@ -5,6 +5,7 @@
 // it is run or changed; a run writes the file its check waits for). What is wrong is fixed in plain code when it can be,
 // then repaired by the AI; only what is still wrong after that is left out.
 import { z } from "zod";
+import { HAS_EPOCHS, METRICS_ASK } from "./metrics.ts";
 import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
 import type { Check, Plan, Recall } from "../shared/plan.ts";
 import type { Prediction } from "./predict.ts";
@@ -485,6 +486,7 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
     keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l}\``).join(", ")}.` : "",
     names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
+    HAS_EPOCHS.test(s.code!) ? METRICS_ASK : "",
     `Use only ${ALLOWED_IMPORTS.join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
   ]
     .filter(Boolean)

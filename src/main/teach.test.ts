@@ -66,6 +66,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ax: () => ax,
     editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
     lookMs: 0,
+    metricsMs: 0,
     liveMs: 40,
     readMs: 0,
   });
@@ -476,6 +477,33 @@ test("review: a problem in a line Claude added is shown first, then asked with a
     assert.deepEqual(t.followed, [], "VS Code doesn't mark the line: that would give it away");
     const events = t.db.events({ projectId: t.plan.id, kinds: ["understanding"] }).reverse().filter((e) => (e.data as { kind?: string } | undefined)?.kind === "code_review");
     assert.deepEqual(events.map((e) => (e.data as { level: string }).level), ["show", "guided"]);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("the live loss chart: metrics.jsonl read as it grows; an overfitting alert once the test loss rises 2 epochs in a row", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-metrics-"));
+  const t = setup(() => "", { dir });
+  try {
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics, null, "no file: no chart");
+    const lines = [
+      { epoch: 1, train_loss: 1.0, test_loss: 1.1 },
+      { epoch: 2, train_loss: 0.8, test_loss: 0.9 },
+      { epoch: 3, train_loss: 0.6, test_loss: 0.85 },
+    ];
+    writeFileSync(join(dir, "metrics.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics?.points.length, 3);
+    assert.equal(t.teach.view().metrics?.overfit, null);
+    lines.push({ epoch: 4, train_loss: 0.5, test_loss: 0.9 }, { epoch: 5, train_loss: 0.4, test_loss: 0.95 });
+    writeFileSync(join(dir, "metrics.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    t.teach.readMetrics();
+    assert.deepEqual({ ...t.teach.view().metrics?.overfit, text: undefined }, { at: 5, best: 3, text: undefined });
+    writeFileSync(join(dir, "metrics.jsonl"), "");
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics, null, "a new run starts the file empty: the chart starts again");
   } finally {
     t.teach.stop();
   }

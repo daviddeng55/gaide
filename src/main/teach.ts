@@ -1,7 +1,7 @@
 // The teaching layer in the main process (PRD §5.5): explains each Claude Code change with the arrow on the file,
 // keeps a Claude Code prompt ready for every step, runs the hint ladder, asks predict / explain-back questions,
 // and notices when the learner seems stuck.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname } from "node:path";
 import type { AiClient } from "../core/ai/client.ts";
@@ -11,6 +11,7 @@ import { memoryFor, memoryText } from "../core/memory.ts";
 import { addedCode, LiveCards, partsIn, type LiveCard } from "../core/observe/liveParts.ts";
 import { afterReview, readReviewRecord, REVIEW_IDEAS, reviewLevel, reviewQuestion, reviewTurn, type Finding } from "../core/codeReview.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
+import { METRICS_FILE, overfitting, overfitWords, readMetrics } from "../core/metrics.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { askTurnGuess, fairTurnGuess, GuessRest, taughtBefore, type TurnGuess } from "../core/turnGuess.ts";
 import { CommandWatch, scrub, TerminalWatch, TERMINAL_APPS, type EndedCommand, type Seen } from "../core/observe/trouble.ts";
@@ -62,7 +63,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -86,6 +87,9 @@ export class TeachService {
   private afterGuess: (() => void) | null = null;
   /** Each turn takes a new number: a guess that comes back for an older turn is dropped. */
   private turnSeq = 0;
+  /** metrics.jsonl as last read (its size and time): read again only when it changed. */
+  private metricsSeen = "";
+  private metricsTimer: NodeJS.Timeout | undefined;
   /** The problem the review found this turn, while it is on the card (shown, or asked about in `turnGuess`). */
   private reviewing: Finding | null = null;
   /** "Not sure yet" twice in a row: the next 3 turns explain with no guess. */
@@ -109,6 +113,8 @@ export class TeachService {
     liveMs?: number;
     /** How long a live card must be up to count as read (tests). */
     readMs?: number;
+    /** How often metrics.jsonl is read while training writes it (0 = never; a test calls readMetrics() itself). */
+    metricsMs?: number;
   }) {
     this.thinking = o.thinking ?? (() => {});
     this.ax = o.ax ?? (() => null);
@@ -141,10 +147,46 @@ export class TeachService {
       },
     });
     this.tickTimer = setInterval(() => this.tick(), 30_000);
+    const metricsMs = o.metricsMs ?? 1000;
+    if (metricsMs > 0) this.metricsTimer = setInterval(() => this.readMetrics(), metricsMs);
+  }
+
+  /**
+   * The live loss chart: metrics.jsonl in the project (one line per epoch, which Claude's request asks its training
+   * loop to write), read when it changes. A file started again is a new run. Gone: no chart.
+   */
+  readMetrics() {
+    const path = this.guide.projectFile(METRICS_FILE);
+    let seen = "";
+    try {
+      const st = path ? statSync(path) : null;
+      seen = st ? `${st.size}:${st.mtimeMs}` : "";
+    } catch {
+      /* no file */
+    }
+    if (seen === this.metricsSeen) return;
+    this.metricsSeen = seen;
+    let points: ReturnType<typeof readMetrics> = [];
+    try {
+      points = seen && path ? readMetrics(readFileSync(path, "utf8")) : [];
+    } catch {
+      /* gone again */
+    }
+    const before = this.state.metrics;
+    if (!points.length) {
+      if (!before) return;
+      this.state.metrics = null;
+      return this.push();
+    }
+    const o = overfitting(points);
+    this.state.metrics = { points, overfit: o ? { ...o, text: overfitWords(o) } : null };
+    if (o && !before?.overfit) this.log("understanding", "overfitting alert", { kind: "overfit_alert", at: o.at, best: o.best });
+    this.push();
   }
 
   stop() {
     this.live.stop();
+    clearInterval(this.metricsTimer);
     clearInterval(this.tickTimer);
     clearInterval(this.lookTimer);
   }
