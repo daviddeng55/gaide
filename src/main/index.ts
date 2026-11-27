@@ -445,6 +445,11 @@ else {
     overlay.onDone = () => void guide.doneClicked();
     overlay.onTutor = (action) => {
       if (action === "line") return void guide.showLine();
+      // The picture on the card, to play with: Gaide's window at the Ideas page, at that idea.
+      if (action === "picture-try") {
+        const id = teach?.view().picture?.id;
+        if (id) showMain(`ideas/${id}`);
+      }
       // The permission is off: System Settings at Accessibility, and Gaide's window at its three-step help.
       if (action === "permission") {
         const id = projects?.view().plan?.id;

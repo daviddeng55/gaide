@@ -30,6 +30,7 @@ import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
 import { LossChart } from "./LossChart.tsx";
+import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
@@ -82,6 +83,7 @@ function Termed({ text }: { text: string }) {
 /** The card's width: 360 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
+  if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
   if (!card?.type || card.gaideRuns) return 360;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
   return Math.round(Math.min(500, Math.max(360, longest * CHAR_PX + 52)));
@@ -330,6 +332,23 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
             Show Me
           </TutorButton>
           <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
+          {c.picture && <TutorButton action="picture">See it: {c.picture.label}</TutorButton>}
+        </div>
+      </div>
+    );
+  if (c.state === "picture")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">See it: {c.label}</span>
+        <p>{CARD_PICTURE_SAYS[c.id]}</p>
+        <div style={{ marginTop: 6 }}>
+          <CardPicture id={c.id} />
+        </div>
+        <div className="cc-tutor-row">
+          <TutorButton action="picture-close" primary>
+            Got It
+          </TutorButton>
+          <TutorButton action="picture-try">Try It in Gaide</TutorButton>
         </div>
       </div>
     );
@@ -424,6 +443,7 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
           <TutorButton action="claude-close" primary>
             Got It
           </TutorButton>
+          {c.picture && <TutorButton action="picture">See it: {c.picture.label}</TutorButton>}
         </div>
       )}
     </div>

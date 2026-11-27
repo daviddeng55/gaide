@@ -151,6 +151,8 @@ export async function smokeCard(c: DevContext, dir: string) {
       overfit: { best: 5, text: "The test loss went up 2 epochs in a row while the training loss went down: the model starts to learn the training data by heart (overfitting). The test loss was lowest at epoch 5: stop near there, or train fewer epochs." },
     },
   ];
+  for (const id of ["network", "conv", "split"] as const)
+    claudeCards.push({ state: "picture" as const, id, label: { network: "how a network bends", conv: "a filter sliding over a picture", split: "keeping data back for the test" }[id] } as never);
   for (const [i, claude] of claudeCards.entries()) {
     await c.overlay.point({ x: 260, y: 160 }, claudeStep.say, { card: { ...claudeStep, claude } });
     await wait(1400);

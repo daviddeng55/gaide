@@ -509,3 +509,26 @@ test("the live loss chart: metrics.jsonl read as it grows; an overfitting alert 
     t.teach.stop();
   }
 });
+
+test("a picture on the card: offered when Claude's code adds a ReLU, opened wider on See it, not offered again after Got It", async () => {
+  const t = setup(() => "Claude wrote the model.");
+  try {
+    const l = t.listener();
+    l.turnStart?.();
+    l.edit?.(edit("model.py", "class Net(nn.Module):", "    self.act = nn.ReLU()", '    print("uses train_test_split(")'));
+    let c: CardClaude | null = t.claude.last;
+    assert.deepEqual(c?.state === "live" && c.picture, { label: "how a network bends" });
+    t.teach.tutorAction("picture");
+    c = t.claude.last;
+    assert.deepEqual(c, { state: "picture", id: "network", label: "how a network bends" });
+    t.teach.tutorAction("picture-close");
+    assert.equal(t.teach.view().picture, null);
+    l.turnStart?.();
+    l.edit?.(edit("model2.py", "self.act = nn.ReLU()"));
+    assert.equal(t.teach.view().picture, null, "seen once: not offered again");
+    l.edit?.(edit("data.py", "X_tr, X_te, y_tr, y_te = train_test_split(X, y)"));
+    assert.equal(t.teach.view().picture?.id, "split", "another idea is");
+  } finally {
+    t.teach.stop();
+  }
+});

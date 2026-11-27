@@ -30,7 +30,7 @@ export default function App() {
           {route.page === "new" && <NewProject go={go} />}
           {route.page === "project" && <Project id={route.id} tab={route.tab} go={go} />}
           {route.page === "settings" && <Settings />}
-          {route.page === "ideas" && <Ideas />}
+          {route.page === "ideas" && <Ideas idea={route.idea} />}
           {route.page === "skills" && <Skills go={go} />}
         </div>
       </main>

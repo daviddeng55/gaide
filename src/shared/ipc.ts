@@ -1,5 +1,6 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
 import type { SkillView } from "../core/skills.ts";
+import type { ConceptId } from "./concepts.ts";
 import type { Copyable } from "./bubble.ts";
 import type { CodingAiId } from "./codingAi.ts";
 import type { Point, Rect } from "./pointing.ts";
@@ -85,7 +86,7 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
 /** `showme`, `follow`, `turn-N`/`turn-unsure`, `claude-close`: the Claude block (CardClaude): open the file, Follow
  * Along on or off, a pick in the guess after Claude's turn, and closing the turn's explanation. */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok"] as const;
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok", "picture", "picture-close", "picture-try"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**
@@ -98,13 +99,15 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  * (`guess`; `answer` and `why` once picked), then what it changed (`explained`). The same as Gaide's window shows.
  */
 export type CardClaude =
-  | { state: "live"; text: string; file: string; line?: number; follow: boolean }
+  | { state: "live"; text: string; file: string; line?: number; follow: boolean; picture?: { label: string } }
+  /** Step 6: the picture of an idea Claude's code just added (a ReLU, a Conv2d, a split), the card opened wider. */
+  | { state: "picture"; id: ConceptId; label: string }
   | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
   /** A problem Gaide's plain-code review found in Claude's line, shown and explained (the first time; no question). */
   | { state: "review"; title: string; file: string; line: number; code: string; why: string; fix: string }
   /** Training now: the live loss chart (metrics.jsonl), with the overfitting alert when the rule saw it. */
   | { state: "chart"; points: { epoch: number; train?: number; test?: number }[]; overfit: { best: number; text: string } | null }
-  | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string };
+  | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string; picture?: { label: string } };
 
 export type CardTutor =
   | { state: "offer"; text: string }
@@ -367,6 +370,8 @@ export type TeachView = {
    * The live loss chart: metrics.jsonl in the project, one point per epoch (core/metrics.ts). `overfit`: the test loss
    * went up 2 epochs in a row while the train loss went down; `best` is the epoch to stop near.
    */
+  /** An idea with a picture that Claude's code added this turn (shared/concepts.ts pictureInCode): offered, or open. */
+  picture: { id: ConceptId; label: string; open: boolean } | null;
   metrics: { points: { epoch: number; train?: number; test?: number }[]; overfit: { at: number; best: number; text: string } | null } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;

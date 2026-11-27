@@ -36,6 +36,7 @@ import {
   type TroubleHelp,
 } from "../core/teach.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
+import { pictureInCode } from "../shared/concepts.ts";
 import type { CardClaude, CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { isWritingStep, nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import { terminalLabel } from "./editorTerminal.ts";
@@ -46,6 +47,8 @@ const DIAL = "teach.dial";
 const FOLLOW = "teach.follow";
 /** What the learner did with each problem the review finds (core/codeReview.ts ReviewRecord). */
 const REVIEW = "teach.review";
+/** The ideas whose picture the learner already opened or closed on the card: not offered again. */
+const PICTURES = "teach.pictures";
 
 /** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
 export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
@@ -63,7 +66,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, picture: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -142,7 +145,10 @@ export class TeachService {
       activity: () => this.stuck.attempted(),
       turn: (c) => void this.turn(c),
       edit: (c) => this.edited(c),
-      turnStart: () => this.live.newTurn(),
+      turnStart: () => {
+        this.live.newTurn();
+        if (this.state.picture && !this.state.picture.open) this.state.picture = null; // an offer is for its own turn
+      },
       reset: () => {
         this.endLive();
         this.guessRest.reset();
@@ -279,7 +285,9 @@ export class TeachService {
    * explanation once they picked), so the learner sees it where they look, in VS Code.
    */
   private claudeCard(): CardClaude | null {
-    const { live, turnGuess: g, explanation: x, review: r } = this.state;
+    const { live, turnGuess: g, explanation: x, review: r, picture: p } = this.state;
+    const offer = p && !p.open ? { picture: { label: p.label } } : {};
+    if (p?.open && !r && !(g && g.picked === null)) return { state: "picture", id: p.id, label: p.label };
     if (r) return { state: "review", title: r.title, file: r.file, line: r.line, code: r.code, why: r.why, fix: r.fix };
     // Training now (metrics.jsonl changed in the last 2 minutes), or nothing else to show: the loss chart.
     const m = this.state.metrics;
@@ -288,9 +296,9 @@ export class TeachService {
     if (g && (g.picked === null || !x)) return { state: "guess", file: g.file, line: g.line, question: g.question, options: g.options, picked: g.picked, ...(g.answer !== undefined ? { answer: g.answer } : {}), ...(g.why ? { why: g.why } : {}), ...(g.label ? { label: g.label } : {}) };
     if (x) {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
-      return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}) };
+      return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}), ...offer };
     }
-    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), follow: this.follow() };
+    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), follow: this.follow(), ...offer };
     return null;
   }
 
@@ -310,6 +318,8 @@ export class TeachService {
     if (action.startsWith("turn-")) return this.turnGuess(Number(action.slice(5)));
     if (action === "claude-close") return this.dismiss("explanation");
     if (action === "review-ok") return this.reviewOk();
+    if (action === "picture") return this.picture(true);
+    if (action === "picture-close" || action === "picture-try") return this.picture(false);
     if (action === "close") {
       this.state.hint = null;
       this.state.stuck = null;
@@ -437,6 +447,36 @@ export class TeachService {
   private edited(c: Changes) {
     this.stuck.attempted();
     this.live.add(partsIn(c.diff));
+    // An idea with a tested picture in the lines Claude added (a ReLU, a Conv2d, a split): the card offers it once.
+    if (this.state.picture) return;
+    const code = addedCode(c.diff).map((l) => l.code.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""').replace(/#.*$/, ""));
+    const idea = pictureInCode(code);
+    if (!idea || this.picturesSeen().includes(idea.id)) return;
+    this.state.picture = { id: idea.id, label: idea.label, open: false };
+    this.push();
+  }
+
+  private picturesSeen(): string[] {
+    try {
+      const v = JSON.parse(this.db.getState(PICTURES) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** "See it" on the card: the picture opens (the card grows wider); Got It closes it, and it isn't offered again. */
+  private picture(open: boolean) {
+    const p = this.state.picture;
+    if (!p) return;
+    if (open) {
+      this.state.picture = { ...p, open: true };
+      this.log("understanding", p.label, { kind: "card_picture", idea: p.id });
+    } else {
+      this.db.setState(PICTURES, JSON.stringify([...new Set([...this.picturesSeen(), p.id])]));
+      this.state.picture = null;
+    }
+    this.push();
   }
 
   /** No more live cards: the ones in line are dropped. The parts shown stay known (the guess after the turn needs them). */

@@ -49,7 +49,7 @@ export type Route =
   | { page: "new" }
   | { page: "project"; id: string; tab: "now" | "plan" | "finish" }
   | { page: "settings" }
-  | { page: "ideas" }
+  | { page: "ideas"; idea?: string }
   | { page: "skills" };
 
 export function parseRoute(hash: string): Route {
@@ -57,7 +57,7 @@ export function parseRoute(hash: string): Route {
   if (page === "pick") return id ? { page: "pick", course: id } : { page: "pick" };
   if (page === "new") return { page: "new" };
   if (page === "settings") return { page: "settings" };
-  if (page === "ideas") return { page: "ideas" };
+  if (page === "ideas") return id ? { page: "ideas", idea: id } : { page: "ideas" };
   if (page === "skills") return { page: "skills" };
   if (page === "project" && id) return { page: "project", id, tab: tab === "plan" || tab === "finish" ? tab : "now" };
   return { page: "home" };
