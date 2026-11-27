@@ -211,7 +211,7 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     let v = t.teach.view().live;
     assert.equal(v?.part, "train");
     assert.equal(v?.file, "train.py");
-    assert.equal(v?.text, "Right now Claude is writing the training loop. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data.");
+    assert.match(v?.text ?? "", /^Right now Claude is writing the training loop\. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data\. Claude set epochs = 5: /);
     // The loss waits in line until the training loop has been up a while.
     await wait(10);
     assert.equal(t.teach.view().live?.part, "train");

@@ -80,6 +80,19 @@ test("accuracy: live cards (liveParts.ts) are never wrong", () => {
   assert.deepEqual([...new Set(wrong)], []);
 });
 
+test("accuracy: a value on a live card (liveValues.ts) is written that way in Claude's code", () => {
+  let n = 0;
+  for (const p of programs) {
+    for (const c of partsIn(diffOf(p.lines))) {
+      if (!c.value) continue;
+      n++;
+      const v = c.value.value.replace(/^\((\d+), (\d+)\)$/, "$1, $2");
+      assert.ok(p.lines.some((l) => l.replace(/\s+/g, " ").includes(v)), `${p.name}: "${c.value.text}"`);
+    }
+  }
+  console.log(`values on live cards in ${programs.length} programs: ${n}`);
+});
+
 test("accuracy: review findings (codeReview.ts) are never wrong", () => {
   const wrong: string[] = [];
   const right = new Map<string, number>();

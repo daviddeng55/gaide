@@ -2,6 +2,7 @@
 // Plain code only, no AI: a fixed list of patterns, read on the lines each edit adds. One card for each different
 // part in a turn, not one for each line, and each card stays long enough to read.
 import { diffPriority } from "./snapshot.ts";
+import { valueFor, type LiveValue } from "./liveValues.ts";
 
 export type LivePart = { id: string; what: string; helps: string; for: string };
 type Pattern = LivePart & { re: RegExp; not?: RegExp };
@@ -143,9 +144,12 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
   return out;
 }
 
-/** The ML parts in a diff, each once, in the order they first appear, with the file and line it was seen at. */
-export function partsIn(diff: string): { part: LivePart; file: string; line?: number }[] {
-  const out: { part: LivePart; file: string; line?: number }[] = [];
+/**
+ * The ML parts in a diff, each once, in the order they first appear, with the file and line it was seen at, and the
+ * first value Claude wrote for it in that file (liveValues.ts: `lr=` on the optimizer's card), if any.
+ */
+export function partsIn(diff: string): { part: LivePart; file: string; line?: number; value?: LiveValue }[] {
+  const out: { part: LivePart; file: string; line?: number; value?: LiveValue }[] = [];
   const seen = new Set<string>();
   const lines = addedCode(diff).map((l) => ({ ...l, code: bare(l.code) }));
   const heldBack = lines.some((l) => TEST_DATA.test(l.code));
@@ -155,13 +159,14 @@ export function partsIn(diff: string): { part: LivePart; file: string; line?: nu
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
     const { re: _re, not: _not, ...part } = p;
-    out.push(n ? { part, file, line: n } : { part, file });
+    const value = valueFor(p.id, lines.filter((l) => l.file === file).map((l) => l.code));
+    out.push({ part, file, ...(n ? { line: n } : {}), ...(value ? { value } : {}) });
   }
   return out;
 }
 
-export function liveSentence(p: LivePart): string {
-  return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.`;
+export function liveSentence(p: LivePart, value?: LiveValue): string {
+  return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.${value ? ` ${value.text}` : ""}`;
 }
 
 export type LiveCard = LivePart & { file: string; line?: number; text: string };
@@ -200,11 +205,11 @@ export class LiveCards {
     this.onScreen = [];
   }
 
-  add(found: { part: LivePart; file: string; line?: number }[]) {
-    for (const { part, file, line } of found) {
+  add(found: { part: LivePart; file: string; line?: number; value?: LiveValue }[]) {
+    for (const { part, file, line, value } of found) {
       if (this.seen.has(part.id)) continue;
       this.seen.add(part.id);
-      this.queue.push({ ...part, file, ...(line ? { line } : {}), text: liveSentence(part) });
+      this.queue.push({ ...part, file, ...(line ? { line } : {}), text: liveSentence(part, value) });
     }
     this.pump();
   }
