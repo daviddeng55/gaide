@@ -476,14 +476,15 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const uses = (next < 0 ? later : later.slice(0, next)).filter((x) => x.file === s.file);
   const before = files.get(s.file) ?? "";
   const makes = [...new Set(uses.filter((x) => x.type === "run" && x.makes && !before.includes(x.makes)).map((x) => x.makes!))];
-  const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces && s.code!.split("\n").some((l) => l.trim() === x.replaces!.trim())).map((x) => x.replaces!.trim()))];
+  // The lines a later change needs, as they are in the code: an item inside a list keeps its indent for the check.
+  const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces).map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim())).filter((l): l is string => !!l))];
   const calls = newCalls(s.code!, before);
   const names = namesIn(s.code!).filter((n) => !new RegExp(`\\b${esc(n)}\\b`).test(before));
   const explain = s.explain!.replace(/\s+$/, "");
   const prompt = [
     `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
     `What it is for: ${s.why.trim()}`,
-    keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l}\``).join(", ")}.` : "",
+    keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l.trim()}\``).join(", ")}.` : "",
     names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
     HAS_EPOCHS.test(s.code!) ? METRICS_ASK : "",
@@ -497,7 +498,7 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
     { kind: "file", path, hint: hintFit(`No ${s.file} yet. ${wait}`) },
     ...(calls.length ? [{ kind: "file" as const, path, contains: `\\b(${calls.map(esc).join("|")})\\s*\\(`, hint: hintFit(`${s.file} doesn't have the new piece yet. ${wait}`) }] : []),
     ...makes.map((m): Check => ({ kind: "file", path, contains: esc(m), hint: hintFit(`${s.file} doesn't save ${m} yet. Ask ${ai}: "Make ${s.file} save ${m} at the end."`, `${s.file} doesn't save ${m} yet.`) })),
-    ...keep.map((l): Check => ({ kind: "file", path, contains: linePattern(l), hint: hintFit(`Ask ${ai}: "Put the line ${l} on its own line in ${s.file}." A later step changes it.`) })),
+    ...keep.map((l): Check => ({ kind: "file", path, contains: linePattern(l), hint: hintFit(`Ask ${ai}: "Put the line ${l.trim()} on its own line in ${s.file}." A later step changes it.`) })),
     compiles(s.file),
     // Nothing new to look for in a file that was there already: the learner says when Claude is done.
     ...(!fresh && !calls.length && !makes.length && !keep.length ? [{ kind: "confirm" as const }] : []),
