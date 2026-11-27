@@ -332,14 +332,34 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
         </div>
       </div>
     );
+  if (c.state === "review")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Gaide checked Claude’s code</span>
+        <p className="cc-claude-file">{where(c.file, c.line)}</p>
+        <pre className="cc-claude-line">{c.code}</pre>
+        <p className="cc-guess-q">{c.title}.</p>
+        <p>{c.why}</p>
+        <p>
+          <b>Fix: </b>
+          {c.fix}
+        </p>
+        <div className="cc-tutor-row">
+          <TutorButton action="review-ok" primary>
+            Got It
+          </TutorButton>
+          <TutorButton action="showme">Show Me</TutorButton>
+        </div>
+      </div>
+    );
   if (c.state === "guess") {
     const answered = c.picked !== null;
     const picks: TutorAction[] = ["turn-0", "turn-1", "turn-2", "turn-3"];
     return (
       <div className="cc-claude" role="status" aria-live="polite">
-        <span className="cc-label">Your guess</span>
+        <span className="cc-label">{c.label ?? "Your guess"}</span>
         <p className="cc-claude-file">{where(c.file)}</p>
-        <pre className="cc-claude-line">{c.line}</pre>
+        {c.line && <pre className="cc-claude-line">{c.line}</pre>}
         <p className="cc-guess-q">{c.question}</p>
         {!answered && (
           <div className="cc-claude-picks">

@@ -85,7 +85,7 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
 /** `showme`, `follow`, `turn-N`/`turn-unsure`, `claude-close`: the Claude block (CardClaude): open the file, Follow
  * Along on or off, a pick in the guess after Claude's turn, and closing the turn's explanation. */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close"] as const;
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**
@@ -99,7 +99,9 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  */
 export type CardClaude =
   | { state: "live"; text: string; file: string; line?: number; follow: boolean }
-  | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string }
+  | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
+  /** A problem Gaide's plain-code review found in Claude's line, shown and explained (the first time; no question). */
+  | { state: "review"; title: string; file: string; line: number; code: string; why: string; fix: string }
   | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string };
 
 export type CardTutor =
@@ -353,7 +355,12 @@ export type TeachView = {
    * After the coding AI's turn: a guess on one key line it wrote, about a part whose live card they saw. `picked`: their
    * choice, or "not sure"; `answer` and `why` are only sent once they've picked. The explanation waits until then.
    */
-  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string } | null;
+  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string } | null;
+  /**
+   * After the coding AI's turn: a problem the plain-code review (core/codeReview.ts) found on a line it added, shown
+   * and explained. Later times the same problem comes as a question (in `turnGuess`, with a `label`).
+   */
+  review: { kind: string; title: string; file: string; line: number; code: string; why: string; fix: string } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */
@@ -509,7 +516,9 @@ export type Api = {
     predict: (option: number) => Promise<void>;
     turnGuess: (option: number | "not sure") => Promise<void>;
     /** Show me: VS Code opens the file at the line, of the live card or of the guess. */
-    showMe: (what: "live" | "guess") => Promise<void>;
+    showMe: (what: "live" | "guess" | "review") => Promise<void>;
+    /** "Got It" on a review: the turn's explanation comes next. */
+    reviewOk: () => Promise<void>;
     setFollow: (on: boolean) => Promise<void>;
     explainBack: (answer: string) => Promise<void>;
     dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;

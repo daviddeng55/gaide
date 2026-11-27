@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { addedCode, partsIn } from "./observe/liveParts.ts";
+import { reviewFile } from "./codeReview.ts";
 
 const DIR = join(import.meta.dirname, "accuracy");
 const SCRIPTS = join(DIR, "scripts");
@@ -14,12 +15,14 @@ const SCRIPTS = join(DIR, "scripts");
 /**
  * `parts` maps a live-part id to pieces of text: the label covers every line that has one. A line with no label is
  * no part, so any card on it is wrong. A bug copy names its program in `like` and takes its labels; those may miss
- * a line the bug changed, its own may not. `bugs` are for the review rules (step 2).
+ * a line the bug changed, its own may not. `bugs` are for the review rules (codeReview.ts): a copy also has its
+ * program's bugs whose line is still there.
  */
 type Entry = { like?: string; parts?: Record<string, string[]>; bugs?: { bug: string; at: string; note: string }[] };
 const labels: Record<string, Entry> = JSON.parse(readFileSync(join(DIR, "labels.json"), "utf8"));
 
-type Program = { name: string; lines: string[]; parts: Map<string, string[]>; own: string[] };
+type Bug = { bug: string; at: string };
+type Program = { name: string; lines: string[]; parts: Map<string, string[]>; own: string[]; bugs: Bug[] };
 const programs: Program[] = readdirSync(SCRIPTS)
   .filter((f) => f.endsWith(".py"))
   .sort()
@@ -30,7 +33,9 @@ const programs: Program[] = readdirSync(SCRIPTS)
     for (const src of [labels[e.like ?? ""]?.parts ?? {}, e.parts ?? {}])
       for (const [id, at] of Object.entries(src)) parts.set(id, [...(parts.get(id) ?? []), ...at]);
     const own = [...Object.values(e.parts ?? {}).flat(), ...(e.bugs ?? []).map((b) => b.at)];
-    return { name, lines: readFileSync(join(SCRIPTS, f), "utf8").replace(/\n$/, "").split("\n"), parts, own };
+    const lines = readFileSync(join(SCRIPTS, f), "utf8").replace(/\n$/, "").split("\n");
+    const kept = (labels[e.like ?? ""]?.bugs ?? []).filter((b) => lines.some((l) => l.includes(b.at)));
+    return { name, lines, parts, own, bugs: [...kept, ...(e.bugs ?? [])] };
   });
 
 /** Lines of a new file as Claude's diff, the way the guide sees it. `from` is the first line's number. */
@@ -73,4 +78,21 @@ test("accuracy: live cards (liveParts.ts) are never wrong", () => {
   const ids = [...new Set([...right.keys(), ...missed.keys()])].sort();
   console.log(`live cards in ${programs.length} programs, right / missed: ${ids.map((id) => `${id} ${right.get(id) ?? 0}/${missed.get(id) ?? 0}`).join(", ")}`);
   assert.deepEqual([...new Set(wrong)], []);
+});
+
+test("accuracy: review findings (codeReview.ts) are never wrong", () => {
+  const wrong: string[] = [];
+  const right = new Map<string, number>();
+  const missed: string[] = [];
+  for (const p of programs) {
+    const found = reviewFile("main.py", p.lines.join("\n"));
+    for (const f of found) {
+      const ok = p.bugs.some((b) => b.bug === f.kind && p.lines[f.n - 1]!.includes(b.at));
+      if (ok) right.set(f.kind, (right.get(f.kind) ?? 0) + 1);
+      else wrong.push(`${p.name}:${f.n} ${f.kind}: ${f.code}`);
+    }
+    for (const b of p.bugs) if (!found.some((f) => f.kind === b.bug)) missed.push(`${p.name} ${b.bug}`);
+  }
+  console.log(`review in ${programs.length} programs, right: ${[...right].map(([k, n]) => `${k} ${n}`).join(", ")}; missed: ${missed.join(", ") || "none"}`);
+  assert.deepEqual(wrong, []);
 });

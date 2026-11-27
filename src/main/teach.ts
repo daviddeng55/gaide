@@ -8,7 +8,8 @@ import type { AiClient } from "../core/ai/client.ts";
 import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
-import { LiveCards, partsIn } from "../core/observe/liveParts.ts";
+import { addedCode, LiveCards, partsIn, type LiveCard } from "../core/observe/liveParts.ts";
+import { afterReview, readReviewRecord, REVIEW_IDEAS, reviewLevel, reviewQuestion, reviewTurn, type Finding } from "../core/codeReview.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { isStarter } from "../core/setup/starter.ts";
 import { askTurnGuess, fairTurnGuess, GuessRest, taughtBefore, type TurnGuess } from "../core/turnGuess.ts";
@@ -42,6 +43,8 @@ import type { TurnChanges } from "./observer.ts";
 
 const DIAL = "teach.dial";
 const FOLLOW = "teach.follow";
+/** What the learner did with each problem the review finds (core/codeReview.ts ReviewRecord). */
+const REVIEW = "teach.review";
 
 /** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
 export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
@@ -59,7 +62,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -83,6 +86,8 @@ export class TeachService {
   private afterGuess: (() => void) | null = null;
   /** Each turn takes a new number: a guess that comes back for an older turn is dropped. */
   private turnSeq = 0;
+  /** The problem the review found this turn, while it is on the card (shown, or asked about in `turnGuess`). */
+  private reviewing: Finding | null = null;
   /** "Not sure yet" twice in a row: the next 3 turns explain with no guess. */
   private guessRest = new GuessRest();
 
@@ -164,7 +169,12 @@ export class TeachService {
   }
 
   /** Show me: VS Code opens the file of the live card (at its line) or of the guess (at the guessed line). */
-  async showMe(what: "live" | "guess") {
+  async showMe(what: "live" | "guess" | "review") {
+    if (what === "review") {
+      const r = this.state.review;
+      if (r) await this.guide.openFile(r.file, r.line);
+      return;
+    }
     if (what === "live") {
       const v = this.state.live;
       if (v) await this.guide.openFile(v.file, v.line);
@@ -172,6 +182,7 @@ export class TeachService {
     }
     const g = this.state.turnGuess;
     if (!g) return;
+    if (!g.line.trim()) return void (await this.guide.openFile(g.file)); // "which line?": the line would give it away
     const path = this.guide.projectFile(g.file);
     let n: number | undefined;
     try {
@@ -223,8 +234,9 @@ export class TeachService {
    * explanation once they picked), so the learner sees it where they look, in VS Code.
    */
   private claudeCard(): CardClaude | null {
-    const { live, turnGuess: g, explanation: x } = this.state;
-    if (g && (g.picked === null || !x)) return { state: "guess", file: g.file, line: g.line, question: g.question, options: g.options, picked: g.picked, ...(g.answer !== undefined ? { answer: g.answer } : {}), ...(g.why ? { why: g.why } : {}) };
+    const { live, turnGuess: g, explanation: x, review: r } = this.state;
+    if (r) return { state: "review", title: r.title, file: r.file, line: r.line, code: r.code, why: r.why, fix: r.fix };
+    if (g && (g.picked === null || !x)) return { state: "guess", file: g.file, line: g.line, question: g.question, options: g.options, picked: g.picked, ...(g.answer !== undefined ? { answer: g.answer } : {}), ...(g.why ? { why: g.why } : {}), ...(g.label ? { label: g.label } : {}) };
     if (x) {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
       return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}) };
@@ -243,11 +255,12 @@ export class TeachService {
   /** A button in the card's tutor block: look now, one level deeper, or close it. */
   tutorAction(action: TutorAction) {
     // The Claude block's buttons (no AI call): the same as the window's.
-    if (action === "showme") return void this.showMe(this.state.turnGuess && this.state.turnGuess.picked === null ? "guess" : "live");
+    if (action === "showme") return void this.showMe(this.state.review ? "review" : this.state.turnGuess && this.state.turnGuess.picked === null ? "guess" : "live");
     if (action === "follow") return this.setFollow(!this.follow());
     if (action === "turn-unsure") return this.turnGuess("not sure");
     if (action.startsWith("turn-")) return this.turnGuess(Number(action.slice(5)));
     if (action === "claude-close") return this.dismiss("explanation");
+    if (action === "review-ok") return this.reviewOk();
     if (action === "close") {
       this.state.hint = null;
       this.state.stuck = null;
@@ -393,10 +406,74 @@ export class TeachService {
     this.state.live = null;
     const seen = this.live.shown();
     this.state.turnGuess = null;
+    this.state.review = null;
+    this.reviewing = null;
     this.guessFull = null;
     this.afterGuess = null;
     const ps = this.planAndStep();
     if (!ps) return this.push();
+    // A problem in a line Claude added comes first (plain code, no AI): then the turn's explanation, with no guess.
+    if (this.startReview(c, () => void this.turnRest(c, ps, [], seq))) return this.push();
+    await this.turnRest(c, ps, seen, seq);
+  }
+
+  /**
+   * The review of the lines Claude added this turn: the first problem found, at the learner's level for it (shown,
+   * a guided question, or "which line?"). `then` follows once they're done with it. False: no problem found.
+   */
+  private startReview(c: TurnChanges, then: () => void): boolean {
+    const added = new Map<string, Map<number, string>>();
+    for (const l of addedCode(c.diff)) if (l.n) added.set(l.file, (added.get(l.file) ?? new Map()).set(l.n, l.code));
+    const files: { file: string; text: string; added: Set<number> }[] = [];
+    for (const [file, lines] of added) {
+      const path = this.guide.projectFile(file);
+      try {
+        if (path && file.endsWith(".py")) files.push({ file, text: readFileSync(path, "utf8"), added: new Set(lines.keys()) });
+      } catch {
+        /* the file is gone again */
+      }
+    }
+    const found = reviewTurn(files);
+    const f = found[0];
+    if (!f) return false;
+    const idea = REVIEW_IDEAS[f.kind];
+    let level = reviewLevel(readReviewRecord(this.db.getState(REVIEW)), f.kind);
+    const bad = new Set(found.filter((x) => x.file === f.file).map((x) => x.n));
+    const others = [...(added.get(f.file) ?? [])].filter(([n]) => !bad.has(n)).map(([n, code]) => ({ n, code }));
+    const q = level === "show" ? null : reviewQuestion(f, level, others);
+    if (!q) level = "show";
+    this.reviewing = f;
+    this.afterGuess = then;
+    if (q) {
+      this.guessFull = { part: "review", file: f.file, line: q.line, question: q.question, options: q.options, answer: q.answer, why: q.why };
+      this.state.turnGuess = { part: "review", file: f.file, line: q.line, question: q.question, options: q.options, picked: null, label: "Check Claude’s Code" };
+    } else {
+      this.state.review = { kind: f.kind, title: idea.title, file: f.file, line: f.n, code: f.code, why: idea.why, fix: idea.fix };
+    }
+    // Follow along: VS Code marks the line, except when the question is which line it is.
+    const path = this.follow() && level !== "spot" ? this.guide.projectFile(f.file) : undefined;
+    if (path) this.editor?.follow?.(path, f.n);
+    return true;
+  }
+
+  /** "Got It" on a problem the review showed: counted as seen, then the turn's explanation. */
+  reviewOk() {
+    const r = this.state.review;
+    const f = this.reviewing;
+    if (!r || !f) return;
+    this.db.setState(REVIEW, JSON.stringify(afterReview(readReviewRecord(this.db.getState(REVIEW)), f.kind, false)));
+    this.log("understanding", r.title, { kind: "code_review", level: "show", problem: f.kind, file: f.file, line: f.n });
+    this.state.review = null;
+    this.reviewing = null;
+    const next = this.afterGuess;
+    this.afterGuess = null;
+    this.push();
+    next?.();
+  }
+
+  /** The rest of a turn: the explanation (after a guess on one key line, when `seen` has live cards they read). */
+  private async turnRest(c: TurnChanges, ps: { plan: Plan; step: Step | null }, seen: LiveCard[], seq: number) {
+    if (seq !== this.turnSeq) return; // a newer turn
     const files = c.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
     const plain = plainExplanation(c.files);
     if (plain) {
@@ -435,6 +512,17 @@ export class TeachService {
     if (!v || !g || v.picked !== null) return;
     if (option !== "not sure" && (!Number.isInteger(option) || option < 0 || option >= g.options.length)) return;
     this.state.turnGuess = { ...v, picked: option, answer: g.answer, why: g.why };
+    const f = this.reviewing;
+    if (f) {
+      // A review question: its answer moves the learner on to the next level for this problem.
+      this.reviewing = null;
+      this.db.setState(REVIEW, JSON.stringify(afterReview(readReviewRecord(this.db.getState(REVIEW)), f.kind, option === g.answer)));
+      this.log("understanding", g.question, { kind: "code_review", level: g.line ? "guided" : "spot", problem: f.kind, notSure: option === "not sure", correct: option === g.answer });
+      const next = this.afterGuess;
+      this.afterGuess = null;
+      this.push();
+      return next?.();
+    }
     this.guessRest.picked(option === "not sure");
     this.log("understanding", g.question, {
       kind: "turn_guess",

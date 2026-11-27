@@ -372,7 +372,8 @@ function registerIpc() {
   ipcMain.handle("teach:prompt", () => teach.writePrompt());
   ipcMain.handle("teach:predict", (_e, option: unknown) => teach.predict(Number(option)));
   ipcMain.handle("teach:turn-guess", (_e, option: unknown) => teach.turnGuess(option === "not sure" ? "not sure" : Number(option)));
-  ipcMain.handle("teach:show-me", (_e, what: unknown) => teach.showMe(what === "guess" ? "guess" : "live"));
+  ipcMain.handle("teach:show-me", (_e, what: unknown) => teach.showMe(what === "guess" || what === "review" ? what : "live"));
+  ipcMain.handle("teach:review-ok", () => teach.reviewOk());
   ipcMain.handle("teach:follow", (_e, on: unknown) => teach.setFollow(on === true));
   ipcMain.handle("teach:explain-back", (_e, answer: unknown) => teach.explainBack(str(answer, 1000)));
   ipcMain.handle("teach:dismiss", (_e, what: unknown) => {

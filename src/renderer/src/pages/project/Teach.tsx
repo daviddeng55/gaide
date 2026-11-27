@@ -74,7 +74,7 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
   const name = v.file.split("/").pop();
   return (
     <Group
-      title="Your Guess"
+      title={v.label ?? "Your Guess"}
       action={<Tag>Claude wrote this</Tag>}
       footer={
         answered && (
@@ -94,7 +94,7 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
             Show Me
           </Button>
         </div>
-        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[13px]">{v.line}</pre>
+        {v.line && <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[13px]">{v.line}</pre>}
       </div>
       <p className="px-3 py-2.5 text-[13px] leading-snug font-normal">{v.question}</p>
       {[...v.options, "Not sure yet"].map((o, i) => {
@@ -112,6 +112,32 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
           </button>
         );
       })}
+    </Group>
+  );
+}
+
+/** A problem Gaide's plain-code review found in a line Claude added: what, why, the fix. "Got It" goes on. */
+export function Review({ v }: { v: NonNullable<TeachView["review"]> }) {
+  return (
+    <Group title="Gaide Checked Claude’s Code" action={<Tag>Claude wrote this</Tag>} footer={<><span className="font-semibold text-label">Fix: </span>{v.fix}</>}>
+      <div className="px-3 pt-2.5">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-mono text-[13px] text-label-2" title={v.file}>
+            {v.file.split("/").pop()}:{v.line}
+          </p>
+          <Button size="small" onClick={() => void window.api.teach.showMe("review")}>
+            Show Me
+          </Button>
+        </div>
+        <pre className="selectable mt-1 overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[13px]">{v.code}</pre>
+      </div>
+      <p className="px-3 pt-2.5 text-[13px] leading-snug font-semibold">{v.title}.</p>
+      <p className="px-3 pt-1 pb-2.5 text-[13px] leading-snug">{v.why}</p>
+      <div className="px-3 pb-2.5">
+        <Button size="small" onClick={() => void window.api.teach.reviewOk()}>
+          Got It
+        </Button>
+      </div>
     </Group>
   );
 }

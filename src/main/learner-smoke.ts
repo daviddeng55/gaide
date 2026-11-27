@@ -357,8 +357,13 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     const lastExplained = o.teach.view().explanation?.at;
     hook("stop");
     if (live) {
-      const asked = await until(() => o.teach!.view().turnGuess?.picked === null || (!!o.teach!.view().explanation?.done && o.teach!.view().explanation?.at !== lastExplained), 8000);
-      if (asked && o.teach.view().turnGuess?.picked === null) {
+      const asked = await until(() => !!o.teach!.view().review || o.teach!.view().turnGuess?.picked === null || (!!o.teach!.view().explanation?.done && o.teach!.view().explanation?.at !== lastExplained), 8000);
+      // The review found a problem in Claude's code (a tested course should have none): shown, then Got It.
+      const r = o.teach.view().review;
+      if (r) {
+        log(`  review: ${r.title} at ${r.file}:${r.line}: ${r.code}`);
+        o.teach.reviewOk();
+      } else if (asked && o.teach.view().turnGuess?.picked === null) {
         const g = o.teach.view().turnGuess!;
         log(`  guess on "${g.line}": ${g.question} [${g.options.join(" | ")} | Not sure yet]`);
         o.teach.turnGuess("not sure");

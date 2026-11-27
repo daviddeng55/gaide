@@ -12,12 +12,16 @@ import type { GuideListener, GuideService } from "./guide.ts";
 import type { CardClaude, TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
 import { WRITING_PATH } from "../shared/plan.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const PROMPT = "david@mac send-log %";
 const START = `Last login: Mon Nov 16 09:12:01 on ttys003\n${PROMPT}`;
 const FAILED = `${START} nmp run dev\nzsh: command not found: nmp\n${PROMPT}`;
 
-function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean } = {}) {
+/** `dir`: where the project's files are (the review reads them); none by default. */
+function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean; dir?: string } = {}) {
   const db = new GuideDb(":memory:");
   const plan = db.getPlan(db.createPlan(samplePlan()))!;
   const step = plan.milestones[1].steps[2]; // Run dev server
@@ -32,7 +36,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   /** The Claude block the card was last given (setTutor's last argument). */
   const claude: { last: CardClaude | null } = { last: null };
   const guide = {
-    projectFile: (file: string) => `/proj/${file}`,
+    projectFile: (file: string) => `${o.dir ?? "/proj"}/${file}`,
     openFile: async (file: string, line?: number) => void opened.push({ file, line }),
     setListener: (l: GuideListener) => void (listener = l),
     activePlan: () => plan,
@@ -416,4 +420,63 @@ test("on the step that waits for a part Gaide is still writing: no stuck offer a
   assert.equal(t.teach.view().stuck, null);
   assert.equal(t.teach.view().hint, null);
   t.teach.stop?.();
+});
+
+test("review: a problem in a line Claude added is shown first, then asked with a hint, then 'which line?'; each time the explanation follows", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-review-"));
+  const lines = [
+    "from sklearn.model_selection import train_test_split",
+    "from sklearn.preprocessing import StandardScaler",
+    "X, y = load_data()",
+    "X = StandardScaler().fit_transform(X)",
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)",
+    "model = LogisticRegression()",
+    "model.fit(X_train, y_train)",
+    "print(model.score(X_test, y_test))",
+  ];
+  writeFileSync(join(dir, "train.py"), lines.join("\n") + "\n");
+  const t = setup(() => "Claude scaled, split and trained a model.", { dir });
+  const turn = async () => {
+    t.listener().turnStart?.();
+    t.listener().turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    await wait(20);
+  };
+  try {
+    t.teach.setFollow(true);
+    await turn();
+    const card = (): CardClaude | null => t.claude.last;
+    let c = card();
+    assert.equal(c?.state, "review", "first time: shown and explained, no question");
+    assert.equal(c?.state === "review" && c.line, 4);
+    assert.equal(c?.state === "review" && c.title, "It scales the data before the split");
+    assert.deepEqual(t.followed.at(-1), { path: `${dir}/train.py`, line: 4 }, "VS Code marks the line");
+    assert.equal(t.teach.view().explanation, null, "the explanation waits");
+    t.teach.tutorAction("showme");
+    assert.deepEqual(t.opened.at(-1), { file: "train.py", line: 4 });
+    t.teach.tutorAction("review-ok");
+    await wait(20);
+    assert.equal(t.claude.last?.state, "explained", "then what Claude changed");
+
+    await turn();
+    c = card();
+    assert.equal(c?.state, "guess", "second time: a question");
+    assert.equal(c?.state === "guess" && c.label, "Check Claude’s Code");
+    assert.match(c?.state === "guess" ? c.question : "", /Hint: Which rows does the scaler learn from\?/);
+    const right = t.teach.view().turnGuess!.options.indexOf("It scales the data before the split");
+    t.teach.tutorAction(`turn-${right}` as "turn-0");
+    await wait(20);
+    assert.equal(t.claude.last?.state, "explained");
+    assert.equal(t.teach.view().turnGuess?.answer, right);
+
+    t.followed.length = 0;
+    await turn();
+    c = card();
+    assert.equal(c?.state === "guess" && c.line, "", "after a right answer: which line? (the line itself not shown)");
+    assert.ok(c?.state === "guess" && c.options.includes("X = StandardScaler().fit_transform(X)"));
+    assert.deepEqual(t.followed, [], "VS Code doesn't mark the line: that would give it away");
+    const events = t.db.events({ projectId: t.plan.id, kinds: ["understanding"] }).reverse().filter((e) => (e.data as { kind?: string } | undefined)?.kind === "code_review");
+    assert.deepEqual(events.map((e) => (e.data as { level: string }).level), ["show", "guided"]);
+  } finally {
+    t.teach.stop();
+  }
 });

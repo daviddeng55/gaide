@@ -87,6 +87,7 @@ const api: Api = {
     predict: (option) => ipcRenderer.invoke("teach:predict", option),
     turnGuess: (option) => ipcRenderer.invoke("teach:turn-guess", option),
     showMe: (what) => ipcRenderer.invoke("teach:show-me", what),
+    reviewOk: () => ipcRenderer.invoke("teach:review-ok"),
     setFollow: (on) => ipcRenderer.invoke("teach:follow", on),
     explainBack: (answer) => ipcRenderer.invoke("teach:explain-back", answer),
     dismiss: (what) => ipcRenderer.invoke("teach:dismiss", what),
