@@ -251,6 +251,7 @@ export class GuideService {
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
+      requestFor: (stepId) => (this.requests.has(stepId) ? this.requests.get(stepId)! : undefined),
       before: async (step) => (this.trouble?.stepId === step.id ? this.trouble.first : this.aiFirst(step)),
       help: (step, revealed) => this.withResult(step, this.stepHelp(step, revealed)),
       onPassed: (step, o) => {
@@ -899,6 +900,17 @@ export class GuideService {
     return where === "elsewhere"
       ? { say: `${a.name} is open in another folder. Type ${a.exit} there, then paste this here and press Return`, copy }
       : { say: `First start ${a.name} in your project: paste this here and press Return`, copy };
+  }
+
+  /** The learner's own requests (Decide): the text to copy, or null while its checklist doesn't pass. */
+  private requests = new Map<string, string | null>();
+
+  /** Decide changed the learner's request for a step (undefined: back to the step's own). Shown again if on screen. */
+  setRequest(stepId: string, text: string | null | undefined) {
+    if (text === undefined ? !this.requests.has(stepId) : this.requests.get(stepId) === text) return;
+    if (text === undefined) this.requests.delete(stepId);
+    else this.requests.set(stepId, text);
+    if (this.runner?.view().current?.id === stepId) void this.runner.reshow();
   }
 
   /** Coding AI prompts written for steps (by the teaching layer), for the bubble's Copy button. */

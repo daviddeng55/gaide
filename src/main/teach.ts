@@ -37,6 +37,8 @@ import {
 } from "../core/teach.ts";
 import { CODING_AIS, DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { pictureInCode } from "../shared/concepts.ts";
+import { checklist, choiceFor, decideLevel, needsOf, passes, withGaps, withSettings, type Needs } from "../core/decide.ts";
+import { settingWords } from "../core/observe/liveValues.ts";
 import type { CardClaude, CardTutor, Dial, TeachView, TutorAction } from "../shared/ipc.ts";
 import { isWritingStep, nextStepAfter, type Plan, type Step } from "../shared/plan.ts";
 import { terminalLabel } from "./editorTerminal.ts";
@@ -49,6 +51,8 @@ const FOLLOW = "teach.follow";
 const REVIEW = "teach.review";
 /** The ideas whose picture the learner already opened or closed on the card: not offered again. */
 const PICTURES = "teach.pictures";
+/** Decide: how many requests the learner made on their own (Gaide's version not counted). */
+const DECIDE = "teach.decide";
 
 /** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
 export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
@@ -66,7 +70,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, picture: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, picture: null, decide: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -147,6 +151,7 @@ export class TeachService {
       edit: (c) => this.edited(c),
       turnStart: () => {
         this.live.newTurn();
+        this.decideSent();
         if (this.state.picture && !this.state.picture.open) this.state.picture = null; // an offer is for its own turn
       },
       reset: () => {
@@ -288,6 +293,9 @@ export class TeachService {
     const { live, turnGuess: g, explanation: x, review: r, picture: p } = this.state;
     const offer = p && !p.open ? { picture: { label: p.label } } : {};
     if (p?.open && !r && !(g && g.picked === null)) return { state: "picture", id: p.id, label: p.label };
+    const d = this.state.decide;
+    if (d && !r && !g && !live && !(p?.open))
+      return { state: "decide", level: d.level, choices: d.choices.map((c) => ({ name: c.name, options: c.options, picked: c.picked, why: c.why[c.picked]! })), checks: d.checks, ok: d.ok };
     if (r) return { state: "review", title: r.title, file: r.file, line: r.line, code: r.code, why: r.why, fix: r.fix };
     // Training now (metrics.jsonl changed in the last 2 minutes), or nothing else to show: the loss chart.
     const m = this.state.metrics;
@@ -318,6 +326,9 @@ export class TeachService {
     if (action.startsWith("turn-")) return this.turnGuess(Number(action.slice(5)));
     if (action === "claude-close") return this.dismiss("explanation");
     if (action === "review-ok") return this.reviewOk();
+    if (action === "decide-gaide") return this.decideGaide();
+    const pick = /^pick-(\d)-(\d)$/.exec(action);
+    if (pick) return this.decidePick(Number(pick[1]), Number(pick[2]));
     if (action === "picture") return this.picture(true);
     if (action === "picture-close" || action === "picture-try") return this.picture(false);
     if (action === "close") {
@@ -360,6 +371,7 @@ export class TeachService {
     this.state.predict = null;
     this.predictFull = null;
     this.state.prompt = null;
+    this.startDecide();
     const ps = this.planAndStep();
     if (!ps?.step) return this.push();
     const step = ps.step;
@@ -543,6 +555,86 @@ export class TeachService {
     const path = this.follow() && level !== "spot" ? this.guide.projectFile(f.file) : undefined;
     if (path) this.editor?.follow?.(path, f.n);
     return true;
+  }
+
+  // ---------- Decide: the learner makes the request (step 5) ----------
+
+  private needs: Needs | null = null;
+
+  private decideCount(): number {
+    const n = Number(this.db.getState(DECIDE) ?? 0);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /** A step where Claude Code writes a piece: the learner's request starts at their level, with its checklist. */
+  private startDecide() {
+    const ps = this.planAndStep();
+    const step = ps?.step;
+    const needs = step?.owner === "codingAi" ? needsOf(step) : null;
+    this.needs = needs;
+    if (!step || !needs) {
+      this.state.decide = null;
+      return;
+    }
+    // "Just ship it": always from choices, Gaide's picks already in.
+    const level = this.dial() === "ship" ? "choices" : decideLevel(this.decideCount());
+    const choices = needs.settings
+      .map((x) => {
+        const w = settingWords(x.name);
+        const c = w && choiceFor(x, w);
+        return c && { name: c.name, options: c.options, why: c.why, picked: c.plan };
+      })
+      .filter((c): c is NonNullable<typeof c> => !!c)
+      .slice(0, 3);
+    const request = step.copyText ?? "";
+    const text = level === "choices" ? request : level === "gaps" ? withGaps(request, needs) : "";
+    this.state.decide = { stepId: step.id, level, choices, text, checks: [], ok: false, gaide: false };
+    this.decideChanged();
+  }
+
+  /** The checklist again, and the card's Copy: the request once it passes, nothing until then. */
+  private decideChanged() {
+    const d = this.state.decide;
+    if (!d || !this.needs) return;
+    d.checks = checklist(this.needs, d.text);
+    d.ok = passes(this.needs, d.text);
+    this.guide.setRequest(d.stepId, d.ok ? d.text : null);
+    this.push();
+  }
+
+  decidePick(row: number, option: number) {
+    const d = this.state.decide;
+    const c = d?.choices[row];
+    if (!d || !c || !Number.isInteger(option) || option < 0 || option >= c.options.length) return;
+    c.picked = option;
+    if (d.level === "choices") d.text = withSettings(this.planAndStep()?.step?.copyText ?? d.text, d.choices.map((x) => ({ name: x.name, value: x.options[x.picked]! })));
+    this.decideChanged();
+  }
+
+  decideText(text: string) {
+    const d = this.state.decide;
+    if (!d || d.level === "choices") return;
+    d.text = text;
+    this.decideChanged();
+  }
+
+  /** "Show Gaide's version": the way out. Its request is Gaide's, so it doesn't count toward the next level. */
+  decideGaide() {
+    const d = this.state.decide;
+    if (!d) return;
+    d.text = this.planAndStep()?.step?.copyText ?? d.text;
+    d.gaide = true;
+    this.decideChanged();
+  }
+
+  /** Claude Code started a turn: the request was sent. One made by the learner counts toward the next level. */
+  private decideSent() {
+    const d = this.state.decide;
+    if (!d || d.stepId !== this.stepId) return;
+    const own = d.ok && !d.gaide;
+    if (own) this.db.setState(DECIDE, String(this.decideCount() + 1));
+    this.log("understanding", "request made", { kind: "decide", level: d.level, own, picks: d.choices.map((c) => `${c.name}=${c.options[c.picked]}`) });
+    this.state.decide = null;
   }
 
   /** "Got It" on a problem the review showed: counted as seen, then the turn's explanation. */

@@ -36,7 +36,7 @@ const ROWS: Row[] = [
     re: new RegExp(String.raw`^\s*(?:epochs|num_epochs|n_epochs)\s*=\s*(\d+)\s*$|^\s*for\s+epoch\s+in\s+range\(\s*(\d+)\s*\)|^\s*for\s+epoch\s+in\s+range\(\s*1\s*,\s*(\d+)\s*\+\s*1\s*\)`),
     name: "epochs",
     what: "how many times training goes over all the training data.",
-    bigger: "it trains 10 times longer, and after a point it learns the training data by heart (overfitting).",
+    bigger: "it trains longer, and after a point it learns the training data by heart (overfitting).",
     smaller: "too few passes: the model hasn't learned enough yet (underfitting).",
   },
   {
@@ -93,4 +93,28 @@ export function valueFor(part: string, lines: string[]): LiveValue | null {
     }
   }
   return null;
+}
+
+/** A setting in a piece of code, with its line and the table's words (for Decide: shared/decide.ts). */
+export type Setting = { name: string; value: string; line: string; what: string; bigger: string; smaller: string };
+
+/** The settings written as numbers in this code, each once (not layer sizes: those are the model's shape). */
+export function settingsIn(code: string): Setting[] {
+  const out: Setting[] = [];
+  for (const row of ROWS.filter((r) => !r.lead)) {
+    if (out.some((s) => s.name === row.name)) continue;
+    for (const line of code.split("\n")) {
+      const m = bare(line).match(row.re);
+      if (!m) continue;
+      out.push({ name: row.name, value: m.slice(1).find((x) => x !== undefined)!, line, what: row.what, bigger: row.bigger, smaller: row.smaller });
+      break;
+    }
+  }
+  return out;
+}
+
+/** The table's words for a setting, by its name ("lr"), or null for a name the table doesn't have. */
+export function settingWords(name: string): { what: string; bigger: string; smaller: string } | null {
+  const row = ROWS.find((r) => r.name === name && !r.lead);
+  return row ? { what: row.what, bigger: row.bigger, smaller: row.smaller } : null;
 }

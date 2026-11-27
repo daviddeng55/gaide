@@ -151,6 +151,19 @@ export async function smokeCard(c: DevContext, dir: string) {
       overfit: { best: 5, text: "The test loss went up 2 epochs in a row while the training loss went down: the model starts to learn the training data by heart (overfitting). The test loss was lowest at epoch 5: stop near there, or train fewer epochs." },
     },
   ];
+  claudeCards.push(
+    {
+      state: "decide" as const,
+      level: "choices" as const,
+      choices: [
+        { name: "lr", options: ["0.0001", "0.001", "0.01"], picked: 1, why: "Gaide’s pick. It sets the learning rate: how big a step the optimizer takes each time it changes the weights." },
+        { name: "epochs", options: ["5", "10", "20"], picked: 2, why: "2× bigger: it trains longer, and after a point it learns the training data by heart (overfitting)." },
+      ],
+      checks: [{ label: "the file train.py", ok: true }, { label: "the name model", ok: true }, { label: "keep test data back (the split)", ok: true }, { label: "the metrics.jsonl line each epoch", ok: true }],
+      ok: true,
+    } as never,
+    { state: "decide" as const, level: "write" as const, choices: [], checks: [{ label: "the file train.py", ok: true }, { label: "keep test data back (the split)", ok: false }, { label: "the metrics.jsonl line each epoch", ok: false }], ok: false } as never,
+  );
   for (const id of ["network", "conv", "split"] as const)
     claudeCards.push({ state: "picture" as const, id, label: { network: "how a network bends", conv: "a filter sliding over a picture", split: "keeping data back for the test" }[id] } as never);
   for (const [i, claude] of claudeCards.entries()) {

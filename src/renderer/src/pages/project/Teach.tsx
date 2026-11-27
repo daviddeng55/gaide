@@ -4,7 +4,8 @@ import { X } from "lucide-react";
 import { LossChart } from "../../guide/LossChart.tsx";
 import { useState } from "react";
 import type { CoachView, HintLevel, TeachView } from "../../../../shared/ipc.ts";
-import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Tag, Typing } from "../../ui.tsx";
+import { Button, CopyButton, cx, Group, IconButton, Input, Prose, Row, Spinner, Tag, Textarea, Typing } from "../../ui.tsx";
+import { DECIDE_ASK, SETTING_QUESTION } from "../../../../shared/decideWords.ts";
 
 const dismiss = (what: "explanation" | "hint" | "explainBack" | "stuck") => (
   <IconButton label="Dismiss" onClick={() => void window.api.teach.dismiss(what)}>
@@ -113,6 +114,71 @@ export function TurnGuess({ v }: { v: NonNullable<TeachView["turnGuess"]> }) {
           </button>
         );
       })}
+    </Group>
+  );
+}
+
+/**
+ * Decide (step 5): the learner makes the request. Level 1: pick each setting. Levels 2 and 3: the text, typed here
+ * (the card can't take keys). Copy waits until every item on the list is there; "Show Gaide's Version" is the way out.
+ */
+export function Decide({ v }: { v: NonNullable<TeachView["decide"]> }) {
+  const [text, setText] = useState(v.text);
+  const [shown, setShown] = useState(v.text);
+  // Gaide's version (or a new step) replaces the text from outside: take it.
+  if (v.text !== shown) {
+    setShown(v.text);
+    setText(v.text);
+  }
+  return (
+    <Group title="You Make the Request" action={<Tag>{v.level === "choices" ? "level 1 of 3" : v.level === "gaps" ? "level 2 of 3" : "level 3 of 3"}</Tag>}>
+      <p className="px-3 pt-2.5 text-[13px] leading-snug">{DECIDE_ASK[v.level]}</p>
+      {v.level === "choices" &&
+        v.choices.map((c, r) => (
+          <div key={c.name} className="px-3 pt-2.5">
+            <p className="text-[13px] font-semibold">{SETTING_QUESTION[c.name] ?? c.name}</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {c.options.map((o, i) => (
+                <Button key={i} size="small" variant={i === c.picked ? "primary" : undefined} onClick={() => void window.api.teach.decidePick(r, i)}>
+                  {o}
+                </Button>
+              ))}
+            </div>
+            <p className="mt-1 text-[12.5px] leading-snug text-label-2">{c.why[c.picked]}</p>
+          </div>
+        ))}
+      <div className="px-3 pt-2.5">
+        {v.level === "choices" ? (
+          <pre className="selectable overflow-x-auto rounded-md bg-fill-2 px-2.5 py-1.5 font-mono text-[12px] whitespace-pre-wrap">{v.text}</pre>
+        ) : (
+          <Textarea
+            className="min-h-28 w-full font-mono text-[12px]"
+            value={text}
+            placeholder="Create … in this project: …"
+            onChange={(e) => {
+              setText(e.target.value);
+              void window.api.teach.decideText(e.target.value);
+            }}
+          />
+        )}
+      </div>
+      <p className="flex flex-wrap gap-x-3 gap-y-0.5 px-3 pt-2 text-[12.5px]">
+        {v.checks.map((c) => (
+          <span key={c.label} className={c.ok ? "text-green" : "text-label-3"}>
+            {c.ok ? "✓" : "○"} {c.label}
+          </span>
+        ))}
+      </p>
+      <div className="flex gap-2 px-3 py-2.5">
+        <Button size="small" variant="primary" disabled={!v.ok} onClick={() => void window.api.guide.copy(v.text)}>
+          Copy Request
+        </Button>
+        {v.level !== "choices" && (
+          <Button size="small" onClick={() => void window.api.teach.decideGaide()}>
+            Show Gaide’s Version
+          </Button>
+        )}
+      </div>
     </Group>
   );
 }

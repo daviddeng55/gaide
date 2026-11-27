@@ -7,6 +7,8 @@ import type { AxHelper, Focused } from "../core/ax.ts";
 import type { EndedCommand } from "../core/observe/trouble.ts";
 import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
+import type { NewPlan } from "../core/db.ts";
+import { toTutorMilestones } from "../core/tutorPlan.ts";
 import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
 import type { CardClaude, TeachView } from "../shared/ipc.ts";
@@ -21,10 +23,11 @@ const START = `Last login: Mon Nov 16 09:12:01 on ttys003\n${PROMPT}`;
 const FAILED = `${START} nmp run dev\nzsh: command not found: nmp\n${PROMPT}`;
 
 /** `dir`: where the project's files are (the review reads them); none by default. */
-function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean; dir?: string } = {}) {
+function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean; dir?: string; plan?: NewPlan; step?: [number, number] } = {}) {
   const db = new GuideDb(":memory:");
-  const plan = db.getPlan(db.createPlan(samplePlan()))!;
-  const step = plan.milestones[1].steps[2]; // Run dev server
+  const plan = db.getPlan(db.createPlan(o.plan ?? samplePlan()))!;
+  const [mi, si] = o.step ?? [1, 2];
+  const step = plan.milestones[mi]!.steps[si]!; // Run dev server
   const provider = new MockProvider(reply);
   const said: (First | null)[] = [];
   let listener: GuideListener = {};
@@ -33,6 +36,8 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   const ended: EndedCommand[] = [];
   const opened: { file: string; line?: number }[] = [];
   const followed: { path: string; line?: number }[] = [];
+  /** What Decide gave the card's Copy, each time (null: locked until the checklist passes). */
+  const requests: (string | null | undefined)[] = [];
   /** The Claude block the card was last given (setTutor's last argument). */
   const claude: { last: CardClaude | null } = { last: null };
   const guide = {
@@ -46,6 +51,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     view: () => ({ run: { current: { copyText: "npm run dev", detail: "" } } }),
     lendArrow: async () => {},
     setStepPrompt: () => {},
+    setRequest: (_id: string, x: string | null | undefined) => void requests.push(x),
     setTutor: (_s: unknown, _t: unknown, _ai: unknown, c: CardClaude | null) => void (claude.last = c ?? null),
     tutorLooks: () => null,
     locate: async () => ({}),
@@ -83,7 +89,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { requests, claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -528,6 +534,36 @@ test("a picture on the card: offered when Claude's code adds a ReLU, opened wide
     assert.equal(t.teach.view().picture, null, "seen once: not offered again");
     l.edit?.(edit("data.py", "X_tr, X_te, y_tr, y_te = train_test_split(X, y)"));
     assert.equal(t.teach.view().picture?.id, "split", "another idea is");
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("Decide: the learner makes the request; choices on the card, then gaps and their own words with Copy locked until the list passes", async () => {
+  const code = "import torch\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfor epoch in range(10):\n    loss = step()";
+  const ms = toTutorMilestones([{ title: "Train", goal: "Train it.", kind: "build", steps: [{ type: "write", title: "Write the training", file: "train.py", code, explain: "It trains.", why: "So it learns.", expect: "Saved." }] } as never], new Map(), "claude");
+  const t = setup(() => "", { plan: { ...samplePlan(), milestones: ms } as NewPlan, step: [0, 0] });
+  const requests = t.requests;
+  try {
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    let c: CardClaude | null = t.claude.last;
+    assert.equal(c?.state === "decide" && c.level, "choices");
+    assert.deepEqual(c?.state === "decide" && c.choices.map((x) => x.name), ["lr", "epochs"]);
+    t.teach.tutorAction("pick-0-2");
+    assert.match(requests.at(-1) ?? "", /^Settings: lr = 0\.01, epochs = 10\.$/m, "the pick is in the request to copy");
+    t.listener().turnStart?.(); // sent
+    assert.equal(t.teach.view().decide, null);
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    t.listener().turnStart?.(); // a second one from choices
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    c = t.claude.last;
+    assert.equal(c?.state === "decide" && c.level, "gaps", "after 2: gaps");
+    assert.equal(requests.at(-1), null, "gaps left: Copy waits");
+    t.teach.decideGaide();
+    assert.match(requests.at(-1) ?? "", /^Create train\.py/, "Gaide's version: the way out");
+    t.listener().turnStart?.(); // sent with Gaide's version: not counted
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    assert.equal(t.teach.view().decide?.level, "gaps", "still gaps");
   } finally {
     t.teach.stop();
   }

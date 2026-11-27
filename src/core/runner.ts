@@ -102,6 +102,11 @@ export type RunnerOptions = {
   openAppHint?: Record<string, string>;
   /** The Claude Code prompt written for a step, once it's ready (for the bubble's Copy button). */
   promptFor?: (stepId: string) => string | undefined;
+  /**
+   * The learner's own request for a coding AI's step (Decide, core/decide.ts), in place of the step's: its text, or
+   * null while its checklist doesn't pass (no Copy then, and no request shown). Undefined: the step's own request.
+   */
+  requestFor?: (stepId: string) => string | null | undefined;
   /** What must happen before a step can be done, looked at again as the guide follows the target (null = nothing). */
   before?: (step: Step) => Promise<First | null>;
   /** How long a prefetched location stays good (windows move). */
@@ -815,7 +820,8 @@ export class StepRunner {
     const why = firstSentence(fillText(step.whyItMatters, vars));
     const extra = help?.why ? fillText(help.why, vars) : undefined;
     const runs = help?.button === "do" ? help.command : undefined;
-    const toType = typeText(step, this.revealed);
+    const mine = this.o.requestFor?.(step.id);
+    const toType = mine !== undefined ? (mine ?? undefined) : typeText(step, this.revealed);
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : toType ? fillText(toType, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
     const app = say ? undefined : appOfTarget(step.target);
@@ -870,7 +876,9 @@ export class StepRunner {
     if (help?.button === "none") return undefined;
     if (help?.button === "show") return { text: "", action: "show" };
     if (help?.button === "do") return { text: help.command ?? "", action: "do" };
-    const own = typeText(step, this.revealed);
+    const mine = this.o.requestFor?.(step.id);
+    if (mine === null) return undefined; // their request doesn't pass its checklist yet: Copy waits
+    const own = mine ?? typeText(step, this.revealed);
     if (own) return { text: fillText(own, vars) };
     const prompt = this.o.promptFor?.(step.id);
     if (prompt) return { text: prompt, prompt: true };

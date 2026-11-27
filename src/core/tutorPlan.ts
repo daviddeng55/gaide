@@ -5,6 +5,7 @@
 // it is run or changed; a run writes the file its check waits for). What is wrong is fixed in plain code when it can be,
 // then repaired by the AI; only what is still wrong after that is left out.
 import { z } from "zod";
+import { settingsIn } from "./observe/liveValues.ts";
 import { HAS_EPOCHS, METRICS_ASK } from "./metrics.ts";
 import { CODING_AIS, type CodingAiId } from "../shared/codingAi.ts";
 import type { Check, Plan, Recall } from "../shared/plan.ts";
@@ -479,11 +480,14 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   // The lines a later change needs, as they are in the code: an item inside a list keeps its indent for the check.
   const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces).map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim())).filter((l): l is string => !!l))];
   const calls = newCalls(s.code!, before);
+  const settings = settingsIn(s.code!).filter((x) => !keep.some((l) => l.trim() === x.line.trim()));
   const names = namesIn(s.code!).filter((n) => !new RegExp(`\\b${esc(n)}\\b`).test(before));
   const explain = s.explain!.replace(/\s+$/, "");
   const prompt = [
     `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
     `What it is for: ${s.why.trim()}`,
+    // The settings, as numbers: the learner may pick others (core/decide.ts). Not one on a line a later change needs.
+    settings.length ? `Settings: ${settings.map((x) => `${x.name} = ${x.value}`).join(", ")}.` : "",
     keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l.trim()}\``).join(", ")}.` : "",
     names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",

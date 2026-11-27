@@ -30,6 +30,7 @@ import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
 import { LossChart } from "./LossChart.tsx";
+import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
 import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
@@ -334,6 +335,42 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
           <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
           {c.picture && <TutorButton action="picture">See it: {c.picture.label}</TutorButton>}
         </div>
+      </div>
+    );
+  if (c.state === "decide")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">You make the request</span>
+        <p>{DECIDE_ASK[c.level]}</p>
+        {c.level === "choices" &&
+          c.choices.map((row, r) => (
+            <div key={row.name} className="cc-decide-row">
+              <p className="cc-guess-q">{SETTING_QUESTION[row.name] ?? row.name}</p>
+              <div className="cc-tutor-row cc-decide-chips">
+                {row.options.map((o, i) => (
+                  <TutorButton key={i} action={`pick-${r}-${i}` as TutorAction} primary={i === row.picked}>
+                    {o}
+                  </TutorButton>
+                ))}
+              </div>
+              <p className="cc-decide-why">{row.why}</p>
+            </div>
+          ))}
+        <p className="cc-decide-checks">
+          {c.checks.map((x) => (
+            <span key={x.label} data-ok={x.ok ? "" : undefined}>
+              {x.ok ? "✓" : "○"} {x.label}
+            </span>
+          ))}
+        </p>
+        {c.level !== "choices" && (
+          <div className="cc-tutor-row">
+            <TutorButton action="decide-open" primary>
+              Write It in Gaide
+            </TutorButton>
+            <TutorButton action="decide-gaide">Show Gaide’s Version</TutorButton>
+          </div>
+        )}
       </div>
     );
   if (c.state === "picture")
