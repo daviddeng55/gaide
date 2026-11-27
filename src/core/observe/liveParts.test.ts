@@ -8,7 +8,7 @@ const ids = (d: string) => partsIn(d).map((x) => x.part.id);
 test("the parts of an ML project are found in the lines an edit adds", () => {
   assert.deepEqual(ids(diff("train.py", "for epoch in range(10):", "    optimizer.zero_grad()", "    loss.backward()", "    optimizer.step()")), ["train"]);
   assert.deepEqual(ids(diff("train.py", "optimizer = torch.optim.Adam(model.parameters())", "criterion = nn.CrossEntropyLoss()")), ["optimizer", "loss"]);
-  assert.deepEqual(ids(diff("train.py", "model.eval()", "with torch.no_grad():")), ["test"]);
+  assert.deepEqual(ids(diff("train.py", "model.eval()", "with torch.no_grad():", "    out = model(x_test)")), ["test"]);
   assert.deepEqual(ids(diff("prep.py", "df = pd.read_csv('data.csv')", "X_train, X_test, y_train, y_test = train_test_split(X, y)")), ["load", "split"]);
   assert.deepEqual(ids(diff("model.py", "class Net(nn.Module):", "    self.fc = nn.Linear(4, 3)")), ["model"]);
 });
@@ -22,6 +22,24 @@ test("imports, comments, removed lines and files that aren't code are not read",
   assert.deepEqual(ids("+++ b/train.py\n-loss.backward()\n"), []);
   assert.deepEqual(ids(diff("notes.txt", "loss.backward()")), []);
   assert.deepEqual(ids(diff("app.py", "print('hello')")), [], "no match: no card");
+});
+
+test("found by the accuracy test: words that only look like a part give no card", () => {
+  assert.deepEqual(ids(diff("m.py", "from sklearn.metrics import (", "    accuracy_score,", "    confusion_matrix,", ")")), [], "the names of a long import");
+  assert.deepEqual(ids(diff("m.py", '"""Train a model.', "No nn.Module, no torch.optim.", '"""', "x = 1")), [], "a docstring");
+  assert.deepEqual(ids(diff("m.py", 'print(f"Dataset: {n} images")')), [], "words in a string");
+  assert.deepEqual(ids(diff("m.py", "def step(self, model: nn.Module):")), [], "a type hint");
+  assert.deepEqual(ids(diff("m.py", "if X[c].nunique(dropna=True) == len(X):")), [], "a keyword, not a call");
+  assert.deepEqual(ids(diff("m.py", "X_pca = pca.fit_transform(X_scaled)")), [], "PCA for a plot");
+  assert.deepEqual(ids(diff("m.py", "X = scaler.fit_transform(X)")), ["prep"]);
+});
+
+test("the test card needs held-back data: scoring the training rows is not a test", () => {
+  assert.deepEqual(ids(diff("m.py", "y_pred = model.predict(X_train)")), []);
+  assert.deepEqual(ids(diff("m.py", "y_pred = model.predict(X_test)")), ["test"]);
+  assert.deepEqual(ids(diff("m.py", "acc = model.score(X_val, y_val)")), ["test"]);
+  assert.deepEqual(ids(diff("xor.py", "model.eval()", "with torch.no_grad():", "    probs = model(inputs)")), [], "XOR checked on the rows it learned");
+  assert.deepEqual(ids(diff("m.py", "model.eval()", "for x, y in val_loader:")), ["test"]);
 });
 
 test("a notebook's code is read inside its JSON", () => {
@@ -40,7 +58,7 @@ test("one card for each different part in a turn, and each stays up before the n
     const cards = new LiveCards((c: LiveCard) => shown.push(c.id), 4000);
     cards.add(partsIn(diff("train.py", "optimizer.zero_grad()")));
     cards.add(partsIn(diff("train.py", "loss.backward()"))); // the same part again
-    cards.add(partsIn(diff("train.py", "model.eval()")));
+    cards.add(partsIn(diff("train.py", "acc = accuracy_score(y_test, preds)")));
     assert.deepEqual(shown, ["train"], "the test card waits");
     mock.timers.tick(3999);
     assert.deepEqual(shown, ["train"]);
@@ -72,7 +90,7 @@ test("one card for each different part in a turn, and each stays up before the n
       ["train"],
     );
     cards.newTurn();
-    cards.add(partsIn(diff("train.py", "model.eval()")));
+    cards.add(partsIn(diff("train.py", "acc = accuracy_score(y_test, preds)")));
     mock.timers.tick(1000);
     cards.stop();
     mock.timers.tick(5000);
@@ -98,6 +116,7 @@ test("each part has its line in the new file, from the hunk headers; a notebook'
     "@@ -40,1 +41,2 @@",
     " pass",
     "+    model.eval()",
+    "+    preds = model(X_test)",
     "\\ No newline at end of file",
   ].join("\n");
   assert.deepEqual(

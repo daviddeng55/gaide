@@ -6,10 +6,16 @@ import { diffPriority } from "./snapshot.ts";
 export type LivePart = { id: string; what: string; helps: string; for: string };
 type Pattern = LivePart & { re: RegExp; not?: RegExp };
 
+/** Names of held-back data (`X_test`, `test_loader`, `val_ds`, `valid`), not "eval" or "value". */
+const TEST_DATA = /test|(^|[^a-z])val(id\w*)?(?![a-z])/i;
+/** A test line that names no data: right only when the edit also has held-back data (not XOR checked on its 4 rows). */
+const TEST_MODE = /\.eval\(\)|torch\.no_grad|inference_mode/;
+
 /** First match wins, so the order matters: `optimizer.step()` is the training loop, `optim.Adam(...)` the optimizer. */
 const PATTERNS: Pattern[] = [
   {
     id: "test",
+    // `.predict(X_train)` scores the data it learned from, so a test line must name held-back data (see partsIn).
     re: /\.eval\(\)|torch\.no_grad|inference_mode|accuracy_score|classification_report|confusion_matrix|\.predict\(|\.score\(/,
     what: "the test",
     helps: "check the model on data it never saw",
@@ -32,7 +38,7 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "loader",
-    re: /DataLoader\(|TensorDataset\(|\bDataset\b.*\(/,
+    re: /DataLoader\(|\w*Dataset\(|\(Dataset\)/,
     what: "the data loader",
     helps: "feed the data to the model in small batches",
     for: "training without loading all the data at once",
@@ -46,7 +52,7 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "prep",
-    re: /fillna|dropna|StandardScaler|MinMaxScaler|LabelEncoder|OneHotEncoder|get_dummies|transforms\.|\.fit_transform\(|Normalize\(/,
+    re: /\.(fillna|dropna)\(|StandardScaler|MinMaxScaler|LabelEncoder|OneHotEncoder|get_dummies|transforms\.|([Ss]caler|[Ee]ncoder|[Vv]ectorizer|[Ii]mputer|tfidf)\w*\.fit_transform\(|Normalize\(/,
     what: "the data preparation",
     helps: "put the data in a clean, even form",
     for: "the model, which learns badly from messy or uneven numbers",
@@ -67,7 +73,7 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "model",
-    re: /nn\.(Module|Linear|Conv[123]d|Sequential|LSTM|GRU|RNN|Embedding|Dropout|ReLU|BatchNorm\w*|Flatten)\b|\b(LogisticRegression|LinearRegression|Ridge|Lasso|RandomForest\w*|DecisionTree\w*|KNeighbors\w*|SVC|SVR|GradientBoosting\w*|XGB\w*)\(/,
+    re: /\(nn\.Module\)|nn\.(Linear|Conv[123]d|Sequential|LSTM|GRU|RNN|Embedding|Dropout|ReLU|BatchNorm\w*|Flatten)\b|\b(LogisticRegression|LinearRegression|Ridge|Lasso|RandomForest\w*|DecisionTree\w*|KNeighbors\w*|SVC|SVR|GradientBoosting\w*|XGB\w*)\(/,
     what: "the model",
     helps: "turn the inputs into a prediction",
     for: "the part of the project that learns",
@@ -89,6 +95,14 @@ const PATTERNS: Pattern[] = [
 ];
 
 const SKIP_LINE = /^\s*(#|\/\/|import\s|from\s+\S+\s+import\s)|^\s*$/;
+/** `from x import (` with the names on the lines after it, up to `)`. */
+const IMPORT_OPEN = /^\s*(from\s+\S+\s+)?import\s[^)]*\($/;
+const TRIPLE = /"""|'''/g;
+
+/** The code with the words inside strings and a trailing comment taken out: `print("Dataset: ...")` is not a loader. */
+function bare(code: string): string {
+  return code.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""').replace(/#.*$/, "");
+}
 
 /**
  * The code lines a diff adds, with their file: only code files, not imports, comments or blank lines. `n` is the
@@ -98,6 +112,9 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
   const out: { file: string; code: string; n?: number }[] = [];
   let file = "";
   let n = 0;
+  // Inside a docstring, or inside the names of a long import: skipped. Not known at a hunk's start, so taken as no.
+  let doc = false;
+  let names = false;
   for (const line of diff.split("\n")) {
     const head = line.match(/^\+\+\+ b\/(.+)$/);
     if (head) {
@@ -107,6 +124,7 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
     const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)/);
     if (hunk) {
       n = Number(hunk[1]);
+      doc = names = false;
       continue;
     }
     if (line.startsWith("-") || line.startsWith("\\")) continue; // a removed line, or "\ No newline at end of file"
@@ -115,6 +133,11 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
     // A notebook's diff is JSON: the code is inside quotes ("    loss.backward()\n",).
     const notebook = file.endsWith(".ipynb");
     const code = notebook ? line.slice(1).replace(/^\s*"/, "").replace(/(\\n)?",?\s*$/, "") : line.slice(1);
+    const inDoc = doc || /^\s*("""|\'\'\')/.test(code);
+    if ((code.match(TRIPLE)?.length ?? 0) % 2) doc = !doc;
+    const inNames = names;
+    if (names ? code.includes(")") : IMPORT_OPEN.test(code)) names = !names;
+    if (inDoc || inNames) continue;
     if (!SKIP_LINE.test(code)) out.push(notebook || !at ? { file, code } : { file, code, n: at });
   }
   return out;
@@ -124,8 +147,11 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
 export function partsIn(diff: string): { part: LivePart; file: string; line?: number }[] {
   const out: { part: LivePart; file: string; line?: number }[] = [];
   const seen = new Set<string>();
-  for (const { file, code, n } of addedCode(diff)) {
+  const lines = addedCode(diff).map((l) => ({ ...l, code: bare(l.code) }));
+  const heldBack = lines.some((l) => TEST_DATA.test(l.code));
+  for (const { file, code, n } of lines) {
     const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
+    if (p?.id === "test" && !(TEST_DATA.test(code) || (heldBack && TEST_MODE.test(code)))) continue;
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
     const { re: _re, not: _not, ...part } = p;
