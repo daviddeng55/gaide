@@ -138,6 +138,27 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(1600);
   await shot("card-review.png");
 
+  // 3a. A request to Claude Code: page 1 what it will write, page 2 paste and Copy.
+  const request = {
+    title: "Ask Claude Code: keep some messages for the test",
+    n: 23,
+    of: 36,
+    say: "First read what Claude Code will write, below. Then, in Terminal, where Claude Code is open, click the line you type on, paste the request (press ⌘V) and press Return. When it asks for permission to make or change a file, press Return to say yes. While it writes, the card says which part it is on; **Show Me** opens the file there.",
+    why: "You test a filter on messages it never learned from, like new texts on a real phone. A quarter of the messages are kept back for that.",
+    explain: "`train_test_split` shuffles the rows and cuts them in two: `test_size=0.25` keeps 25% for the test. `random_state=42` makes the shuffle the same every time, so your numbers match these.",
+    type: "Create baseline.py in this project: …\nSettings: test_size = 0.25.",
+    app: "Terminal",
+    owner: "codingAi" as const,
+  };
+  await c.overlay.point({ x: 260, y: 160 }, request.say, { card: request as never });
+  await wait(1400);
+  await shot("card-request-1.png");
+  await (c.overlay as unknown as { win: { webContents: { executeJavaScript: (s: string) => Promise<unknown> } } }).win.webContents.executeJavaScript(
+    `document.querySelector(".cc-page-btn[data-primary]")?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))`,
+  );
+  await wait(800);
+  await shot("card-request-2.png");
+
   // 3b. With Claude: Claude's turn on the card. While it writes, the guess after the turn, then what it changed.
   const claudeStep = { title: "Train the network", n: 22, of: 36, say: "Paste the request into Claude Code and press Return", app: "VS Code", owner: "codingAi" as const };
   const claudeCards = [

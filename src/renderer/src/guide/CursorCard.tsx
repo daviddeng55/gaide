@@ -31,7 +31,7 @@ import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
 import { LossChart } from "./LossChart.tsx";
 import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
-import { requestPreview } from "../../../shared/requestPreview.ts";
+import { requestPreview, shortRequestSay } from "../../../shared/requestPreview.ts";
 import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
@@ -613,7 +613,9 @@ export function CursorCard({
   onGrip?: (e: { x: number; y: number }) => void;
   onUngrip?: () => void;
 }) {
-  const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
+  // A request to the coding AI comes in two pages: what it will write (learn), then paste and Copy (do).
+  const twoPages = card?.owner === "codingAi" && !!card.explain;
+  const blocks = actionStrip(twoPages ? shortRequestSay(card!.say ?? text) : (card?.say ?? text), { app: card?.app, title: card?.title });
   const own = card?.own ?? [];
   const root = useRef<HTMLDivElement>(null);
   const stepId = card ? `${card.n}:${card.title}` : "";
@@ -652,6 +654,19 @@ export function CursorCard({
     });
   // A guess about the step comes before doing it: guess, then do, then see.
   if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
+  // Page 1 of a request: what the coding AI will write (the step's why is above it, on the first page).
+  if (twoPages)
+    parts.push({
+      key: "learn",
+      node: (
+        <div className="cc-explain">
+          <span className="cc-label">What it will write</span>
+          <p>
+            <Words text={card!.explain!} />
+          </p>
+        </div>
+      ),
+    });
 
   // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
   const pieces = card?.type && !card.gaideRuns && !card.owner ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
@@ -717,7 +732,7 @@ export function CursorCard({
             </div>
           )}
           {/* A request to the coding AI: first what it will write and why, then the request (teach, then do). */}
-          {request && card?.explain && (
+          {request && card?.explain && !twoPages && (
             <div className="cc-explain">
               <span className="cc-label">What it will write</span>
               <p>
@@ -725,7 +740,8 @@ export function CursorCard({
               </p>
             </div>
           )}
-          {card?.type && (
+          {/* A request on two pages: only Copy here (page 1 said what it asks for). */}
+          {card?.type && !twoPages && (
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0 || card.owner) && (

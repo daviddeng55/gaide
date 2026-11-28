@@ -509,7 +509,7 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   ];
   return {
     title: fit(`Ask ${ai}: ${s.title.charAt(0).toLowerCase()}${s.title.slice(1)}`, `Ask ${ai} for ${s.file}`),
-    instructions: `First read what ${ai} will write, below. Then, in Terminal, where ${ai} is open, click the line you type on, paste the request (press ⌘V) and press Return. When it asks for permission to make or change a file, press Return to say yes. While it writes, the card says which part it is on; **Show Me** opens the file there.`,
+    instructions: `In Terminal, where ${ai} is open, click the line you type on, paste the request (press ⌘V) and press Return.`,
     whyItMatters: s.why,
     doneWhen: `${ai} wrote ${s.file} and stopped.`,
     expect: `${ai} shows the lines it adds to ${s.file}, then stops and waits for you. ${s.file} is in VS Code's file list.`,

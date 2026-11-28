@@ -15,3 +15,15 @@ export function requestPreview(request: string): string[] {
   }
   return out;
 }
+
+/**
+ * A request step's words, short: only what to do. Plans made before this had more (read first, say yes to a
+ * permission, Show Me): the card's first page already teaches, and the card reacts when those things happen.
+ */
+export function shortRequestSay(say: string): string {
+  return say
+    .replace(/^First read what .*? will write, below\. Then, in /, "In ")
+    .replace(/\s*When it asks for permission[^.]*\./, "")
+    .replace(/\s*While it writes, the card says.*$/, "")
+    .trim();
+}

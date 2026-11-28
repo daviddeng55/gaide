@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { requestPreview } from "./requestPreview.ts";
+import { requestPreview, shortRequestSay } from "./requestPreview.ts";
 
 test("requestPreview: the card shows what is new in a request, not what the card already says", () => {
   const request = [
@@ -23,4 +23,12 @@ test("requestPreview: the card shows what is new in a request, not what the card
   assert.equal(requestPreview("Add to the end of nb.py, after what is there: `fit` learns.")[0], "Add to the end of nb.py, after what is there: what it will write, above.");
   // Not one of Gaide's requests (a learner's own words): all of it.
   assert.deepEqual(requestPreview("Make me a chart\nof the loss"), ["Make me a chart", "of the loss"]);
+});
+
+test("shortRequestSay: an old request step's words, cut to what to do", () => {
+  const old =
+    "First read what Claude Code will write, below. Then, in Terminal, where Claude Code is open, click the line you type on, paste the request (press ⌘V) and press Return. When it asks for permission to make or change a file, press Return to say yes. While it writes, the card says which part it is on; **Show Me** opens the file there.";
+  const short = "In Terminal, where Claude Code is open, click the line you type on, paste the request (press ⌘V) and press Return.";
+  assert.equal(shortRequestSay(old), short);
+  assert.equal(shortRequestSay(short), short);
 });
