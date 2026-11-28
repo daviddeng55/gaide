@@ -676,7 +676,8 @@ export function CursorCard({
   // Where the lines go, in words (never line numbers: they read like the file's own). "In x.py, at the end": the
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
-  const verb = card?.owner === "ai" ? "paste" : "type";
+  // Lines shown on the card are copied (typing out what you can see teaches nothing): "paste", with Copy under them.
+  const verb = "paste";
   const request = card?.owner === "codingAi";
   const pieceLabel = (i: number) =>
     i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;

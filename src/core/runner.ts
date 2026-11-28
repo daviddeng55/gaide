@@ -236,7 +236,7 @@ export function tickableAhead(s: Step): boolean {
 export function explainOf(step: Pick<Step, "explain" | "instructions" | "doneWhen">): string | undefined {
   if (step.explain) return step.explain;
   if (!/ has the lines, saved\.$/.test(step.doneWhen)) return undefined;
-  const m = /(?:Type the lines yourself\.|shows the answer\.)\s+(.+?)\s+Then press ⌘S\./.exec(step.instructions);
+  const m = /(?:Type the lines yourself\.|Copy the lines in\.|shows the answer\.)\s+(.+?)\s+Then press ⌘S\./.exec(step.instructions);
   return m?.[1]?.trim() || undefined;
 }
 

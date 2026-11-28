@@ -290,7 +290,7 @@ const NEW_FILE = (name: string) =>
  */
 export function write(o: { title: string; file: string; fresh: boolean; where?: string; code: string; blanks?: string; think?: string; explain: string; notes?: string[]; why: string; expect: string; want: Line[]; bubble: string; minutes?: number; search: string }): NewStep {
   const where = o.where ?? (o.fresh ? NEW_FILE(o.file) : `In VS Code, click **${o.file}** in the file list and click at the end of its last line. Press Return twice.`);
-  const blanks = o.where ? "" : o.blanks ? `Type the lines yourself, and put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Type the lines yourself.";
+  const blanks = o.where ? "" : o.blanks ? `Copy the lines, then put your own answer where it says ___. ${o.think ?? ""} Stuck? **Show me** shows the answer.` : "Copy the lines in.";
   return {
     title: o.title,
     instructions: `${where} ${blanks} ${o.explain} ${SAVE}`.replace(/\s+/g, " "),

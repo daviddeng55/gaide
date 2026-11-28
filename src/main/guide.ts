@@ -723,7 +723,7 @@ export class GuideService {
     book[skill.id] = after(book[skill.id], { helped, level });
     this.db.setState(SKILLS, JSON.stringify(book));
     const next = levelOf(book[skill.id], { typeFirst: skill.typeFirst, kind: skill.kind });
-    const then = next === "recall" ? "Next time: from memory." : next === "type" ? "Next time you type it yourself." : "";
+    const then = next === "recall" ? "Next time: from memory." : next === "type" && skill.kind === "prompt" ? "Next time you write the request yourself." : "";
     this.winAge = 0;
     this.lastWin = {
       title: step.title,
