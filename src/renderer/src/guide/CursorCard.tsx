@@ -82,13 +82,13 @@ function Termed({ text }: { text: string }) {
   });
 }
 
-/** The card's width: 360 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
+/** The card's width: 320 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
   if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
-  if (!card?.type || card.gaideRuns) return 360;
+  if (!card?.type || card.gaideRuns || card.claude?.state === "walk") return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(500, Math.max(360, longest * CHAR_PX + 52)));
+  return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + 40)));
 }
 
 /** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
@@ -256,7 +256,7 @@ const REVIEW_LABEL = "From last time";
 
 
 /** A button in the tutor block. Its click goes to the main process, like Done (the overlay takes clicks only on buttons). */
-function TutorButton({ action, primary, choice, children }: { action: TutorAction; primary?: boolean; choice?: boolean; children: ReactNode }) {
+function TutorButton({ action, primary, choice, round, label, children }: { action: TutorAction; primary?: boolean; choice?: boolean; round?: boolean; label?: string; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -265,6 +265,8 @@ function TutorButton({ action, primary, choice, children }: { action: TutorActio
       data-action={action}
       data-primary={primary ? "" : undefined}
       data-choice={choice ? "" : undefined}
+      data-round={round ? "" : undefined}
+      aria-label={label}
       onMouseDown={(e) => {
         e.preventDefault();
         void window.api.overlayTutor(action);
@@ -346,26 +348,39 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
       </div>
     );
   if (c.state === "walk")
+    // Slim: where, the part and its boxed words, one sentence, then dots and round ‹ › (the step's own text waits).
     return (
-      <div className="cc-claude" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
-        <p className="cc-walk-of">
-          Claude wrote {c.of} {c.of === 1 ? "part" : "parts"} · {c.at} of {c.of}
+      <div className="cc-walk" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        <p className="cc-walk-top">
+          <span>Claude wrote this</span>
+          <span>{where(c.file, c.line)}</span>
         </p>
-        <span className="cc-label">
+        <p className="cc-walk-part">
           {c.part[0]!.toUpperCase() + c.part.slice(1)}
           {c.words && (
             <>
-              : <code className="cc-boxed">{c.words}</code>
+              {" "}
+              <code className="cc-boxed">{c.words}</code>
             </>
           )}
-        </span>
-        <p className="cc-claude-file">{where(c.file, c.line)}</p>
-        <p>{c.text.replace(/^Right now Claude is writing /, "Claude wrote ")}</p>
-        <div className="cc-tutor-row">
-          <TutorButton action="walk-next" primary>
-            {c.at < c.of ? "Next Part" : "Done"}
-          </TutorButton>
-          {c.at > 1 && <TutorButton action="walk-back">Back</TutorButton>}
+        </p>
+        <p className="cc-walk-text">{c.text.replace(/^Right now Claude is writing [^.]*\.\s*/, "").replace(/^Claude wrote [^.]*\.\s*/, "") || c.text}</p>
+        <div className="cc-walk-bot">
+          <span className="cc-walk-dots" aria-label={`Part ${c.at} of ${c.of}`}>
+            {Array.from({ length: c.of }, (_, i) => (
+              <i key={i} data-on={i === c.at - 1 ? "" : undefined} />
+            ))}
+          </span>
+          <span className="cc-walk-btns">
+            {c.at > 1 && (
+              <TutorButton action="walk-back" round label="Back">
+                <ChevronLeft size={14} strokeWidth={2.4} aria-hidden />
+              </TutorButton>
+            )}
+            <TutorButton action="walk-next" primary round={c.at < c.of} label={c.at < c.of ? "Next part" : "Done"}>
+              {c.at < c.of ? <ChevronRight size={14} strokeWidth={2.4} aria-hidden /> : "Done"}
+            </TutorButton>
+          </span>
         </div>
       </div>
     );
@@ -610,6 +625,8 @@ export function CursorCard({
       return next;
     });
 
+  // Claude's parts walked one at a time: the card is only the step's title and the part (the rest comes back after).
+  const walking = card?.claude?.state === "walk";
   // ---------- the parts ----------
   const parts: { key: string; node: ReactNode }[] = [];
   const before = card && (card.ran || card.result || card.intro || card.guess?.label || card.note);
@@ -839,7 +856,7 @@ export function CursorCard({
           {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} />}
         </span>
         <span className="cc-fig">{done ? "Done" : card ? `${card.n} of ${card.of}` : "Gaide"}</span>
-        {!all && parts.length > 1 && (
+        {!all && !walking && parts.length > 1 && (
           <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
             {parts.map((p, i) => (
               <i key={p.key} data-on={i === shown ? "" : undefined} />
@@ -865,18 +882,18 @@ export function CursorCard({
         </p>
       )}
       {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
-      {card?.why && (all || shown === 0) && (
+      {card?.why && !walking && (all || shown === 0) && (
         <p className="cc-why">
           <Termed text={card.why} />
         </p>
       )}
       {/* A hard idea in this step: its interactive picture is in Gaide's window. */}
-      {see && (all || shown === 0) && (
+      {see && !walking && (all || shown === 0) && (
         <div className="cc-tutor-row">
           <TutorButton action="see">See it: {see.label}</TutorButton>
         </div>
       )}
-      {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
+      {walking ? null : all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
       {meaning && (
         <div className="cc-meaning" role="status" aria-live="polite">
           <span className="cc-label">{meaning.word}</span>
@@ -915,6 +932,7 @@ export function CursorCard({
           </div>
         </div>
       )}
+      {!walking && (
       <footer className="cc-foot">
         {askable && (
           <>
@@ -951,6 +969,7 @@ export function CursorCard({
           )}
         </span>
       </footer>
+      )}
       </div>
     </TermsCtx.Provider>
   );

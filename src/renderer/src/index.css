@@ -2069,6 +2069,180 @@ select:focus {
   margin: 2px 0 0;
 }
 
+/* ---------- the card, slim and dark (draft C) ----------
+   Dark like the Mac's own small panels: calm on a dark editor, clear on a white page. The card's colours come from
+   these variables, so every box on it follows. Smaller type and padding than before; the title stays, so the learner
+   always sees what the step is. */
+.cc {
+  --bubble: rgb(30 30 34 / 0.94);
+  --bubble-ink: rgb(255 255 255 / 0.9);
+  --bubble-edge: rgb(255 255 255 / 0.12);
+  --accent: #4d8dff;
+  --accent-soft: rgb(77 141 255 / 0.2);
+  --green: #3ccf6e;
+  --orange: #ff9f5a;
+  --holo: #a99cff;
+  padding: 0 14px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.5),
+    inset 0 0 0 0.5px var(--bubble-edge),
+    0 12px 32px -8px rgb(0 0 0 / 0.5);
+}
+.cc[data-done] {
+  box-shadow:
+    0 0 0 1.5px var(--green),
+    0 12px 32px -8px rgb(0 0 0 / 0.5);
+}
+.cc-bar {
+  margin: 0 -14px 8px;
+  padding: 11px 14px 0;
+  gap: 8px;
+  font-size: 11px;
+}
+.cc-track {
+  height: 3px;
+}
+.cc-title {
+  margin-bottom: 4px;
+  font-size: 15px;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+}
+.cc-why,
+.cc-say,
+.cc-guess-about,
+.cc-guess-q {
+  font-size: 13px;
+  line-height: 18px;
+}
+.cc-why {
+  margin-bottom: 8px;
+}
+.cc-label {
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.cc-guess .cc-label {
+  color: var(--holo);
+}
+.cc-guess,
+.cc-result,
+.cc-hint,
+.cc-ran,
+.cc-tutor,
+.cc-meaning,
+.cc-change,
+.cc-claude {
+  padding: 8px 10px 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.cc-choice {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  background: rgb(255 255 255 / 0.06);
+}
+.cc-code {
+  font-size: 12px;
+  line-height: 15.5px;
+  background: rgb(0 0 0 / 0.3);
+}
+.cc-foot {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.cc-done-btn,
+.cc-page-btn {
+  min-height: 28px;
+  font-size: 13px;
+}
+.cc-done-btn {
+  padding: 4px 12px 4px 14px;
+}
+.cc-tutor-btn {
+  min-height: 26px;
+  padding: 3px 11px;
+  font-size: 12.5px;
+}
+.cc-boxed {
+  border-color: #6d9bff;
+  background: rgb(109 155 255 / 0.15);
+  color: #9dbcff;
+}
+
+/* Claude's parts, one at a time: a thin blue edge (VS Code's box colour), where, the part, one sentence, then the
+   dots and round ‹ ›. */
+.cc-walk {
+  margin: 6px -14px 0;
+  padding: 8px 14px 0 12px;
+  border-top: 0.5px solid var(--bubble-edge);
+  box-shadow: inset 2px 0 0 #6d9bff;
+}
+.cc-walk-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 600 11px/14px var(--font-sans);
+  color: color-mix(in srgb, var(--bubble-ink) 50%, transparent);
+}
+.cc-walk-top span:last-child {
+  font: 11px/14px var(--font-mono);
+}
+.cc-walk-part {
+  margin-top: 5px !important;
+  font-weight: 600;
+}
+.cc-walk-text {
+  margin-top: 3px !important;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--bubble-ink) 75%, transparent);
+}
+.cc-walk-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+}
+.cc-walk-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.cc-walk-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+}
+.cc-walk-dots i[data-on] {
+  background: #6d9bff;
+}
+.cc-walk-btns {
+  display: inline-flex;
+  gap: 5px;
+}
+.cc-tutor-btn[data-round] {
+  justify-content: center;
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--bubble-ink);
+}
+.cc-tutor-btn[data-round][data-primary] {
+  background: var(--accent);
+  color: #fff;
+}
+
 /* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
 .holo-courses {
   display: flex;
