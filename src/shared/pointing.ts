@@ -114,6 +114,21 @@ export function place(tip: Point, display: Rect, bubble: { w: number; h: number 
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** How far from the typing line the arrow's tip stays, when the line's own box isn't known. */
+const LINE_DROP = 14;
+
+/**
+ * Where to aim at a line you type on (`tip` and `area` display-relative): just under the line, so the arrow (its body
+ * goes down from the tip) and the card are below it. Near the screen's bottom, just above it instead. `area` counts
+ * as the line only when it is about one line tall.
+ */
+export function offLine(tip: Point, area: Rect | null | undefined, display: Rect, bubble: { w: number; h: number }): Point {
+  const line = area && area.h <= 40 ? area : null;
+  const below = { x: tip.x, y: line ? line.y + line.h + 3 : tip.y + LINE_DROP };
+  if (below.y + ARROW_SIZE + GAP + bubble.h <= display.h - 8) return below;
+  return { x: tip.x, y: line ? line.y - 3 : tip.y - LINE_DROP };
+}
+
 /** Room kept from the screen's edge, and above for the menu bar, when the card is parked. */
 const PARK_EDGE = 12;
 const MENU_BAR = 40;
