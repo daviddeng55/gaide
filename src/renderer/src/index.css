@@ -2027,12 +2027,14 @@ select:focus {
   content: "↳ ";
 }
 
-/* The card's top bar: grab it to move the card (it takes the press, like a button). */
-.cc-bar[data-grip] {
+/* The card's top bar and the step's title: grab them to move the card (they take the press, like a button). */
+.cc-bar[data-grip],
+.cc-title[data-grip] {
   pointer-events: auto;
   cursor: grab;
 }
-.cc-bar[data-grip]:active {
+.cc-bar[data-grip]:active,
+.cc-title[data-grip]:active {
   cursor: grabbing;
 }
 

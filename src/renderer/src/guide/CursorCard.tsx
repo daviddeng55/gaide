@@ -31,6 +31,7 @@ import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
 import { LossChart } from "./LossChart.tsx";
 import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
+import { requestPreview } from "../../../shared/requestPreview.ts";
 import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
@@ -509,6 +510,13 @@ type Box = { x: number; y: number; w: number; h: number };
 const partOf = new Map<string, number>();
 
 /** Where a button is inside the card (its offsets added up to the card's own corner). */
+/** The bar and the title below it, as one box (the gap between them too, so no press falls through it). */
+function gripBox(bar: Box, title: Box | null): Box {
+  if (!title) return bar;
+  const [x, y] = [Math.min(bar.x, title.x), Math.min(bar.y, title.y)];
+  return { x, y, w: Math.max(bar.x + bar.w, title.x + title.w) - x, h: Math.max(bar.y + bar.h, title.y + title.h) - y };
+}
+
 function boxIn(card: HTMLElement, b: HTMLElement): Box {
   let [x, y] = [0, 0];
   for (let e: HTMLElement | null = b; e && e !== card; e = e.offsetParent as HTMLElement | null) [x, y] = [x + e.offsetLeft, y + e.offsetTop];
@@ -673,7 +681,7 @@ export function CursorCard({
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0 || card.owner) && (
-                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : request ? "Your request: copy it" : "Change the orange parts"}</span>
+                <span className="cc-label">{card.gaideRuns ? "Gaide runs" : card.owner === "ai" ? "The AI wrote these lines: copy them" : request ? (card.explain ? "Your request, in short (Copy gives all of it)" : "Your request: copy it") : "Change the orange parts"}</span>
               )}
               <div className="cc-code" data-runs={card.gaideRuns ? "" : undefined}>
                 {card.gaideRuns ? (
@@ -691,7 +699,7 @@ export function CursorCard({
                 ) : (
                   // One block per line: a line too long for the card wraps with its rest indented, so it can't be
                   // taken for a new line (`… == ⏎ 0)).sum()` read as two lines).
-                  (piece ? piece.lines : card.type.split("\n")).map((l, k) => (
+                  (piece ? piece.lines : request && card.explain ? requestPreview(card.type) : card.type.split("\n")).map((l, k) => (
                     <div key={k} className="cc-cline">
                       {l || " "}
                     </div>
@@ -746,6 +754,7 @@ export function CursorCard({
     const copy = q(".guide-copy")[0];
     const doneBtn = q(".cc-done-btn")[0];
     const bar = q(".cc-bar")[0];
+    const title = q(".cc-title")[0];
     const l: CardLayout = {
       h: el.offsetHeight,
       copy: copy ? boxIn(el, copy) : null,
@@ -754,7 +763,8 @@ export function CursorCard({
       tutor: q(".cc-tutor-btn").map((b) => ({ ...boxIn(el, b), action: b.dataset.action as TutorAction })),
       pages: q(".cc-page-btn").map((b) => boxIn(el, b)),
       terms: q(".cc-term").map((b) => boxIn(el, b)),
-      grip: bar && onGrip ? boxIn(el, bar) : null,
+      // The top bar and the step's title, as one handle (the bar alone was too thin to find).
+      grip: bar && onGrip ? gripBox(boxIn(el, bar), title ? boxIn(el, title) : null) : null,
     };
     onLayout(l);
   });
@@ -809,7 +819,20 @@ export function CursorCard({
           <Check size={11} strokeWidth={3} />
         </span>
       </header>
-      {card && <p className="cc-title">{card.title}</p>}
+      {card && (
+        <p
+          className="cc-title"
+          data-grip={onGrip ? "" : undefined}
+          onMouseDown={(e) => {
+            if (!onGrip) return;
+            e.preventDefault();
+            if (e.detail >= 2) return onUngrip?.();
+            onGrip({ x: e.clientX, y: e.clientY });
+          }}
+        >
+          {card.title}
+        </p>
+      )}
       {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
       {card?.why && (all || shown === 0) && (
         <p className="cc-why">
