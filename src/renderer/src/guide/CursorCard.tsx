@@ -325,8 +325,15 @@ function where(file: string, line?: number) {
 function ClaudeBlock({ c }: { c: CardClaude }) {
   if (c.state === "live")
     return (
-      <div className="cc-claude" role="status" aria-live="polite">
-        <span className="cc-label">Claude wrote this</span>
+      // With the words boxed in blue in VS Code: a blue edge, and the card names the same words.
+      <div className="cc-claude" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        {c.words && c.part ? (
+          <span className="cc-label">
+            {c.part[0]!.toUpperCase() + c.part.slice(1)}: <code className="cc-boxed">{c.words}</code>
+          </span>
+        ) : (
+          <span className="cc-label">Claude wrote this</span>
+        )}
         <p className="cc-claude-file">{where(c.file, c.line)}</p>
         <p>{c.text}</p>
         <div className="cc-tutor-row">

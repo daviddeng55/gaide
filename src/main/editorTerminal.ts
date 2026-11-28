@@ -98,11 +98,12 @@ export class EditorTerminal {
 
   /**
    * Follow along: the helper opens this file (at the line) in the editor window that has it, beside the terminal and
-   * without taking the keyboard. Only a path and a line go in the file; the helper drops a request older than 10 s.
+   * without taking the keyboard. Only a path, a line and the columns of the words to box go in the file; the helper
+   * drops a request older than 10 s.
    */
-  follow(path: string, line?: number, now = Date.now()) {
+  follow(path: string, line?: number, words?: { from: number; to: number }, now = Date.now()) {
     try {
-      writeFileSync(this.followFile, JSON.stringify({ at: now, path, ...(line ? { line } : {}) }));
+      writeFileSync(this.followFile, JSON.stringify({ at: now, path, ...(line ? { line } : {}), ...(line && words ? { words } : {}) }));
     } catch {
       /* Gaide's folder is gone: nothing to open */
     }

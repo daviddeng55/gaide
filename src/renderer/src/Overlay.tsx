@@ -474,7 +474,10 @@ export default function Overlay() {
      * The cursor guide: the arrow glides to the exact spot, and the card stands beside it, clear of the target. A new
      * step waits for the last one's green check, then slides in; the same step only moves or changes its words.
      */
-    function pointCursor(ev: Extract<OverlayEvent, { type: "point" }>, n: number) {
+    function pointCursor(given: Extract<OverlayEvent, { type: "point" }>, n: number) {
+      // The card is about words Claude is writing, boxed in blue in VS Code: that box is the link, so no arrow.
+      const boxed = given.card?.claude?.state === "live" && !!given.card.claude.words;
+      const ev = boxed ? { ...given, arrow: false } : given;
       if (guyAt.current) {
         guyAt.current = null; // the character steps aside
         setGuy((g) => ({ ...g, visible: false, slide: false, pose: "idle" }));

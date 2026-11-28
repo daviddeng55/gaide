@@ -80,6 +80,23 @@ test("accuracy: live cards (liveParts.ts) are never wrong", () => {
   assert.deepEqual([...new Set(wrong)], []);
 });
 
+test("accuracy: the words boxed in blue are on the card's own line, whole, and name the part", () => {
+  const seen: string[] = [];
+  for (const p of programs) {
+    for (const c of partsIn(diffOf(p.lines))) {
+      const w = c.words;
+      assert.ok(w, `${p.name}:${c.line} "${c.part.what}": no words to box`);
+      const line = p.lines[c.line! - 1]!;
+      assert.equal(line.slice(w.from, w.to), w.text, `${p.name}:${c.line}: the columns don't fit the line`);
+      // Whole: not cut in the middle of a name, no space or bracket at either end.
+      assert.ok(!/[\w.]/.test(line[w.from - 1] ?? "") && !/\w/.test(line[w.to] ?? ""), `${p.name}:${c.line}: "${w.text}" is cut out of "${line.trim()}"`);
+      assert.ok(/^[\w.]/.test(w.text) && !/[\s(]$/.test(w.text), `${p.name}:${c.line}: "${w.text}"`);
+      seen.push(`${c.part.id}: ${w.text}`);
+    }
+  }
+  console.log(`boxed words: ${[...new Set(seen)].sort().join(" | ")}`);
+});
+
 test("accuracy: a value on a live card (liveValues.ts) is written that way in Claude's code", () => {
   let n = 0;
   for (const p of programs) {

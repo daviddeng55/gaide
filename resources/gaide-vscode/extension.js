@@ -46,17 +46,32 @@ function makeMark() {
 }
 
 /**
+ * The words on that line that make it the part Gaide's card is about (`train_test_split`, `loss.backward`): a blue
+ * box round them, the same blue as the card's edge, so the eye goes from the card to the words.
+ */
+function makeBox() {
+  return vscode.window.createTextEditorDecorationType({
+    border: "2px solid rgba(47, 111, 237, 0.95)",
+    borderRadius: "4px",
+    backgroundColor: "rgba(47, 111, 237, 0.14)",
+  });
+}
+
+/**
  * Follow along: opens the file Gaide names (at its line) beside the terminal, with the keyboard left where it is,
  * puts the line in the middle of the screen and marks it. Only in the window whose folder has the file, and only
  * while Gaide guides. `now` and `isGuiding` are for tests.
  */
-function follower(mark, o = {}) {
+function follower(mark, o = {}, box = null) {
   let last = 0;
   let marked = null;
   let timer = null;
   const unmark = () => {
     clearTimeout(timer);
-    if (marked) marked.setDecorations(mark, []);
+    if (marked) {
+      marked.setDecorations(mark, []);
+      if (box) marked.setDecorations(box, []);
+    }
     marked = null;
   };
   const open = async (req) => {
@@ -87,6 +102,11 @@ function follower(mark, o = {}) {
     if (!editor || line >= editor.document.lineCount) return;
     const range = new vscode.Range(line, 0, line, 0);
     editor.setDecorations(mark, [range]);
+    // The words, by column, only when they fit on the line as it is now (Claude may have changed it since).
+    const w = req.words;
+    const text = editor.document.lineAt(line).text;
+    if (box && w && Number.isInteger(w.from) && Number.isInteger(w.to) && w.from >= 0 && w.to > w.from && w.to <= text.length)
+      editor.setDecorations(box, [new vscode.Range(line, w.from, line, w.to)]);
     editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
     marked = editor;
     timer = setTimeout(unmark, MARK_MS);
@@ -96,7 +116,8 @@ function follower(mark, o = {}) {
 
 function watchFollow(context) {
   const mark = makeMark();
-  const f = follower(mark);
+  const box = makeBox();
+  const f = follower(mark, {}, box);
   const read = () => {
     try {
       return JSON.parse(fs.readFileSync(FOLLOW, "utf8"));
@@ -105,7 +126,7 @@ function watchFollow(context) {
     }
   };
   fs.watchFile(FOLLOW, { interval: 500 }, () => void f.open(read()));
-  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) }, { dispose: f.unmark }, mark);
+  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) }, { dispose: f.unmark }, mark, box);
 }
 
 function activate(context) {

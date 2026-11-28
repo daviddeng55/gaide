@@ -148,19 +148,48 @@ export function addedCode(diff: string): { file: string; code: string; n?: numbe
  * The ML parts in a diff, each once, in the order they first appear, with the file and line it was seen at, and the
  * first value Claude wrote for it in that file (liveValues.ts: `lr=` on the optimizer's card), if any.
  */
-export function partsIn(diff: string): { part: LivePart; file: string; line?: number; value?: LiveValue }[] {
-  const out: { part: LivePart; file: string; line?: number; value?: LiveValue }[] = [];
+/** The code with the words in strings and a trailing comment blanked out, the same length (so columns still fit). */
+function masked(code: string): string {
+  const out = code.replace(/(["'])(?:\\.|(?!\1).)*\1/g, (m) => m[0] + "_".repeat(m.length - 2) + m[0]);
+  const hash = out.indexOf("#");
+  return hash < 0 ? out : out.slice(0, hash) + " ".repeat(out.length - hash);
+}
+
+/** Where on a line the words that make it this part are: 0-based columns, `to` not included. */
+export type KeyWords = { from: number; to: number; text: string };
+
+/**
+ * The words on a code line that make it this part, for the blue box in VS Code and the card: what the rule matched,
+ * without brackets or spaces round it, and with the name before a dot (`.backward(` is `loss.backward`).
+ */
+export function keyWordsIn(re: RegExp, code: string): KeyWords | null {
+  const m = new RegExp(re.source, re.flags.replace("g", "")).exec(masked(code));
+  if (!m) return null;
+  let [from, to] = [m.index, m.index + m[0].length];
+  while (from < to && /[\s(]/.test(code[from]!)) from++;
+  while (to > from && /[\s()]/.test(code[to - 1]!)) to--;
+  while (from > 0 && /[\w.]/.test(code[from - 1]!)) from--;
+  // A rule that stops at a dot or inside a name (`transforms.`): on to the end of the name.
+  while (to < code.length && (/\w/.test(code[to]!) || (code[to - 1] === "." && /\w/.test(code[to]!)))) to++;
+  while (to > from && code[to - 1] === ".") to--;
+  return to > from ? { from, to, text: code.slice(from, to) } : null;
+}
+
+export function partsIn(diff: string): { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[] {
+  const out: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[] = [];
   const seen = new Set<string>();
-  const lines = addedCode(diff).map((l) => ({ ...l, code: bare(l.code) }));
+  const lines = addedCode(diff).map((l) => ({ ...l, raw: l.code, code: bare(l.code) }));
   const heldBack = lines.some((l) => TEST_DATA.test(l.code));
-  for (const { file, code, n } of lines) {
+  for (const { file, code, raw, n } of lines) {
     const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
     if (p?.id === "test" && !(TEST_DATA.test(code) || (heldBack && TEST_MODE.test(code)))) continue;
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
     const { re: _re, not: _not, ...part } = p;
     const value = valueFor(p.id, lines.filter((l) => l.file === file).map((l) => l.code));
-    out.push({ part, file, ...(n ? { line: n } : {}), ...(value ? { value } : {}) });
+    // The words to box: only with a line number (a notebook's diff lines are JSON, not the cell's own columns).
+    const words = n ? keyWordsIn(p.re, raw) : null;
+    out.push({ part, file, ...(n ? { line: n } : {}), ...(value ? { value } : {}), ...(words ? { words } : {}) });
   }
   return out;
 }
@@ -169,7 +198,7 @@ export function liveSentence(p: LivePart, value?: LiveValue): string {
   return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.${value ? ` ${value.text}` : ""}`;
 }
 
-export type LiveCard = LivePart & { file: string; line?: number; text: string };
+export type LiveCard = LivePart & { file: string; line?: number; text: string; words?: KeyWords };
 
 /** How long a card stays before the next one in line takes its place. */
 export const LIVE_CARD_MS = 4000;
@@ -205,11 +234,11 @@ export class LiveCards {
     this.onScreen = [];
   }
 
-  add(found: { part: LivePart; file: string; line?: number; value?: LiveValue }[]) {
-    for (const { part, file, line, value } of found) {
+  add(found: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[]) {
+    for (const { part, file, line, value, words } of found) {
       if (this.seen.has(part.id)) continue;
       this.seen.add(part.id);
-      this.queue.push({ ...part, file, ...(line ? { line } : {}), text: liveSentence(part, value) });
+      this.queue.push({ ...part, file, ...(line ? { line } : {}), ...(words ? { words } : {}), text: liveSentence(part, value) });
     }
     this.pump();
   }

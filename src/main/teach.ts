@@ -55,7 +55,7 @@ const PICTURES = "teach.pictures";
 const DECIDE = "teach.decide";
 
 /** Gaide's helper in VS Code: the commands that ended in its terminal, and (follow along) a file to open there. */
-export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number): void };
+export type EditorHelper = { poll(): EndedCommand[]; follow?(path: string, line?: number, words?: { from: number; to: number }): void };
 const VSCODE = "com.microsoft.VSCode";
 /** How often the terminal in front is read for a new error, while a step is on screen. */
 const LOOK_MS = 1500;
@@ -136,11 +136,12 @@ export class TeachService {
     this.guide = o.guide;
     this.send = o.send;
     this.live = new LiveCards((c) => {
-      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}) };
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}) };
       this.push();
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
+      // It marks the line, and draws a blue box round the words the card names.
       const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
-      if (path) this.editor?.follow?.(path, c.line);
+      if (path) this.editor?.follow?.(path, c.line, c.words && { from: c.words.from, to: c.words.to });
     }, o.liveMs, { readMs: o.readMs });
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
@@ -306,7 +307,7 @@ export class TeachService {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
       return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}), ...offer };
     }
-    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), follow: this.follow(), ...offer };
+    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), ...(live.words ? { words: live.words, part: live.what } : {}), follow: this.follow(), ...offer };
     return null;
   }
 
