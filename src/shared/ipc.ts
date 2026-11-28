@@ -86,7 +86,7 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
 /** `showme`, `follow`, `turn-N`/`turn-unsure`, `claude-close`: the Claude block (CardClaude): open the file, Follow
  * Along on or off, a pick in the guess after Claude's turn, and closing the turn's explanation. */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok", "picture", "picture-close", "picture-try", "pick-0-0", "pick-0-1", "pick-0-2", "pick-1-0", "pick-1-1", "pick-1-2", "pick-2-0", "pick-2-1", "pick-2-2", "decide-gaide", "decide-open"] as const;
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok", "picture", "picture-close", "picture-try", "pick-0-0", "pick-0-1", "pick-0-2", "pick-1-0", "pick-1-1", "pick-1-2", "pick-2-0", "pick-2-1", "pick-2-2", "decide-gaide", "decide-open", "walk-next", "walk-back"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**
@@ -100,6 +100,11 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  */
 export type CardClaude =
   | { state: "live"; text: string; file: string; line?: number; words?: string; part?: string; follow: boolean; picture?: { label: string } }
+  /**
+   * After Claude's turn, at the learner's own speed: each part Claude wrote, one at a time (`at` of `of`). VS Code
+   * boxes its words in blue; Next goes on, and after the last part come the review and the guess.
+   */
+  | { state: "walk"; at: number; of: number; part: string; words?: string; file: string; line?: number; text: string }
   /** Step 6: the picture of an idea Claude's code just added (a ReLU, a Conv2d, a split), the card opened wider. */
   | { state: "picture"; id: ConceptId; label: string }
   | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
@@ -360,6 +365,8 @@ export type TeachView = {
   /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
   /** `words`: the words on the line that make it this part (VS Code boxes them in blue; the card names them). */
   live: { part: string; what: string; text: string; file: string; line?: number; words?: string } | null;
+  /** After the coding AI's turn: its parts, one at a time, before the review and the guess (`at`: the one shown). */
+  walk: { at: number; parts: { part: string; what: string; text: string; file: string; line?: number; words?: string }[] } | null;
   /** Follow along (the learner turns it on): Gaide's helper in VS Code opens each file Claude writes, keyboard left where it is. */
   follow: boolean;
   /**

@@ -8,7 +8,7 @@ import type { AiClient } from "../core/ai/client.ts";
 import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
-import { addedCode, LiveCards, partsIn, type LiveCard } from "../core/observe/liveParts.ts";
+import { addedCode, LiveCards, liveSentence, partsIn, type LiveCard } from "../core/observe/liveParts.ts";
 import { afterReview, readReviewRecord, REVIEW_IDEAS, reviewLevel, reviewQuestion, reviewTurn, type Finding } from "../core/codeReview.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { METRICS_FILE, overfitting, overfitWords, readMetrics } from "../core/metrics.ts";
@@ -70,7 +70,7 @@ export class TeachService {
   private send: (v: TeachView) => void;
   /** Two minutes without progress: soon enough to help before they give up, not so soon that it interrupts thinking. */
   private stuck = new StuckDetector({ slowMs: 2 * 60_000 });
-  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, turnGuess: null, review: null, metrics: null, picture: null, decide: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
+  private state: Omit<TeachView, "dial" | "aiReady" | "follow"> = { explanation: null, live: null, walk: null, turnGuess: null, review: null, metrics: null, picture: null, decide: null, prompt: null, hint: null, predict: null, explainBack: null, stuck: null };
   /** The full predict question, including the answer (only shown after they pick). */
   private predictFull: Predict | null = null;
   private stepId: string | null = null;
@@ -152,6 +152,9 @@ export class TeachService {
       edit: (c) => this.edited(c),
       turnStart: () => {
         this.live.newTurn();
+        // A new turn: the walk through the last one is over.
+        this.state.walk = null;
+        this.walkThen = null;
         this.decideSent();
         if (this.state.picture && !this.state.picture.open) this.state.picture = null; // an offer is for its own turn
       },
@@ -291,8 +294,10 @@ export class TeachService {
    * explanation once they picked), so the learner sees it where they look, in VS Code.
    */
   private claudeCard(): CardClaude | null {
-    const { live, turnGuess: g, explanation: x, review: r, picture: p } = this.state;
+    const { live, turnGuess: g, explanation: x, review: r, picture: p, walk: w } = this.state;
     const offer = p && !p.open ? { picture: { label: p.label } } : {};
+    const wp = w?.parts[w.at];
+    if (w && wp) return { state: "walk", at: w.at + 1, of: w.parts.length, part: wp.what, ...(wp.words ? { words: wp.words } : {}), file: wp.file, ...(wp.line ? { line: wp.line } : {}), text: wp.text };
     if (p?.open && !r && !(g && g.picked === null)) return { state: "picture", id: p.id, label: p.label };
     const d = this.state.decide;
     if (d && !r && !g && !live && !(p?.open))
@@ -327,6 +332,8 @@ export class TeachService {
     if (action.startsWith("turn-")) return this.turnGuess(Number(action.slice(5)));
     if (action === "claude-close") return this.dismiss("explanation");
     if (action === "review-ok") return this.reviewOk();
+    if (action === "walk-next") return this.walkStep(1);
+    if (action === "walk-back") return this.walkStep(-1);
     if (action === "decide-gaide") return this.decideGaide();
     const pick = /^pick-(\d)-(\d)$/.exec(action);
     if (pick) return this.decidePick(Number(pick[1]), Number(pick[2]));
@@ -495,8 +502,10 @@ export class TeachService {
   /** No more live cards: the ones in line are dropped. The parts shown stay known (the guess after the turn needs them). */
   private endLive() {
     this.live.stop();
-    if (!this.state.live) return;
+    if (!this.state.live && !this.state.walk) return;
     this.state.live = null;
+    this.state.walk = null;
+    this.walkThen = null;
     this.push();
   }
 
@@ -514,9 +523,54 @@ export class TeachService {
     this.afterGuess = null;
     const ps = this.planAndStep();
     if (!ps) return this.push();
-    // A problem in a line Claude added comes first (plain code, no AI): then the turn's explanation, with no guess.
-    if (this.startReview(c, () => void this.turnRest(c, ps, [], seq))) return this.push();
-    await this.turnRest(c, ps, seen, seq);
+    // First Claude's parts, one at a time at the learner's speed (Claude often writes a whole file in seconds, too
+    // fast to follow live). Then the review and the guess, as before; every part was read, so any can be guessed on.
+    const parts: LiveCard[] = partsIn(c.diff).map((x) => ({ ...x.part, file: x.file, ...(x.line ? { line: x.line } : {}), ...(x.words ? { words: x.words } : {}), text: liveSentence(x.part, x.value) }));
+    const after = (read: LiveCard[]) => {
+      if (seq !== this.turnSeq) return;
+      // A problem in a line Claude added comes first (plain code, no AI): then the turn's explanation, with no guess.
+      if (this.startReview(c, () => void this.turnRest(c, ps, [], seq))) return this.push();
+      void this.turnRest(c, ps, read, seq);
+    };
+    if (parts.length) {
+      this.walkThen = () => after(parts);
+      this.state.walk = { at: 0, parts: parts.map((x) => ({ part: x.id, what: x.what, text: x.text, file: x.file, ...(x.line ? { line: x.line } : {}), ...(x.words ? { words: x.words.text } : {}) })) };
+      this.walkShow(parts);
+      return this.push();
+    }
+    after(seen);
+  }
+
+  /** The parts of the walk, with their columns (the view keeps only the words). */
+  private walkParts: LiveCard[] = [];
+  private walkThen: (() => void) | null = null;
+
+  /** The part on screen in the walk: VS Code boxes its words (with Follow Along). */
+  private walkShow(parts?: LiveCard[]) {
+    if (parts) this.walkParts = parts;
+    const w = this.state.walk;
+    const c = w && this.walkParts[w.at];
+    if (!c) return;
+    const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
+    if (path) this.editor?.follow?.(path, c.line, c.words && { from: c.words.from, to: c.words.to });
+  }
+
+  /** Next or Back in the walk. Past the last part: the walk is over, on to the review and the guess. */
+  private walkStep(by: 1 | -1) {
+    const w = this.state.walk;
+    if (!w) return;
+    const at = w.at + by;
+    if (at < 0) return;
+    if (at >= w.parts.length) {
+      this.state.walk = null;
+      const then = this.walkThen;
+      this.walkThen = null;
+      then?.();
+      return this.push();
+    }
+    w.at = at;
+    this.walkShow();
+    this.push();
   }
 
   /**

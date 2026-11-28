@@ -476,7 +476,8 @@ export default function Overlay() {
      */
     function pointCursor(given: Extract<OverlayEvent, { type: "point" }>, n: number) {
       // The card is about words Claude is writing, boxed in blue in VS Code: that box is the link, so no arrow.
-      const boxed = given.card?.claude?.state === "live" && !!given.card.claude.words;
+      const cl = given.card?.claude;
+      const boxed = (cl?.state === "live" || cl?.state === "walk") && !!cl.words;
       const ev = boxed ? { ...given, arrow: false } : given;
       if (guyAt.current) {
         guyAt.current = null; // the character steps aside

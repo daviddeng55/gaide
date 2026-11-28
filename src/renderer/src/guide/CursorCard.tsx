@@ -345,6 +345,30 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
         </div>
       </div>
     );
+  if (c.state === "walk")
+    return (
+      <div className="cc-claude" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        <p className="cc-walk-of">
+          Claude wrote {c.of} {c.of === 1 ? "part" : "parts"} · {c.at} of {c.of}
+        </p>
+        <span className="cc-label">
+          {c.part[0]!.toUpperCase() + c.part.slice(1)}
+          {c.words && (
+            <>
+              : <code className="cc-boxed">{c.words}</code>
+            </>
+          )}
+        </span>
+        <p className="cc-claude-file">{where(c.file, c.line)}</p>
+        <p>{c.text.replace(/^Right now Claude is writing /, "Claude wrote ")}</p>
+        <div className="cc-tutor-row">
+          <TutorButton action="walk-next" primary>
+            {c.at < c.of ? "Next Part" : "Done"}
+          </TutorButton>
+          {c.at > 1 && <TutorButton action="walk-back">Back</TutorButton>}
+        </div>
+      </div>
+    );
   if (c.state === "decide")
     return (
       <div className="cc-claude" role="status" aria-live="polite">
@@ -860,7 +884,9 @@ export function CursorCard({
         </div>
       )}
       {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
-      {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (
+      {/* One thing at a time: while a question about Claude's code is open, or its parts are walked through, the
+          check's words wait (they come back after). */}
+      {card?.hint && !(card.tutor && card.tutor.state !== "offer") && !(card.claude?.state === "walk" || (card.claude?.state === "guess" && card.claude.picked === null)) && (
         <div className="cc-hint" role="status">
           <span className="cc-label">Gaide sees</span>
           <p>

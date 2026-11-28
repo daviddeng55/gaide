@@ -35,7 +35,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   const reads: { textFrom: string[] }[] = [];
   const ended: EndedCommand[] = [];
   const opened: { file: string; line?: number }[] = [];
-  const followed: { path: string; line?: number }[] = [];
+  const followed: { path: string; line?: number; words?: { from: number; to: number } }[] = [];
   /** What Decide gave the card's Copy, each time (null: locked until the checklist passes). */
   const requests: (string | null | undefined)[] = [];
   /** The Claude block the card was last given (setTutor's last argument). */
@@ -70,7 +70,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     guide,
     send: (v) => void sent.push(v),
     ax: () => ax,
-    editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
+    editor: { poll: () => ended.splice(0), follow: (path, line, words) => void followed.push({ path, line, ...(words ? { words } : {}) }) },
     lookMs: 0,
     metricsMs: 0,
     liveMs: 40,
@@ -90,6 +90,12 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     await teach.look();
   };
   return { requests, claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+}
+
+
+/** The learner goes through Claude's parts after a turn (Next on each), as the card asks before the review and guess. */
+function walkAll(teach: { view(): { walk: unknown }; tutorAction(a: "walk-next"): void }) {
+  for (let i = 0; i < 20 && teach.view().walk; i++) teach.tutorAction("walk-next");
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -230,6 +236,7 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     assert.equal(t.provider.calls.length, 0);
     // The turn ends: the explanation takes the card's place.
     l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(0);
     v = t.teach.view().live;
     assert.equal(v, null);
@@ -261,7 +268,7 @@ test("live cards: Show Me opens the file at the part's line; Follow Along (off a
     l.edit?.(edit("train.py", "criterion = nn.CrossEntropyLoss()"));
     await wait(60);
     assert.equal(t.teach.view().live?.part, "loss");
-    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1 }]);
+    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1, words: { from: 12, to: 31 } }]); // nn.CrossEntropyLoss
     t.teach.setFollow(false);
     l.turnStart?.();
     l.edit?.(edit("train.py", "    loss.backward()"));
@@ -290,6 +297,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     l.turnStart?.();
     l.edit?.(edit("train.py", ...lines));
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     let g = t.teach.view().turnGuess!;
     assert.equal(g.line, "loss.backward()");
@@ -310,6 +318,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     // A turn with no live card on screen: no guess.
     l.turnStart?.();
     l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     assert.equal(t.teach.view().turnGuess, null);
     assert.deepEqual(calls(), ["guess", "explain", "explain"]);
@@ -318,6 +327,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     l.turnStart?.();
     l.edit?.(edit("train.py", ...lines));
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     assert.equal(t.teach.view().turnGuess, null);
     assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
@@ -353,6 +363,7 @@ test("Claude's turn on the card: the live card, then the guess (picked on the ca
     t.teach.tutorAction("showme");
     assert.equal(t.opened.at(-1)?.file, "train.py");
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     c = t.claude.last;
     assert.equal(c?.state, "guess", "the guess takes the live card's place");
@@ -392,6 +403,7 @@ test("Not sure yet twice in a row: the next 3 turns with a live card are explain
       l.turnStart?.();
       l.edit?.(edit("train.py", ...lines));
       l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+      walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
       await wait(20);
     };
     for (let i = 0; i < 2; i++) {
@@ -446,6 +458,10 @@ test("review: a problem in a line Claude added is shown first, then asked with a
   const turn = async () => {
     t.listener().turnStart?.();
     t.listener().turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    // Claude's parts first (each marked in VS Code), then only what the review itself marks is kept.
+    for (let w = t.teach.view().walk; w && w.at < w.parts.length - 1; w = t.teach.view().walk) t.teach.tutorAction("walk-next");
+    t.followed.length = 0;
+    walkAll(t.teach);
     await wait(20);
   };
   try {
@@ -564,6 +580,37 @@ test("Decide: the learner makes the request; choices on the card, then gaps and 
     t.listener().turnStart?.(); // sent with Gaide's version: not counted
     t.listener().stepShown?.(t.plan.id, t.step.id);
     assert.equal(t.teach.view().decide?.level, "gaps", "still gaps");
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("after Claude's turn: its parts one at a time (Next, Back), each boxed in VS Code, then the guess on any of them", async () => {
+  const guess = { part: "split", line: "X_train, X_test = train_test_split(X, test_size=0.2)", clue: "train and test split", question: "What does test_size=0.2 keep back?", options: ["A fifth of the rows", "All the rows", "No rows"], answer: 0, why: "0.2 is 20%." };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "It splits and trains."));
+  try {
+    t.teach.setFollow(true);
+    const lines = ["X_train, X_test = train_test_split(X, test_size=0.2)", "model.fit(X_train, y_train)"];
+    t.listener().turnStart?.();
+    // Claude wrote the whole file at once: no live card was read.
+    t.listener().turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    let c = t.claude.last;
+    assert.equal(c?.state, "walk");
+    assert.ok(c?.state === "walk" && c.at === 1 && c.of === 2 && c.words === "train_test_split" && c.part === "the train and test split");
+    assert.deepEqual(t.followed.at(-1), { path: "/proj/train.py", line: 1, words: { from: 18, to: 34 } });
+    assert.equal(t.teach.view().turnGuess, null, "the guess waits for the walk");
+    t.teach.tutorAction("walk-next");
+    c = t.claude.last;
+    assert.ok(c?.state === "walk" && c.at === 2 && c.words === "model.fit");
+    assert.deepEqual(t.followed.at(-1), { path: "/proj/train.py", line: 2, words: { from: 0, to: 9 } });
+    t.teach.tutorAction("walk-back");
+    assert.ok(t.claude.last?.state === "walk" && t.claude.last.at === 1);
+    t.teach.tutorAction("walk-next");
+    t.teach.tutorAction("walk-next");
+    await wait(20);
+    assert.equal(t.teach.view().walk, null);
+    assert.equal(t.teach.view().turnGuess?.part, "split", "every part was read, so the guess may be on any of them");
   } finally {
     t.teach.stop();
   }

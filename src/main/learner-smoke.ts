@@ -365,6 +365,12 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     const lastExplained = o.teach.view().explanation?.at;
     hook("stop");
     if (live) {
+      // First Claude's parts, one at a time: this learner reads each and presses Next.
+      if (await until(() => !!o.teach!.view().walk, 2000)) {
+        const parts = o.teach.view().walk!.parts;
+        log(`  walk: ${parts.map((p) => `${p.what}${p.words ? ` [${p.words}]` : ""}`).join(" → ")}`);
+        for (let i = 0; i < 20 && o.teach.view().walk; i++) o.teach.tutorAction("walk-next");
+      }
       const asked = await until(() => !!o.teach!.view().review || o.teach!.view().turnGuess?.picked === null || (!!o.teach!.view().explanation?.done && o.teach!.view().explanation?.at !== lastExplained), 8000);
       // The review found a problem in Claude's code (a tested course should have none): shown, then Got It.
       const r = o.teach.view().review;
