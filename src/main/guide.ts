@@ -275,6 +275,8 @@ export class GuideService {
    */
   private ahead = new SetupAgent();
   private aheadTried = new Set<string>();
+  /** A setup step the learner said yes to while Gaide was still doing another: it starts when that one ends. */
+  private wanted: string | null = null;
   private lastWin: CoachView["lastWin"] = null;
   /** How many steps have come up since `lastWin` was set. */
   private winAge = 0;
@@ -388,6 +390,12 @@ export class GuideService {
     // It failed: the learner does it, with the command to copy (the window shows what went wrong).
     if (job?.state === "failed") return { say: `Gaide's run didn't work: its window says why. Paste the command here and press Return to try it yourself`, button: "copy" };
     const setup = this.setupFor(step);
+    const busy = this.agent.running();
+    if (setup && busy) {
+      const before = this.activePlan()?.milestones.flatMap((m) => m.steps).find((x) => x.id === busy.stepId)?.title.replace(/[.\s]+$/, "") ?? "the last step";
+      const waits = this.wanted === step.id || this.db.getState(AUTO_SETUP) === "1";
+      return { say: `Gaide is still finishing ${before}. ${waits ? "This step starts right after" : "Then it can do this one"}`, button: waits ? "none" : "do", command: setup.command, gaide: true };
+    }
     if (setup && step.copyText === PLANT_BUG) return { say: "Gaide hides one bug in a copy of your network. Click Do it for me", button: "do", command: setup.command, gaide: true };
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
@@ -742,8 +750,15 @@ export class GuideService {
     if (always) this.db.setState(AUTO_SETUP, "1");
     const step = this.currentStep();
     const setup = step && this.setupFor(step);
-    if (!step || !setup || !this.started || this.runner?.view().paused || this.agent.busy) {
+    if (!step || !setup || !this.started || this.runner?.view().paused) {
       if (always) this.push();
+      return false;
+    }
+    // Still doing an earlier step (it can run on after its check passed): this one waits, and the card says so.
+    if (this.agent.busy) {
+      this.wanted = step.id;
+      this.push();
+      void this.runner?.reshow();
       return false;
     }
     // Already being done ahead (or done, waiting for its check): not twice.
@@ -756,6 +771,7 @@ export class GuideService {
     const projectId = this.db.getState(ACTIVE);
     this.db.logEvent({ projectId, stepId: step.id, kind: "gaide_did", text: setup.command.slice(0, 300), data: { auto: this.db.getState(AUTO_SETUP) === "1" } });
     const dir = this.vars().project;
+    this.wanted = null;
     const job = await this.agent.do(step.id, setup, {
       dirs: { home: homedir(), project: dir && existsSync(dir) ? dir : undefined },
       env: { ...process.env, PATH: this.path },
@@ -766,6 +782,10 @@ export class GuideService {
     });
     await this.refreshPath(); // a tool it installed is found by the next check
     this.runner?.recheck();
+    // The step on screen moved on while this ran: do the new one if the learner asked for it, or said yes to all.
+    const now = this.currentStep();
+    if (now && now.id !== step.id && (this.wanted === now.id || this.db.getState(AUTO_SETUP) === "1")) queueMicrotask(() => void this.doSetup());
+    else this.push();
     return job?.state === "ran";
   }
 

@@ -44,6 +44,11 @@ export class SetupAgent {
     return this.job && this.job.stepId === stepId ? this.job : null;
   }
 
+  /** The job running now, for any step (null: none). */
+  running(): Job | null {
+    return this.busy ? this.job : null;
+  }
+
   get busy(): boolean {
     return this.job?.state === "running";
   }
