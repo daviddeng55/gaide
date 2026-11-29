@@ -49,7 +49,7 @@ import type { TurnChanges } from "./observer.ts";
 const DIAL = "teach.dial";
 const FOLLOW = "teach.follow";
 /** When Gaide reads where Claude's line is, after asking VS Code to show it: once it has scrolled, then once more. */
-const SPOT_READS_MS = [700, 2500];
+const SPOT_READS_MS = [300, 700, 2500];
 /** What the learner did with each problem the review finds (core/codeReview.ts ReviewRecord). */
 const REVIEW = "teach.review";
 /** The ideas whose picture the learner already opened or closed on the card: not offered again. */
@@ -139,7 +139,9 @@ export class TeachService {
     this.guide = o.guide;
     this.send = o.send;
     this.live = new LiveCards((c) => {
-      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}) };
+      // The card stays at the last part's line until this one's is read (no jump to the screen's edge in between).
+      const was = this.state.live?.spot;
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}), ...(was ? { spot: was } : {}) };
       this.push();
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
       // It marks the line, and draws a blue box round the words the card names.
@@ -606,7 +608,7 @@ export class TeachService {
       return this.push();
     }
     w.at = at;
-    delete w.spot; // the next part's line is somewhere else: read again
+    // The card stays where it is (no jump to the screen's edge) until the next part's line is read: then it moves there.
     this.walkShow();
     this.push();
   }

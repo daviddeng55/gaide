@@ -137,7 +137,7 @@ function watchFollow(context) {
       return null;
     }
   };
-  fs.watchFile(FOLLOW, { interval: 500 }, () => void f.open(read()));
+  fs.watchFile(FOLLOW, { interval: 100 }, () => void f.open(read()));
   context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) }, { dispose: f.unmark }, mark, box);
 }
 
