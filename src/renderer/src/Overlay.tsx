@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
-import { leader, offLine, parked, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { leader, offLine, parked, place, stage, travel, underLine, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
@@ -500,9 +500,11 @@ export default function Overlay() {
       // Where you type (Terminal's line, Claude Code's box): the arrow points at the line from just below it (or above,
       // near the screen's bottom), so the arrow and the leader line never cover the text you type.
       const aim = ev.typing ? offLine(ev.tip, ev.area, ev.display, size) : ev.tip;
-      const auto = inVsCode ? parked(aim, ev.display, size, ev.area) : place(aim, ev.display, size, ev.area);
+      // Claude's line, found on screen: the card stands right under it (it moves when Claude moves on to a new part).
+      const spot = boxed && cl && "spot" in cl && cl.spot ? { ...cl.spot, x: cl.spot.x - ev.display.x, y: cl.spot.y - ev.display.y } : null;
+      const auto = spot ? underLine(spot, ev.display, size) : inVsCode ? parked(aim, ev.display, size, ev.area) : place(aim, ev.display, size, ev.area);
       // Put somewhere by the learner: there (kept on screen), whatever the step.
-      const mine = placedAt.current;
+      const mine = spot ? null : placedAt.current;
       const p = mine
         ? { ...auto, bubble: { x: Math.max(8, Math.min(ev.display.w - size.w - 8, mine.x)), y: Math.max(8, Math.min(ev.display.h - size.h - 8, mine.y)) } }
         : auto;

@@ -252,15 +252,16 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
   }
 });
 
-test("live cards: Show Me opens the file at the part's line; Follow Along (off at first) has VS Code open each card's file", async () => {
+test("live cards: Show Me opens the file at the part's line; Follow Along (on at first) has VS Code open each card's file", async () => {
   const t = setup(() => "{}", { aiReady: false });
   try {
     const l = t.listener();
+    t.teach.setFollow(false); // turned off: nothing opens by itself
     l.turnStart?.();
     l.edit?.(edit("train.py", "x = 1", "for epoch in range(5):"));
     assert.equal(t.teach.view().live?.line, 2);
     assert.equal(t.teach.view().follow, false);
-    assert.deepEqual(t.followed, []); // not asked for: nothing opens by itself
+    assert.deepEqual(t.followed, []);
     await t.teach.showMe("live");
     assert.deepEqual(t.opened, [{ file: "train.py", line: 2 }]);
     t.teach.setFollow(true);
@@ -357,9 +358,10 @@ test("Claude's turn on the card: the live card, then the guess (picked on the ca
     let c = t.claude.last;
     assert.equal(c?.state, "live");
     assert.equal(c?.state === "live" && c.file, "train.py");
-    assert.equal(c?.state === "live" && c.follow, false);
+    assert.equal(c?.state === "live" && c.follow, true, "Follow Along is on at first");
     t.teach.tutorAction("follow");
-    assert.equal(t.claude.last?.state === "live" && t.claude.last.follow, true, "Follow Along turns on from the card");
+    assert.equal(t.claude.last?.state === "live" && t.claude.last.follow, false, "and turns off from the card");
+    t.teach.tutorAction("follow");
     t.teach.tutorAction("showme");
     assert.equal(t.opened.at(-1)?.file, "train.py");
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });

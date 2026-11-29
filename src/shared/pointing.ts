@@ -366,3 +366,19 @@ export function leader(tip: Point, card: Rect, minLength = 14): { from: Point; t
   const from = { x: clamp(tip.x, card.x, card.x + card.w), y: clamp(tip.y, card.y, card.y + card.h) };
   return Math.hypot(tip.x - from.x, tip.y - from.y) < minLength ? null : { from, to: tip };
 }
+
+/** The gap between Claude's line and the card under it (room for the card's little pointer). */
+const UNDER_GAP = 10;
+
+/**
+ * The card about the line Claude is writing: right under that line, its left edge just before the code starts, so the
+ * eye goes from the boxed words straight down to the words that explain them. Above the line when there's no room
+ * below. `spot` is the line (one line tall), relative to the display, like the result.
+ */
+export function underLine(spot: Rect, display: Rect, card: { w: number; h: number }): Placement & { above: boolean } {
+  const x = clamp(spot.x - 18, PARK_EDGE, display.w - card.w - PARK_EDGE);
+  const below = spot.y + spot.h + UNDER_GAP;
+  const above = below + card.h > display.h - PARK_EDGE;
+  const y = above ? Math.max(MENU_BAR, spot.y - UNDER_GAP - card.h) : below;
+  return { tip: { x: spot.x, y: spot.y + spot.h / 2 }, facing: above ? "se" : "ne", bubble: { x, y }, above };
+}

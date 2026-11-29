@@ -9,6 +9,7 @@ import type { AxHelper } from "../core/ax.ts";
 import type { GuideDb } from "../core/db.ts";
 import { memoryFor, memoryText } from "../core/memory.ts";
 import { addedCode, LiveCards, liveSentence, partsIn, type LiveCard } from "../core/observe/liveParts.ts";
+import { lineSpot } from "../core/observe/lineSpot.ts";
 import { afterReview, readReviewRecord, REVIEW_IDEAS, reviewLevel, reviewQuestion, reviewTurn, type Finding } from "../core/codeReview.ts";
 import { diffPriority, type Changes } from "../core/observe/snapshot.ts";
 import { METRICS_FILE, overfitting, overfitWords, readMetrics } from "../core/metrics.ts";
@@ -47,6 +48,8 @@ import type { TurnChanges } from "./observer.ts";
 
 const DIAL = "teach.dial";
 const FOLLOW = "teach.follow";
+/** When Gaide reads where Claude's line is, after asking VS Code to show it: once it has scrolled, then once more. */
+const SPOT_READS_MS = [700, 2500];
 /** What the learner did with each problem the review finds (core/codeReview.ts ReviewRecord). */
 const REVIEW = "teach.review";
 /** The ideas whose picture the learner already opened or closed on the card: not offered again. */
@@ -140,8 +143,7 @@ export class TeachService {
       this.push();
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
       // It marks the line, and draws a blue box round the words the card names.
-      const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
-      if (path) this.editor?.follow?.(path, c.line, c.words && { from: c.words.from, to: c.words.to });
+      this.followTo(c, "live");
     }, o.liveMs, { readMs: o.readMs });
     o.guide.setListener({
       stepShown: (_p, stepId) => void this.stepShown(stepId),
@@ -207,6 +209,8 @@ export class TeachService {
     clearInterval(this.metricsTimer);
     clearInterval(this.tickTimer);
     clearInterval(this.lookTimer);
+    for (const t of this.spotTimers) clearTimeout(t);
+    this.spotTimers.clear();
   }
 
   dial(): Dial {
@@ -220,7 +224,7 @@ export class TeachService {
   }
 
   follow(): boolean {
-    return this.db.getState(FOLLOW) === "on";
+    return this.db.getState(FOLLOW) !== "off"; // on unless the learner turned it off: following Claude is the point of the card
   }
 
   setFollow(on: boolean) {
@@ -297,7 +301,7 @@ export class TeachService {
     const { live, turnGuess: g, explanation: x, review: r, picture: p, walk: w } = this.state;
     const offer = p && !p.open ? { picture: { label: p.label } } : {};
     const wp = w?.parts[w.at];
-    if (w && wp) return { state: "walk", at: w.at + 1, of: w.parts.length, part: wp.what, ...(wp.words ? { words: wp.words } : {}), file: wp.file, ...(wp.line ? { line: wp.line } : {}), text: wp.text };
+    if (w && wp) return { state: "walk", at: w.at + 1, of: w.parts.length, part: wp.what, ...(wp.words ? { words: wp.words } : {}), file: wp.file, ...(wp.line ? { line: wp.line } : {}), text: wp.text, ...(w.spot ? { spot: w.spot } : {}) };
     if (p?.open && !r && !(g && g.picked === null)) return { state: "picture", id: p.id, label: p.label };
     const d = this.state.decide;
     if (d && !r && !g && !live && !(p?.open))
@@ -312,7 +316,7 @@ export class TeachService {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
       return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}), ...offer };
     }
-    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), ...(live.words ? { words: live.words, part: live.what } : {}), follow: this.follow(), ...offer };
+    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), ...(live.words ? { words: live.words, part: live.what } : {}), follow: this.follow(), ...(live.spot ? { spot: live.spot } : {}), ...offer };
     return null;
   }
 
@@ -551,9 +555,42 @@ export class TeachService {
     const w = this.state.walk;
     const c = w && this.walkParts[w.at];
     if (!c) return;
-    const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
-    if (path) this.editor?.follow?.(path, c.line, c.words && { from: c.words.from, to: c.words.to });
+    this.followTo(c, "walk");
   }
+
+  /**
+   * Follow along: the helper in VS Code opens Claude's file beside the terminal (the keyboard stays where it is),
+   * marks the line and boxes the words the card names. Then Gaide reads where that line is on screen, so the card can
+   * stand right under it: once VS Code has scrolled there, and again a little later (Claude may add lines above it).
+   */
+  private followTo(c: LiveCard, kind: "live" | "walk") {
+    const path = this.follow() ? this.guide.projectFile(c.file) : undefined;
+    if (!path) return;
+    this.editor?.follow?.(path, c.line, c.words && { from: c.words.from, to: c.words.to });
+    if (!c.line) return;
+    const ax = this.ax();
+    if (!ax) return;
+    const mine = () => (kind === "live" ? this.state.live : this.state.walk && this.walkParts[this.state.walk.at] === c ? this.state.walk : null);
+    const start = mine();
+    for (const ms of SPOT_READS_MS) {
+      const timer = setTimeout(() => {
+        this.spotTimers.delete(timer);
+        const now = mine();
+        if (!now || now !== start || (kind === "live" && this.state.live?.part !== c.id)) return;
+        void lineSpot(ax, path)
+          .catch(() => null)
+          .then((spot) => {
+          if (mine() !== now) return;
+          if (JSON.stringify(spot ?? undefined) === JSON.stringify(now.spot)) return;
+          if (spot) now.spot = spot;
+          else delete now.spot;
+          this.push();
+        });
+      }, ms);
+      this.spotTimers.add(timer);
+    }
+  }
+  private spotTimers = new Set<ReturnType<typeof setTimeout>>();
 
   /** Next or Back in the walk. Past the last part: the walk is over, on to the review and the guess. */
   private walkStep(by: 1 | -1) {
@@ -569,6 +606,7 @@ export class TeachService {
       return this.push();
     }
     w.at = at;
+    delete w.spot; // the next part's line is somewhere else: read again
     this.walkShow();
     this.push();
   }

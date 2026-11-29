@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, intersect, keepClear, leader, offLine, overlap, place, sameRect, spots, stage, travel, visiblePart, within, type Rect } from "./pointing.ts";
+import { anchorPoint, estimateBubble, intersect, keepClear, leader, offLine, overlap, place, sameRect, spots, stage, travel, underLine, visiblePart, within, type Rect } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -278,4 +278,16 @@ test("offLine: the arrow aims at the typing line from just below it, or from abo
   assert.ok(q.bubble.y + card.h <= low.y);
   // A big area (the whole window) isn't the line: a fixed step off the tip.
   assert.deepEqual(offLine(tip, { x: 0, y: 0, w: 800, h: 600 }, display, card), { x: 120, y: 323 });
+});
+
+test("the card about Claude's line stands right under it, or above it near the screen's bottom", () => {
+  const display = { x: 0, y: 0, w: 1470, h: 956 };
+  const p = underLine({ x: 827, y: 490, w: 0, h: 18 }, display, { w: 320, h: 160 });
+  assert.deepEqual(p.bubble, { x: 809, y: 518 });
+  assert.equal(p.above, false);
+  const low = underLine({ x: 827, y: 880, w: 0, h: 18 }, display, { w: 320, h: 160 });
+  assert.deepEqual(low.bubble, { x: 809, y: 710 });
+  assert.equal(low.above, true);
+  // Near the right edge: kept on screen.
+  assert.equal(underLine({ x: 1400, y: 100, w: 0, h: 18 }, display, { w: 320, h: 160 }).bubble.x, 1470 - 320 - 12);
 });
