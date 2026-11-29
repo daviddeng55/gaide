@@ -223,7 +223,8 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     let v = t.teach.view().live;
     assert.equal(v?.part, "train");
     assert.equal(v?.file, "train.py");
-    assert.match(v?.text ?? "", /^Right now Claude is writing the training loop\. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data\. Claude set epochs = 5: /);
+    // About this very line, with its own number (lineWords.ts), not the part in general.
+    assert.equal(v?.text, "Goes over all the training data 5 times. Each pass is one epoch.");
     // The loss waits in line until the training loop has been up a while.
     await wait(10);
     assert.equal(t.teach.view().live?.part, "train");
@@ -283,7 +284,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
   let guess: Record<string, unknown> = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -342,7 +343,7 @@ test("Claude's turn on the card: the live card, then the guess (picked on the ca
   const guess = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -389,7 +390,7 @@ test("Not sure yet twice in a row: the next 3 turns with a live card are explain
   const guess = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -588,7 +589,7 @@ test("Decide: the learner makes the request; choices on the card, then gaps and 
 });
 
 test("after Claude's turn: its parts one at a time (Next, Back), each boxed in VS Code, then the guess on any of them", async () => {
-  const guess = { part: "split", line: "X_train, X_test = train_test_split(X, test_size=0.2)", clue: "train and test split", question: "What does test_size=0.2 keep back?", options: ["A fifth of the rows", "All the rows", "No rows"], answer: 0, why: "0.2 is 20%." };
+  const guess = { part: "split", line: "X_train, X_test = train_test_split(X, test_size=0.2)", clue: "cuts the rows in two", question: "What does test_size=0.2 keep back?", options: ["A fifth of the rows", "All the rows", "No rows"], answer: 0, why: "0.2 is 20%." };
   const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
   const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "It splits and trains."));
   try {

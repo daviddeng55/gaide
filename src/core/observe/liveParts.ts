@@ -3,6 +3,7 @@
 // part in a turn, not one for each line, and each card stays long enough to read.
 import { diffPriority } from "./snapshot.ts";
 import { valueFor, type LiveValue } from "./liveValues.ts";
+import { explainLine } from "./lineWords.ts";
 
 export type LivePart = { id: string; what: string; helps: string; for: string };
 type Pattern = LivePart & { re: RegExp; not?: RegExp };
@@ -74,7 +75,7 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "model",
-    re: /\(nn\.Module\)|nn\.(Linear|Conv[123]d|Sequential|LSTM|GRU|RNN|Embedding|Dropout|ReLU|BatchNorm\w*|Flatten)\b|\b(LogisticRegression|LinearRegression|Ridge|Lasso|RandomForest\w*|DecisionTree\w*|KNeighbors\w*|SVC|SVR|GradientBoosting\w*|XGB\w*)\(/,
+    re: /\(nn\.Module\)|nn\.(Linear|Conv[123]d|Sequential|LSTM|GRU|RNN|Embedding|Dropout|ReLU|BatchNorm\w*|Flatten)\b|\b(LogisticRegression|LinearRegression|Ridge|Lasso|RandomForest\w*|DecisionTree\w*|KNeighbors\w*|SVC|SVR|GradientBoosting\w*|XGB\w*|MultinomialNB|GaussianNB|BernoulliNB|ComplementNB)\(/,
     what: "the model",
     helps: "turn the inputs into a prediction",
     for: "the part of the project that learns",
@@ -175,26 +176,52 @@ export function keyWordsIn(re: RegExp, code: string): KeyWords | null {
   return to > from ? { from, to, text: code.slice(from, to) } : null;
 }
 
-export function partsIn(diff: string): { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[] {
-  const out: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[] = [];
+export function partsIn(diff: string): { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords; code: string }[] {
+  const out: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords; code: string }[] = [];
   const seen = new Set<string>();
   const lines = addedCode(diff).map((l) => ({ ...l, raw: l.code, code: bare(l.code) }));
   const heldBack = lines.some((l) => TEST_DATA.test(l.code));
-  for (const { file, code, raw, n } of lines) {
+  for (const [i, { file, code, raw, n }] of lines.entries()) {
     const p = PATTERNS.find((x) => x.re.test(code) && !x.not?.test(code));
     if (p?.id === "test" && !(TEST_DATA.test(code) || (heldBack && TEST_MODE.test(code)))) continue;
     if (!p || seen.has(p.id)) continue;
     seen.add(p.id);
-    const { re: _re, not: _not, ...part } = p;
+    const { re: _re, not: _not, ...kind } = p;
+    // scikit-learn's `.fit(...)` learns in one call: there is no loop to name.
+    const part = p.id === "train" && /\.fit\(/.test(code) ? { ...kind, what: "the training" } : kind;
     const value = valueFor(p.id, lines.filter((l) => l.file === file).map((l) => l.code));
     // The words to box: only with a line number (a notebook's diff lines are JSON, not the cell's own columns).
     const words = n ? keyWordsIn(p.re, raw) : null;
-    out.push({ part, file, ...(n ? { line: n } : {}), ...(value ? { value } : {}), ...(words ? { words } : {}) });
+    out.push({ part, file, ...(n ? { line: n } : {}), ...(value ? { value } : {}), ...(words ? { words } : {}), code: wholeCall(lines, i) });
   }
   return out;
 }
 
-export function liveSentence(p: LivePart, value?: LiveValue): string {
+/**
+ * The card's sentence: about the very line (lineWords.ts) when the table knows it, with its own names and numbers.
+ * Otherwise the part's general sentence, with the value's card.
+ */
+/**
+ * The line, and while its brackets are still open the lines after it (up to 8), as one: a call Claude spread over
+ * several lines (`train_test_split(\n df["message"], ..., test_size=0.2\n)`) is read whole, so its numbers are right.
+ */
+export function wholeCall(lines: { file: string; raw: string; n?: number }[], i: number): string {
+  let text = "";
+  let depth = 0;
+  for (let j = i; j < lines.length && j < i + 8; j++) {
+    const l = lines[j]!;
+    if (j > i && (l.file !== lines[i]!.file || (l.n && lines[j - 1]!.n && l.n !== lines[j - 1]!.n! + 1))) break;
+    const bareLine = masked(l.raw);
+    text += (j > i ? " " : "") + l.raw.trim();
+    for (const ch of bareLine) depth += ch === "(" || ch === "[" || ch === "{" ? 1 : ch === ")" || ch === "]" || ch === "}" ? -1 : 0;
+    if (depth <= 0) break;
+  }
+  return text;
+}
+
+export function liveSentence(p: LivePart, value?: LiveValue, code?: string): string {
+  const own = code ? explainLine(p.id, code) : null;
+  if (own) return own;
   return `Right now Claude is writing ${p.what}. It helps ${p.helps}, and it is for ${p.for}.${value ? ` ${value.text}` : ""}`;
 }
 
@@ -234,11 +261,11 @@ export class LiveCards {
     this.onScreen = [];
   }
 
-  add(found: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords }[]) {
-    for (const { part, file, line, value, words } of found) {
+  add(found: { part: LivePart; file: string; line?: number; value?: LiveValue; words?: KeyWords; code?: string }[]) {
+    for (const { part, file, line, value, words, code } of found) {
       if (this.seen.has(part.id)) continue;
       this.seen.add(part.id);
-      this.queue.push({ ...part, file, ...(line ? { line } : {}), ...(words ? { words } : {}), text: liveSentence(part, value) });
+      this.queue.push({ ...part, file, ...(line ? { line } : {}), ...(words ? { words } : {}), text: liveSentence(part, value, code) });
     }
     this.pump();
   }

@@ -529,7 +529,7 @@ export class TeachService {
     if (!ps) return this.push();
     // First Claude's parts, one at a time at the learner's speed (Claude often writes a whole file in seconds, too
     // fast to follow live). Then the review and the guess, as before; every part was read, so any can be guessed on.
-    const parts: LiveCard[] = partsIn(c.diff).map((x) => ({ ...x.part, file: x.file, ...(x.line ? { line: x.line } : {}), ...(x.words ? { words: x.words } : {}), text: liveSentence(x.part, x.value) }));
+    const parts: LiveCard[] = partsIn(c.diff).map((x) => ({ ...x.part, file: x.file, ...(x.line ? { line: x.line } : {}), ...(x.words ? { words: x.words } : {}), text: liveSentence(x.part, x.value, x.code) }));
     const after = (read: LiveCard[]) => {
       if (seq !== this.turnSeq) return;
       // A problem in a line Claude added comes first (plain code, no AI): then the turn's explanation, with no guess.
