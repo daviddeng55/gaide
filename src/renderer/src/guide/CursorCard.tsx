@@ -86,7 +86,7 @@ function Termed({ text }: { text: string }) {
 const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
   if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
-  if (!card?.type || card.gaideRuns || card.claude?.state === "walk") return 320;
+  if (!card?.type || card.gaideRuns || card.claude?.state === "walk" || card.claude?.state === "live") return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
   return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + 40)));
 }
@@ -326,25 +326,29 @@ function where(file: string, line?: number) {
  */
 function ClaudeBlock({ c }: { c: CardClaude }) {
   if (c.state === "live")
+    // Claude is writing: the same slim look as the walk (the part, its boxed words, one sentence), with no buttons:
+    // VS Code already shows the line (Follow Along), and the walk after the turn goes through every part.
     return (
-      // With the words boxed in blue in VS Code: a blue edge, and the card names the same words.
-      <div className="cc-claude" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
-        {c.words && c.part ? (
-          <span className="cc-label">
-            {c.part[0]!.toUpperCase() + c.part.slice(1)}: <code className="cc-boxed">{c.words}</code>
-          </span>
-        ) : (
-          <span className="cc-label">Claude wrote this</span>
+      <div className="cc-walk" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        <p className="cc-walk-top">
+          <span>Claude is writing</span>
+          <span>{where(c.file, c.line)}</span>
+        </p>
+        <p className="cc-walk-part">
+          {(c.part ?? "this part")[0]!.toUpperCase() + (c.part ?? "this part").slice(1)}
+          {c.words && (
+            <>
+              {" "}
+              <code className="cc-boxed">{c.words}</code>
+            </>
+          )}
+        </p>
+        <p className="cc-walk-text">{c.text}</p>
+        {c.picture && (
+          <div className="cc-tutor-row">
+            <TutorButton action="picture">See it: {c.picture.label}</TutorButton>
+          </div>
         )}
-        <p className="cc-claude-file">{where(c.file, c.line)}</p>
-        <p>{c.text}</p>
-        <div className="cc-tutor-row">
-          <TutorButton action="showme" primary>
-            Show Me
-          </TutorButton>
-          <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
-          {c.picture && <TutorButton action="picture">See it: {c.picture.label}</TutorButton>}
-        </div>
       </div>
     );
   if (c.state === "walk")
@@ -629,6 +633,9 @@ export function CursorCard({
 
   // Claude's parts walked one at a time: the card is only the step's title and the part (the rest comes back after).
   const walking = card?.claude?.state === "walk";
+  // Following Claude's code (while it writes, and the walk after): the card is only Claude's part, under the line it
+  // is about. No step bar, title, "Gaide sees" or "Stuck?": they come back when the learner is done with the part.
+  const following = walking || card?.claude?.state === "live";
   // ---------- the parts ----------
   const parts: { key: string; node: ReactNode }[] = [];
   const before = card && (card.ran || card.result || card.intro || card.guess?.label || card.note);
@@ -857,7 +864,7 @@ export function CursorCard({
   return (
     <TermsCtx.Provider value={terms}>
       <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
-      <header
+      {!following && (<header
         className="cc-bar"
         data-grip={onGrip ? "" : undefined}
         title={onGrip ? "Drag to move the card. Double-click: Gaide places it again." : undefined}
@@ -883,8 +890,8 @@ export function CursorCard({
         <span className="cc-check" aria-hidden>
           <Check size={11} strokeWidth={3} />
         </span>
-      </header>
-      {card && (
+      </header>)}
+      {card && !following && (
         <p
           className="cc-title"
           data-grip={onGrip ? "" : undefined}
@@ -899,19 +906,19 @@ export function CursorCard({
         </p>
       )}
       {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
-      {card?.why && !walking && (all || shown === 0) && (
+      {card?.why && !following && (all || shown === 0) && (
         <p className="cc-why">
           <Termed text={card.why} />
         </p>
       )}
       {/* A hard idea in this step: its interactive picture is in Gaide's window. */}
-      {see && !walking && (all || shown === 0) && (
+      {see && !following && (all || shown === 0) && (
         <div className="cc-tutor-row">
           <TutorButton action="see">See it: {see.label}</TutorButton>
         </div>
       )}
-      {walking ? null : all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
-      {meaning && (
+      {following ? null : all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
+      {meaning && !following && (
         <div className="cc-meaning" role="status" aria-live="polite">
           <span className="cc-label">{meaning.word}</span>
           <p>{meaning.means}</p>
@@ -920,7 +927,7 @@ export function CursorCard({
       {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
       {/* One thing at a time: while a question about Claude's code is open, or its parts are walked through, the
           check's words wait (they come back after). */}
-      {card?.hint && !(card.tutor && card.tutor.state !== "offer") && !(card.claude?.state === "walk" || (card.claude?.state === "guess" && card.claude.picked === null)) && (
+      {card?.hint && !following && !(card.tutor && card.tutor.state !== "offer") && !(card.claude?.state === "walk" || (card.claude?.state === "guess" && card.claude.picked === null)) && (
         <div className="cc-hint" role="status">
           <span className="cc-label">Gaide sees</span>
           <p>
@@ -935,7 +942,7 @@ export function CursorCard({
           )}
         </div>
       )}
-      {card?.tutor && <TutorBlock t={card.tutor} />}
+      {card?.tutor && !following && <TutorBlock t={card.tutor} />}
       {card?.claude && <ClaudeBlock c={card.claude} />}
       {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
       {card?.noPermission && (
