@@ -64,6 +64,10 @@ function makeBox() {
  */
 function follower(mark, o = {}, box = null) {
   let last = 0;
+  // Claude Code usually runs in the bottom panel, which then covers most of the editor: the code Claude writes shows
+  // in a thin strip. The first time this window follows, the panel goes to the right (David said yes, 2026-11-28), so
+  // the code and Claude sit side by side. Once only: the learner can move it back.
+  let roomMade = false;
   let marked = null;
   let timer = null;
   const unmark = () => {
@@ -90,6 +94,14 @@ function follower(mark, o = {}, box = null) {
       preview: true,
       ...(line !== null ? { selection: new vscode.Range(line, 0, line, 0) } : {}),
     };
+    if (!roomMade) {
+      roomMade = true;
+      try {
+        await vscode.commands.executeCommand("workbench.action.positionPanelRight");
+      } catch {
+        /* an editor without that command: the layout stays */
+      }
+    }
     try {
       // vscode.open picks the file's own editor (a notebook opens as a notebook).
       await vscode.commands.executeCommand("vscode.open", uri, options);

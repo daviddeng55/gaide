@@ -24,6 +24,8 @@ export type AxQuery = {
   extras?: boolean;
   /** A text area: its frame is where the text cursor is (where you type), not the whole area. */
   caret?: boolean;
+  /** Keep elements 0 points wide too (VS Code's text box at the cursor of an editor that doesn't have the keyboard). */
+  thin?: boolean;
 };
 
 export type AxElement = {
