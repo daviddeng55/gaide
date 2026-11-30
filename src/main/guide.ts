@@ -253,6 +253,7 @@ export class GuideService {
       promptFor: (stepId) => this.prompts.get(stepId),
       requestFor: (stepId) => (this.requests.has(stepId) ? this.requests.get(stepId)! : undefined),
       before: async (step) => (this.trouble?.stepId === step.id ? this.trouble.first : this.aiFirst(step)),
+      aim: (step) => this.aim(step),
       help: (step, revealed) => this.withResult(step, this.stepHelp(step, revealed)),
       onPassed: (step, o) => {
         this.judgeGuess(step);
@@ -898,6 +899,27 @@ export class GuideService {
   private aiSeen = new AiLookout(aiWhere, () => void this.runner?.reshow());
 
   /**
+   * Where the arrow points. A step that says to paste the prompt in Terminal, while the coding AI runs only in VS
+   * Code's terminal (in the project): VS Code's Terminal tab (or the way to open its panel), not Terminal, which may
+   * have no window at all. Otherwise the step's own target.
+   */
+  private async aim(step: Step): Promise<TargetRef | undefined> {
+    const t = targetFor(step);
+    const app = await this.aiInEditor(step, t);
+    return app ? { name: "vscode.panel.terminal" } : t;
+  }
+
+  /** The editor the coding AI runs in (VS Code), when the step points at a terminal app and the AI isn't in one. */
+  private async aiInEditor(step: Step, t = targetFor(step)): Promise<string | null> {
+    if (!t || !("name" in t) || !t.name.startsWith("terminal.")) return null;
+    const plan = this.activePlan();
+    const dir = this.vars().project;
+    if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
+    const { where, apps } = await this.aiSeen.now(dir, plan.codingAi);
+    return where === "here" ? aiRunsElsewhere(t.name, apps) : null;
+  }
+
+  /**
    * On a step where they ask the coding AI for something, it has to be open in the project folder. Until it is, the
    * bubble says to start it there (with the command to copy) instead of the step. When it is open, but in another app
    * than the one the arrow points at (VS Code's terminal, not Terminal), the bubble says where to paste the prompt.
@@ -914,6 +936,8 @@ export class GuideService {
       const app = aiRunsElsewhere(t && "name" in t ? t.name : undefined, apps);
       if (!app) return null;
       const place = appLabel(app);
+      // The arrow points at VS Code's terminal then (see aim): say what to do there.
+      if (t && "name" in t && t.name.startsWith("terminal.")) return { say: `${a.name} is open in ${place}'s terminal: click the line you type on there, paste the prompt (⌘V) and press Return`, copy: this.prompts.get(step.id) };
       return { say: `Not here: ${a.name} is open in ${place}${place === "VS Code" ? "'s terminal" : ""}. Paste the prompt there and press Return`, copy: this.prompts.get(step.id) };
     }
     const copy = fillText(`cd {project} && ${a.command}`, this.vars());

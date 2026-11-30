@@ -27,6 +27,7 @@ function setup(
   more: Record<string, Partial<NewStep>> = {},
   frameOf?: Locator["frameOf"],
   help?: (s: { id: string }) => StepHelp | null,
+  aim?: (s: { id: string }) => Promise<TargetRef | undefined>,
 ) {
   /** How long each arrow lookup takes in the stand-in locator (an app slow to answer the accessibility helper). */
   /** `firstMs`: how long it takes to find out what must happen first (is the coding AI open?). */
@@ -94,6 +95,7 @@ function setup(
     openAppHint: { Terminal: "Open Terminal" },
     promptFor: (id) => prompts.get(id),
     help: help && ((s) => help(s)),
+    aim: aim && ((s) => aim(s)),
     before: async () => {
       if (slow.firstMs) await wait(slow.firstMs);
       return firsts.now;
@@ -113,6 +115,20 @@ test("steps already done are ticked off at start; the arrow goes to the first on
   assert.deepEqual(t.calls.at(-1), { tip: { x: 20, y: 5 }, text: "Do bb in ~/p" });
   const [e] = t.db.events({ projectId: t.projectId, kinds: ["step_done"] });
   assert.equal(e.data.already, true);
+  t.runner.stop();
+});
+
+test("the guide can aim the arrow elsewhere (Claude Code in VS Code's terminal); opening the panel is said first", async () => {
+  const panel = { tip: { x: 7, y: 7 }, say: "First open VS Code's panel" };
+  const t = setup(["a"], { "vscode.panel.terminal": panel }, undefined, {}, {}, undefined, undefined, async () => ({ name: "vscode.panel.terminal" }));
+  t.firsts.now = { say: "Claude Code is open in VS Code's terminal: paste the prompt there", copy: "do it" };
+  await t.runner.start();
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 7, y: 7 }, text: "First open VS Code's panel" });
+  // The panel is open: the arrow stays on the Terminal tab, with what to do there.
+  delete (panel as { say?: string }).say;
+  await t.runner.reshow();
+  assert.deepEqual(t.calls.at(-1), { tip: { x: 7, y: 7 }, text: "Claude Code is open in VS Code's terminal: paste the prompt there" });
+  assert.equal(t.copies.at(-1), "do it");
   t.runner.stop();
 });
 
