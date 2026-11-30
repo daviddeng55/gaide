@@ -281,13 +281,12 @@ export class TeachService {
 
   // ---------- the tutor on the card ----------
 
-  /** The hint and the stuck offer, as the card's tutor block (the window shows them too). */
+  /** The hint, as the card's tutor block (the window shows it too). The stuck offer stays in the window only. */
   private tutorCard(): CardTutor | null {
     const h = this.state.hint;
     if (h?.error) return { state: "error", text: `Gaide couldn’t answer: ${h.error}` };
     if (h && !h.done) return { state: "thinking", text: h.text.trim() ? h.text : "Gaide is looking at your code and your screen" };
     if (h) return { state: "answer", text: h.text.trim(), more: h.level !== "show" };
-    if (this.state.stuck && this.aiReady()) return { state: "offer", text: this.state.stuck };
     return null;
   }
 
