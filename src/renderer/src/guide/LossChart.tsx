@@ -3,7 +3,7 @@
 type Point = { epoch: number; train?: number; test?: number };
 
 const W = 312;
-const H = 118;
+const H = 140;
 const LEFT = 30;
 const RIGHT = 6;
 const TOP = 8;
@@ -22,12 +22,13 @@ export function LossChart({ points, best }: { points: Point[]; best?: number }) 
       .filter((p) => p[key] !== undefined)
       .map((p) => `${x(p.epoch).toFixed(1)},${y(p[key]!).toFixed(1)}`)
       .join(" ");
-  const label = { fontSize: 10, fill: "rgb(0 0 0 / 0.45)" };
+  // currentColor: readable on the dark card and in the light window.
+  const label = { fontSize: 10, fill: "currentColor", fillOpacity: 0.5 };
   return (
     <div>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Loss for epochs ${e0} to ${e1}: training loss in blue, test loss in orange`}>
-        <line x1={LEFT} y1={H - BOTTOM} x2={W - RIGHT} y2={H - BOTTOM} stroke="rgb(0 0 0 / 0.15)" />
-        <line x1={LEFT} y1={TOP} x2={LEFT} y2={H - BOTTOM} stroke="rgb(0 0 0 / 0.15)" />
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Loss for epochs ${e0} to ${e1}: training loss and test loss`}>
+        <line x1={LEFT} y1={H - BOTTOM} x2={W - RIGHT} y2={H - BOTTOM} stroke="currentColor" strokeOpacity={0.18} />
+        <line x1={LEFT} y1={TOP} x2={LEFT} y2={H - BOTTOM} stroke="currentColor" strokeOpacity={0.18} />
         <text x={0} y={TOP + 6} {...label}>
           {top.toPrecision(2)}
         </text>
@@ -42,8 +43,8 @@ export function LossChart({ points, best }: { points: Point[]; best?: number }) 
         </text>
         {best !== undefined && (
           <>
-            <line x1={x(best)} y1={TOP} x2={x(best)} y2={H - BOTTOM} stroke="#1a8f3c" strokeDasharray="3 3" />
-            <text x={x(best) + 4} y={TOP + 9} fontSize={10} fill="#1a8f3c">
+            <line x1={x(best)} y1={TOP} x2={x(best)} y2={H - BOTTOM} stroke="var(--green)" strokeDasharray="3 3" />
+            <text x={x(best) + 4} y={TOP + 9} fontSize={10} fill="var(--green)">
               lowest test loss: {best}
             </text>
           </>

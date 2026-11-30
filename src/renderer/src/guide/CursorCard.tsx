@@ -37,6 +37,49 @@ import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
 import { shortRequestSay } from "../../../shared/requestPreview.ts";
 import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
 
+/** The status line while training: "epoch 2 · loss 0.41 ↓" (the arrow: training loss went down or up since the last epoch). */
+function trainingWords(points: { epoch: number; train?: number }[]): string {
+  const last = points.at(-1);
+  const losses = points.map((p) => p.train).filter((v): v is number => v !== undefined);
+  const [prev, now] = [losses.at(-2), losses.at(-1)];
+  if (!last || now === undefined) return `Training now: epoch ${last?.epoch ?? 1}.`;
+  const arrow = prev === undefined ? "" : now < prev ? " ↓" : now > prev ? " ↑" : "";
+  return `epoch ${last.epoch} · loss ${now.toFixed(2)}${arrow}`;
+}
+
+/** The full chart, under the status line: training and test loss, the last numbers, and one line on what the gap means. */
+function ChartBlock({ points, overfit }: { points: { epoch: number; train?: number; test?: number }[]; overfit: { best: number; text: string } | null }) {
+  const lastOf = (key: "train" | "test") => points.map((p) => p[key]).filter((v): v is number => v !== undefined).at(-1);
+  const [train, test] = [lastOf("train"), lastOf("test")];
+  return (
+    <div className="cc-chart">
+      <LossChart points={points} best={overfit?.best} />
+      <div className="cc-chart-stats">
+        <div>
+          training loss<b>{train?.toFixed(2) ?? "–"}</b>
+        </div>
+        <div>
+          test loss<b>{test?.toFixed(2) ?? "–"}</b>
+        </div>
+      </div>
+      {overfit ? (
+        <p className="cc-alert">
+          <b>Overfitting. </b>
+          {overfit.text}
+        </p>
+      ) : (
+        train !== undefined &&
+        test !== undefined &&
+        test > train && (
+          <p className="cc-chart-hint">
+            Test loss is above training loss. <b>A small gap is normal.</b> A gap that grows means the model memorises.
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
 /** The card's hard words: the meanings marked so far (each once per card), the one open, and what a click does. */
@@ -760,13 +803,6 @@ export function CursorCard({
         </p>
       </div>
     );
-  else if (c?.state === "chart")
-    status = (
-      <div className="cc-status" data-tone={c.overfit ? "warn" : "busy"} role="status">
-        <i aria-hidden />
-        <p>{c.overfit ? "Training: it starts to overfit. See the chart below." : `Training now: epoch ${c.points.at(-1)?.epoch ?? 1}.`}</p>
-      </div>
-    );
   else if (c && (c.state === "explained" || c.state === "guess" || c.state === "review"))
     status = (
       <div className="cc-status" data-tone={c.state === "review" ? "warn" : "done"} role="status">
@@ -791,7 +827,6 @@ export function CursorCard({
   if (c?.state === "guess") items.push({ key: "c-guess", label: c.picked === null ? "Guess what Claude's code does" : "Your guess on Claude's code", node: <ClaudeBlock c={c} /> });
   if (c?.state === "review") items.push({ key: "c-review", label: "Gaide checked Claude's code", node: <ClaudeBlock c={c} /> });
   if (c?.state === "explained") items.push({ key: "c-explained", label: `What ${c.ai} changed`, node: <ClaudeBlock c={c} /> });
-  if (c?.state === "chart") items.push({ key: "c-chart", label: "Training chart", node: <ClaudeBlock c={c} /> });
   if (c?.state === "picture") items.push({ key: "c-picture", label: `See it: ${c.label}`, node: <ClaudeBlock c={c} /> });
   else if (c && "picture" in c && c.picture) items.push({ key: "picture", label: `See it: ${c.picture.label}`, action: "picture" });
   else if (see) items.push({ key: "see", label: `See it: ${see.label}`, action: "see" });
@@ -806,6 +841,12 @@ export function CursorCard({
     setMoreOpen(false);
     setOpenKey(null);
   }, [stepId]);
+  // Training: the status line has a "chart" button; it opens the full chart under it (by itself on overfitting).
+  const chart = !status && c?.state === "chart" ? c : null;
+  // null: not clicked yet, so it follows the overfitting alert.
+  const [chartOpen, setChartOpen] = useState<boolean | null>(null);
+  useEffect(() => setChartOpen(null), [stepId]);
+  const chartShown = chartOpen ?? !!chart?.overfit;
   const listOpen = moreOpen || !!forced;
   const itemOpen = forced ?? openKey;
 
@@ -863,6 +904,17 @@ export function CursorCard({
     </button>
   );
   const pageButton = (to: number, label: ReactNode, primary?: boolean) => here("cc-page-btn", () => go(to), label, { "data-primary": primary ? "" : undefined });
+
+  const chartLine = chart && (
+    <>
+      <div className="cc-status" data-tone={chart.overfit ? "warn" : "busy"} role="status">
+        <i aria-hidden />
+        <p>{chart.overfit ? "Training: it starts to overfit." : trainingWords(chart.points)}</p>
+        {here("cc-more-btn cc-chart-btn", () => setChartOpen(!chartShown), chartShown ? "▴ chart" : "▾ chart")}
+      </div>
+      {chartShown && <ChartBlock points={chart.points} overfit={chart.overfit} />}
+    </>
+  );
 
   const more = items.length > 0 && (
     <div className="cc-more" data-open={listOpen ? "" : undefined}>
@@ -948,7 +1000,7 @@ export function CursorCard({
         {following ? null : all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
         {/* You make the request (With Claude): that is what to do now. */}
         {c?.state === "decide" && <ClaudeBlock c={c} />}
-        {status}
+        {status ?? chartLine}
         {meaning && !following && (
           <div className="cc-meaning" role="status" aria-live="polite">
             <span className="cc-label">{meaning.word}</span>

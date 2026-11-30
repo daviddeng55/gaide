@@ -2348,6 +2348,190 @@ select:focus {
   line-height: 17px;
 }
 
+/* ---------- the card, look A: terminal (2026-11-30) ----------
+   Near-black, the code font everywhere, sharp corners, thin lines between the parts, green for "running / OK" and
+   amber for "look here". It sits on top of draft C: only the colours, font, corners and buttons change. */
+.cc {
+  --bubble: rgb(13 17 23 / 0.97);
+  --bubble-ink: #c9d1d9;
+  --bubble-edge: #30363d;
+  --accent: #3fb950;
+  --accent-soft: rgb(63 185 80 / 0.1);
+  --green: #3fb950;
+  --orange: #d29922;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 18px;
+  letter-spacing: 0;
+  border-radius: 6px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    0 0 0 1px var(--bubble-edge),
+    0 16px 40px -8px rgb(0 0 0 / 0.6);
+}
+.cc[data-done] {
+  box-shadow:
+    0 0 0 1px var(--green),
+    0 16px 40px -8px rgb(0 0 0 / 0.6);
+}
+.cc-bar {
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #21262d;
+  font-family: var(--font-mono);
+  color: #6e7681;
+}
+.cc-track,
+.cc-progress {
+  height: 2px;
+  border-radius: 0;
+}
+.cc-check {
+  border-radius: 3px;
+}
+.cc-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+  color: #f0f6fc;
+}
+.cc-title::before {
+  content: "$ ";
+  color: var(--green);
+}
+.cc-label,
+.cc-done-btn,
+.cc-page-btn,
+.cc .guide-copy,
+.cc-tutor-btn {
+  font-family: var(--font-mono);
+}
+.cc-label {
+  font-weight: 500;
+  font-size: 11px;
+}
+.cc-code {
+  border-radius: 4px;
+  background: #161b22;
+  box-shadow: inset 0 0 0 1px #21262d;
+}
+.cc-chip,
+.cc-choice,
+.cc-claude,
+.cc-alert,
+.cc-hint,
+.cc-ran,
+.cc-tutor,
+.cc-meaning,
+.cc-change,
+.cc-result,
+.cc-more-body,
+.cc .guide-copy {
+  border-radius: 4px;
+}
+.cc .guide-copy {
+  font-size: 12px;
+}
+.cc-done-btn,
+.cc-page-btn,
+.cc-page-btn[data-primary],
+.cc-tutor-btn {
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 400;
+}
+.cc-done-btn,
+.cc-page-btn[data-primary] {
+  border: 1px solid var(--green);
+  background: transparent;
+  color: var(--green);
+}
+.cc-done-btn[data-hot] {
+  background: rgb(63 185 80 / 0.15);
+}
+.cc-page-btn {
+  border-color: var(--bubble-edge);
+}
+.cc-status,
+.cc-more {
+  border-top: 1px solid #21262d;
+}
+.cc-status {
+  align-items: flex-start;
+  font-size: 11.5px;
+  color: #8b949e;
+}
+.cc-status > i {
+  box-shadow: 0 0 6px currentColor;
+  color: var(--accent);
+}
+.cc-status[data-tone="done"] > i {
+  color: var(--green);
+}
+.cc-status[data-tone="warn"] > i {
+  color: var(--orange);
+}
+.cc-status > p {
+  flex: 1;
+}
+.cc-more-head {
+  font-size: 11.5px;
+  color: #6e7681;
+}
+
+/* Training: the "chart" button on the status line, and the full chart it opens under it. */
+.cc-more-btn.cc-chart-btn {
+  pointer-events: auto; /* the overlay page has none */
+  flex: none;
+  width: auto;
+  margin-top: -1px;
+  padding: 0 7px;
+  border: 1px solid var(--bubble-edge);
+  border-radius: 4px;
+  color: var(--bubble-ink);
+  font-size: 11px;
+  line-height: 17px;
+}
+.cc-chart {
+  margin: 8px -14px 0;
+  padding: 8px 14px 0;
+  border-top: 1px solid #21262d;
+  color: var(--bubble-ink);
+}
+.cc-chart-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cc-chart-stats > div {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #161b22;
+  box-shadow: inset 0 0 0 1px #21262d;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: #6e7681;
+}
+.cc-chart-stats b {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #f0f6fc;
+}
+.cc-chart-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #8b949e;
+}
+.cc-chart-hint b {
+  font-weight: 400;
+  color: var(--orange);
+}
+
 /* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
 .holo-courses {
   display: flex;
@@ -3243,4 +3427,7 @@ button.flow-back:hover {
   list-style: decimal;
   font-size: 14px;
   color: var(--label);
+}
+.cc-chart .cc-alert {
+  margin-top: 8px;
 }
