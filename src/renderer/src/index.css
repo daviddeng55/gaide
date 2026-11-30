@@ -2243,6 +2243,111 @@ select:focus {
   color: #fff;
 }
 
+/* What's happening, in one line under what to do: a coloured dot, then the words. */
+.cc-status {
+  display: flex;
+  gap: 8px;
+  margin: 10px -14px 0;
+  padding: 8px 14px 0;
+  border-top: 0.5px solid var(--bubble-edge);
+  font-size: 12.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--bubble-ink) 80%, transparent);
+}
+.cc-status > i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cc-status[data-tone="done"] > i {
+  background: var(--green);
+}
+.cc-status[data-tone="warn"] > i {
+  background: var(--orange);
+}
+
+/* Learn more: closed at first; the extras as rows, one open at a time. */
+.cc-more {
+  margin: 10px -14px 0;
+  padding: 6px 14px 0;
+  border-top: 0.5px solid var(--bubble-edge);
+}
+.cc-more-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.cc-more-head {
+  gap: 4px;
+  padding: 3px 0;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 60%, transparent);
+}
+.cc-more-n {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  background: rgb(255 255 255 / 0.1);
+}
+.cc-more-row,
+.cc-tutor-btn.cc-more-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 0;
+  border: 0;
+  border-top: 0.5px solid rgb(255 255 255 / 0.06);
+  border-radius: 0;
+  background: none;
+  color: var(--bubble-ink);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: left;
+}
+.cc-more-row > svg {
+  flex: none;
+  opacity: 0.4;
+}
+.cc-more-head + .cc-more-item .cc-more-row,
+.cc-more-head + .cc-more-row {
+  border-top: 0;
+}
+.cc-more-item[data-open] .cc-more-row {
+  font-weight: 600;
+}
+.cc-more-body {
+  margin: 0 -6px 6px;
+  padding: 2px 6px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.cc-more-body > .cc-claude,
+.cc-more-body > .cc-guess,
+.cc-more-body > .cc-tutor,
+.cc-more-body > .cc-result,
+.cc-more-body > .cc-intro {
+  padding: 4px 0 0;
+  background: none;
+}
+.cc-more-text {
+  padding-top: 4px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
 /* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
 .holo-courses {
   display: flex;
