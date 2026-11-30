@@ -2276,6 +2276,7 @@ select:focus {
   border-top: 0.5px solid var(--bubble-edge);
 }
 .cc-more-btn {
+  pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
   display: flex;
   align-items: center;
   width: 100%;
@@ -2483,7 +2484,6 @@ select:focus {
 
 /* Training: the "chart" button on the status line, and the full chart it opens under it. */
 .cc-more-btn.cc-chart-btn {
-  pointer-events: auto; /* the overlay page has none */
   flex: none;
   width: auto;
   margin-top: -1px;
