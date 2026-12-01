@@ -76,7 +76,7 @@ for text in df[df["label"] == "spam"]["message"].head(3):
 print("Messages in twice:", df.duplicated().sum())
 df["label"].value_counts().to_csv("label_counts.csv")
 ''',
-      "`shape` is (rows, columns). `value_counts()` counts each label. `(df[\"label\"] == \"spam\")` is True or False for each message, and the mean of True/False is the share that is True. The `for` loop prints the first 3 spam messages. `duplicated()` marks each row that is the same as an earlier one, and `.sum()` counts them.",
+      "`shape` is (rows, columns). `value_counts()` counts each label. `(df[\"label\"] == \"spam\")` is True or False for each message, and the mean of True/False is the share that is True. `df[df[\"label\"] == \"spam\"]` keeps only the rows where that is True: the spam messages. The `for` loop prints the first 3 of them. `duplicated()` marks each row that is the same as an earlier one, and `.sum()` counts them.",
       blanks='''
 import pandas as pd
 
@@ -112,7 +112,7 @@ print(f"{len(df)} messages left, {df['spam'].sum()} of them spam")
 print(df.groupby("label")["length"].mean().round(1))
 df.to_csv("clean_messages.csv", index=False)
 ''',
-      "`drop_duplicates()` keeps the first copy of each row. `.astype(int)` turns True and False into 1 and 0. `.str.len()` is the number of letters in each message. `groupby(\"label\")` splits the messages into ham and spam, and `.mean()` gives each group's average length.",
+      "`drop_duplicates()` keeps the first copy of each row. `.astype(int)` turns True and False into 1 and 0. `.str.len()` is the number of characters in each message: letters, spaces, numbers and signs. `groupby(\"label\")` splits the messages into ham and spam, and `.mean()` gives each group's average length.",
       blanks='''
 import pandas as pd
 
@@ -212,7 +212,7 @@ top.to_csv("top_counts.csv")
 ''',
       "`counts.shape` is (messages, words). `counts[is_spam]` keeps only the rows of spam messages, and `.sum(axis=0)` adds up each column: how many times spam uses each word. `sort_values(ascending=False)` puts the biggest first, and `head(10)` keeps 10."),
     R("Find spam's favourite words", "words.py",
-      "Look at the top 10. Some are what you would expect of spam. Others are just common words.",
+      "Look at the top 10. Some are what you would expect of spam. Others are common in every text.",
       ex("words"), "top_counts.csv"),
 ]}
 
@@ -251,7 +251,7 @@ test_counts = vec.___(test["message"])
 ''',
       think="On the test messages, the vectorizer must only count the words it already learned, not learn new ones. Which method does that: fit_transform, or the one without fit?"),
     W("Train the filter and score it", "nb.py",
-      "Naive Bayes learns how often each word is in spam and in normal messages. For a new message, it weighs up every word: \"prize\" pushes towards spam, \"later\" towards normal.",
+      "In the last part, a count of spam's words alone found \"to\" and \"you\". Naive Bayes compares: it learns how often each word is in spam and how often in normal messages. A word common in both, like \"to\", tells it little. For a new message, it weighs up every word: \"prize\" pushes towards spam, \"later\" towards normal.",
       "Ten more lines in colour, with words in place of the ___. The tab shows no white dot.",
       '''
 model = MultinomialNB()
@@ -314,7 +314,7 @@ words.tail(15).plot.barh(title="The 15 words that most mean spam")
 plt.tight_layout()
 plt.savefig("spam_words.png")
 ''',
-      "`feature_log_prob_` holds, for each word, how likely it is in normal messages (row 0) and in spam (row 1), as logarithms. Row 1 minus row 0 is big for words that are much more common in spam. `sort_values()` puts them in order, and `tail(15)` keeps the 15 spammiest. `barh` draws them as bars."),
+      "`feature_log_prob_` holds, for each word, how likely it is in normal messages (row 0) and in spam (row 1), as logarithms (logs). With logs, \"how many times more often\" becomes a subtraction: row 1 minus row 0 is big for words that are many times more common in spam, near 0 for words common in both, and below 0 for words of normal messages. `sort_values()` puts them in order, and `tail(15)` keeps the 15 spammiest. `barh` draws them as bars."),
     R("See what it looks for", "nb.py",
       "The missed spam and the blocked messages show its limits. The picture shows what it learned.",
       ex("mistakes"), "spam_words.png",
@@ -331,15 +331,13 @@ threshold = 0.5
 chances = model.predict_proba(test_counts)[:, 1]
 strict = chances >= threshold
 print(f"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms")
-plt.savefig("spam_words.png")
 ''',
-      "`predict_proba` gives two chances for each message: not spam and spam. `[:, 1]` keeps the second one. `chances >= threshold` is True for each message the filter would block. At 0.5, that is the same as `predict`. The last line saves the picture again, so this run makes a new file Gaide can see.",
+      "`predict_proba` gives two chances for each message: not spam and spam. `[:, 1]` keeps the second one. `chances >= threshold` is True for each message the filter would block. At 0.5, that is the same as `predict`.",
       blanks='''
 threshold = 0.5
 chances = model.predict_proba(test_counts)[:, ___]
 strict = chances >= threshold
 print(f"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms")
-plt.savefig("spam_words.png")
 ''',
       think="predict_proba gives two columns: the chance of class 0 (not spam) and of class 1 (spam). Which column number is spam?", search="predict_proba"),
     R("Run it with the line at 0.5", "nb.py",
@@ -355,7 +353,7 @@ plt.savefig("spam_words.png")
       guess=("With the line at 0.99 instead of 0.5, what happens?", ["It blocks no normal messages, and misses only a few more spam", "It catches more spam", "It catches no spam at all"], 0, ex("t99_guess", ""))),
 ]}
 
-m7 = {"title": "Try it on your own texts, then trick it", "goal": "By the end of this part you will have a filter that judges any text you write, you will have fooled it with one simple trick, and you will have fixed it so the trick no longer works.", "steps": [
+m7 = {"title": "Try it on your own texts, then trick it", "goal": "By the end of this part you will have a filter that judges any text you write, you will have fooled it with one simple trick, and you will have fixed it so the trick no longer works, and checked that the fix is no worse on the test messages.", "steps": [
     W("Write texts of your own", "try_it.py",
       "A real filter judges new texts. This one learns from all 5,169 messages, then tells you its chance of spam for each text in your list.",
       "Twenty lines in colour. The tab of try_it.py shows no white dot.",
@@ -402,6 +400,57 @@ with open("verdicts.txt", "w") as f:
       ex("fixed"), "verdicts.txt",
       guess=("Now the filter counts pieces of 2 to 4 letters. What happens to the W1NNER text?", ["It is still let through", "It is caught: the pieces give it away", "Every text is now called spam"], 1, ex("fixed_guess", "")),
       recall=("Why did counting pieces of words catch W1NNER when counting words did not?", ["Pieces are faster to count", "W1NNER is a new word, but its pieces like \"nn\" and \"er\" are known spam pieces", "It ignores numbers"], 1, "A whole new word means nothing to a word counter. Its pieces are still there, and spam uses them.")),
+    W("Check the fix on the test messages", "pieces.py",
+      "The fix caught W1NNER, but you tried it on four texts only. A fix for one trick can break other things. Score it on the same test messages as the word filter, which got 149 spam caught and 7 false alarms.",
+      "Sixteen lines in colour, with words in place of the ___. The tab of pieces.py shows no white dot.",
+      f'''
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+
+df = pd.read_csv("clean_messages.csv")
+{SPLIT}
+vec = CountVectorizer(analyzer="char_wb", ngram_range=(2, 4))
+model = MultinomialNB()
+model.fit(vec.fit_transform(train["message"]), train["spam"])
+guesses = model.predict(vec.transform(test["message"]))
+accuracy = (guesses == test["spam"]).mean() * 100
+caught = ((guesses == 1) & (test["spam"] == 1)).sum()
+false_alarms = ((guesses == 1) & (test["spam"] == 0)).sum()
+print(f"Pieces: {{accuracy:.1f}}% right")
+print(f"Spam caught: {{caught}} of {{test['spam'].sum()}}")
+print(f"Normal messages flagged as spam: {{false_alarms}}")
+json.dump({{"pieces_accuracy": round(accuracy, 1)}}, open("pieces.json", "w"))
+''',
+      "The same split as in nb.py, so the test messages are the same. The only change from nb.py is the vectorizer: it counts pieces of 2 to 4 characters, as in try_it.py. Then it learns from the training messages only, and is scored on the test messages.",
+      blanks=f'''
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+
+df = pd.read_csv("clean_messages.csv")
+{SPLIT}
+vec = CountVectorizer(analyzer="char_wb", ngram_range=(2, 4))
+model = MultinomialNB()
+model.fit(vec.___(train["message"]), train["spam"])
+guesses = model.predict(vec.___(test["message"]))
+accuracy = (guesses == test["spam"]).mean() * 100
+caught = ((guesses == 1) & (test["spam"] == 1)).sum()
+false_alarms = ((guesses == 1) & (test["spam"] == 0)).sum()
+print(f"Pieces: {{accuracy:.1f}}% right")
+print(f"Spam caught: {{caught}} of {{test['spam'].sum()}}")
+print(f"Normal messages flagged as spam: {{false_alarms}}")
+json.dump({{"pieces_accuracy": round(accuracy, 1)}}, open("pieces.json", "w"))
+''',
+      think="On the training messages, the vectorizer learns the pieces and counts them. On the test messages, it only counts. Which two methods are these?"),
+    R("Score the fix", "pieces.py",
+      "Compare all three numbers with the word filter: 98.4% right, 149 caught, 7 false alarms.",
+      ex("pieces"), "pieces.json",
+      guess=("Counting pieces caught W1NNER. On the real test messages, what will it do?", ["Worse: many more false alarms", "About the same, or a little better", "It catches every spam message"], 1, ex("pieces_guess", ""))),
 ]}
 
 m8 = {"title": "A neural network in PyTorch", "goal": "By the end of this part you will have trained your own neural network on the word counts, and seen that a bigger tool is not always better: it does as well as word counting, not better, and longer training only makes it learn the training texts by heart.", "steps": [
@@ -436,7 +485,7 @@ model = nn.Sequential(nn.Linear(1000, 16), nn.ReLU(), nn.Linear(16, 1))
 loss_fn = nn.BCEWithLogitsLoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 ''',
-      "`nn.Linear(1000, 16)` takes the 1,000 word inputs to 16 hidden units. `nn.ReLU()` lets each unit bend. `nn.Linear(16, 1)` gives one number. `BCEWithLogitsLoss` is the loss for a yes-or-no answer: it is small when the output is big for spam and small for normal messages. `Adam` is the optimizer that nudges the weights.",
+      "`nn.Linear(1000, 16)` takes the 1,000 word inputs to 16 hidden units. `nn.ReLU()` turns each unit's negative numbers into 0: without it, the two layers would be no better than one straight line. `nn.Linear(16, 1)` gives one number. The output is a raw score, called a logit: above 0 means spam, below 0 means normal. `BCEWithLogitsLoss` is the loss for a yes-or-no answer: it is small when the score is high for spam and low for normal messages. `Adam` is the optimizer that nudges the weights.",
       blanks='''
 model = nn.Sequential(nn.Linear(___, 16), nn.ReLU(), nn.Linear(16, ___))
 loss_fn = nn.BCEWithLogitsLoss()
@@ -444,7 +493,7 @@ optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 ''',
       think="How many inputs does each message have (max_features)? And how many numbers does the network give for one message, to say spam or not?", search="nn.Linear"),
     W("Write the training loop", "net.py",
-      "Every network trains the same way: guess, measure the loss, find how each weight should move, move it. 30 times over all the training messages.",
+      "Every network trains the same way: guess, measure the loss, find how each weight should move, move it. One pass over all the training messages is called an epoch. Here there are 30 epochs.",
       "Eight more lines in colour. The tab shows no white dot.",
       '''
 losses = []
@@ -458,22 +507,28 @@ print(f"Loss: {losses[0]:.3f} at the start, {losses[-1]:.3f} at the end")
 ''',
       "`zero_grad()` clears the last step's directions. `model(train_x)` gives one number per message, and `.squeeze(1)` makes it a flat list like train_y. `backward()` finds how each weight should move to make the loss smaller. `step()` moves them. `loss.item()` is the loss as a plain number, kept for the picture."),
     W("Score it and draw the loss", "net.py",
-      "Score it on the training texts and on the test texts. The gap between the two tells you if it learned the pattern or the texts.",
+      "Score it on the training texts and on the test texts. The gap between the two tells you if it learned the pattern or the texts. As for the word filter, also count the spam caught and the false alarms: accuracy alone can hide them.",
       "Nine more lines in colour. The tab shows no white dot.",
       '''
 with torch.no_grad():
-    train_right = ((model(train_x).squeeze(1) > 0).float() == train_y).float().mean().item() * 100
-    test_right = ((model(test_x).squeeze(1) > 0).float() == test_y).float().mean().item() * 100
+    train_guess = (model(train_x).squeeze(1) > 0).float()
+    test_guess = (model(test_x).squeeze(1) > 0).float()
+train_right = (train_guess == train_y).float().mean().item() * 100
+test_right = (test_guess == test_y).float().mean().item() * 100
+caught = int(((test_guess == 1) & (test_y == 1)).sum())
+false_alarms = int(((test_guess == 1) & (test_y == 0)).sum())
 print(f"Network: {train_right:.1f}% right on the training texts, {test_right:.1f}% on the test texts")
+print(f"Spam caught: {caught} of {int(test_y.sum())}")
+print(f"Normal messages flagged as spam: {false_alarms}")
 plt.plot(losses)
 plt.xlabel("epoch")
 plt.ylabel("loss")
 plt.savefig("net_loss.png")
 json.dump({"net_accuracy": round(test_right, 1)}, open("net.json", "w"))
 ''',
-      "`torch.no_grad()` scores without training. An output above 0 means spam. `== train_y` is True where it is right, and the mean is the share right. The picture shows the loss, epoch by epoch."),
+      "`torch.no_grad()` scores without training. An output above 0 means spam, so `> 0` gives each message a guess of 1 or 0. `== train_y` is True where the guess is right, and the mean is the share right. `&` means both, as in nb.py. The picture shows the loss, epoch by epoch."),
     R("Train the network", "net.py",
-      "Compare with word counting: 98.4% on the same test messages.",
+      "Compare with word counting on the same test messages: 98.4% right, 149 spam caught, 7 false alarms.",
       ex("net"), "net_loss.png",
       look="The loss falls fast in the first epochs, then flattens: it has learned most of what it can.",
       guess=("Word counting got 98.4%. What will your neural network get on the same test messages?", ["Much better: about 99.9%", "About the same: about 98%", "Much worse: about 90%"], 1, ex("net_guess", "")),
@@ -483,7 +538,7 @@ json.dump({"net_accuracy": round(test_right, 1)}, open("net.json", "w"))
       "The for line now says 300. The tab shows no white dot.",
       "for epoch in range(30):", "for epoch in range(300):"),
     R("Train it longer", "net.py",
-      "Look at both numbers on the Network line, and at the gap between them.",
+      "Look at both numbers on the Network line, and at the gap between them. Then the spam caught and the false alarms.",
       ex("net300"), "net_loss.png",
       guess=("300 epochs instead of 30. What happens to the score on the test texts?", ["It goes up a lot", "It stays about the same, while the training score gets near 100%", "It falls to 87%"], 1, ex("net300_guess", "")),
       recall=("A model is near 100% right on its training data, and no better on the test. What happened?", ["It is a perfect model", "It learned the training data by heart, not more of the pattern", "The test data is wrong"], 1, "More training made it learn the training texts by heart. The test is the honest score.")),
@@ -509,7 +564,7 @@ df["good"] = (df["grade"] >= 5).astype(int)
 print(f"{{len(df)}} reviews, {{df['good'].mean() * 100:.1f}}% of them good")
 df.to_csv("clean_reviews.csv", index=False)
 ''',
-      "The reviews come from Metacritic, shared by the TidyTuesday project. Long reviews were cut off and end with the word \"Expand\", from the website's button: `str.replace(\"Expand$\", \"\")` takes it off the end (`$` means the end). The good column is 1 for a grade of 5 or more.",
+      "The reviews come from Metacritic, shared by the TidyTuesday project. Long reviews were cut off and end with the word \"Expand\", from the website's button: `str.replace(\"Expand$\", \"\")` takes it off the end (`$` means the end). The good column is 1 for a grade of 5 or more. Here you read the file straight from the web, with no saved copy: it is small and used once. clean_reviews.csv is the copy you keep.",
       blanks=f'''
 import json
 import pandas as pd
