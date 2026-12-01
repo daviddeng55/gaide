@@ -2886,6 +2886,9 @@ button.flow-back:hover {
 .intro-plan + .intro-chapter {
   margin-top: 18px;
 }
+.intro-chapter + .intro-plan:has(.intro-plan-row) {
+  max-height: none;
+}
 .intro-plan-row {
   display: flex;
   align-items: flex-start;
