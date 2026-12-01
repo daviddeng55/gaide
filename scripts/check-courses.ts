@@ -43,6 +43,15 @@ for (const course of COURSES.filter((c) => !only || c.id === only)) {
         const text = files.get(s.file)!;
         files.set(s.file, text.split("\n").map((l) => (l.trim() === s.replaces!.trim() ? l.replace(l.trim(), s.line!.trim()) : l)).join("\n"));
         writeFileSync(join(dir, s.file), `${files.get(s.file)}\n`);
+      } else if (s.type === "find") {
+        // A find step's pages must be there today: where it starts, and the page it ends on.
+        const bad: string[] = [];
+        for (const url of [s.open, s.link].filter((u): u is string => !!u)) {
+          const res = await fetch(url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (course check)" } }).catch((e: Error) => ({ ok: false, status: e.message }) as const);
+          if (!res.ok) bad.push(`${url} (${res.status})`);
+        }
+        if (bad.length) (failed++, console.log(`FAIL ${n} ${s.title}: ${bad.join(", ")} didn't load`));
+        else console.log(`ok   ${n} ${s.title}: ${[s.open, s.link].filter(Boolean).join(" → ")}`);
       } else {
         const t0 = Date.now();
         const r = await runPy(dir, s.file);

@@ -19,7 +19,7 @@ import { BLANK, change, type Line, RUN_ERROR, run, TYPE_IN_VSCODE, write } from 
 
 /** One flat shape for all three types (a simple schema for Gemini); plain code checks each type's fields. */
 export const TutorStepSchema = z.object({
-  type: z.enum(["write", "given", "run", "change"]),
+  type: z.enum(["write", "given", "run", "change", "find"]),
   title: z.string().min(1).max(120),
   /** The Python file the step is about. */
   file: z.string().min(1).max(40),
@@ -46,6 +46,17 @@ export const TutorStepSchema = z.object({
   line: z.string().max(300).optional(),
   /** 1 to 3 words to search for. */
   search: z.string().max(80).optional(),
+  /**
+   * find: the learner finds a resource on its real website (a dataset page, a model, a docs page), with Gaide on the
+   * screen. `open`: where to start (pasted into the browser's address bar). `page`: a pattern of the address that
+   * means they found it (the step ticks off by itself). `point`: a link or box on the page to point at (early on;
+   * left out later, as the learner needs less help). `link`: the exact page, shown only after a real try.
+   * `file` is the script the find is for.
+   */
+  open: z.string().max(300).optional(),
+  page: z.string().max(200).optional(),
+  point: z.object({ role: z.string().max(40).optional(), text: z.string().max(120), match: z.enum(["exact", "prefix", "contains"]).optional() }).optional(),
+  link: z.string().max(300).optional(),
   /** write, run, change: a question about the step's idea, for the review after a break. */
   recall: z.string().max(300).optional(),
   /** The answers to pick from; the right one is recallChoices[recallAnswer]. */
@@ -209,9 +220,39 @@ const MAX_WANT = 34;
 /** What the files hold so far, step by step (the AI's code, as the learner will type it). */
 type Files = Map<string, string>;
 
+/**
+ * The websites a find step may send the learner to: where ML data, models and docs live. Plain code checks each
+ * address, so no step points a beginner at a site nobody checked.
+ */
+export const FIND_SITES = ["archive.ics.uci.edu", "github.com", "raw.githubusercontent.com", "huggingface.co", "scikit-learn.org", "pandas.pydata.org", "pytorch.org", "docs.python.org"];
+
+const siteOk = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && FIND_SITES.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+};
+
+function findProblem(s: TutorStep): string | null {
+  if (!s.page?.trim()) return `a find step needs "page": a pattern of the address that means the learner found it`;
+  try {
+    new RegExp(s.page);
+  } catch {
+    return `"page" isn't a pattern: ${s.page}`;
+  }
+  if (!s.open && !s.link) return `a find step needs "open" (where to start) or "link" (the page, shown after a try)`;
+  for (const u of [s.open, s.link]) if (u && !siteOk(u)) return `${u} isn't on a site Gaide guides: ${FIND_SITES.join(", ")}`;
+  if (s.link && !new RegExp(s.page, "i").test(s.link)) return `"link" must be a page "page" matches: ${s.link}`;
+  if (s.code || s.blanks || s.makes || s.replaces || s.guess) return "a find step has no code, run or guess: it ends on the page";
+  return null;
+}
+
 /** Why a step can't be used as it is, or null. `files` is what the steps before it wrote. */
 export function stepProblem(s: TutorStep, files: Files, imports: readonly string[] = []): string | null {
   if (!PY_FILE.test(s.file)) return `"file" must be a short Python file name like train.py (small letters, no folders), not "${s.file}"`;
+  if (s.type === "find") return findProblem(s);
   if (s.type === "given") {
     if (!s.code?.trim()) return `a given step needs "code"`;
     if (!s.explain?.trim()) return `a given step needs "explain"`;
@@ -388,6 +429,8 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           minutes: Math.min(15, 2 + Math.ceil(s.code!.split("\n").length / 3)),
           search,
         });
+      } else if (s.type === "find") {
+        step = findStep(s, search);
       } else if (s.type === "run") {
         const png = s.makes!.endsWith(".png");
         step = run({
@@ -421,6 +464,30 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       return step;
     }),
   }));
+}
+
+/**
+ * A find step on the card: where to start (Copy puts it on the clipboard for the address bar), what to look for, and,
+ * early on, an arrow at the link to click. It ticks off when the browser is on the page. After a real try, Gaide's
+ * help shows the exact page (the runner reveals `solution` in place of `copyText`).
+ */
+function findStep(s: TutorStep, search: string): NewStep {
+  const start = s.open ?? s.link!;
+  return {
+    title: s.title,
+    instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. Then " : "In your browser, "}${s.why.charAt(0).toLowerCase()}${s.why.slice(1)}`,
+    whyItMatters: s.why,
+    doneWhen: "Your browser is on the page.",
+    expect: s.expect,
+    estimatedMinutes: 3,
+    searchTerms: [search],
+    check: { kind: "window", app: "browser", url: s.page! },
+    target: s.point ? { web: { role: s.point.role, text: s.point.text, match: s.point.match ?? "contains" } } : { name: "chrome.address" },
+    bubble: fit(s.point ? `Click ${s.point.text}` : s.open ? "Paste the address here, press Return, then find it on the site" : "Find it on the site"),
+    copyText: start,
+    ...(s.think ? { think: s.think } : {}),
+    ...(s.link && s.link !== start ? { solution: s.link } : {}),
+  };
 }
 
 // ---------- "claude" mode: Claude Code writes the piece, the card teaches it first ----------

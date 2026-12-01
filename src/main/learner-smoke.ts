@@ -308,6 +308,17 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   /** Does the step like a learner. False: stop here (the rest can't work). */
   async function act(step: Step, project: string, tag: string): Promise<boolean> {
     if (step.owner === "codingAi") return claudeWrites(step, project, tag);
+    // A find step needs a real browser on a real website: the check sees the step and its card, then marks it done.
+    // (GAIDE_SMOKE_BROWSER=1: opens its page in the browser instead, and waits for the step to tick off.)
+    if (step.tutor && (JSON.parse(step.tutor) as { type: string }).type === "find") {
+      const page = (JSON.parse(step.tutor) as { link?: string; open?: string }).link ?? step.copyText!;
+      if (process.env.GAIDE_SMOKE_BROWSER) await sh(`open ${JSON.stringify(page)}`, project, 20_000);
+      else {
+        o.db.setStepStatus(step.id, "done");
+        log(`  find step: not driven in a real browser (marked done; GAIDE_SMOKE_BROWSER=1 opens ${page})`);
+      }
+      return true;
+    }
     // A chapter's install step (setup/starter.ts packagesStep): its line, run as the learner pastes it.
     if (!step.tutor && step.copyText) {
       const r = await sh(step.copyText.replace("{project}", project), project, 10 * 60_000);

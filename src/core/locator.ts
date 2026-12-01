@@ -6,7 +6,7 @@
 // It never switches apps: if it can't see the target, it says so.
 import type { AxHelper, AxQuery } from "./ax.ts";
 import type { Located, Locator, Opener, Watch } from "./runner.ts";
-import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target } from "./targets.ts";
+import { APPS, appWindow, dockIcon, isTargetName, OPENED_BY_CODE, openerText, SPOTLIGHT, TARGETS, type Target, webTarget } from "./targets.ts";
 import type { TargetRef } from "../shared/plan.ts";
 import { anchorPoint, spots, visiblePart, type Point, type Rect } from "../shared/pointing.ts";
 
@@ -37,6 +37,7 @@ export class AxLocator implements Locator {
   private resolve(ref: TargetRef): Target | null {
     if ("name" in ref) return isTargetName(ref.name) ? TARGETS[ref.name] : null;
     if ("app" in ref) return appWindow(ref.app);
+    if ("web" in ref) return webTarget(ref.web);
     const appName = Object.entries(APPS).find(([, a]) => a.bundleId === ref.bundleId)?.[0];
     const names: Record<string, string> = { vscode: "VS Code", terminal: "Terminal", chrome: "Chrome" };
     return { app: { bundleId: ref.bundleId }, appName: appName ? (names[appName] ?? appName) : ref.bundleId, query: ref.query, anchor: ref.anchor };

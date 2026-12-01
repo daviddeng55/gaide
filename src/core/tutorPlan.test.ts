@@ -501,3 +501,22 @@ test("a run of a script that hasn't changed since its last run is refused: its c
   assert.match(p[2] ?? "", /hasn't changed since its last run/);
   assert.deepEqual(planProblems([{ title: "m", goal: "g", steps: [w, r, c, { ...r, title: "after a change" }] }] as TutorMilestone[]), [null, null, null, null]);
 });
+
+test("a find step: on a site Gaide guides, ends on a page it can check, and becomes a browser step with the link kept back", () => {
+  const find = (o: Partial<TutorStep>): TutorStep => ({ type: "find", title: "Find the data", file: "fetch_data.py", why: "Find the SMS Spam Collection on UCI.", expect: "Its page, with 5,574 instances.", open: "https://archive.ics.uci.edu/", page: "archive\\.ics\\.uci\\.edu/dataset/228", link: "https://archive.ics.uci.edu/dataset/228/sms+spam+collection", ...o }) as TutorStep;
+  const ms = (s: TutorStep) => [{ title: "Get the data", goal: "g", steps: [s] }];
+  assert.deepEqual(planProblems(ms(find({}))), [null]);
+  assert.match(planProblems(ms(find({ open: "https://example.com/data" })))[0]!, /isn't on a site Gaide guides/);
+  assert.match(planProblems(ms(find({ open: "http://archive.ics.uci.edu/" })))[0]!, /isn't on a site Gaide guides/, "https only");
+  assert.match(planProblems(ms(find({ page: undefined })))[0]!, /needs "page"/);
+  assert.match(planProblems(ms(find({ link: "https://archive.ics.uci.edu/dataset/380/youtube" })))[0]!, /"link" must be a page "page" matches/);
+  assert.match(planProblems(ms(find({ code: "x = 1" })))[0]!, /no code/);
+  const [step] = toTutorMilestones(ms(find({ think: "Search for spam", point: { text: "SMS Spam Collection" } })))[0]!.steps;
+  assert.deepEqual(step!.check, { kind: "window", app: "browser", url: "archive\\.ics\\.uci\\.edu/dataset/228" });
+  assert.deepEqual(step!.target, { web: { role: undefined, text: "SMS Spam Collection", match: "contains" } });
+  assert.equal(step!.copyText, "https://archive.ics.uci.edu/", "Copy gives where to start");
+  assert.equal(step!.solution, "https://archive.ics.uci.edu/dataset/228/sms+spam+collection", "the exact page only after a try");
+  assert.equal(step!.think, "Search for spam");
+  // Later, with no arrow: the address bar.
+  assert.deepEqual(toTutorMilestones(ms(find({})))[0]!.steps[0]!.target, { name: "chrome.address" });
+});

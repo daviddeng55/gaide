@@ -247,9 +247,13 @@ export const AxQuerySchema = z.object({
   menuBar: z.boolean().optional(),
 });
 
-/** A named target from src/core/targets.ts, any app's front window (by the app's name), or a query of its own. */
+/**
+ * A named target from src/core/targets.ts, any app's front window (by the app's name), a query of its own, or `web`:
+ * a part of the page in the browser (a link, a search box), in whichever browser the learner uses.
+ */
 export const TargetRefSchema = z.union([
   z.object({ name: z.string().min(1).max(60) }),
+  z.object({ web: AxQuerySchema }),
   z.object({ app: z.string().regex(/^[\w .+&'-]{1,60}$/) }),
   z.object({
     bundleId: z.string().min(1).max(120),

@@ -94,6 +94,9 @@ const chrome = (query: AxQuery, anchor?: Anchor, own: { safari?: AxQuery; firefo
 const ADDRESS_FIELD = { safari: { role: "AXTextField", text: "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD", match: "exact" }, firefox: { role: "AXComboBox", text: "address", match: "contains" } } as const;
 const PAGE = { safari: { role: "AXWebArea" }, firefox: { role: "AXWebArea" } } as const;
 
+/** A part of the page in the browser (a link, a search box), found by its role and text, in any browser. */
+export const webTarget = (query: AxQuery): Target => chrome(query, "center", { safari: query, firefox: query });
+
 export const TARGETS = {
   // VS Code: activity bar, layout controls, the panel's terminal, menu bar.
   "vscode.explorer": vscode({ role: "AXRadioButton", text: "Explorer", match: "prefix" }),
