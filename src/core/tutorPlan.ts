@@ -168,7 +168,7 @@ export function linesWanted(code: string, blanks?: string): Line[] {
 // ---------- plain-code rules ----------
 
 /** What .venv has (src/core/setup/starter.ts, ML_PACKAGES), and Python's own modules a beginner project needs. */
-const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "matplotlib", "json", "math", "random", "csv", "statistics", "collections", "pathlib", "time"];
+const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "matplotlib", "json", "math", "random", "csv", "statistics", "collections", "pathlib", "time", "re"];
 /** Things a script must not do: ask for typing (the run never ends), open a window, run commands, fetch from the web. */
 const FORBIDDEN: [RegExp, string][] = [
   [/\binput\s*\(/, "input() waits for typing: the run never ends"],

@@ -1178,6 +1178,210 @@ m19 = {"title": "Do it again on new data: diabetes, two models", "goal": "By the
       recall=("Why scale the columns before logistic regression?", ["It makes the data smaller", "It adds up weight times number, so without scaling a column in hundreds drowns one in ones", "Scaling removes the missing values"], 1, "Models that add up weighted numbers need the numbers on one scale. Naive Bayes looks at each column alone, so it doesn't need it.")),
 ]}
 
+# ---------- chapter 4: error analysis ----------
+
+MISTAKES = '''
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_predict, StratifiedKFold
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+best = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4)), LogisticRegression(C=100, max_iter=1000))
+guesses = cross_val_predict(best, train["message"], train["spam"], cv=folds)
+mistakes = train[guesses != train["spam"]]
+print(f"{len(mistakes)} mistakes on {len(train)} training messages")
+print(f"Spam it missed: {(mistakes['spam'] == 1).sum()}")
+print(f"False alarms: {(mistakes['spam'] == 0).sum()}")
+mistakes.to_csv("mistakes.csv", index=False)
+'''
+
+m20 = {"title": "Every mistake, without the test", "goal": "By the end of this part you will have mistakes.csv: the best filter's 40 mistakes on the training messages, found with cross-validation, so the test stays locked. 37 of them are spam it missed.", "steps": [
+    W("Find every mistake", "mistakes.py",
+      "Chapter 3's best filter is 99.0% right. To make it better, you need its mistakes. But reading the test's mistakes and fixing them would be a choice made with the test. Cross-validation gives another way: each training message gets a guess from a filter that never saw it.",
+      "Seventeen lines in colour, with a word in place of the ___. The tab of mistakes.py shows no white dot.",
+      MISTAKES,
+      "`cross_val_predict` trains on 4 folds and guesses the fifth, 5 times, so every training message gets one guess from a filter that didn't learn from it. `train[guesses != train[\"spam\"]]` keeps the rows where the guess is wrong. They are saved in mistakes.csv, to read and sort.",
+      blanks=MISTAKES.replace("guesses = cross_val_predict(best,", "guesses = ___(best,"),
+      think="Which function, imported on the fourth line, gives each message a guess from a filter that didn't see it?", search="sklearn cross_val_predict"),
+    R("Find every mistake", "mistakes.py",
+      "Read the three numbers: how many mistakes, and on which side.",
+      ex("mistakes"), "mistakes.csv",
+      guess=("The filter makes 40 mistakes. Which kind do you think most of them are?", ["False alarms: normal messages it blocks", "Spam it misses", "About half and half"], 1, ex("mistakes_guess", ""))),
+]}
+
+KINDS = r'''
+import pandas as pd
+
+mistakes = pd.read_csv("mistakes.csv")
+missed = mistakes[mistakes["spam"] == 1]
+kinds = {
+    "a web address": r"www|http|\.com|\.co\.uk|\.net",
+    "a long number": r"\d{5,}",
+    "a price": r"£|\d+p\b",
+}
+counts = {}
+none = pd.Series(True, index=missed.index)
+for kind, pattern in kinds.items():
+    has = missed["message"].str.contains(pattern, case=False)
+    counts[kind] = has.sum()
+    none = none & ~has
+counts["none of these"] = none.sum()
+print(f"The {len(missed)} spam it missed have:")
+print(pd.Series(counts))
+print("Three with none of these:")
+for text in missed[none & (missed["message"].str.len() > 60)]["message"].head(3):
+    print(" -", text[:90])
+pd.Series(counts).to_csv("kinds.csv")
+'''
+
+m21 = {"title": "Sort them into kinds", "goal": "By the end of this part you will have sorted the 37 missed spam into kinds with simple rules: 8 have a web address, 6 a long number, 6 a price, and 21, the biggest group, have none of these.", "steps": [
+    W("Sort the missed spam", "kinds.py",
+      "Reading 40 messages one by one tells you a lot, but you can't count that way. Sort them with simple rules: does a missed spam have a web address? A long number, like a phone number? A price? Then count each kind. The biggest kind is where a fix helps most.",
+      "Twenty-three lines in colour, with a word in place of the ___. The tab of kinds.py shows no white dot.",
+      KINDS,
+      "Each rule is a pattern, a regular expression: `www|http` means www or http, `\\d{5,}` means 5 or more digits in a row, `\\.` is a real dot. The `r` before the quotes keeps the backslashes as they are. `str.contains(pattern, case=False)` is True for each message that matches. `~has` means \"doesn't have\", so `none` stays True only for messages that match no rule.",
+      blanks=KINDS.replace('has = missed["message"].str.contains(pattern, case=False)', 'has = missed["message"].str.___(pattern, case=False)'),
+      think="Which pandas text method is True when a message matches a pattern? You used it for \"subscribe\" in chapter 2.", search="python regular expressions"),
+    R("Sort the missed spam", "kinds.py",
+      "Read the counts, then the three messages with none of these.",
+      ex("kinds"), "kinds.csv",
+      guess=("Of the 37 spam it missed, which kind do you think is the biggest?", ["Spam with a web address", "Spam with a long phone number", "Spam with none of these: no link, number or price"], 2, ex("kinds_guess", "")),
+      recall=("Why sort mistakes into kinds before you fix anything?", ["It makes the filter faster", "So you fix the biggest kind first, and know how much a fix can help at most", "Kinds are needed for cross-validation"], 1, "A fix for 6 mistakes out of 40 can't gain more than those 6. Counting first tells you where the gain is.")),
+]}
+
+MARKED = r'''
+import re
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+def mark(text):
+    text = text.lower()
+    text = re.sub(r"https?://\S+|www\.\S+|\S+\.(com|co\.uk|net)\S*", " weblink ", text)
+    return re.sub(r"\d{5,}", " phonenumber ", text)
+
+print(mark("Call 08717111821 or visit www.cashbin.co.uk now"))
+for name, pre in [("As it is", None), ("Links and numbers marked", mark)]:
+    pipeline = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), preprocessor=pre), LogisticRegression(C=100, max_iter=1000))
+    scores = cross_val_score(pipeline, train["message"], train["spam"], cv=folds) * 100
+    print(f"{name}: {scores.mean():.1f}% ± {scores.std():.1f}")
+json.dump({"marked_cv_accuracy": round(scores.mean(), 1)}, open("marked.json", "w"))
+'''
+
+m22 = {"title": "Test the obvious fix", "goal": "By the end of this part you will have tried the fix that looks obvious, marking every web address and phone number, and seen the fair test say no: 98.7% against 99.0%.", "steps": [
+    W("Mark links and numbers", "marked.py",
+      "An idea: every web address is different, so the filter can't learn that \"a link\" means spam. Replace each one with the same word, weblink, and each long number with phonenumber, before the filter reads the text. Then cross-validate both ways.",
+      "Twenty-three lines in colour, with a word in place of the ___. The tab of marked.py shows no white dot.",
+      MARKED,
+      "`re.sub(pattern, new, text)` replaces each match of the pattern with the new text. `mark` lowercases a message, then marks its links and long numbers. The print shows what it does to one message. `preprocessor=mark` tells the vectorizer to run `mark` on each message before it cuts it into pieces.",
+      blanks=MARKED.replace("preprocessor=pre)", "preprocessor=___)"),
+      think="In the loop, which name holds either None or the mark function?", search="python re.sub"),
+    R("Test the fix", "marked.py",
+      "Read the marked message first, then compare the two scores.",
+      ex("marked"), "marked.json",
+      guess=("Marking links and numbers: what will it do to the score?", ["It goes up: links mean spam", "It goes down a little", "It stays exactly the same"], 1, ex("marked_guess", "")),
+      recall=("A fix that should help made the filter worse. What do you do?", ["Keep it anyway: the idea is good", "Drop it: an idea is only a guess until a fair test says yes", "Change the test until it agrees"], 1, "Most ideas don't work. That is why every one goes through the same fair test.")),
+]}
+
+BALANCED_A = '''
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_predict, StratifiedKFold
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+for weight in [None, "balanced"]:
+    pipeline = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4)), LogisticRegression(C=100, max_iter=1000, class_weight=weight))
+    guesses = cross_val_predict(pipeline, train["message"], train["spam"], cv=folds)
+    missed = ((guesses == 0) & (train["spam"] == 1)).sum()
+    false_alarms = ((guesses == 1) & (train["spam"] == 0)).sum()
+    print(f"class_weight={weight}: {(guesses == train['spam']).mean() * 100:.1f}% right, spam missed: {missed}, false alarms: {false_alarms}")
+json.dump({"balanced_cv_accuracy": round((guesses == train["spam"]).mean() * 100, 1)}, open("balanced.json", "w"))
+'''
+BALANCED_B = '''
+pipeline.fit(train["message"], train["spam"])
+guesses = pipeline.predict(test["message"])
+accuracy = (guesses == test["spam"]).mean() * 100
+caught = ((guesses == 1) & (test["spam"] == 1)).sum()
+false_alarms = ((guesses == 1) & (test["spam"] == 0)).sum()
+print(f"The test, opened once: {accuracy:.1f}% right, {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}")
+json.dump({"balanced_test_accuracy": round(accuracy, 1)}, open("balanced.json", "w"))
+'''
+
+m23 = {"title": "Fix the real problem: too strict", "goal": "By the end of this part you will have fixed what the mistakes really said: the filter is too strict. Counting each spam more: 99.2% instead of 99.0%, and on the test, 155 of 163 spam caught instead of 149.", "steps": [
+    W("Make each spam count more", "balanced.py",
+      "37 of the 40 mistakes are spam it missed, and most have no link or number to mark. The real problem is on one side: spam is only 13% of the messages, so the model learns that \"normal\" is the safe guess. `class_weight=\"balanced\"` makes each spam message count as much in training as about 7 normal ones.",
+      "Eighteen lines in colour, with a word in place of the ___. The tab of balanced.py shows no white dot.",
+      BALANCED_A,
+      "The loop tries two filters that differ only in `class_weight`: None, each message counts the same, and \"balanced\", each kind counts the same in total. For each, it counts the misses and false alarms from cross-validation guesses. The last pipeline of the loop is the balanced one.",
+      blanks=BALANCED_A.replace('for weight in [None, "balanced"]:', 'for weight in [None, "___"]:'),
+      think="Which class_weight makes the rare kind count as much as the common one?", search="sklearn class_weight balanced"),
+    R("Compare the two", "balanced.py",
+      "Compare both lines: the misses, the false alarms, and the % right.",
+      ex("balanced"), "balanced.json",
+      guess=("With each spam counted more, what will happen?", ["Fewer misses, and a few more false alarms", "Fewer misses and fewer false alarms", "No change"], 0, ex("balanced_guess", ""))),
+    W("Open the test once", "balanced.py",
+      "Cross-validation chose the balanced filter. Train it on all the training messages, and open the test once.",
+      "Seven more lines in colour. The tab shows no white dot.",
+      BALANCED_B,
+      "`pipeline` is still the balanced one from the loop's last turn. The counts are the same as in chapter 3's best.py, so you can compare: 98.8%, 149 caught, 2 false alarms."),
+    R("Open the test once", "balanced.py",
+      "Compare with chapter 3's best filter on the same test: 149 caught, 2 false alarms.",
+      ex("balanced_test"), "balanced.json",
+      recall=("How did reading the mistakes lead to the fix that worked?", ["It didn't: the fix was a guess", "Counting them showed most were misses with no link or number, so the problem was the filter being too strict, not the links", "It showed which words to delete"], 1, "Error analysis: list the mistakes, sort them, count, and fix the biggest cause. Then test the fix fairly.")),
+]}
+
+DIAB_MISTAKES = '''
+import json
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_predict, StratifiedKFold
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("diabetes.csv")
+X = df.drop(columns="Outcome")
+y = df["Outcome"]
+train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+for weight in [None, "balanced"]:
+    guesses = cross_val_predict(make_pipeline(StandardScaler(), LogisticRegression(class_weight=weight)), train_X, train_y, cv=folds)
+    missed = ((guesses == 0) & (train_y == 1)).sum()
+    false_alarms = ((guesses == 1) & (train_y == 0)).sum()
+    print(f"class_weight={weight}: {(guesses == train_y).mean() * 100:.1f}% right, missed {missed} of {train_y.sum()} with diabetes, false alarms: {false_alarms}")
+json.dump({"diabetes_balanced_accuracy": round((guesses == train_y).mean() * 100, 1)}, open("diabetes_mistakes.json", "w"))
+'''
+
+m24 = {"title": "Do it again on new data: which mistake costs more?", "goal": "By the end of this part you will have read the diabetes model's mistakes, with less help: it misses 84 of the 201 women with diabetes. Balanced, it misses 54, but its % right goes down. You decide which matters more.", "steps": [
+    W("Count the diabetes mistakes", "diabetes_mistakes.py",
+      "The diabetes data again: 768 women, and whether they got diabetes. A health check that misses a sick person is worse than one that sends a healthy person for one more test. Count the model's mistakes on each side, then try it balanced.",
+      "Nineteen lines in colour, with words in place of the ___. The tab of diabetes_mistakes.py shows no white dot.",
+      DIAB_MISTAKES,
+      "The same loop as in balanced.py, with the women in place of the messages, and the scaled logistic regression from chapter 3.",
+      blanks=DIAB_MISTAKES.replace("guesses = cross_val_predict(", "guesses = ___(").replace("missed = ((guesses == 0) & (train_y == 1)).sum()", "missed = ((guesses == ___) & (train_y == 1)).sum()"),
+      think="Which function gives each row a guess from a model that didn't see it? And a missed sick woman: what did the model guess, 0 or 1?"),
+    R("Count the diabetes mistakes", "diabetes_mistakes.py",
+      "Read the misses on both lines, then the % right.",
+      ex("diabetes_mistakes"), "diabetes_mistakes.json",
+      guess=("Balanced, the model misses fewer sick women. What happens to its % right?", ["It goes up, as for spam", "It goes down", "It stays the same"], 1, ex("diabetes_mistakes_guess", "")),
+      recall=("The balanced model is less often right, but misses 30 fewer sick women. Which is better?", ["The one with more % right, always", "It depends on what each mistake costs: for a health check, a miss costs more, so balanced is better", "Neither: both make mistakes"], 1, "% right counts every mistake the same. Real mistakes don't cost the same, and choosing between them is a human decision, not the model's.")),
+]}
+
 course = {
     "idea": {
         "title": "Spam Catcher",
@@ -1200,7 +1404,7 @@ course = {
         {"title": "A working filter", "goal": "A spam filter that catches 149 of 163 spam texts, and you know where it goes wrong.", "hours": 5, "milestones": [m1, m2, m3, m4, m5, m6, m7, m8, m9]},
         {"title": "A fair test", "goal": "A score you can trust: a line chosen without the test, cross-validation, spam from a new place, and one honest score card.", "hours": 3, "milestones": [m10, m11, m12, m13, m14]},
         {"title": "Better models", "goal": "Logistic regression, TF-IDF, a tuned setting and a linear SVM against Naive Bayes, 12 filters in one fair table, and the best one tested once.", "hours": 2, "milestones": [m15, m16, m17, m18, m19]},
-        {"title": "Error analysis", "goal": "50 mistakes sorted into kinds, the biggest kind fixed, and the gain measured.", "hours": 5, "milestones": []},
+        {"title": "Error analysis", "goal": "The best filter's mistakes found without the test, sorted into kinds and counted, an obvious fix that fails, and the real fix: 155 of 163 spam caught.", "hours": 2, "milestones": [m20, m21, m22, m23, m24]},
         {"title": "A language model", "goal": "A small language model trained on your texts, against your filter: score, speed and size.", "hours": 6, "milestones": []},
         {"title": "Ship it", "goal": "Your filter as a small web page anyone can try, with tests.", "hours": 5, "milestones": []},
         {"title": "Write-up", "goal": "A README with your results, charts and a model card: a project you can show.", "hours": 3, "milestones": []},

@@ -9,7 +9,7 @@
  "words": "The table again, then: 5169 messages, 8713 different words. Spam's top 10: to 599, call 309, you 268, your 242, free 195, then for, the, now, or, is. Most of them, like to, you and the, are common in normal texts too. So a count of spam's words alone can't find spam: you must compare spam with normal texts.",
  "nb": "Word counting: 98.4% right. Spam caught: 149 of 163. Normal messages flagged as spam: 7.",
  "nb_guess": "98.4% right, and it catches 149 of the 163 spam messages, from word counts alone. It also blocks 7 normal messages: no filter is perfect.",
- "mistakes": "The same three lines, then 4 spam messages it missed (one about Burger King, one about a missed call) and 4 normal ones it blocked (\"Unlimited texts. Limited minutes.\"). Most spammy: 1000, 500, guaranteed, 18, www, co, tone, 150p, prize, claim. Most normal: gt, lt, he, lor, da, she, later, really, ask, already.",
+ "mistakes": "40 mistakes on 3876 training messages. Spam it missed: 37. False alarms: 3.",
  "t50": "Everything as before, and a last line: Line at 0.5: 149 spam caught, 7 false alarms.",
  "t99": "The last line now says: Line at 0.99: 138 spam caught, 0 false alarms.",
  "t99_guess": "No normal message is blocked at all, and it still catches 138 of the 163 spam messages, 11 fewer than at 0.5. For a phone, losing a friend's text is worse than one more spam: you choose the trade.",
@@ -57,5 +57,15 @@
  "best": "The test, opened once: 98.8% right, 149 of 163 spam caught, false alarms: 2.",
  "best_guess": "98.8%, close to cross-validation's 99.0%: the fair choice held. It catches the same 149 spam as chapter 1, with 2 false alarms instead of 7: five fewer friends' texts lost.",
  "diabetes_models": "A table of each column's min and max: Insulin goes up to 846, DiabetesPedigreeFunction only to 2.42, and Glucose, BMI and BloodPressure have a min of 0, the missing values. Then: Naive Bayes: 76.2% ± 2.3. Logistic regression, scaled: 77.8% ± 1.6.",
- "diabetes_models_guess": "You can't tell: the gap, 1.6 points, is smaller than the luck, ± 2.3 and ± 1.6. With 576 women to learn from, the two models are a tie. More data, or better columns, would be needed to tell them apart."
+ "diabetes_models_guess": "You can't tell: the gap, 1.6 points, is smaller than the luck, ± 2.3 and ± 1.6. With 576 women to learn from, the two models are a tie. More data, or better columns, would be needed to tell them apart.",
+ "mistakes_guess": "Spam it misses: 37 of the 40. Only 3 are false alarms. The filter is very careful not to block a friend's text, so when it isn't sure, it says normal.",
+ "kinds": "The 37 spam it missed have: a web address 8, a long number 6, a price 6, none of these 21. Then three with none of these: a chat line, a joke about a \"Divorce Barbie\", and an email alert.",
+ "kinds_guess": "None of these: 21 of the 37. Links, numbers and prices are only 16 or fewer, and some spam has two of them. Some \"spam\" is even a forwarded joke: a label a person could argue with.",
+ "marked": "call phonenumber or visit weblink now. Then: As it is: 99.0% ± 0.2. Links and numbers marked: 98.7% ± 0.2.",
+ "marked_guess": "Down: 98.7% against 99.0%. The pieces of a web address, like \"www\" and \".co\", already told the filter a lot. Marking them threw that away. The count of kinds said so: links were only 8 of 37.",
+ "balanced": "class_weight=None: 99.0% right, spam missed: 37, false alarms: 3. class_weight=balanced: 99.2% right, spam missed: 26, false alarms: 5.",
+ "balanced_guess": "Fewer misses, 26 instead of 37, and 2 more false alarms, 5 instead of 3. Overall a little more right: 99.2%. The trade moved towards catching spam, as the mistakes asked.",
+ "balanced_test": "The lines before, then: The test, opened once: 99.1% right, 155 of 163 spam caught, false alarms: 4.",
+ "diabetes_mistakes": "class_weight=None: 77.8% right, missed 84 of 201 with diabetes, false alarms: 44. class_weight=balanced: 76.2% right, missed 54 of 201 with diabetes, false alarms: 83.",
+ "diabetes_mistakes_guess": "Down: 76.2% from 77.8%. It misses 54 sick women instead of 84, but sends 83 healthy ones for one more test instead of 44. More mistakes in all, but cheaper ones for a health check."
 }
