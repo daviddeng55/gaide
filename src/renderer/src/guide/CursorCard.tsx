@@ -234,7 +234,7 @@ function IntroBlock({ i }: { i: CardIntro }) {
     <div className="cc-intro">
       {i.pause && (
         <p className="cc-intro-pause">
-          You finished {i.pause.done}. A good place to stop for today: Gaide keeps your place. The next part takes about {i.pause.minutes} minutes.
+          You finished {i.pause.done}{/[.?!]$/.test(i.pause.done) ? "" : "."} A good place to stop for today: Gaide keeps your place. The next part takes about {i.pause.minutes} minutes.
         </p>
       )}
       <span className="cc-label">{i.part}</span>

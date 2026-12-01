@@ -81,7 +81,7 @@ export function packagesStep(packages: string[]): NewStep {
   return {
     title: `Install ${names}`,
     instructions: `In Terminal, ${PASTE}. It installs ${names} into .venv, your project's own Python, the same way as the ML tools in setup. It downloads about 60 MB: under a minute on a fast connection.`,
-    whyItMatters: `This chapter's code needs ${names}, which the setup doesn't install: only the projects that reach this chapter download it.`,
+    whyItMatters: `This chapter's code uses ${names}. It isn't part of the setup, so you install it now, once.`,
     doneWhen: `${names} is in .venv.`,
     expect: "Lines about downloading, then \"Installed\" and a list of packages with + in front. requirements.txt is written again.",
     estimatedMinutes: 2,
