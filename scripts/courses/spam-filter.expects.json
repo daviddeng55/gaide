@@ -45,5 +45,17 @@
  "card": "A table with 6 rows: never say spam 87.4, words with cross-validation 98.3, pieces 98.7, the test opened once 98.1, YouTube 59.8, and after learning from YouTube 89.8. It is saved as score_card.md.",
  "diabetes": "768 women, 34.9% with diabetes. Never say diabetes: 65.1% right. One split: 71.4% right.",
  "diabetes_cv": "The lines before, then: 5 folds: [77.6 79.1 73.9 77.4 73.]. Cross-validation: 76.2% ± 2.3. The one split's 71.4% was an unlucky one.",
- "diabetes_cv_guess": "About 6 points: from 73% to 79.1%, against 1 point for spam. And the one split's 71.4% was unlucky: cross-validation says 76.2% ± 2.3. With small data, one split can mislead you."
+ "diabetes_cv_guess": "About 6 points: from 73% to 79.1%, against 1 point for spam. And the one split's 71.4% was unlucky: cross-validation says 76.2% ± 2.3. With small data, one split can mislead you.",
+ "models": "Counts + Naive Bayes: 98.3% ± 0.3. Counts + logistic regression: 97.9% ± 0.4. Most spammy: ringtone, mobile, uk, chat, free, new, call, text, reply, txt. Most normal: my, gt, lt, me, at, him, that...",
+ "models_guess": "A little lower: 97.9% ± 0.4 against 98.3% ± 0.3. Used more often doesn't mean better on your data. Its words make sense, though: txt, reply, call and free push towards spam.",
+ "tfidf": "The lines before, then: TF-IDF + logistic regression: 96.3% ± 0.5.",
+ "tfidf_guess": "Lower: 96.3% ± 0.5, worse than counts. TF-IDF makes every number small, and logistic regression's usual setting keeps its weights small too: together, too simple. You fix that next.",
+ "tune": "C = 0.1: 87.4%. C = 1.0: 96.3%. C = 10.0: 98.1%. C = 100.0: 98.4%. Best: C = 100, 98.4%.",
+ "tune_guess": "C = 100: 98.4%, from 96.3% at the usual C = 1. At C = 0.1 it is 87.4%, no better than never saying spam. Short texts need the model free to give big weights to a few words.",
+ "compare": "A table of 12 rows, best first: pieces, TF-IDF with logistic regression, C=100: 99.0 ± 0.2; then pieces with a linear SVM, 98.9 ± 0.3, and pieces, TF-IDF with a linear SVM, 98.9 ± 0.2. Words with Naive Bayes is 98.3. Last: pieces, TF-IDF with Naive Bayes, 92.1.",
+ "compare_guess": "Pieces with TF-IDF and the tuned logistic regression: 99.0% ± 0.2. But the next two are 98.9%: a tie. And TF-IDF with Naive Bayes is last, at 92.1%: a way that helps one model can hurt another.",
+ "best": "The test, opened once: 98.8% right, 149 of 163 spam caught, false alarms: 2.",
+ "best_guess": "98.8%, close to cross-validation's 99.0%: the fair choice held. It catches the same 149 spam as chapter 1, with 2 false alarms instead of 7: five fewer friends' texts lost.",
+ "diabetes_models": "A table of each column's min and max: Insulin goes up to 846, DiabetesPedigreeFunction only to 2.42, and Glucose, BMI and BloodPressure have a min of 0, the missing values. Then: Naive Bayes: 76.2% ± 2.3. Logistic regression, scaled: 77.8% ± 1.6.",
+ "diabetes_models_guess": "You can't tell: the gap, 1.6 points, is smaller than the luck, ± 2.3 and ± 1.6. With 576 women to learn from, the two models are a tie. More data, or better columns, would be needed to tell them apart."
 }

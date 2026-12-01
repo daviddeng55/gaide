@@ -1050,9 +1050,271 @@
   },
   {
    "title": "Better models",
-   "goal": "TF-IDF and logistic regression against Naive Bayes, in one results table, the best picked fairly.",
-   "hours": 5,
-   "milestones": []
+   "goal": "Logistic regression, TF-IDF, a tuned setting and a linear SVM against Naive Bayes, 12 filters in one fair table, and the best one tested once.",
+   "hours": 2,
+   "milestones": [
+    {
+     "title": "A second model",
+     "goal": "By the end of this part you will have trained logistic regression, read the words it weighs, and seen that a new model isn't better by default: 97.9% against Naive Bayes's 98.3%, and 96.3% with TF-IDF.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "A helper that cross-validates",
+       "file": "models.py",
+       "why": "This chapter tries many filters, and each one gets the same fair test: 5 folds on the training messages. A function writes that test once, and each filter calls it in one line.",
+       "expect": "Sixteen lines in colour, with a word in place of the ___. The tab of models.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n\ndef cv(pipeline, name):\n    scores = cross_val_score(pipeline, train[\"message\"], train[\"spam\"], cv=folds) * 100\n    print(f\"{name}: {scores.mean():.1f}% ± {scores.std():.1f}\")\n    return round(scores.mean(), 1)",
+       "explain": "`def cv(pipeline, name):` makes a function: a block of code with a name, run each time you call it. `pipeline` and `name` are what you give it. It cross-validates the pipeline, prints the mean and spread, and `return` gives the mean back to the line that called it.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n\ndef cv(pipeline, name):\n    scores = cross_val_score(pipeline, train[\"message\"], train[\"spam\"], cv=___) * 100\n    print(f\"{name}: {scores.mean():.1f}% ± {scores.std():.1f}\")\n    return round(scores.mean(), 1)",
+       "think": "Which name holds the 5 folds, made on the line above the function?",
+       "search": "python def function return"
+      },
+      {
+       "type": "write",
+       "title": "Train logistic regression",
+       "file": "models.py",
+       "why": "Logistic regression is the model most often used for a yes-or-no answer. It learns one weight for each word: a big weight pushes towards spam, a negative one towards normal. It adds up the weights of a message's words and turns the sum into a chance from 0 to 1.",
+       "expect": "Eight more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+       "code": "nb = cv(make_pipeline(CountVectorizer(), MultinomialNB()), \"Counts + Naive Bayes\")\nlr = cv(make_pipeline(CountVectorizer(), LogisticRegression(max_iter=1000)), \"Counts + logistic regression\")\nmodel = make_pipeline(CountVectorizer(), LogisticRegression(max_iter=1000))\nmodel.fit(train[\"message\"], train[\"spam\"])\nweights = pd.Series(model[-1].coef_[0], index=model[0].get_feature_names_out()).sort_values()\nprint(\"Most spammy:\", list(weights.index[-10:]))\nprint(\"Most normal:\", list(weights.index[:10]))\njson.dump({\"nb_cv_accuracy\": nb, \"logreg_cv_accuracy\": lr}, open(\"models.json\", \"w\"))",
+       "explain": "Each `cv(...)` line cross-validates one pipeline and keeps its mean. `max_iter=1000` lets the model take more steps to find its weights. `model[-1]` is the last part of the pipeline, the model, and `.coef_[0]` holds its weight for each word. `model[0]` is the vectorizer, and its words name the weights.",
+       "blanks": "nb = cv(make_pipeline(CountVectorizer(), MultinomialNB()), \"Counts + Naive Bayes\")\nlr = cv(make_pipeline(CountVectorizer(), LogisticRegression(max_iter=1000)), \"Counts + logistic regression\")\nmodel = make_pipeline(CountVectorizer(), LogisticRegression(max_iter=1000))\nmodel.___(train[\"message\"], train[\"spam\"])\nweights = pd.Series(model[-1].coef_[0], index=model[0].get_feature_names_out()).sort_values()\nprint(\"Most spammy:\", list(weights.index[-10:]))\nprint(\"Most normal:\", list(weights.index[:10]))\njson.dump({\"nb_cv_accuracy\": nb, \"logreg_cv_accuracy\": lr}, open(\"models.json\", \"w\"))",
+       "think": "Which method makes a model learn from the training messages?",
+       "search": "sklearn LogisticRegression coef_"
+      },
+      {
+       "type": "run",
+       "title": "Compare it with Naive Bayes",
+       "file": "models.py",
+       "why": "Compare the two scores, with their ±. Then read the words it weighs most.",
+       "expect": "Counts + Naive Bayes: 98.3% ± 0.3. Counts + logistic regression: 97.9% ± 0.4. Most spammy: ringtone, mobile, uk, chat, free, new, call, text, reply, txt. Most normal: my, gt, lt, me, at, him, that...",
+       "makes": "models.json",
+       "guess": {
+        "question": "Logistic regression is used much more than Naive Bayes in real work. On the same folds, what will it score?",
+        "choices": [
+         "Higher: about 99%",
+         "About the same, or a little lower",
+         "Much lower: about 90%"
+        ],
+        "answer": 1,
+        "explain": "A little lower: 97.9% ± 0.4 against 98.3% ± 0.3. Used more often doesn't mean better on your data. Its words make sense, though: txt, reply, call and free push towards spam."
+       }
+      },
+      {
+       "type": "write",
+       "title": "Try TF-IDF: words that matter",
+       "file": "models.py",
+       "why": "A word like \"the\" is in almost every message and tells little. TF-IDF counts each word, then makes the count smaller for words that are in many messages, and bigger for words that are rare. It is the usual way to turn text into numbers for logistic regression.",
+       "expect": "Two more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+       "code": "tfidf = cv(make_pipeline(TfidfVectorizer(), LogisticRegression(max_iter=1000)), \"TF-IDF + logistic regression\")\njson.dump({\"nb_cv_accuracy\": nb, \"logreg_cv_accuracy\": lr, \"tfidf_logreg_cv_accuracy\": tfidf}, open(\"models.json\", \"w\"))",
+       "explain": "`TfidfVectorizer` works like `CountVectorizer`, but each number is a weight: how often the word is in this message (TF, term frequency), times how rare it is across all messages (IDF, inverse document frequency).",
+       "blanks": "tfidf = cv(make_pipeline(___(), LogisticRegression(max_iter=1000)), \"TF-IDF + logistic regression\")\njson.dump({\"nb_cv_accuracy\": nb, \"logreg_cv_accuracy\": lr, \"tfidf_logreg_cv_accuracy\": tfidf}, open(\"models.json\", \"w\"))",
+       "think": "Which vectorizer did you import on the third line, besides CountVectorizer?",
+       "search": "sklearn TfidfVectorizer"
+      },
+      {
+       "type": "run",
+       "title": "Try TF-IDF",
+       "file": "models.py",
+       "why": "Compare the new line with the two before.",
+       "expect": "The lines before, then: TF-IDF + logistic regression: 96.3% ± 0.5.",
+       "makes": "models.json",
+       "recall": "A new model, or a new way to turn text into numbers, scored lower. What does that tell you?",
+       "recallChoices": [
+        "The new idea is bad",
+        "A new idea isn't better by default: you only know after a fair test, and it may need its own settings",
+        "Cross-validation is broken"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Every model has settings. Logistic regression has one that holds it back here, and you tune it next.",
+       "guess": {
+        "question": "TF-IDF is meant to help. With logistic regression, what will it score?",
+        "choices": [
+         "Higher than 97.9%",
+         "Lower: about 96%",
+         "Exactly the same"
+        ],
+        "answer": 1,
+        "explain": "Lower: 96.3% ± 0.5, worse than counts. TF-IDF makes every number small, and logistic regression's usual setting keeps its weights small too: together, too simple. You fix that next."
+       }
+      }
+     ]
+    },
+    {
+     "title": "The model's knob",
+     "goal": "By the end of this part you will have tuned logistic regression's one setting, C, with cross-validation: from 96.3% at the usual C=1 to 98.4% at C=100, chosen without the test.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Search for the best C",
+       "file": "tune.py",
+       "why": "Logistic regression has a setting called C. A small C tells it to keep its weights small and simple; a big C lets it follow the training messages more closely. The usual C=1 can be too simple for short texts. A grid search tries each C you list, with cross-validation, and keeps the best.",
+       "expect": "Seventeen lines in colour, with a word in place of the ___. The tab of tune.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.model_selection import train_test_split, GridSearchCV, StratifiedKFold\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\npipeline = make_pipeline(TfidfVectorizer(), LogisticRegression(max_iter=1000))\nsearch = GridSearchCV(pipeline, {\"logisticregression__C\": [0.1, 1, 10, 100]}, cv=folds)\nsearch.fit(train[\"message\"], train[\"spam\"])\nfor c, score in zip(search.cv_results_[\"param_logisticregression__C\"], search.cv_results_[\"mean_test_score\"]):\n    print(f\"C = {c}: {score * 100:.1f}%\")\nprint(\"Best:\", search.best_params_, f\"{search.best_score_ * 100:.1f}%\")\njson.dump({\"tuned_logreg_cv_accuracy\": round(search.best_score_ * 100, 1)}, open(\"tune.json\", \"w\"))",
+       "explain": "`GridSearchCV` takes a pipeline and the settings to try. `\"logisticregression__C\"` names the setting: the pipeline's part (logisticregression), two underscores, then the setting (C). `cv=folds` gives each C the same 5 folds. After `fit`, `cv_results_` holds each C's mean score, and `best_params_` the winner. The test is not used.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.model_selection import train_test_split, GridSearchCV, StratifiedKFold\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\npipeline = make_pipeline(TfidfVectorizer(), LogisticRegression(max_iter=1000))\nsearch = GridSearchCV(pipeline, {\"logisticregression__C\": [0.1, 1, 10, 100]}, cv=___)\nsearch.fit(train[\"message\"], train[\"spam\"])\nfor c, score in zip(search.cv_results_[\"param_logisticregression__C\"], search.cv_results_[\"mean_test_score\"]):\n    print(f\"C = {c}: {score * 100:.1f}%\")\nprint(\"Best:\", search.best_params_, f\"{search.best_score_ * 100:.1f}%\")\njson.dump({\"tuned_logreg_cv_accuracy\": round(search.best_score_ * 100, 1)}, open(\"tune.json\", \"w\"))",
+       "think": "Which name holds the 5 folds every filter is tested on?",
+       "search": "sklearn GridSearchCV pipeline"
+      },
+      {
+       "type": "run",
+       "title": "Search for the best C",
+       "file": "tune.py",
+       "why": "Read each C's score, from small to big.",
+       "expect": "C = 0.1: 87.4%. C = 1.0: 96.3%. C = 10.0: 98.1%. C = 100.0: 98.4%. Best: C = 100, 98.4%.",
+       "makes": "tune.json",
+       "recall": "Why is C chosen with cross-validation on the training messages, and not on the test?",
+       "recallChoices": [
+        "It is faster",
+        "Choosing C is a choice like the line in chapter 2: made with the test, the test score would be too good to be true",
+        "The test has no labels"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Every choice is made without the test: the line, the model, its settings. The test is opened once, at the end.",
+       "guess": {
+        "question": "Which C will win: the one that keeps the model simplest, or the one that lets it follow the messages most?",
+        "choices": [
+         "C = 0.1, the simplest",
+         "C = 1, the usual",
+         "C = 100, the freest"
+        ],
+        "answer": 2,
+        "explain": "C = 100: 98.4%, from 96.3% at the usual C = 1. At C = 0.1 it is 87.4%, no better than never saying spam. Short texts need the model free to give big weights to a few words."
+       }
+      }
+     ]
+    },
+    {
+     "title": "Twelve filters, one fair table",
+     "goal": "By the end of this part you will have results.csv: 4 ways to turn text into numbers times 3 models, each with its cross-validation score. The top three are within 0.1 points: pieces with TF-IDF and logistic regression, 99.0% ± 0.2, leads.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "List the ways and the models",
+       "file": "compare.py",
+       "why": "Real ML work compares many filters the same fair way, in one table. Here: 4 ways to turn text into numbers (words or pieces, counted or TF-IDF), and 3 models. The third is new: a linear SVM, which, like logistic regression, learns one weight per word, but draws the line between spam and normal as far from both as it can.",
+       "expect": "Twenty-two lines in colour. The tab of compare.py shows no white dot.",
+       "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.svm import LinearSVC\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\nvectorizers = {\n    \"words\": lambda: CountVectorizer(),\n    \"words, TF-IDF\": lambda: TfidfVectorizer(),\n    \"pieces\": lambda: CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4)),\n    \"pieces, TF-IDF\": lambda: TfidfVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4)),\n}\nmodels = {\n    \"Naive Bayes\": lambda: MultinomialNB(),\n    \"logistic regression, C=100\": lambda: LogisticRegression(C=100, max_iter=1000),\n    \"linear SVM\": lambda: LinearSVC(max_iter=10000),\n}",
+       "explain": "`vectorizers` and `models` are dictionaries: a name, then how to make it. `lambda: CountVectorizer()` is a tiny function that makes a new vectorizer each time it is called, so no two filters share one. `LinearSVC` is the linear SVM; `max_iter=10000` gives it enough steps to finish.",
+       "search": "sklearn LinearSVC"
+      },
+      {
+       "type": "write",
+       "title": "Test every pair",
+       "file": "compare.py",
+       "why": "Two loops, one inside the other: for each way, each model. 12 filters, each cross-validated on the same folds, in one table, best first.",
+       "expect": "Eight more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+       "code": "rows = []\nfor vec_name, make_vec in vectorizers.items():\n    for model_name, make_model in models.items():\n        scores = cross_val_score(make_pipeline(make_vec(), make_model()), train[\"message\"], train[\"spam\"], cv=folds) * 100\n        rows.append({\"text as\": vec_name, \"model\": model_name, \"cv %\": round(scores.mean(), 1), \"±\": round(scores.std(), 1)})\nresults = pd.DataFrame(rows).sort_values(\"cv %\", ascending=False)\nprint(results.to_string(index=False))\nresults.to_csv(\"results.csv\", index=False)",
+       "explain": "`.items()` gives each name with what it makes. `make_vec()` and `make_model()` call the tiny functions: a new vectorizer and a new model. `sort_values(\"cv %\", ascending=False)` puts the biggest first. `to_string(index=False)` prints the table without its row numbers.",
+       "blanks": "rows = []\nfor vec_name, make_vec in vectorizers.items():\n    for model_name, make_model in models.items():\n        scores = cross_val_score(make_pipeline(make_vec(), make_model()), train[\"message\"], train[\"spam\"], cv=folds) * 100\n        rows.append({\"text as\": vec_name, \"model\": model_name, \"cv %\": round(scores.mean(), 1), \"±\": round(scores.std(), 1)})\nresults = pd.DataFrame(rows).sort_values(\"cv %\", ascending=___)\nprint(results.to_string(index=False))\nresults.to_csv(\"results.csv\", index=False)",
+       "think": "The best filter should come first: is the order ascending (smallest first)? True or False?"
+      },
+      {
+       "type": "run",
+       "title": "Make the table",
+       "file": "compare.py",
+       "why": "It takes about 15 seconds: 12 filters, 5 folds each. Then read the table from the top, with the ± of each.",
+       "expect": "A table of 12 rows, best first: pieces, TF-IDF with logistic regression, C=100: 99.0 ± 0.2; then pieces with a linear SVM, 98.9 ± 0.3, and pieces, TF-IDF with a linear SVM, 98.9 ± 0.2. Words with Naive Bayes is 98.3. Last: pieces, TF-IDF with Naive Bayes, 92.1.",
+       "makes": "results.csv",
+       "recall": "The top three filters are within 0.1 points, each with a ± of 0.2 or 0.3. What can you say?",
+       "recallChoices": [
+        "The first one is clearly the best",
+        "They are tied: the gap is smaller than their luck, so any of them is a fair pick",
+        "None of them works"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "A gap smaller than the ± is not a real difference. Pick the top one, and say the others are as good.",
+       "guess": {
+        "question": "Of the 12 filters, which do you think comes first?",
+        "choices": [
+         "Words, counted, with Naive Bayes: the simplest",
+         "Pieces of words, with TF-IDF and a tuned model",
+         "Words, TF-IDF, with Naive Bayes"
+        ],
+        "answer": 1,
+        "explain": "Pieces with TF-IDF and the tuned logistic regression: 99.0% ± 0.2. But the next two are 98.9%: a tie. And TF-IDF with Naive Bayes is last, at 92.1%: a way that helps one model can hurt another."
+       }
+      }
+     ]
+    },
+    {
+     "title": "Open the test once",
+     "goal": "By the end of this part you will have the honest score of the best filter: 98.8% on the test, 149 of 163 spam caught and 2 false alarms, against 7 for chapter 1's Naive Bayes.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Train the winner on all the training messages",
+       "file": "best.py",
+       "why": "The table chose the filter without the test. Now train it on all the training messages, and open the test once.",
+       "expect": "Seventeen lines in colour, with a number in place of the ___. The tab of best.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nbest = make_pipeline(TfidfVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4)), LogisticRegression(C=100, max_iter=1000))\nbest.fit(train[\"message\"], train[\"spam\"])\nguesses = best.predict(test[\"message\"])\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"The test, opened once: {accuracy:.1f}% right, {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}\")\njson.dump({\"best_test_accuracy\": round(accuracy, 1)}, open(\"best.json\", \"w\"))",
+       "explain": "The pipeline is the table's first row: pieces of 2 to 4 characters, weighed with TF-IDF, then logistic regression with the C the search chose. The counts at the end are the same as in chapter 1, so you can compare.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nbest = make_pipeline(TfidfVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4)), LogisticRegression(C=___, max_iter=1000))\nbest.fit(train[\"message\"], train[\"spam\"])\nguesses = best.predict(test[\"message\"])\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"The test, opened once: {accuracy:.1f}% right, {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}\")\njson.dump({\"best_test_accuracy\": round(accuracy, 1)}, open(\"best.json\", \"w\"))",
+       "think": "Which C won the grid search?"
+      },
+      {
+       "type": "run",
+       "title": "Open the test once",
+       "file": "best.py",
+       "why": "Compare with chapter 1's filter on the same test: 98.4% right, 149 caught, 7 false alarms.",
+       "expect": "The test, opened once: 98.8% right, 149 of 163 spam caught, false alarms: 2.",
+       "makes": "best.json",
+       "guess": {
+        "question": "Cross-validation said 99.0% for this filter. On the test, opened once, what will it get?",
+        "choices": [
+         "About 99%, as cross-validation said",
+         "About 90%",
+         "100%"
+        ],
+        "answer": 0,
+        "explain": "98.8%, close to cross-validation's 99.0%: the fair choice held. It catches the same 149 spam as chapter 1, with 2 false alarms instead of 7: five fewer friends' texts lost."
+       }
+      }
+     ]
+    },
+    {
+     "title": "Do it again on new data: diabetes, two models",
+     "goal": "By the end of this part you will have compared two models on the 768 women's health data, with less help: Naive Bayes 76.2% ± 2.3, logistic regression 77.8% ± 1.6. A gap smaller than the luck: too close to call.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Compare two models on numbers",
+       "file": "diabetes_models.py",
+       "why": "The diabetes data from chapter 2, saved as diabetes.csv: 768 women, with numbers like blood sugar (Glucose) and age, and whether they got diabetes. Logistic regression adds up a weight times each number, so a column in hundreds (Insulin) would drown one in ones (DiabetesPedigreeFunction). StandardScaler first puts every column on the same scale.",
+       "expect": "Eighteen lines in colour, with words in place of the ___. The tab of diabetes_models.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"diabetes.csv\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\nprint(X.describe().T[[\"min\", \"max\"]])\nfor name, model in [(\"Naive Bayes\", GaussianNB()), (\"Logistic regression, scaled\", make_pipeline(StandardScaler(), LogisticRegression()))]:\n    scores = cross_val_score(model, train_X, train_y, cv=folds) * 100\n    print(f\"{name}: {scores.mean():.1f}% ± {scores.std():.1f}\")\njson.dump({\"diabetes_logreg_cv_accuracy\": round(scores.mean(), 1)}, open(\"diabetes_models.json\", \"w\"))",
+       "explain": "`X.describe().T[[\"min\", \"max\"]]` prints each column's smallest and biggest value, so you can see the different scales. `StandardScaler` shifts and stretches each column so its mean is 0 and most values are between -2 and 2. In the pipeline it learns its scale from the training folds only, like the vectorizer.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.pipeline import make_pipeline\n\ndf = pd.read_csv(\"diabetes.csv\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\nprint(X.describe().T[[\"min\", \"max\"]])\nfor name, model in [(\"Naive Bayes\", GaussianNB()), (\"Logistic regression, scaled\", make_pipeline(___(), LogisticRegression()))]:\n    scores = cross_val_score(model, train_X, train_y, cv=___) * 100\n    print(f\"{name}: {scores.mean():.1f}% ± {scores.std():.1f}\")\njson.dump({\"diabetes_logreg_cv_accuracy\": round(scores.mean(), 1)}, open(\"diabetes_models.json\", \"w\"))",
+       "think": "Which tool did you import to put every column on the same scale? And which name holds the folds?"
+      },
+      {
+       "type": "run",
+       "title": "Compare two models on numbers",
+       "file": "diabetes_models.py",
+       "why": "Read each column's min and max, then the two scores with their ±.",
+       "expect": "A table of each column's min and max: Insulin goes up to 846, DiabetesPedigreeFunction only to 2.42, and Glucose, BMI and BloodPressure have a min of 0, the missing values. Then: Naive Bayes: 76.2% ± 2.3. Logistic regression, scaled: 77.8% ± 1.6.",
+       "makes": "diabetes_models.json",
+       "recall": "Why scale the columns before logistic regression?",
+       "recallChoices": [
+        "It makes the data smaller",
+        "It adds up weight times number, so without scaling a column in hundreds drowns one in ones",
+        "Scaling removes the missing values"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Models that add up weighted numbers need the numbers on one scale. Naive Bayes looks at each column alone, so it doesn't need it.",
+       "guess": {
+        "question": "Logistic regression gets 77.8% ± 1.6, Naive Bayes 76.2% ± 2.3. Is logistic regression better?",
+        "choices": [
+         "Yes, clearly: 1.6 points more",
+         "Maybe: the gap is smaller than the luck, so you can't tell",
+         "No: Naive Bayes is better"
+        ],
+        "answer": 1,
+        "explain": "You can't tell: the gap, 1.6 points, is smaller than the luck, ± 2.3 and ± 1.6. With 576 women to learn from, the two models are a tie. More data, or better columns, would be needed to tell them apart."
+       }
+      }
+     ]
+    }
+   ]
   },
   {
    "title": "Error analysis",
