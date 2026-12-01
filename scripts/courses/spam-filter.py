@@ -653,7 +653,16 @@ course = {
         ]},
         "stack": "ml",
     },
-    "milestones": [m1, m2, m3, m4, m5, m6, m7, m8, m9],
+    # Chapter 1 is written. Chapters 2 to 7 are planned: they show as "coming" until their parts are written.
+    "chapters": [
+        {"title": "A working filter", "goal": "A spam filter that catches 149 of 163 spam texts, and you know where it goes wrong.", "hours": 5, "milestones": [m1, m2, m3, m4, m5, m6, m7, m8, m9]},
+        {"title": "A fair test", "goal": "A score you can trust: a test set locked away, cross-validation, and spam from a new place.", "hours": 5, "milestones": []},
+        {"title": "Better models", "goal": "TF-IDF and logistic regression against Naive Bayes, in one results table, the best picked fairly.", "hours": 5, "milestones": []},
+        {"title": "Error analysis", "goal": "50 mistakes sorted into kinds, the biggest kind fixed, and the gain measured.", "hours": 5, "milestones": []},
+        {"title": "A language model", "goal": "A small language model trained on your texts, against your filter: score, speed and size.", "hours": 6, "milestones": []},
+        {"title": "Ship it", "goal": "Your filter as a small web page anyone can try, with tests.", "hours": 5, "milestones": []},
+        {"title": "Write-up", "goal": "A README with your results, charts and a model card: a project you can show.", "hours": 3, "milestones": []},
+    ],
 }
 json.dump(course, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)
-print(sum(len(m["steps"]) for m in course["milestones"]), "steps")
+print(sum(len(m["steps"]) for ch in course["chapters"] for m in ch["milestones"]), "steps")

@@ -265,6 +265,8 @@ export type PlanView = {
   plan: Plan | null;
   /** Who writes the active project's code (shared/mode.ts), or null: it can't switch (the starter, older plans). */
   mode: "hand" | "claude" | null;
+  /** The active project's chapters, when it comes from a course in chapters; else null. */
+  chapters: ChapterView[] | null;
   /** A project has been picked (the plan has build milestones). */
   picked: boolean;
   aiReady: boolean;
@@ -285,6 +287,12 @@ export type PlanView = {
   scores: { step: string; label: string; value: number; lowerIsBetter: boolean; unit?: string }[];
 };
 
+/**
+ * One chapter of a course in chapters. `added`: its parts are in the project (`milestoneIds`, in order). `written`:
+ * its parts exist, so it can be added; a chapter not written yet is "coming".
+ */
+export type ChapterView = { title: string; goal: string; hours: number; milestoneIds: string[]; added: boolean; written: boolean };
+
 /** A tested course on the new-project page. */
 export type CourseCard = {
   id: string;
@@ -297,8 +305,10 @@ export type CourseCard = {
   parts: number;
   steps: number;
   hours: number;
-  /** Each part's title, goal and step titles: the plan page. */
+  /** Each part's title, goal and step titles: the plan page. In a course in chapters: chapter 1's. */
   outline: { title: string; goal: string; steps: string[] }[];
+  /** A course in chapters: each chapter (written, or still coming); null for a one-piece course. */
+  chapters: { title: string; goal: string; hours: number; written: boolean }[] | null;
 };
 
 export type StepPatch = Partial<{
@@ -380,6 +390,8 @@ export type ProjectSummary = {
   pitch: string;
   /** Steps behind the learner: done or skipped. */
   done: number;
+  /** A project from a course in chapters: the chapter it is in (1 = the first), of how many; else null. */
+  chapter: { at: number; of: number; title: string } | null;
   /** Of those, the ones skipped (not done: the Plan can bring each one back). */
   skipped: number;
   total: number;
@@ -491,6 +503,8 @@ export type Api = {
     /** Clears the picker for a fresh start. */
     newIdeas: () => Promise<void>;
     replanAfter: (milestoneId: string, note: string) => Promise<void>;
+    /** Adds the next chapter's parts to the active project (a course in chapters, every step before it done). */
+    startChapter: () => Promise<void>;
     edit: (e: PlanEdit) => Promise<void>;
     onView: (callback: (view: PlanView) => void) => () => void;
   };

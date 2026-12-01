@@ -64,7 +64,10 @@ export function CourseShelf({
           // A course you started is a project with its title: open it, don't start a copy.
           const mine = projects.find((p) => p.title === c.title);
           const done = mine ? Math.max(0, mine.done - mine.skipped) : 0;
-          const pct = mine && mine.total ? Math.round((done / mine.total) * 100) : 0;
+          // In a course in chapters, the bar is for the whole course: the chapters before, and this one's share.
+          const ch = mine?.chapter;
+          const share = mine && mine.total ? done / mine.total : 0;
+          const pct = Math.round((ch ? (ch.at - 1 + share) / ch.of : share) * 100);
           const finished = !!mine && !mine.currentStep;
           return (
             <li key={c.id}>
@@ -78,7 +81,7 @@ export function CourseShelf({
                   <span className="shelf-badge shelf-tested">
                     <Check size={11} strokeWidth={3} aria-hidden /> Tested
                   </span>
-                  <span className="shelf-badge shelf-time">about {c.hours} h</span>
+                  <span className="shelf-badge shelf-time">{c.chapters ? `${c.chapters.length} chapters · about ${c.hours} h` : `about ${c.hours} h`}</span>
                   <span className="shelf-play" aria-hidden>
                     <Play size={18} fill="currentColor" strokeWidth={0} />
                   </span>
@@ -92,12 +95,14 @@ export function CourseShelf({
                   <b>{c.title}</b>
                   <span className="shelf-meta">
                     {/* The project adds a setup part first (its size depends on the Mac and the mode), so the project counts more. */}
-                    {c.parts} parts · {c.steps} steps + setup · {c.skills[0]}
+                    {ch ? `Chapter ${ch.at} of ${ch.of} · ${ch.title}` : c.chapters ? `${c.chapters.length} chapters · ${c.skills[0]}` : `${c.parts} parts · ${c.steps} steps + setup · ${c.skills[0]}`}
                   </span>
                   <span className={cx("shelf-action", mine && "shelf-action-mine")}>
                     {starting === c.id
                       ? "Starting…"
-                      : finished
+                      : finished && ch && ch.at < ch.of
+                        ? `Chapter ${ch.at} done · Open`
+                        : finished
                         ? "Finished · Open"
                         : mine
                           ? `Continue · ${done} of ${mine.total} done`

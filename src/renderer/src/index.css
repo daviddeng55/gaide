@@ -2876,6 +2876,25 @@ button.flow-back:hover {
 .intro-plan summary::-webkit-details-marker {
   display: none;
 }
+/* A course in chapters: a small heading over chapter 1's parts, and the later chapters as plain rows (no steps to open). */
+.intro-chapter {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.intro-plan + .intro-chapter {
+  margin-top: 18px;
+}
+.intro-plan-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--sep);
+  border-radius: 12px;
+  color: var(--label-2);
+}
 .intro-plan-num {
   display: grid;
   flex: none;

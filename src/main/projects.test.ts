@@ -10,6 +10,7 @@ import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
 import { TUTOR_OUTLINE, TUTOR_PLAN } from "./mock-ai.ts";
 import { ProjectService } from "./projects.ts";
+import { COURSES, courseById } from "../core/courses/index.ts";
 import { toTutorMilestones, type TutorMilestone } from "../core/tutorPlan.ts";
 
 const idea = (title: string) => ({
@@ -368,4 +369,48 @@ test("a skipped step isn't counted as done, and Do This Step brings it back as t
   assert.equal(t.home().projects[0].currentStep, first.title, "the first open step again");
   assert.equal(t.home().projects[0].skipped, 0);
   assert.ok(t.changed.includes(id), "the guide hears of it");
+});
+
+test("a course in chapters starts with chapter 1; the next is added only when every step before it is done", async () => {
+  const { svc, db } = setup();
+  // Spam Catcher: chapter 1 written, 2 to 7 still coming.
+  const spam = courseById("spam-filter")!;
+  const id = (await svc.pickCourse("spam-filter", "hand"))!;
+  const ch1 = spam.chapters[0]!.milestones.length;
+  assert.equal(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").length, ch1);
+  const view = svc.view().chapters!;
+  assert.equal(view.length, 7);
+  assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], ...Array(6).fill([false, false])]);
+  assert.equal(view[0]!.milestoneIds.length, ch1);
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 7, title: "A working filter" });
+  const card = svc.view().courses.find((c) => c.id === "spam-filter")!;
+  assert.equal(card.chapters!.length, 7);
+  assert.equal(card.hours, 34, "the hours of all 7 chapters");
+
+  // A course whose chapter 2 is written: it is added after the last part, once chapter 1 is done.
+  const parts = spam.chapters[0]!.milestones;
+  COURSES.push({ id: "two-chapters", idea: { ...spam.idea, title: "Two Chapters" }, milestones: parts.slice(0, 3), chapters: [
+    { title: "One", goal: "g1", hours: 1, milestones: parts.slice(0, 2) },
+    { title: "Two", goal: "g2", hours: 1, milestones: parts.slice(2, 3) },
+  ] });
+  try {
+    const two = (await svc.pickCourse("two-chapters", "hand"))!;
+    const build = () => db.getPlan(two)!.milestones.filter((m) => m.kind === "build");
+    assert.equal(build().length, 2);
+    svc.startChapter();
+    assert.equal(build().length, 2, "not while steps are still to do");
+    for (const m of db.getPlan(two)!.milestones) for (const s of m.steps) db.setStepStatus(s.id, "done");
+    svc.startChapter();
+    assert.deepEqual(build().map((m) => m.title), parts.slice(0, 3).map((m) => m.title));
+    const chapters = svc.view().chapters!;
+    assert.deepEqual(chapters.map((c) => [c.added, c.milestoneIds.length]), [[true, 2], [true, 1]]);
+    assert.equal(chapters[1]!.milestoneIds[0], build()[2]!.id);
+    // Its steps are made the same way as in one course: a file chapter 1 made is not "new" again.
+    const fresh = toTutorMilestones(parts.slice(0, 3), new Map(), "hand").at(-1)!.steps.map((s) => s.title);
+    assert.deepEqual(build()[2]!.steps.map((s) => s.title), fresh);
+    svc.startChapter();
+    assert.equal(build().length, 3, "no chapter 3: nothing more");
+  } finally {
+    COURSES.pop();
+  }
 });

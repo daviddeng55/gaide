@@ -69,6 +69,7 @@ const api: Api = {
     setMode: (mode) => ipcRenderer.invoke("plan:set-mode", mode),
     newIdeas: () => ipcRenderer.invoke("plan:new-ideas"),
     replanAfter: (milestoneId, note) => ipcRenderer.invoke("plan:replan", milestoneId, note),
+    startChapter: () => ipcRenderer.invoke("plan:startChapter"),
     edit: (e) => ipcRenderer.invoke("plan:edit", e),
     onView: (callback) => on<PlanView>("plan:view", callback),
   },

@@ -7,7 +7,7 @@ import { ZodError } from "zod";
 import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
 import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
-import { COURSES, courseById } from "../core/courses/index.ts";
+import { COURSES, courseById, type Course } from "../core/courses/index.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
@@ -23,7 +23,7 @@ import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
 import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl } from "../core/wrapup.ts";
-import type { HomeView, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
+import type { ChapterView, HomeView, ProjectSummary, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
 import { CODING_AI_IDS, DEFAULT_CODING_AI, nameCodingAi, type CodingAiId } from "../shared/codingAi.ts";
 import { currentStep, isWritingStep, ProfileSchema, WRITING_PATH, SETUP_ONLY_PITCH, type Plan, type Profile, type ProjectIdea } from "../shared/plan.ts";
 
@@ -144,6 +144,7 @@ export class ProjectService {
         updatedAt: p.updatedAt,
         active: p.id === active,
         folder: plan?.projectDir ? plan.projectDir.replace(homedir(), "~") : null,
+        chapter: plan ? this.chapterAt(plan) : null,
       };
     });
     return { projects, aiReady: this.aiReady() };
@@ -163,10 +164,13 @@ export class ProjectService {
       writing: id ? this.writingView(id) : null,
       plan,
       mode: plan ? this.modeOf(plan) : null,
+      chapters: plan ? this.chaptersView(plan) : null,
       picked: !!plan?.milestones.some((m) => m.kind === "build"),
       aiReady: this.aiReady(),
       courses: COURSES.map((c) => {
-        const steps = c.milestones.reduce((n, m) => n + m.steps.length, 0);
+        // A course in chapters: the counts and the plan are chapter 1's (what a new project starts with); the hours are all of it.
+        const first = c.chapters.length ? c.chapters[0]!.milestones : c.milestones;
+        const steps = first.reduce((n, m) => n + m.steps.length, 0);
         return {
           id: c.id,
           title: c.idea.title,
@@ -174,10 +178,11 @@ export class ProjectService {
           whyItFits: c.idea.whyItFits,
           finished: c.idea.finishedLooksLike,
           skills: c.idea.skillsTaught,
-          parts: c.milestones.length,
+          parts: first.length,
           steps,
-          hours: Math.max(1, Math.round(steps / 9)),
-          outline: c.milestones.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.map((st) => st.title) })),
+          hours: c.chapters.length ? c.chapters.reduce((h, ch) => h + ch.hours, 0) : Math.max(1, Math.round(steps / 9)),
+          outline: first.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.map((st) => st.title) })),
+          chapters: c.chapters.length ? c.chapters.map((ch) => ({ title: ch.title, goal: ch.goal, hours: ch.hours, written: ch.milestones.length > 0 })) : null,
         };
       }),
       memory: plan ? memoryFor(this.db, plan.id) : null,
@@ -441,9 +446,72 @@ export class ProjectService {
     await this.job("plan", async () => {
       const waiting = this.activeSetupOnly();
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
-      id = this.startTutor(course.idea, profile, toTutorMilestones(course.milestones, new Map(), mode, ai), mode, ai, waiting);
+      // A course in chapters starts with chapter 1 only: the next one is added when the learner starts it.
+      const first = course.chapters.length ? course.chapters[0]!.milestones : course.milestones;
+      id = this.startTutor(course.idea, profile, toTutorMilestones(first, new Map(), mode, ai), mode, ai, waiting);
+      if (course.chapters.length) {
+        const ids = this.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").map((m) => m.id);
+        this.db.setState(`${CHAPTERS}${id}`, JSON.stringify({ course: course.id, ids: [ids.slice(-first.length)] } satisfies ChapterState));
+      }
     });
     return id;
+  }
+
+  /** The project's course in chapters, and which parts each added chapter has; null for any other project. */
+  private chapterState(id: string): { course: Course; state: ChapterState } | null {
+    const raw = this.db.getState(`${CHAPTERS}${id}`);
+    if (!raw) return null;
+    try {
+      const state = JSON.parse(raw) as ChapterState;
+      const course = courseById(state.course);
+      return course?.chapters.length ? { course, state } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Where a project from a course in chapters is: the last chapter added (1 = the first), of how many. */
+  private chapterAt(plan: Plan): ProjectSummary["chapter"] {
+    const cs = this.chapterState(plan.id);
+    if (!cs) return null;
+    const at = cs.state.ids.length;
+    return { at, of: cs.course.chapters.length, title: cs.course.chapters[at - 1]?.title ?? "" };
+  }
+
+  /** The active project's chapters for the plan page: each added one with its parts, then the ones still to come. */
+  private chaptersView(plan: Plan): ChapterView[] | null {
+    const cs = this.chapterState(plan.id);
+    if (!cs) return null;
+    const have = new Set(plan.milestones.map((m) => m.id));
+    return cs.course.chapters.map((ch, i) => ({
+      title: ch.title,
+      goal: ch.goal,
+      hours: ch.hours,
+      // A part the learner deleted is gone from its chapter.
+      milestoneIds: (cs.state.ids[i] ?? []).filter((m) => have.has(m)),
+      added: i < cs.state.ids.length,
+      written: ch.milestones.length > 0,
+    }));
+  }
+
+  /**
+   * Adds the active project's next chapter: its parts after the last one, made with the files the plan already has
+   * (so a step that changes a file from an earlier chapter knows its lines). Only when every step before is done.
+   */
+  startChapter() {
+    const id = this.activeId();
+    const plan = id ? this.db.getPlan(id) : null;
+    const cs = id ? this.chapterState(id) : null;
+    if (!id || !plan || !cs) return;
+    const next = cs.course.chapters[cs.state.ids.length];
+    if (!next?.milestones.length || currentStep(plan)) return;
+    const build = plan.milestones.filter((m) => m.kind === "build");
+    const before: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
+    const made = toTutorMilestones([...before, ...next.milestones], new Map(), this.modeOf(plan) ?? "hand", plan.codingAi).slice(-next.milestones.length);
+    const ids = made.map((m) => this.db.addMilestone(id, m));
+    this.db.setState(`${CHAPTERS}${id}`, JSON.stringify({ ...cs.state, ids: [...cs.state.ids, ids] } satisfies ChapterState));
+    this.changed(id);
+    this.push();
   }
 
   /**
@@ -740,6 +808,9 @@ function named(ms: NewMilestone[], id: CodingAiId): NewMilestone[] {
 
 /** app_state key prefix: the course still being written (its outline and the ids of its parts). */
 const WRITING = "writing:";
+/** A project from a course in chapters: the course, and the part ids of each chapter added so far, in order. */
+const CHAPTERS = "chapters:";
+type ChapterState = { course: string; ids: string[][] };
 type Writing = { idea: ProjectIdea; outline: Outline; ids: string[] };
 
 

@@ -45,7 +45,7 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
 
     if (at === 0)
       return (
-        <StepFrame {...frame} title={card.title} note={card.pitch} action={next} hint={`About ${card.hours} h · ${card.parts} parts · ${card.steps} steps + setup`}>
+        <StepFrame {...frame} title={card.title} note={card.pitch} action={next} hint={card.chapters ? `About ${card.hours} h · ${card.chapters.length} chapters, each with a result you keep` : `About ${card.hours} h · ${card.parts} parts · ${card.steps} steps + setup`}>
           <div className="intro">
             <span className="shelf-thumb intro-thumb" data-art={card.id}>
               <Art id={card.id} />
@@ -81,7 +81,17 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
 
     if (at === 2)
       return (
-        <StepFrame {...frame} title="The plan" note={`${card.parts} parts. Gaide adds a setup part first, made for your Mac. Click a part to see its steps.`} action={next}>
+        <StepFrame
+          {...frame}
+          title="The plan"
+          note={
+            card.chapters
+              ? `${card.chapters.length} chapters. You start with chapter 1, “${card.chapters[0]!.title}”: ${card.parts} parts. Gaide adds a setup part first, made for your Mac. Click a part to see its steps.`
+              : `${card.parts} parts. Gaide adds a setup part first, made for your Mac. Click a part to see its steps.`
+          }
+          action={next}
+        >
+          {card.chapters && <h3 className="intro-chapter">Chapter 1 · {card.chapters[0]!.title}</h3>}
           <ol className="intro-plan">
             {card.outline.map((m, i) => (
               <li key={m.title}>
@@ -103,6 +113,25 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
               </li>
             ))}
           </ol>
+          {card.chapters && (
+            <>
+              <h3 className="intro-chapter">After chapter 1</h3>
+              <ol className="intro-plan">
+                {card.chapters.slice(1).map((ch, i) => (
+                  <li key={ch.title}>
+                    <div className="intro-plan-row">
+                      <span className="intro-plan-num">{i + 2}</span>
+                      <span className="intro-plan-text">
+                        <b>{ch.title}</b>
+                        <span>{ch.goal}</span>
+                      </span>
+                      <span className="intro-plan-count">{ch.written ? `about ${ch.hours} h` : "coming"}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </StepFrame>
       );
 

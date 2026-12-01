@@ -30,6 +30,11 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
   const guiding = guide.started && !run.paused;
   const ai = CODING_AIS[plan.codingAi];
   const cur = run.current;
+  // A course in chapters, at the end of a chapter with another after it: say so, and start it (or say it's coming).
+  const chapters = planView?.plan?.id === plan.id ? planView.chapters : null;
+  const added = chapters?.filter((c) => c.added) ?? [];
+  const nextChapter = chapters?.[added.length];
+  const chapterEnd = added.length && nextChapter ? { at: added.length, done: added.at(-1)!, next: nextChapter } : null;
   const helpOpen = guide.started && !!cur && (helpToggle?.id === cur.id ? helpToggle.open : guiding && (!!teach?.stuck || !!teach?.hint));
   // The current part's colour tints the page; a part finished just now gets its moment above the next step.
   const { style: partStyle } = partOf(run.steps, cur?.id);
@@ -69,6 +74,23 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
                 }
               >
                 {`You skipped ${skipped} ${skipped === 1 ? "step" : "steps"}. In the Plan, click a skipped step and choose Do This Step to go back to it. Or go on: ${next}`}
+              </Finished>
+            ) : chapterEnd ? (
+              <Finished
+                title={`Chapter ${chapterEnd.at} is done: ${chapterEnd.done.title}`}
+                action={
+                  chapterEnd.next.written ? (
+                    <Button variant="primary" onClick={() => void window.api.plan.startChapter()}>
+                      Start Chapter {chapterEnd.at + 1}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => goTab("plan")}>See the Chapters</Button>
+                  )
+                }
+              >
+                {chapterEnd.next.written
+                  ? `Next, chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”: ${chapterEnd.next.goal} It goes on in this same project, with your files from this chapter.`
+                  : `Chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”, is coming soon: ${chapterEnd.next.goal} When it is ready, it goes on in this same project, with your files from this chapter.`}
               </Finished>
             ) : (
               <Finished

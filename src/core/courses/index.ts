@@ -23,14 +23,35 @@ import footballMatch from "./football-match.json" with { type: "json" };
 import ramenRating from "./ramen-rating.json" with { type: "json" };
 import heroVillain from "./hero-villain.json" with { type: "json" };
 
-export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[] };
+/**
+ * A chapter of a big course: a few parts that end with a result the learner keeps. A chapter with no parts yet is
+ * planned, not written: it shows as "coming" (its title, goal and hours only).
+ */
+export type Chapter = { title: string; goal: string; hours: number; milestones: TutorMilestone[] };
 
-const CourseSchema = z.object({
-  idea: ProjectIdeaSchema,
-  milestones: z.array(z.object({ title: z.string(), goal: z.string(), steps: z.array(TutorStepSchema) })),
-});
+/** `milestones`: every written part, all chapters in order. `chapters`: only for a course in chapters, else empty. */
+export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[]; chapters: Chapter[] };
 
-const course = (id: string, data: unknown): Course => ({ id, ...CourseSchema.parse(data) });
+const MilestoneSchema = z.object({ title: z.string(), goal: z.string(), steps: z.array(TutorStepSchema) });
+const ChapterSchema = z.object({ title: z.string(), goal: z.string(), hours: z.number().positive(), milestones: z.array(MilestoneSchema) });
+
+// A course has its parts, or its chapters (each with its parts), not both.
+const CourseSchema = z.union([
+  z.object({ idea: ProjectIdeaSchema, milestones: z.array(MilestoneSchema) }).strict(),
+  z.object({ idea: ProjectIdeaSchema, chapters: z.array(ChapterSchema).min(2) }).strict(),
+]);
+
+function course(id: string, data: unknown): Course {
+  const c = CourseSchema.parse(data);
+  if ("milestones" in c) return { id, idea: c.idea, milestones: c.milestones, chapters: [] };
+  // Written chapters come first: a planned one can't come before a written one.
+  const firstPlanned = c.chapters.findIndex((ch) => !ch.milestones.length);
+  if (firstPlanned === 0 || (firstPlanned > 0 && c.chapters.slice(firstPlanned).some((ch) => ch.milestones.length))) throw new Error(`${id}: chapter 1 must be written, and no written chapter may come after a planned one`);
+  return { id, idea: c.idea, milestones: c.chapters.flatMap((ch) => ch.milestones), chapters: c.chapters };
+}
+
+/** A course's chapters as the learner meets them: one chapter (the whole course) when it has none. */
+export const chaptersOf = (c: Course): Chapter[] => (c.chapters.length ? c.chapters : [{ title: c.idea.title, goal: "", hours: 0, milestones: c.milestones }]);
 
 export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), course("car-mpg", carMpg), course("clothes-images", clothesImages), course("spam-filter", spamFilter), course("everest", everest), course("pokemon-groups", pokemonGroups), course("rain-tomorrow", rainTomorrow), course("diamonds", diamonds), course("watch-next", watchNext), course("plot-writer", plotWriter), course("olympic-sport", olympicSport), course("space-rocks", spaceRocks), course("swift-eras", swiftEras), course("earth-from-space", earthFromSpace), course("football-match", footballMatch), course("ramen-rating", ramenRating), course("hero-villain", heroVillain)];
 

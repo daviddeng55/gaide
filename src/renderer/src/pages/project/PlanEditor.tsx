@@ -2,8 +2,8 @@
 // "Re-plan Everything After This" asks the AI to rewrite everything after a milestone, keeping finished work.
 import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import type { NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../shared/ipc.ts";
-import { currentStep, type Check, type Milestone, type Step } from "../../../../shared/plan.ts";
+import type { ChapterView, NewStepInput, PlanEdit, PlanView, StepPatch } from "../../../../shared/ipc.ts";
+import { currentStep, type Check, type Milestone, type Plan, type Step } from "../../../../shared/plan.ts";
 import { plansCodingAi } from "../../../../shared/codingAi.ts";
 import { Button, Confirm, cx, inline, Input, MoreMenu, Notice, Spinner, StepMark, Textarea } from "../../ui.tsx";
 import ProjectSettings from "./ProjectSettings.tsx";
@@ -42,11 +42,47 @@ export default function PlanEditor({ view }: { view: PlanView }) {
       </div>
       {view.error && <Notice tone="bad">{view.error}</Notice>}
       <ProjectSettings plan={plan} />
-      {plan.milestones.map((m, i) => (
-        <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} scripted={scripted} />
-      ))}
+      {plan.milestones.map((m, i) => {
+        // A course in chapters: a chapter's heading goes before its first part.
+        const at = view.chapters?.findIndex((c) => c.milestoneIds[0] === m.id) ?? -1;
+        const group = <MilestoneGroup key={m.id} m={m} index={i} count={plan.milestones.length} busy={!!view.busy} nowId={nowId} scripted={scripted} />;
+        return at < 0 ? group : [<ChapterHead key={`chapter-${at}`} at={at} chapter={view.chapters![at]!} plan={plan} />, group];
+      })}
       {!scripted && <AddMilestone />}
+      {view.chapters?.some((c) => !c.added) && (
+        <section aria-label="Chapters still to come">
+          <h2 className="mb-1.5 text-[13px] font-semibold text-label-2">Still to come</h2>
+          <div className={BOX}>
+            {view.chapters.map((c, i) =>
+              c.added ? null : (
+                <div key={c.title} className="flex items-start gap-2.5 px-3 py-2.5 text-[13px]">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fill text-[11px] font-semibold text-label-2">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-label-2">{c.title}</p>
+                    <p className="leading-snug text-label-3">{c.goal}</p>
+                  </div>
+                  <span className="shrink-0 text-label-3">{c.written ? `about ${c.hours} h` : "coming"}</span>
+                </div>
+              ),
+            )}
+          </div>
+          <p className="mt-1.5 text-[13px] text-label-2">Each chapter opens when you finish the one before. It goes on in this same project.</p>
+        </section>
+      )}
     </div>
+  );
+}
+
+/** A chapter's heading in the plan: its number, title and goal, and done when all its steps are. */
+function ChapterHead({ at, chapter, plan }: { at: number; chapter: ChapterView; plan: Plan }) {
+  const steps = plan.milestones.filter((m) => chapter.milestoneIds.includes(m.id)).flatMap((m) => m.steps);
+  const done = steps.length > 0 && steps.every((s) => s.status !== "todo");
+  return (
+    <header className="-mb-3 border-t border-sep pt-5">
+      <p className="text-[13px] font-semibold text-label-2">Chapter {at + 1}</p>
+      <h2 className="text-[17px] font-semibold">{chapter.title}</h2>
+      <p className={cx("mt-0.5 text-[13px] leading-snug", done ? "text-green" : "text-label-2")}>{done ? `Done · ${chapter.goal}` : chapter.goal}</p>
+    </header>
   );
 }
 

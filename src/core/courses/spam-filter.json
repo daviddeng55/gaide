@@ -40,641 +40,684 @@
   },
   "stack": "ml"
  },
- "milestones": [
+ "chapters": [
   {
-   "title": "Get the messages",
-   "goal": "By the end of this part you will have clean_messages.csv: 5,169 real text messages, each marked spam or not, with no message in twice.",
-   "steps": [
+   "title": "A working filter",
+   "goal": "A spam filter that catches 149 of 163 spam texts, and you know where it goes wrong.",
+   "hours": 5,
+   "milestones": [
     {
-     "type": "given",
-     "title": "Write the download script",
-     "file": "fetch_data.py",
-     "why": "You get the messages once and keep a copy in your folder. Every later script reads the copy: no wait, no internet.",
-     "expect": "fetch_data.py is in your folder, with 7 lines.",
-     "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\"\nprint(\"Downloading the text messages...\")\ndf = pd.read_csv(url, sep=\"\\t\", header=None, names=[\"label\", \"message\"])\ndf.to_csv(\"raw_messages.csv\", index=False)\nprint(f\"Saved {len(df)} messages to raw_messages.csv\")",
-     "explain": "These are 5,572 real text messages, collected by researchers in the UK and Singapore and shared by the UCI Machine Learning Repository. The file is a .tsv: a tab (`\\t`) between the columns, not a comma. It has no header row, so `header=None` and `names=` give the two columns their names: label (spam or ham, a normal message) and message."
+     "title": "Get the messages",
+     "goal": "By the end of this part you will have clean_messages.csv: 5,169 real text messages, each marked spam or not, with no message in twice.",
+     "steps": [
+      {
+       "type": "given",
+       "title": "Write the download script",
+       "file": "fetch_data.py",
+       "why": "You get the messages once and keep a copy in your folder. Every later script reads the copy: no wait, no internet.",
+       "expect": "fetch_data.py is in your folder, with 7 lines.",
+       "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\"\nprint(\"Downloading the text messages...\")\ndf = pd.read_csv(url, sep=\"\\t\", header=None, names=[\"label\", \"message\"])\ndf.to_csv(\"raw_messages.csv\", index=False)\nprint(f\"Saved {len(df)} messages to raw_messages.csv\")",
+       "explain": "These are 5,572 real text messages, collected by researchers in the UK and Singapore and shared by the UCI Machine Learning Repository. The file is a .tsv: a tab (`\\t`) between the columns, not a comma. It has no header row, so `header=None` and `names=` give the two columns their names: label (spam or ham, a normal message) and message."
+      },
+      {
+       "type": "run",
+       "title": "Download the messages",
+       "file": "fetch_data.py",
+       "why": "Now the data is in your folder as raw_messages.csv.",
+       "expect": "Downloading the text messages..., then: Saved 5572 messages to raw_messages.csv.",
+       "makes": "raw_messages.csv"
+      },
+      {
+       "type": "write",
+       "title": "Look at the messages before you use them",
+       "file": "look.py",
+       "why": "A model believes every message you give it. First you look: how many there are, how many are spam, what spam looks like, and what is wrong with the file.",
+       "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
+       "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"label\"].value_counts())\nshare = (df[\"label\"] == \"spam\").mean() * 100\nprint(f\"Spam: {share:.1f}% of all messages\")\nprint(\"Three spam messages:\")\nfor text in df[df[\"label\"] == \"spam\"][\"message\"].head(3):\n    print(\" -\", text)\nprint(\"Messages in twice:\", df.duplicated().sum())\ndf[\"label\"].value_counts().to_csv(\"label_counts.csv\")",
+       "explain": "`shape` is (rows, columns). `value_counts()` counts each label. `(df[\"label\"] == \"spam\")` is True or False for each message, and the mean of True/False is the share that is True. `df[df[\"label\"] == \"spam\"]` keeps only the rows where that is True: the spam messages. The `for` loop prints the first 3 of them. `duplicated()` marks each row that is the same as an earlier one, and `.sum()` counts them.",
+       "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"label\"].___())\nshare = (df[\"label\"] == \"spam\").mean() * 100\nprint(f\"Spam: {share:.1f}% of all messages\")\nprint(\"Three spam messages:\")\nfor text in df[df[\"label\"] == \"spam\"][\"message\"].head(3):\n    print(\" -\", text)\nprint(\"Messages in twice:\", df.duplicated().sum())\ndf[\"label\"].value_counts().to_csv(\"label_counts.csv\")",
+       "think": "Which pandas method counts how many times each value is in a column? It is used again on the last line.",
+       "search": "pandas value_counts"
+      },
+      {
+       "type": "run",
+       "title": "Look at the messages",
+       "file": "look.py",
+       "why": "Each line of output is something to know before you build: how rare spam is, what it says, and what to clean.",
+       "expect": "(5572, 2), then the first 5 messages: ham 4825 and spam 747. Spam: 13.4% of all messages. Three spam messages, about a FA Cup final, a £900 prize and fun for £1.50. Messages in twice: 403.",
+       "makes": "label_counts.csv",
+       "recall": "Why do you look at a dataset before you train a model on it?",
+       "recallChoices": [
+        "A model can't read CSV files",
+        "To find what is odd or wrong, like messages in twice, before the model learns it as true",
+        "It makes training faster"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "A model learns from every row you give it, the wrong ones too. Looking first showed 403 messages in twice.",
+       "guess": {
+        "question": "Of 5,572 real text messages, how many do you think are spam?",
+        "choices": [
+         "About 1 in 2",
+         "About 1 in 8",
+         "About 1 in 100"
+        ],
+        "answer": 1,
+        "explain": "About 1 in 8: 13.4% of the messages are spam. Spam is rare, and that changes how you score a filter, as you will see."
+       }
+      },
+      {
+       "type": "write",
+       "title": "Remove the repeats and mark spam as 1",
+       "file": "clean.py",
+       "why": "A message in twice counts twice: if one copy ends up in the training and one in the test, the test is too easy. A model also needs numbers, not words, so spam becomes 1 and ham 0.",
+       "expect": "Nine lines in colour. The tab of clean.py shows no white dot.",
+       "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\ndf = df.drop_duplicates()\ndf[\"spam\"] = (df[\"label\"] == \"spam\").astype(int)\ndf[\"length\"] = df[\"message\"].str.len()\nprint(f\"{len(df)} messages left, {df['spam'].sum()} of them spam\")\nprint(df.groupby(\"label\")[\"length\"].mean().round(1))\ndf.to_csv(\"clean_messages.csv\", index=False)",
+       "explain": "`drop_duplicates()` keeps the first copy of each row. `.astype(int)` turns True and False into 1 and 0. `.str.len()` is the number of characters in each message: letters, spaces, numbers and signs. `groupby(\"label\")` splits the messages into ham and spam, and `.mean()` gives each group's average length.",
+       "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\ndf = df.___()\ndf[\"spam\"] = (df[\"label\"] == \"spam\").astype(int)\ndf[\"length\"] = df[\"message\"].str.len()\nprint(f\"{len(df)} messages left, {df['spam'].sum()} of them spam\")\nprint(df.groupby(\"label\")[\"length\"].mean().round(1))\ndf.to_csv(\"clean_messages.csv\", index=False)",
+       "think": "Which pandas method takes out every row that is the same as an earlier one?",
+       "search": "pandas drop_duplicates"
+      },
+      {
+       "type": "run",
+       "title": "Clean the messages",
+       "file": "clean.py",
+       "why": "Now every later script reads clean_messages.csv, with each message once and a spam column of 0 and 1.",
+       "expect": "5169 messages left, 653 of them spam. Then the average length: ham 70.9 characters, spam 137.7. Spam is about twice as long.",
+       "makes": "clean_messages.csv"
+      }
+     ]
     },
     {
-     "type": "run",
-     "title": "Download the messages",
-     "file": "fetch_data.py",
-     "why": "Now the data is in your folder as raw_messages.csv.",
-     "expect": "Downloading the text messages..., then: Saved 5572 messages to raw_messages.csv.",
-     "makes": "raw_messages.csv"
+     "title": "A baseline: the filter that does nothing",
+     "goal": "By the end of this part you will know how a filter that never says spam scores: 87.4% right, and it catches no spam at all. Every filter after this must beat it, and catch spam too.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Keep some messages for the test",
+       "file": "baseline.py",
+       "why": "You test a filter on messages it never learned from, like new texts on a real phone. A quarter of the messages are kept back for that.",
+       "expect": "Eight lines in colour. The tab of baseline.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nprint(f\"{len(train)} messages to learn from, {len(test)} to test on\")\nprint(f\"Spam in the test: {test['spam'].sum()}\")",
+       "explain": "`train_test_split` shuffles the rows and cuts them in two: `test_size=0.25` keeps 25% for the test. `random_state=42` makes the shuffle the same every time, so your numbers match these. `stratify=df[\"spam\"]` keeps the same share of spam in both parts: with rare spam, a plain shuffle could leave the test with too little.",
+       "search": "train_test_split stratify"
+      },
+      {
+       "type": "write",
+       "title": "Score a filter that never says spam",
+       "file": "baseline.py",
+       "why": "The simplest filter lets every message through. With rare spam, it is right most of the time. That number is the one to beat, and it shows why being right most of the time isn't enough.",
+       "expect": "Six more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+       "code": "guesses = pd.Series(0, index=test.index)\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nprint(f\"Never say spam: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\njson.dump({\"baseline_accuracy\": round(accuracy, 1)}, open(\"baseline.json\", \"w\"))",
+       "explain": "`pd.Series(0, index=test.index)` is a 0 (not spam) for every test message. `guesses == test[\"spam\"]` is True where the guess is right, and its mean is the share right. `&` means both: guessed spam and really spam. The last line saves the score, so Gaide can keep it in your scores.",
+       "blanks": "guesses = pd.Series(___, index=test.index)\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nprint(f\"Never say spam: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\njson.dump({\"baseline_accuracy\": round(accuracy, 1)}, open(\"baseline.json\", \"w\"))",
+       "think": "Spam is 1 and ham is 0. Which number is the guess of a filter that never says spam?"
+      },
+      {
+       "type": "run",
+       "title": "Score the do-nothing filter",
+       "file": "baseline.py",
+       "why": "This is the number every filter must beat. Look at both lines.",
+       "expect": "3876 messages to learn from, 1293 to test on. Spam in the test: 163. Never say spam: 87.4% right. Spam caught: 0 of 163.",
+       "makes": "baseline.json",
+       "recall": "A filter is right 87% of the time. Why can that still be useless?",
+       "recallChoices": [
+        "87% is always bad",
+        "With rare spam, saying 'not spam' every time is already 87% right, and catches nothing",
+        "Accuracy can't be measured on text"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "When one answer is rare, accuracy hides it. You also count the spam caught: here 0.",
+       "guess": {
+        "question": "A filter that never says spam: how often is it right on the test messages?",
+        "choices": [
+         "About 50%",
+         "About 87%",
+         "0%: it never catches anything"
+        ],
+        "answer": 1,
+        "explain": "87.4% right, and it catches none of the 163 spam messages. When spam is rare, saying 'not spam' every time is right most of the time. That is why you also count the spam caught."
+       }
+      }
+     ]
     },
     {
-     "type": "write",
-     "title": "Look at the messages before you use them",
-     "file": "look.py",
-     "why": "A model believes every message you give it. First you look: how many there are, how many are spam, what spam looks like, and what is wrong with the file.",
-     "expect": "Thirteen lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.",
-     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"label\"].value_counts())\nshare = (df[\"label\"] == \"spam\").mean() * 100\nprint(f\"Spam: {share:.1f}% of all messages\")\nprint(\"Three spam messages:\")\nfor text in df[df[\"label\"] == \"spam\"][\"message\"].head(3):\n    print(\" -\", text)\nprint(\"Messages in twice:\", df.duplicated().sum())\ndf[\"label\"].value_counts().to_csv(\"label_counts.csv\")",
-     "explain": "`shape` is (rows, columns). `value_counts()` counts each label. `(df[\"label\"] == \"spam\")` is True or False for each message, and the mean of True/False is the share that is True. `df[df[\"label\"] == \"spam\"]` keeps only the rows where that is True: the spam messages. The `for` loop prints the first 3 of them. `duplicated()` marks each row that is the same as an earlier one, and `.sum()` counts them.",
-     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df[\"label\"].___())\nshare = (df[\"label\"] == \"spam\").mean() * 100\nprint(f\"Spam: {share:.1f}% of all messages\")\nprint(\"Three spam messages:\")\nfor text in df[df[\"label\"] == \"spam\"][\"message\"].head(3):\n    print(\" -\", text)\nprint(\"Messages in twice:\", df.duplicated().sum())\ndf[\"label\"].value_counts().to_csv(\"label_counts.csv\")",
-     "think": "Which pandas method counts how many times each value is in a column? It is used again on the last line.",
-     "search": "pandas value_counts"
+     "title": "Words into numbers",
+     "goal": "By the end of this part you will have turned text into a table of word counts, the way every word-counting filter sees a message, and you will know which words spam uses most.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Count the words in three tiny texts",
+       "file": "words.py",
+       "why": "A model can only do maths on numbers. The simplest way to turn text into numbers: one column per word, and in each row, how many times the message has that word.",
+       "expect": "Nine lines in colour. The tab of words.py shows no white dot.",
+       "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\n\ntexts = [\"call me later\", \"call now to win a prize\", \"win win win\"]\nvec = CountVectorizer()\ncounts = vec.fit_transform(texts)\ntable = pd.DataFrame(counts.toarray(), columns=vec.get_feature_names_out(), index=texts)\nprint(table)\ntable.to_csv(\"tiny_counts.csv\")",
+       "explain": "`CountVectorizer` learns the words (`fit`) and counts them in each text (`transform`); `fit_transform` does both. It keeps the counts in a compact form, and `.toarray()` makes a normal table of them. `get_feature_names_out()` is the list of words it learned: the columns.",
+       "search": "CountVectorizer"
+      },
+      {
+       "type": "run",
+       "title": "Count the words",
+       "file": "words.py",
+       "why": "Look at the table: one row per text, one column per word.",
+       "expect": "A table with 3 rows and 7 columns: call, later, me, now, prize, to, win. The row for \"win win win\" has a 3 under win.",
+       "makes": "tiny_counts.csv",
+       "recall": "How does CountVectorizer turn a message into numbers?",
+       "recallChoices": [
+        "One number per letter",
+        "One column per word, with how many times the message has it",
+        "It gives each message a score from 0 to 1"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Each different word is a column, and each message is a row of counts. The order of the words is lost.",
+       "guess": {
+        "question": "The three texts are \"call me later\", \"call now to win a prize\" and \"win win win\". How many columns will the table have?",
+        "choices": [
+         "3, one per text",
+         "7",
+         "8, one per different word"
+        ],
+        "answer": 1,
+        "explain": "7: CountVectorizer leaves out words of one letter, so \"a\" is gone. The row for \"win win win\" has a 3 under win: the order of the words is lost, only the counts are kept."
+       }
+      },
+      {
+       "type": "write",
+       "title": "Count the words in every message",
+       "file": "words.py",
+       "why": "Now the same on all the messages. You see how many different words people text, and which words spam uses the most.",
+       "expect": "Nine more lines in colour. The tab shows no white dot.",
+       "code": "df = pd.read_csv(\"clean_messages.csv\")\nvec = CountVectorizer()\ncounts = vec.fit_transform(df[\"message\"])\nprint(f\"{counts.shape[0]} messages, {counts.shape[1]} different words\")\nis_spam = df[\"spam\"].values == 1\nspam_counts = counts[is_spam].toarray().sum(axis=0)\ntop = pd.Series(spam_counts, index=vec.get_feature_names_out()).sort_values(ascending=False).head(10)\nprint(top)\ntop.to_csv(\"top_counts.csv\")",
+       "explain": "`counts.shape` is (messages, words). `counts[is_spam]` keeps only the rows of spam messages, and `.sum(axis=0)` adds up each column: how many times spam uses each word. `sort_values(ascending=False)` puts the biggest first, and `head(10)` keeps 10."
+      },
+      {
+       "type": "run",
+       "title": "Find spam's favourite words",
+       "file": "words.py",
+       "why": "Look at the top 10. Some are what you would expect of spam. Others are common in every text.",
+       "expect": "The table again, then: 5169 messages, 8713 different words. Spam's top 10: to 599, call 309, you 268, your 242, free 195, then for, the, now, or, is. Most of them, like to, you and the, are common in normal texts too. So a count of spam's words alone can't find spam: you must compare spam with normal texts.",
+       "makes": "top_counts.csv"
+      }
+     ]
     },
     {
-     "type": "run",
-     "title": "Look at the messages",
-     "file": "look.py",
-     "why": "Each line of output is something to know before you build: how rare spam is, what it says, and what to clean.",
-     "expect": "(5572, 2), then the first 5 messages: ham 4825 and spam 747. Spam: 13.4% of all messages. Three spam messages, about a FA Cup final, a £900 prize and fun for £1.50. Messages in twice: 403.",
-     "makes": "label_counts.csv",
-     "recall": "Why do you look at a dataset before you train a model on it?",
-     "recallChoices": [
-      "A model can't read CSV files",
-      "To find what is odd or wrong, like messages in twice, before the model learns it as true",
-      "It makes training faster"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "A model learns from every row you give it, the wrong ones too. Looking first showed 403 messages in twice.",
-     "guess": {
-      "question": "Of 5,572 real text messages, how many do you think are spam?",
-      "choices": [
-       "About 1 in 2",
-       "About 1 in 8",
-       "About 1 in 100"
-      ],
-      "answer": 1,
-      "explain": "About 1 in 8: 13.4% of the messages are spam. Spam is rare, and that changes how you score a filter, as you will see."
-     }
+     "title": "Your first spam filter",
+     "goal": "By the end of this part you will have trained a filter that learns which words mean spam: 98.4% right, and it catches 149 of the 163 spam messages in the test.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Count the words of the training messages",
+       "file": "nb.py",
+       "why": "The filter learns its words from the training messages only. If it also learned from the test messages, the test would no longer be a fair one.",
+       "expect": "Twelve lines in colour. The tab of nb.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer()\ntrain_counts = vec.fit_transform(train[\"message\"])\ntest_counts = vec.transform(test[\"message\"])",
+       "explain": "The same split as in baseline.py, so the test messages are the same. `fit_transform` on the training messages learns the words and counts them. On the test messages it is only `transform`: it counts the words it already knows, and a word it never saw is left out, like a new word on a real phone.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer()\ntrain_counts = vec.fit_transform(train[\"message\"])\ntest_counts = vec.___(test[\"message\"])",
+       "think": "On the test messages, the vectorizer must only count the words it already learned, not learn new ones. Which method does that: fit_transform, or the one without fit?"
+      },
+      {
+       "type": "write",
+       "title": "Train the filter and score it",
+       "file": "nb.py",
+       "why": "In the last part, a count of spam's words alone found \"to\" and \"you\". Naive Bayes compares: it learns how often each word is in spam and how often in normal messages. A word common in both, like \"to\", tells it little. For a new message, it weighs up every word: \"prize\" pushes towards spam, \"later\" towards normal.",
+       "expect": "Ten more lines in colour, with words in place of the ___. The tab shows no white dot.",
+       "code": "model = MultinomialNB()\nmodel.fit(train_counts, train[\"spam\"])\nguesses = model.predict(test_counts)\naccuracy = accuracy_score(test[\"spam\"], guesses) * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Word counting: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"words_accuracy\": round(accuracy, 1)}, open(\"words.json\", \"w\"))",
+       "explain": "`MultinomialNB` is a Naive Bayes model for counts. `fit` learns from the training counts and their labels. `predict` gives a 0 or 1 for each test message. `accuracy_score` is the share of guesses that are right. A false alarm is a normal message the filter calls spam: on a real phone, a text from a friend you never see.",
+       "blanks": "model = MultinomialNB()\nmodel.___(train_counts, train[\"spam\"])\nguesses = model.___(test_counts)\naccuracy = accuracy_score(test[\"spam\"], guesses) * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Word counting: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"words_accuracy\": round(accuracy, 1)}, open(\"words.json\", \"w\"))",
+       "think": "Every scikit-learn model has the same two methods: one learns from the training data, the other gives a guess for new data. What are they called?",
+       "search": "MultinomialNB"
+      },
+      {
+       "type": "run",
+       "title": "Train your spam filter",
+       "file": "nb.py",
+       "why": "The real test: messages it never saw. Compare it with the do-nothing filter's 87.4%, and look at the spam caught.",
+       "expect": "Word counting: 98.4% right. Spam caught: 149 of 163. Normal messages flagged as spam: 7.",
+       "makes": "words.json",
+       "recall": "Why does the vectorizer learn its words from the training messages only?",
+       "recallChoices": [
+        "It is faster",
+        "So the test messages stay new to the filter, as real new texts would be",
+        "The test messages have no words"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "If the test messages helped build the filter, its test score would be too good to be true.",
+       "guess": {
+        "question": "The do-nothing filter was 87.4% right and caught 0 spam. What will a filter that only counts words do?",
+        "choices": [
+         "About the same: counting words is too simple",
+         "About 92%, and catch half the spam",
+         "About 98%, and catch most of the spam"
+        ],
+        "answer": 2,
+        "explain": "98.4% right, and it catches 149 of the 163 spam messages, from word counts alone. It also blocks 7 normal messages: no filter is perfect."
+       }
+      }
+     ]
     },
     {
-     "type": "write",
-     "title": "Remove the repeats and mark spam as 1",
-     "file": "clean.py",
-     "why": "A message in twice counts twice: if one copy ends up in the training and one in the test, the test is too easy. A model also needs numbers, not words, so spam becomes 1 and ham 0.",
-     "expect": "Nine lines in colour. The tab of clean.py shows no white dot.",
-     "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\ndf = df.drop_duplicates()\ndf[\"spam\"] = (df[\"label\"] == \"spam\").astype(int)\ndf[\"length\"] = df[\"message\"].str.len()\nprint(f\"{len(df)} messages left, {df['spam'].sum()} of them spam\")\nprint(df.groupby(\"label\")[\"length\"].mean().round(1))\ndf.to_csv(\"clean_messages.csv\", index=False)",
-     "explain": "`drop_duplicates()` keeps the first copy of each row. `.astype(int)` turns True and False into 1 and 0. `.str.len()` is the number of characters in each message: letters, spaces, numbers and signs. `groupby(\"label\")` splits the messages into ham and spam, and `.mean()` gives each group's average length.",
-     "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_messages.csv\")\ndf = df.___()\ndf[\"spam\"] = (df[\"label\"] == \"spam\").astype(int)\ndf[\"length\"] = df[\"message\"].str.len()\nprint(f\"{len(df)} messages left, {df['spam'].sum()} of them spam\")\nprint(df.groupby(\"label\")[\"length\"].mean().round(1))\ndf.to_csv(\"clean_messages.csv\", index=False)",
-     "think": "Which pandas method takes out every row that is the same as an earlier one?",
-     "search": "pandas drop_duplicates"
+     "title": "Where it goes wrong",
+     "goal": "By the end of this part you will have read the spam it missed and the normal messages it blocked, and you will have a picture of the 15 words that most mean spam.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Print the messages it got wrong",
+       "file": "nb.py",
+       "why": "A score says how often the filter is wrong. Reading the mistakes says why: that is how you find what to fix.",
+       "expect": "Seven more lines in colour. The tab shows no white dot.",
+       "code": "test = test.assign(guess=guesses)\nprint(\"Spam it missed:\")\nfor text in test[(test[\"spam\"] == 1) & (test[\"guess\"] == 0)][\"message\"].head(4):\n    print(\" -\", text)\nprint(\"Normal messages it called spam:\")\nfor text in test[(test[\"spam\"] == 0) & (test[\"guess\"] == 1)][\"message\"].head(4):\n    print(\" -\", text)",
+       "explain": "`assign(guess=guesses)` adds the filter's guesses as a column. Then each `for` loop picks the rows where the label and the guess differ, and prints the first 4."
+      },
+      {
+       "type": "write",
+       "title": "Find the words that mean spam",
+       "file": "nb.py",
+       "why": "The filter learned a number for each word: how much more often it is in spam than in normal messages. The biggest ones are what it looks for.",
+       "expect": "Nine more lines in colour. The tab shows no white dot.",
+       "code": "import matplotlib.pyplot as plt\n\nspamminess = model.feature_log_prob_[1] - model.feature_log_prob_[0]\nwords = pd.Series(spamminess, index=vec.get_feature_names_out()).sort_values()\nprint(\"Most spammy:\", list(words.index[-10:]))\nprint(\"Most normal:\", list(words.index[:10]))\nwords.tail(15).plot.barh(title=\"The 15 words that most mean spam\")\nplt.tight_layout()\nplt.savefig(\"spam_words.png\")",
+       "explain": "`feature_log_prob_` holds, for each word, how likely it is in normal messages (row 0) and in spam (row 1), as logarithms (logs). With logs, \"how many times more often\" becomes a subtraction: row 1 minus row 0 is big for words that are many times more common in spam, near 0 for words common in both, and below 0 for words of normal messages. `sort_values()` puts them in order, and `tail(15)` keeps the 15 spammiest. `barh` draws them as bars."
+      },
+      {
+       "type": "run",
+       "title": "See what it looks for",
+       "file": "nb.py",
+       "why": "The missed spam and the blocked messages show its limits. The picture shows what it learned.",
+       "expect": "The same three lines, then 4 spam messages it missed (one about Burger King, one about a missed call) and 4 normal ones it blocked (\"Unlimited texts. Limited minutes.\"). Most spammy: 1000, 500, guaranteed, 18, www, co, tone, 150p, prize, claim. Most normal: gt, lt, he, lor, da, she, later, really, ask, already.",
+       "makes": "spam_words.png",
+       "look": "The longest bars: words like claim, prize and guaranteed, and numbers like 150p and 1000. Spam sells, asks you to call or text, and has web addresses (www, co, uk) and prices (150p).",
+       "recall": "How do you find out why a model makes mistakes?",
+       "recallChoices": [
+        "Train it longer",
+        "Read the cases it gets wrong, and what it learned",
+        "Use more columns"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "The missed spam here has few spam words in it. Reading the mistakes shows what the model can't see."
+      }
+     ]
     },
     {
-     "type": "run",
-     "title": "Clean the messages",
-     "file": "clean.py",
-     "why": "Now every later script reads clean_messages.csv, with each message once and a spam column of 0 and 1.",
-     "expect": "5169 messages left, 653 of them spam. Then the average length: ham 70.9 characters, spam 137.7. Spam is about twice as long.",
-     "makes": "clean_messages.csv"
+     "title": "Strict or careful",
+     "goal": "By the end of this part you will have moved the line where the filter says spam, and seen the trade: at 0.99 it blocks no normal message at all, and still catches 138 of the 163 spam messages.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Say spam only when it is sure enough",
+       "file": "nb.py",
+       "why": "The filter doesn't only say yes or no: it gives a chance from 0 to 1. Where you draw the line is your choice: a false alarm hides a friend's text, a miss lets spam through.",
+       "expect": "Four more lines in colour. The tab shows no white dot.",
+       "code": "threshold = 0.5\nchances = model.predict_proba(test_counts)[:, 1]\nstrict = chances >= threshold\nprint(f\"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms\")",
+       "explain": "`predict_proba` gives two chances for each message: not spam and spam. `[:, 1]` keeps the second one. `chances >= threshold` is True for each message the filter would block. At 0.5, that is the same as `predict`.",
+       "blanks": "threshold = 0.5\nchances = model.predict_proba(test_counts)[:, ___]\nstrict = chances >= threshold\nprint(f\"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms\")",
+       "think": "predict_proba gives two columns: the chance of class 0 (not spam) and of class 1 (spam). Which column number is spam?",
+       "search": "predict_proba"
+      },
+      {
+       "type": "run",
+       "title": "Run it with the line at 0.5",
+       "file": "nb.py",
+       "why": "At 0.5 it is the filter you already have. Note the two numbers on the last line.",
+       "expect": "Everything as before, and a last line: Line at 0.5: 149 spam caught, 7 false alarms.",
+       "makes": "spam_words.png"
+      },
+      {
+       "type": "change",
+       "title": "Make the filter very careful",
+       "file": "nb.py",
+       "why": "An experiment: block a message only when the filter is 99% sure. Fewer friends' texts lost. How much spam gets through?",
+       "expect": "The threshold line now says 0.99. The tab shows no white dot.",
+       "replaces": "threshold = 0.5",
+       "line": "threshold = 0.99"
+      },
+      {
+       "type": "run",
+       "title": "Run the careful filter",
+       "file": "nb.py",
+       "why": "Compare the last line with the run before.",
+       "expect": "The last line now says: Line at 0.99: 138 spam caught, 0 false alarms.",
+       "makes": "spam_words.png",
+       "guess": {
+        "question": "With the line at 0.99 instead of 0.5, what happens?",
+        "choices": [
+         "It blocks no normal messages, and misses only a few more spam",
+         "It catches more spam",
+         "It catches no spam at all"
+        ],
+        "answer": 0,
+        "explain": "No normal message is blocked at all, and it still catches 138 of the 163 spam messages, 11 fewer than at 0.5. For a phone, losing a friend's text is worse than one more spam: you choose the trade."
+       }
+      }
+     ]
+    },
+    {
+     "title": "Try it on your own texts, then trick it",
+     "goal": "By the end of this part you will have a filter that judges any text you write, you will have fooled it with one simple trick, and you will have fixed it so the trick no longer works, and checked that the fix is no worse on the test messages.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Write texts of your own",
+       "file": "try_it.py",
+       "why": "A real filter judges new texts. This one learns from all 5,169 messages, then tells you its chance of spam for each text in your list.",
+       "expect": "Twenty lines in colour. The tab of try_it.py shows no white dot.",
+       "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(df[\"message\"]), df[\"spam\"])\nmy_texts = [\n    \"Hey are we still on for pizza tonight?\",\n    \"WINNER! You have won a FREE prize. Call now to claim\",\n    \"Can you call me when you get home\",\n    \"Congratulations you won a free ticket, text WIN to 80086\",\n]\nchances = model.predict_proba(vec.transform(my_texts))[:, 1]\nwith open(\"verdicts.txt\", \"w\") as f:\n    for text, chance in zip(my_texts, chances):\n        line = f\"{chance * 100:5.1f}% spam   {text}\"\n        print(line)\n        f.write(line + \"\\n\")",
+       "explain": "This time there is no test part: to judge new texts, the filter learns from every message. `my_texts` is a list: you can add your own texts later, one per line in quotes, each with a comma. `zip` goes through the texts and their chances together. Each verdict is printed and saved in verdicts.txt."
+      },
+      {
+       "type": "run",
+       "title": "Judge your texts",
+       "file": "try_it.py",
+       "why": "Read each verdict. Does it agree with you?",
+       "expect": "  0.0% spam   Hey are we still on for pizza tonight?\n100.0% spam   WINNER! You have won a FREE prize...\nThe call-me text gets 0.0%, the free ticket 100.0%.",
+       "makes": "verdicts.txt"
+      },
+      {
+       "type": "change",
+       "title": "Hide the spam words",
+       "file": "try_it.py",
+       "why": "Spammers know filters look for words like FREE and prize, so they change a letter or two. Try it: the same message, with numbers in place of some letters.",
+       "expect": "The WINNER line now has numbers in its words. The tab shows no white dot.",
+       "replaces": "\"WINNER! You have won a FREE prize. Call now to claim\",",
+       "line": "\"W1NNER! You have w0n a FR33 pr1ze. C4ll n0w to cla1m\","
+      },
+      {
+       "type": "run",
+       "title": "Try to fool the filter",
+       "file": "try_it.py",
+       "why": "Find the W1NNER line in the output.",
+       "expect": "The W1NNER line now says 4.9% spam: let through. The other three texts are the same as before.",
+       "makes": "verdicts.txt",
+       "guess": {
+        "question": "The same spam text, with W1NNER, FR33 and pr1ze. Will the filter still catch it?",
+        "choices": [
+         "Yes: it is obviously spam",
+         "No: to the filter these are new words it never saw"
+        ],
+        "answer": 1,
+        "explain": "Let through: only 4.9% spam. W1NNER, FR33 and pr1ze are words it has never seen, so it can't use them. Real spammers do exactly this."
+       }
+      },
+      {
+       "type": "change",
+       "title": "Count pieces of words, not whole words",
+       "file": "try_it.py",
+       "why": "The fix: count short pieces of 2 to 4 letters, not whole words. \"FR33\" is a new word, but it still has the piece \"fr\", and \"pr1ze\" still has \"pr\" and \"ze\".",
+       "expect": "The vec line now says analyzer=\"char_wb\". The tab shows no white dot.",
+       "replaces": "vec = CountVectorizer()",
+       "line": "vec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))"
+      },
+      {
+       "type": "run",
+       "title": "Try the trick again",
+       "file": "try_it.py",
+       "why": "Find the W1NNER line again, and check the normal texts are still let through.",
+       "expect": "The W1NNER line now says 100.0% spam: caught. The pizza and call-me texts are still 0.0%.",
+       "makes": "verdicts.txt",
+       "recall": "Why did counting pieces of words catch W1NNER when counting words did not?",
+       "recallChoices": [
+        "Pieces are faster to count",
+        "W1NNER is a new word, but its pieces like \"nn\" and \"er\" are known spam pieces",
+        "It ignores numbers"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "A whole new word means nothing to a word counter. Its pieces are still there, and spam uses them.",
+       "guess": {
+        "question": "Now the filter counts pieces of 2 to 4 letters. What happens to the W1NNER text?",
+        "choices": [
+         "It is still let through",
+         "It is caught: the pieces give it away",
+         "Every text is now called spam"
+        ],
+        "answer": 1,
+        "explain": "Caught: 100.0% spam. W1NNER is a new word, but its pieces, like \"nn\", \"ner\" and \"ze\", are known spam pieces. The normal texts still get 0.0%."
+       }
+      },
+      {
+       "type": "write",
+       "title": "Check the fix on the test messages",
+       "file": "pieces.py",
+       "why": "The fix caught W1NNER, but you tried it on four texts only. A fix for one trick can break other things. Score it on the same test messages as the word filter, which got 149 spam caught and 7 false alarms.",
+       "expect": "Nineteen lines in colour, with words in place of the ___. The tab of pieces.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(train[\"message\"]), train[\"spam\"])\nguesses = model.predict(vec.transform(test[\"message\"]))\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Pieces: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"pieces_accuracy\": round(accuracy, 1)}, open(\"pieces.json\", \"w\"))",
+       "explain": "The same split as in nb.py, so the test messages are the same. The only change from nb.py is the vectorizer: it counts pieces of 2 to 4 characters, as in try_it.py. Then it learns from the training messages only, and is scored on the test messages.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))\nmodel = MultinomialNB()\nmodel.fit(vec.___(train[\"message\"]), train[\"spam\"])\nguesses = model.predict(vec.___(test[\"message\"]))\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Pieces: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"pieces_accuracy\": round(accuracy, 1)}, open(\"pieces.json\", \"w\"))",
+       "think": "On the training messages, the vectorizer learns the pieces and counts them. On the test messages, it only counts. Which two methods are these?"
+      },
+      {
+       "type": "run",
+       "title": "Score the fix",
+       "file": "pieces.py",
+       "why": "Compare all three numbers with the word filter: 98.4% right, 149 caught, 7 false alarms.",
+       "expect": "Pieces: 98.7% right. Spam caught: 151 of 163. Normal messages flagged as spam: 5. The word filter got 98.4%, 149 caught and 7 false alarms: the fix made it a little better, not worse.",
+       "makes": "pieces.json",
+       "guess": {
+        "question": "Counting pieces caught W1NNER. On the real test messages, what will it do?",
+        "choices": [
+         "Worse: many more false alarms",
+         "About the same, or a little better",
+         "It catches every spam message"
+        ],
+        "answer": 1,
+        "explain": "A little better: 98.7% right, 151 of 163 spam caught, and 5 false alarms instead of 7. Here the fix cost nothing. But a fix for one trick can break other things, so you always check it on the test messages."
+       }
+      }
+     ]
+    },
+    {
+     "title": "A neural network in PyTorch",
+     "goal": "By the end of this part you will have trained your own neural network on the word counts, and seen that a bigger tool is not always better: it does as well as word counting, not better, and longer training only makes it learn the training texts by heart.",
+     "steps": [
+      {
+       "type": "given",
+       "title": "Turn the counts into tensors",
+       "file": "net.py",
+       "why": "PyTorch works on tensors: tables of numbers it can train on. This keeps the 1,000 most common words, and for each message, whether it has each one.",
+       "expect": "net.py is in your folder, with 17 lines.",
+       "code": "import json\nimport pandas as pd\nimport torch\nimport matplotlib.pyplot as plt\nfrom torch import nn\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\n\ntorch.manual_seed(0)\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(max_features=1000, binary=True)\ntrain_x = torch.tensor(vec.fit_transform(train[\"message\"]).toarray(), dtype=torch.float32)\ntest_x = torch.tensor(vec.transform(test[\"message\"]).toarray(), dtype=torch.float32)\ntrain_y = torch.tensor(train[\"spam\"].values, dtype=torch.float32)\ntest_y = torch.tensor(test[\"spam\"].values, dtype=torch.float32)\nprint(train_x.shape)",
+       "explain": "`max_features=1000` keeps the 1,000 most common words, so the network has 1,000 inputs. `binary=True` gives 1 if a message has the word and 0 if not. `torch.tensor(..., dtype=torch.float32)` turns the table into a tensor. `torch.manual_seed(0)` makes the network start the same way every time, so your numbers match these."
+      },
+      {
+       "type": "write",
+       "title": "Build the network",
+       "file": "net.py",
+       "why": "1,000 inputs, one per word. A hidden layer of 16 units finds mixes of words that go together. One output: big means spam.",
+       "expect": "Three more lines in colour, with numbers in place of the ___. The tab shows no white dot.",
+       "code": "model = nn.Sequential(nn.Linear(1000, 16), nn.ReLU(), nn.Linear(16, 1))\nloss_fn = nn.BCEWithLogitsLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+       "explain": "`nn.Linear(1000, 16)` takes the 1,000 word inputs to 16 hidden units. `nn.ReLU()` turns each unit's negative numbers into 0: without it, the two layers would be no better than one straight line. `nn.Linear(16, 1)` gives one number. The output is a raw score, called a logit: above 0 means spam, below 0 means normal. `BCEWithLogitsLoss` is the loss for a yes-or-no answer: it is small when the score is high for spam and low for normal messages. `Adam` is the optimizer that nudges the weights.",
+       "blanks": "model = nn.Sequential(nn.Linear(___, 16), nn.ReLU(), nn.Linear(16, ___))\nloss_fn = nn.BCEWithLogitsLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
+       "think": "How many inputs does each message have (max_features)? And how many numbers does the network give for one message, to say spam or not?",
+       "search": "nn.Linear"
+      },
+      {
+       "type": "write",
+       "title": "Write the training loop",
+       "file": "net.py",
+       "why": "Every network trains the same way: guess, measure the loss, find how each weight should move, move it. One pass over all the training messages is called an epoch. Here there are 30 epochs.",
+       "expect": "Eight more lines in colour. The tab shows no white dot.",
+       "code": "losses = []\nfor epoch in range(30):\n    optimizer.zero_grad()\n    loss = loss_fn(model(train_x).squeeze(1), train_y)\n    loss.backward()\n    optimizer.step()\n    losses.append(loss.item())\nprint(f\"Loss: {losses[0]:.3f} at the start, {losses[-1]:.3f} at the end\")",
+       "explain": "`zero_grad()` clears the last step's directions. `model(train_x)` gives one number per message, and `.squeeze(1)` makes it a flat list like train_y. `backward()` finds how each weight should move to make the loss smaller. `step()` moves them. `loss.item()` is the loss as a plain number, kept for the picture."
+      },
+      {
+       "type": "write",
+       "title": "Score it and draw the loss",
+       "file": "net.py",
+       "why": "Score it on the training texts and on the test texts. The gap between the two tells you if it learned the pattern or the texts. As for the word filter, also count the spam caught and the false alarms: accuracy alone can hide them.",
+       "expect": "Fifteen more lines in colour. The tab shows no white dot.",
+       "code": "with torch.no_grad():\n    train_guess = (model(train_x).squeeze(1) > 0).float()\n    test_guess = (model(test_x).squeeze(1) > 0).float()\ntrain_right = (train_guess == train_y).float().mean().item() * 100\ntest_right = (test_guess == test_y).float().mean().item() * 100\ncaught = int(((test_guess == 1) & (test_y == 1)).sum())\nfalse_alarms = int(((test_guess == 1) & (test_y == 0)).sum())\nprint(f\"Network: {train_right:.1f}% right on the training texts, {test_right:.1f}% on the test texts\")\nprint(f\"Spam caught: {caught} of {int(test_y.sum())}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\nplt.plot(losses)\nplt.xlabel(\"epoch\")\nplt.ylabel(\"loss\")\nplt.savefig(\"net_loss.png\")\njson.dump({\"net_accuracy\": round(test_right, 1)}, open(\"net.json\", \"w\"))",
+       "explain": "`torch.no_grad()` scores without training. An output above 0 means spam, so `> 0` gives each message a guess of 1 or 0. `== train_y` is True where the guess is right, and the mean is the share right. `&` means both, as in nb.py. The picture shows the loss, epoch by epoch."
+      },
+      {
+       "type": "run",
+       "title": "Train the network",
+       "file": "net.py",
+       "why": "Compare with word counting on the same test messages: 98.4% right, 149 spam caught, 7 false alarms.",
+       "expect": "torch.Size([3876, 1000]): 3,876 messages, 1,000 words each. Loss: 0.758 at the start, 0.062 at the end. Network: 99.3% right on the training texts, 98.3% on the test texts. Spam caught: 152 of 163. Normal messages flagged as spam: 11.",
+       "makes": "net_loss.png",
+       "look": "The loss falls fast in the first epochs, then flattens: it has learned most of what it can.",
+       "recall": "What are the four lines of every training step, in order?",
+       "recallChoices": [
+        "fit, predict, score, save",
+        "zero_grad, loss, backward, step",
+        "load, clean, split, train"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Clear the old directions, measure the loss, find the new directions, move the weights.",
+       "guess": {
+        "question": "Word counting got 98.4%. What will your neural network get on the same test messages?",
+        "choices": [
+         "Much better: about 99.9%",
+         "About the same: about 98%",
+         "Much worse: about 90%"
+        ],
+        "answer": 1,
+        "explain": "98.3%, about the same as word counting's 98.4%. But it catches 152 spam, not 149, and blocks 11 normal messages, not 7: the same accuracy can hide a different trade. On short texts, counting words already gets almost everything. Bigger tools pay off on harder problems, like pictures."
+       }
+      },
+      {
+       "type": "change",
+       "title": "Train ten times longer",
+       "file": "net.py",
+       "why": "An experiment: 300 epochs instead of 30. Does more training make a better filter?",
+       "expect": "The for line now says 300. The tab shows no white dot.",
+       "replaces": "for epoch in range(30):",
+       "line": "for epoch in range(300):"
+      },
+      {
+       "type": "run",
+       "title": "Train it longer",
+       "file": "net.py",
+       "why": "Look at both numbers on the Network line, and at the gap between them. Then the spam caught and the false alarms.",
+       "expect": "Loss: 0.758 at the start, 0.002 at the end. Network: 99.9% right on the training texts, 98.2% on the test texts. Spam caught: 149 of 163. Normal messages flagged as spam: 9.",
+       "makes": "net_loss.png",
+       "recall": "A model is near 100% right on its training data, and no better on the test. What happened?",
+       "recallChoices": [
+        "It is a perfect model",
+        "It learned the training data by heart, not more of the pattern",
+        "The test data is wrong"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "More training made it learn the training texts by heart. The test is the honest score.",
+       "guess": {
+        "question": "300 epochs instead of 30. What happens to the score on the test texts?",
+        "choices": [
+         "It goes up a lot",
+         "It stays about the same, while the training score gets near 100%",
+         "It falls to 87%"
+        ],
+        "answer": 1,
+        "explain": "It stays about the same: 98.2%. The training score goes up to 99.9%, but the network only learned the training texts better, not spam better."
+       }
+      }
+     ]
+    },
+    {
+     "title": "Do it again on new data: game reviews",
+     "goal": "By the end of this part you will have used every idea of this course on new text, with less help: 2,996 reviews of a video game, good or bad, from 58.2% for the baseline to 89.7% for word counting, and the words that made players angry.",
+     "steps": [
+      {
+       "type": "write",
+       "title": "Load and clean the reviews",
+       "file": "reviews.py",
+       "why": "New data: player reviews of Animal Crossing: New Horizons, each with a grade from 0 to 10. A grade of 5 or more is a good review. You did each of these steps before, on the messages.",
+       "expect": "Fourteen lines in colour, with words and numbers in place of the ___. The tab of reviews.py shows no white dot.",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"\\t\")\ndf = df.drop_duplicates(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= 5).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
+       "explain": "The reviews come from Metacritic, shared by the TidyTuesday project. Long reviews were cut off and end with the word \"Expand\", from the website's button: `str.replace(\"Expand$\", \"\")` takes it off the end (`$` means the end). The good column is 1 for a grade of 5 or more. Here you read the file straight from the web, with no saved copy: it is small and used once. clean_reviews.csv is the copy you keep.",
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"___\")\ndf = df.___(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= ___).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
+       "think": "Remember the messages: what is between the columns of a .tsv file? Which method took out the messages in twice? And which grade is the lowest good one?"
+      },
+      {
+       "type": "run",
+       "title": "Load the reviews",
+       "file": "reviews.py",
+       "why": "Look at the share of good reviews: is a good review the rare one here, or a bad one?",
+       "expect": "2996 reviews, 41.8% of them good. Here good reviews are the rarer ones.",
+       "makes": "clean_reviews.csv"
+      },
+      {
+       "type": "write",
+       "title": "Split, get a baseline, and train",
+       "file": "reviews.py",
+       "why": "The same three ideas as for spam: keep a test part, find the score to beat, and train a word counter.",
+       "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
+       "code": "train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"good\"])\nbaseline = max(test[\"good\"].mean(), 1 - test[\"good\"].mean()) * 100\nprint(f\"Baseline, always the most common answer: {baseline:.1f}% right\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(train[\"text\"]), train[\"good\"])\naccuracy = accuracy_score(test[\"good\"], model.predict(vec.transform(test[\"text\"]))) * 100\nprint(f\"Word counting: {accuracy:.1f}% right\")",
+       "explain": "The baseline always says whichever answer is more common in the test. `max(share, 1 - share)` is how often that is right. The rest is the spam filter's code, on reviews.",
+       "blanks": "train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"___\"])\nbaseline = max(test[\"good\"].mean(), 1 - test[\"good\"].mean()) * 100\nprint(f\"Baseline, always the most common answer: {baseline:.1f}% right\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.___(vec.fit_transform(train[\"text\"]), train[\"good\"])\naccuracy = accuracy_score(test[\"good\"], model.predict(vec.___(test[\"text\"]))) * 100\nprint(f\"Word counting: {accuracy:.1f}% right\")",
+       "think": "Which column must have the same share in both parts? Which method learns? And on the test reviews, does the vectorizer learn new words, or only count?"
+      },
+      {
+       "type": "write",
+       "title": "Find the words of angry players",
+       "file": "reviews.py",
+       "why": "The model learned which words mark a good and a bad review. Read them: they tell you why players were angry.",
+       "expect": "Five more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+       "code": "goodness = model.feature_log_prob_[1] - model.feature_log_prob_[0]\nwords = pd.Series(goodness, index=vec.get_feature_names_out()).sort_values()\nprint(\"Words of the bad reviews:\", list(words.index[:12]))\nprint(\"Words of the good reviews:\", list(words.index[-12:]))\njson.dump({\"reviews_accuracy\": round(accuracy, 1), \"baseline_accuracy\": round(baseline, 1)}, open(\"reviews.json\", \"w\"))",
+       "explain": "As for spam: row 1 (good) minus row 0 (bad), for each word. The smallest numbers are the words of bad reviews.",
+       "blanks": "goodness = model.feature_log_prob_[___] - model.feature_log_prob_[0]\nwords = pd.Series(goodness, index=vec.get_feature_names_out()).sort_values()\nprint(\"Words of the bad reviews:\", list(words.index[:12]))\nprint(\"Words of the good reviews:\", list(words.index[-12:]))\njson.dump({\"reviews_accuracy\": round(accuracy, 1), \"baseline_accuracy\": round(baseline, 1)}, open(\"reviews.json\", \"w\"))",
+       "think": "good is 1 and bad is 0. Which row of feature_log_prob_ is the good reviews?"
+      },
+      {
+       "type": "run",
+       "title": "Read the reviews like a model",
+       "file": "reviews.py",
+       "why": "Look at the scores, then read the words of the bad reviews: what were the players angry about?",
+       "expect": "The first line again, then: Baseline, always the most common answer: 58.2% right. Word counting: 89.7% right. Words of the bad reviews: joke, households, unplayable, company, greed, worse, refund... Words of the good reviews: narrative, soundtrack, satisfying, custom...",
+       "makes": "reviews.json",
+       "recall": "What did you do again on the reviews, with less help?",
+       "recallChoices": [
+        "Only the network",
+        "Clean, split, baseline, train a word counter, and read what it learned",
+        "Nothing new: it was the same data"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Every idea of the course, on new text. That is how you know you can do it on your own.",
+       "guess": {
+        "question": "Which words do you think mark the bad reviews of this game?",
+        "choices": [
+         "Words about the game being boring, like slow and boring",
+         "Words about money and sharing, like refund, greed and households",
+         "Rude words"
+        ],
+        "answer": 1,
+        "explain": "Money and sharing: households, greed, refund, company, dollars. The game allowed only one island per Switch, so a family had to share it, and many players gave it a 0 for that. The model found this in the words alone."
+       }
+      }
+     ]
     }
    ]
   },
   {
-   "title": "A baseline: the filter that does nothing",
-   "goal": "By the end of this part you will know how a filter that never says spam scores: 87.4% right, and it catches no spam at all. Every filter after this must beat it, and catch spam too.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Keep some messages for the test",
-     "file": "baseline.py",
-     "why": "You test a filter on messages it never learned from, like new texts on a real phone. A quarter of the messages are kept back for that.",
-     "expect": "Eight lines in colour. The tab of baseline.py shows no white dot.",
-     "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nprint(f\"{len(train)} messages to learn from, {len(test)} to test on\")\nprint(f\"Spam in the test: {test['spam'].sum()}\")",
-     "explain": "`train_test_split` shuffles the rows and cuts them in two: `test_size=0.25` keeps 25% for the test. `random_state=42` makes the shuffle the same every time, so your numbers match these. `stratify=df[\"spam\"]` keeps the same share of spam in both parts: with rare spam, a plain shuffle could leave the test with too little.",
-     "search": "train_test_split stratify"
-    },
-    {
-     "type": "write",
-     "title": "Score a filter that never says spam",
-     "file": "baseline.py",
-     "why": "The simplest filter lets every message through. With rare spam, it is right most of the time. That number is the one to beat, and it shows why being right most of the time isn't enough.",
-     "expect": "Six more lines in colour, with a number in place of the ___. The tab shows no white dot.",
-     "code": "guesses = pd.Series(0, index=test.index)\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nprint(f\"Never say spam: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\njson.dump({\"baseline_accuracy\": round(accuracy, 1)}, open(\"baseline.json\", \"w\"))",
-     "explain": "`pd.Series(0, index=test.index)` is a 0 (not spam) for every test message. `guesses == test[\"spam\"]` is True where the guess is right, and its mean is the share right. `&` means both: guessed spam and really spam. The last line saves the score, so Gaide can keep it in your scores.",
-     "blanks": "guesses = pd.Series(___, index=test.index)\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nprint(f\"Never say spam: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\njson.dump({\"baseline_accuracy\": round(accuracy, 1)}, open(\"baseline.json\", \"w\"))",
-     "think": "Spam is 1 and ham is 0. Which number is the guess of a filter that never says spam?"
-    },
-    {
-     "type": "run",
-     "title": "Score the do-nothing filter",
-     "file": "baseline.py",
-     "why": "This is the number every filter must beat. Look at both lines.",
-     "expect": "3876 messages to learn from, 1293 to test on. Spam in the test: 163. Never say spam: 87.4% right. Spam caught: 0 of 163.",
-     "makes": "baseline.json",
-     "recall": "A filter is right 87% of the time. Why can that still be useless?",
-     "recallChoices": [
-      "87% is always bad",
-      "With rare spam, saying 'not spam' every time is already 87% right, and catches nothing",
-      "Accuracy can't be measured on text"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "When one answer is rare, accuracy hides it. You also count the spam caught: here 0.",
-     "guess": {
-      "question": "A filter that never says spam: how often is it right on the test messages?",
-      "choices": [
-       "About 50%",
-       "About 87%",
-       "0%: it never catches anything"
-      ],
-      "answer": 1,
-      "explain": "87.4% right, and it catches none of the 163 spam messages. When spam is rare, saying 'not spam' every time is right most of the time. That is why you also count the spam caught."
-     }
-    }
-   ]
+   "title": "A fair test",
+   "goal": "A score you can trust: a test set locked away, cross-validation, and spam from a new place.",
+   "hours": 5,
+   "milestones": []
   },
   {
-   "title": "Words into numbers",
-   "goal": "By the end of this part you will have turned text into a table of word counts, the way every word-counting filter sees a message, and you will know which words spam uses most.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Count the words in three tiny texts",
-     "file": "words.py",
-     "why": "A model can only do maths on numbers. The simplest way to turn text into numbers: one column per word, and in each row, how many times the message has that word.",
-     "expect": "Nine lines in colour. The tab of words.py shows no white dot.",
-     "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\n\ntexts = [\"call me later\", \"call now to win a prize\", \"win win win\"]\nvec = CountVectorizer()\ncounts = vec.fit_transform(texts)\ntable = pd.DataFrame(counts.toarray(), columns=vec.get_feature_names_out(), index=texts)\nprint(table)\ntable.to_csv(\"tiny_counts.csv\")",
-     "explain": "`CountVectorizer` learns the words (`fit`) and counts them in each text (`transform`); `fit_transform` does both. It keeps the counts in a compact form, and `.toarray()` makes a normal table of them. `get_feature_names_out()` is the list of words it learned: the columns.",
-     "search": "CountVectorizer"
-    },
-    {
-     "type": "run",
-     "title": "Count the words",
-     "file": "words.py",
-     "why": "Look at the table: one row per text, one column per word.",
-     "expect": "A table with 3 rows and 7 columns: call, later, me, now, prize, to, win. The row for \"win win win\" has a 3 under win.",
-     "makes": "tiny_counts.csv",
-     "recall": "How does CountVectorizer turn a message into numbers?",
-     "recallChoices": [
-      "One number per letter",
-      "One column per word, with how many times the message has it",
-      "It gives each message a score from 0 to 1"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "Each different word is a column, and each message is a row of counts. The order of the words is lost.",
-     "guess": {
-      "question": "The three texts are \"call me later\", \"call now to win a prize\" and \"win win win\". How many columns will the table have?",
-      "choices": [
-       "3, one per text",
-       "7",
-       "8, one per different word"
-      ],
-      "answer": 1,
-      "explain": "7: CountVectorizer leaves out words of one letter, so \"a\" is gone. The row for \"win win win\" has a 3 under win: the order of the words is lost, only the counts are kept."
-     }
-    },
-    {
-     "type": "write",
-     "title": "Count the words in every message",
-     "file": "words.py",
-     "why": "Now the same on all the messages. You see how many different words people text, and which words spam uses the most.",
-     "expect": "Nine more lines in colour. The tab shows no white dot.",
-     "code": "df = pd.read_csv(\"clean_messages.csv\")\nvec = CountVectorizer()\ncounts = vec.fit_transform(df[\"message\"])\nprint(f\"{counts.shape[0]} messages, {counts.shape[1]} different words\")\nis_spam = df[\"spam\"].values == 1\nspam_counts = counts[is_spam].toarray().sum(axis=0)\ntop = pd.Series(spam_counts, index=vec.get_feature_names_out()).sort_values(ascending=False).head(10)\nprint(top)\ntop.to_csv(\"top_counts.csv\")",
-     "explain": "`counts.shape` is (messages, words). `counts[is_spam]` keeps only the rows of spam messages, and `.sum(axis=0)` adds up each column: how many times spam uses each word. `sort_values(ascending=False)` puts the biggest first, and `head(10)` keeps 10."
-    },
-    {
-     "type": "run",
-     "title": "Find spam's favourite words",
-     "file": "words.py",
-     "why": "Look at the top 10. Some are what you would expect of spam. Others are common in every text.",
-     "expect": "The table again, then: 5169 messages, 8713 different words. Spam's top 10: to 599, call 309, you 268, your 242, free 195, then for, the, now, or, is. Most of them, like to, you and the, are common in normal texts too. So a count of spam's words alone can't find spam: you must compare spam with normal texts.",
-     "makes": "top_counts.csv"
-    }
-   ]
+   "title": "Better models",
+   "goal": "TF-IDF and logistic regression against Naive Bayes, in one results table, the best picked fairly.",
+   "hours": 5,
+   "milestones": []
   },
   {
-   "title": "Your first spam filter",
-   "goal": "By the end of this part you will have trained a filter that learns which words mean spam: 98.4% right, and it catches 149 of the 163 spam messages in the test.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Count the words of the training messages",
-     "file": "nb.py",
-     "why": "The filter learns its words from the training messages only. If it also learned from the test messages, the test would no longer be a fair one.",
-     "expect": "Twelve lines in colour. The tab of nb.py shows no white dot.",
-     "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer()\ntrain_counts = vec.fit_transform(train[\"message\"])\ntest_counts = vec.transform(test[\"message\"])",
-     "explain": "The same split as in baseline.py, so the test messages are the same. `fit_transform` on the training messages learns the words and counts them. On the test messages it is only `transform`: it counts the words it already knows, and a word it never saw is left out, like a new word on a real phone.",
-     "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer()\ntrain_counts = vec.fit_transform(train[\"message\"])\ntest_counts = vec.___(test[\"message\"])",
-     "think": "On the test messages, the vectorizer must only count the words it already learned, not learn new ones. Which method does that: fit_transform, or the one without fit?"
-    },
-    {
-     "type": "write",
-     "title": "Train the filter and score it",
-     "file": "nb.py",
-     "why": "In the last part, a count of spam's words alone found \"to\" and \"you\". Naive Bayes compares: it learns how often each word is in spam and how often in normal messages. A word common in both, like \"to\", tells it little. For a new message, it weighs up every word: \"prize\" pushes towards spam, \"later\" towards normal.",
-     "expect": "Ten more lines in colour, with words in place of the ___. The tab shows no white dot.",
-     "code": "model = MultinomialNB()\nmodel.fit(train_counts, train[\"spam\"])\nguesses = model.predict(test_counts)\naccuracy = accuracy_score(test[\"spam\"], guesses) * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Word counting: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"words_accuracy\": round(accuracy, 1)}, open(\"words.json\", \"w\"))",
-     "explain": "`MultinomialNB` is a Naive Bayes model for counts. `fit` learns from the training counts and their labels. `predict` gives a 0 or 1 for each test message. `accuracy_score` is the share of guesses that are right. A false alarm is a normal message the filter calls spam: on a real phone, a text from a friend you never see.",
-     "blanks": "model = MultinomialNB()\nmodel.___(train_counts, train[\"spam\"])\nguesses = model.___(test_counts)\naccuracy = accuracy_score(test[\"spam\"], guesses) * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Word counting: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"words_accuracy\": round(accuracy, 1)}, open(\"words.json\", \"w\"))",
-     "think": "Every scikit-learn model has the same two methods: one learns from the training data, the other gives a guess for new data. What are they called?",
-     "search": "MultinomialNB"
-    },
-    {
-     "type": "run",
-     "title": "Train your spam filter",
-     "file": "nb.py",
-     "why": "The real test: messages it never saw. Compare it with the do-nothing filter's 87.4%, and look at the spam caught.",
-     "expect": "Word counting: 98.4% right. Spam caught: 149 of 163. Normal messages flagged as spam: 7.",
-     "makes": "words.json",
-     "recall": "Why does the vectorizer learn its words from the training messages only?",
-     "recallChoices": [
-      "It is faster",
-      "So the test messages stay new to the filter, as real new texts would be",
-      "The test messages have no words"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "If the test messages helped build the filter, its test score would be too good to be true.",
-     "guess": {
-      "question": "The do-nothing filter was 87.4% right and caught 0 spam. What will a filter that only counts words do?",
-      "choices": [
-       "About the same: counting words is too simple",
-       "About 92%, and catch half the spam",
-       "About 98%, and catch most of the spam"
-      ],
-      "answer": 2,
-      "explain": "98.4% right, and it catches 149 of the 163 spam messages, from word counts alone. It also blocks 7 normal messages: no filter is perfect."
-     }
-    }
-   ]
+   "title": "Error analysis",
+   "goal": "50 mistakes sorted into kinds, the biggest kind fixed, and the gain measured.",
+   "hours": 5,
+   "milestones": []
   },
   {
-   "title": "Where it goes wrong",
-   "goal": "By the end of this part you will have read the spam it missed and the normal messages it blocked, and you will have a picture of the 15 words that most mean spam.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Print the messages it got wrong",
-     "file": "nb.py",
-     "why": "A score says how often the filter is wrong. Reading the mistakes says why: that is how you find what to fix.",
-     "expect": "Seven more lines in colour. The tab shows no white dot.",
-     "code": "test = test.assign(guess=guesses)\nprint(\"Spam it missed:\")\nfor text in test[(test[\"spam\"] == 1) & (test[\"guess\"] == 0)][\"message\"].head(4):\n    print(\" -\", text)\nprint(\"Normal messages it called spam:\")\nfor text in test[(test[\"spam\"] == 0) & (test[\"guess\"] == 1)][\"message\"].head(4):\n    print(\" -\", text)",
-     "explain": "`assign(guess=guesses)` adds the filter's guesses as a column. Then each `for` loop picks the rows where the label and the guess differ, and prints the first 4."
-    },
-    {
-     "type": "write",
-     "title": "Find the words that mean spam",
-     "file": "nb.py",
-     "why": "The filter learned a number for each word: how much more often it is in spam than in normal messages. The biggest ones are what it looks for.",
-     "expect": "Nine more lines in colour. The tab shows no white dot.",
-     "code": "import matplotlib.pyplot as plt\n\nspamminess = model.feature_log_prob_[1] - model.feature_log_prob_[0]\nwords = pd.Series(spamminess, index=vec.get_feature_names_out()).sort_values()\nprint(\"Most spammy:\", list(words.index[-10:]))\nprint(\"Most normal:\", list(words.index[:10]))\nwords.tail(15).plot.barh(title=\"The 15 words that most mean spam\")\nplt.tight_layout()\nplt.savefig(\"spam_words.png\")",
-     "explain": "`feature_log_prob_` holds, for each word, how likely it is in normal messages (row 0) and in spam (row 1), as logarithms (logs). With logs, \"how many times more often\" becomes a subtraction: row 1 minus row 0 is big for words that are many times more common in spam, near 0 for words common in both, and below 0 for words of normal messages. `sort_values()` puts them in order, and `tail(15)` keeps the 15 spammiest. `barh` draws them as bars."
-    },
-    {
-     "type": "run",
-     "title": "See what it looks for",
-     "file": "nb.py",
-     "why": "The missed spam and the blocked messages show its limits. The picture shows what it learned.",
-     "expect": "The same three lines, then 4 spam messages it missed (one about Burger King, one about a missed call) and 4 normal ones it blocked (\"Unlimited texts. Limited minutes.\"). Most spammy: 1000, 500, guaranteed, 18, www, co, tone, 150p, prize, claim. Most normal: gt, lt, he, lor, da, she, later, really, ask, already.",
-     "makes": "spam_words.png",
-     "look": "The longest bars: words like claim, prize and guaranteed, and numbers like 150p and 1000. Spam sells, asks you to call or text, and has web addresses (www, co, uk) and prices (150p).",
-     "recall": "How do you find out why a model makes mistakes?",
-     "recallChoices": [
-      "Train it longer",
-      "Read the cases it gets wrong, and what it learned",
-      "Use more columns"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "The missed spam here has few spam words in it. Reading the mistakes shows what the model can't see."
-    }
-   ]
+   "title": "A language model",
+   "goal": "A small language model trained on your texts, against your filter: score, speed and size.",
+   "hours": 6,
+   "milestones": []
   },
   {
-   "title": "Strict or careful",
-   "goal": "By the end of this part you will have moved the line where the filter says spam, and seen the trade: at 0.99 it blocks no normal message at all, and still catches 138 of the 163 spam messages.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Say spam only when it is sure enough",
-     "file": "nb.py",
-     "why": "The filter doesn't only say yes or no: it gives a chance from 0 to 1. Where you draw the line is your choice: a false alarm hides a friend's text, a miss lets spam through.",
-     "expect": "Four more lines in colour. The tab shows no white dot.",
-     "code": "threshold = 0.5\nchances = model.predict_proba(test_counts)[:, 1]\nstrict = chances >= threshold\nprint(f\"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms\")",
-     "explain": "`predict_proba` gives two chances for each message: not spam and spam. `[:, 1]` keeps the second one. `chances >= threshold` is True for each message the filter would block. At 0.5, that is the same as `predict`.",
-     "blanks": "threshold = 0.5\nchances = model.predict_proba(test_counts)[:, ___]\nstrict = chances >= threshold\nprint(f\"Line at {threshold}: {(strict & (test['spam'] == 1)).sum()} spam caught, {(strict & (test['spam'] == 0)).sum()} false alarms\")",
-     "think": "predict_proba gives two columns: the chance of class 0 (not spam) and of class 1 (spam). Which column number is spam?",
-     "search": "predict_proba"
-    },
-    {
-     "type": "run",
-     "title": "Run it with the line at 0.5",
-     "file": "nb.py",
-     "why": "At 0.5 it is the filter you already have. Note the two numbers on the last line.",
-     "expect": "Everything as before, and a last line: Line at 0.5: 149 spam caught, 7 false alarms.",
-     "makes": "spam_words.png"
-    },
-    {
-     "type": "change",
-     "title": "Make the filter very careful",
-     "file": "nb.py",
-     "why": "An experiment: block a message only when the filter is 99% sure. Fewer friends' texts lost. How much spam gets through?",
-     "expect": "The threshold line now says 0.99. The tab shows no white dot.",
-     "replaces": "threshold = 0.5",
-     "line": "threshold = 0.99"
-    },
-    {
-     "type": "run",
-     "title": "Run the careful filter",
-     "file": "nb.py",
-     "why": "Compare the last line with the run before.",
-     "expect": "The last line now says: Line at 0.99: 138 spam caught, 0 false alarms.",
-     "makes": "spam_words.png",
-     "guess": {
-      "question": "With the line at 0.99 instead of 0.5, what happens?",
-      "choices": [
-       "It blocks no normal messages, and misses only a few more spam",
-       "It catches more spam",
-       "It catches no spam at all"
-      ],
-      "answer": 0,
-      "explain": "No normal message is blocked at all, and it still catches 138 of the 163 spam messages, 11 fewer than at 0.5. For a phone, losing a friend's text is worse than one more spam: you choose the trade."
-     }
-    }
-   ]
+   "title": "Ship it",
+   "goal": "Your filter as a small web page anyone can try, with tests.",
+   "hours": 5,
+   "milestones": []
   },
   {
-   "title": "Try it on your own texts, then trick it",
-   "goal": "By the end of this part you will have a filter that judges any text you write, you will have fooled it with one simple trick, and you will have fixed it so the trick no longer works, and checked that the fix is no worse on the test messages.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Write texts of your own",
-     "file": "try_it.py",
-     "why": "A real filter judges new texts. This one learns from all 5,169 messages, then tells you its chance of spam for each text in your list.",
-     "expect": "Twenty lines in colour. The tab of try_it.py shows no white dot.",
-     "code": "import pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(df[\"message\"]), df[\"spam\"])\nmy_texts = [\n    \"Hey are we still on for pizza tonight?\",\n    \"WINNER! You have won a FREE prize. Call now to claim\",\n    \"Can you call me when you get home\",\n    \"Congratulations you won a free ticket, text WIN to 80086\",\n]\nchances = model.predict_proba(vec.transform(my_texts))[:, 1]\nwith open(\"verdicts.txt\", \"w\") as f:\n    for text, chance in zip(my_texts, chances):\n        line = f\"{chance * 100:5.1f}% spam   {text}\"\n        print(line)\n        f.write(line + \"\\n\")",
-     "explain": "This time there is no test part: to judge new texts, the filter learns from every message. `my_texts` is a list: you can add your own texts later, one per line in quotes, each with a comma. `zip` goes through the texts and their chances together. Each verdict is printed and saved in verdicts.txt."
-    },
-    {
-     "type": "run",
-     "title": "Judge your texts",
-     "file": "try_it.py",
-     "why": "Read each verdict. Does it agree with you?",
-     "expect": "  0.0% spam   Hey are we still on for pizza tonight?\n100.0% spam   WINNER! You have won a FREE prize...\nThe call-me text gets 0.0%, the free ticket 100.0%.",
-     "makes": "verdicts.txt"
-    },
-    {
-     "type": "change",
-     "title": "Hide the spam words",
-     "file": "try_it.py",
-     "why": "Spammers know filters look for words like FREE and prize, so they change a letter or two. Try it: the same message, with numbers in place of some letters.",
-     "expect": "The WINNER line now has numbers in its words. The tab shows no white dot.",
-     "replaces": "\"WINNER! You have won a FREE prize. Call now to claim\",",
-     "line": "\"W1NNER! You have w0n a FR33 pr1ze. C4ll n0w to cla1m\","
-    },
-    {
-     "type": "run",
-     "title": "Try to fool the filter",
-     "file": "try_it.py",
-     "why": "Find the W1NNER line in the output.",
-     "expect": "The W1NNER line now says 4.9% spam: let through. The other three texts are the same as before.",
-     "makes": "verdicts.txt",
-     "guess": {
-      "question": "The same spam text, with W1NNER, FR33 and pr1ze. Will the filter still catch it?",
-      "choices": [
-       "Yes: it is obviously spam",
-       "No: to the filter these are new words it never saw"
-      ],
-      "answer": 1,
-      "explain": "Let through: only 4.9% spam. W1NNER, FR33 and pr1ze are words it has never seen, so it can't use them. Real spammers do exactly this."
-     }
-    },
-    {
-     "type": "change",
-     "title": "Count pieces of words, not whole words",
-     "file": "try_it.py",
-     "why": "The fix: count short pieces of 2 to 4 letters, not whole words. \"FR33\" is a new word, but it still has the piece \"fr\", and \"pr1ze\" still has \"pr\" and \"ze\".",
-     "expect": "The vec line now says analyzer=\"char_wb\". The tab shows no white dot.",
-     "replaces": "vec = CountVectorizer()",
-     "line": "vec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))"
-    },
-    {
-     "type": "run",
-     "title": "Try the trick again",
-     "file": "try_it.py",
-     "why": "Find the W1NNER line again, and check the normal texts are still let through.",
-     "expect": "The W1NNER line now says 100.0% spam: caught. The pizza and call-me texts are still 0.0%.",
-     "makes": "verdicts.txt",
-     "recall": "Why did counting pieces of words catch W1NNER when counting words did not?",
-     "recallChoices": [
-      "Pieces are faster to count",
-      "W1NNER is a new word, but its pieces like \"nn\" and \"er\" are known spam pieces",
-      "It ignores numbers"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "A whole new word means nothing to a word counter. Its pieces are still there, and spam uses them.",
-     "guess": {
-      "question": "Now the filter counts pieces of 2 to 4 letters. What happens to the W1NNER text?",
-      "choices": [
-       "It is still let through",
-       "It is caught: the pieces give it away",
-       "Every text is now called spam"
-      ],
-      "answer": 1,
-      "explain": "Caught: 100.0% spam. W1NNER is a new word, but its pieces, like \"nn\", \"ner\" and \"ze\", are known spam pieces. The normal texts still get 0.0%."
-     }
-    },
-    {
-     "type": "write",
-     "title": "Check the fix on the test messages",
-     "file": "pieces.py",
-     "why": "The fix caught W1NNER, but you tried it on four texts only. A fix for one trick can break other things. Score it on the same test messages as the word filter, which got 149 spam caught and 7 false alarms.",
-     "expect": "Nineteen lines in colour, with words in place of the ___. The tab of pieces.py shows no white dot.",
-     "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(train[\"message\"]), train[\"spam\"])\nguesses = model.predict(vec.transform(test[\"message\"]))\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Pieces: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"pieces_accuracy\": round(accuracy, 1)}, open(\"pieces.json\", \"w\"))",
-     "explain": "The same split as in nb.py, so the test messages are the same. The only change from nb.py is the vectorizer: it counts pieces of 2 to 4 characters, as in try_it.py. Then it learns from the training messages only, and is scored on the test messages.",
-     "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\n\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(analyzer=\"char_wb\", ngram_range=(2, 4))\nmodel = MultinomialNB()\nmodel.fit(vec.___(train[\"message\"]), train[\"spam\"])\nguesses = model.predict(vec.___(test[\"message\"]))\naccuracy = (guesses == test[\"spam\"]).mean() * 100\ncaught = ((guesses == 1) & (test[\"spam\"] == 1)).sum()\nfalse_alarms = ((guesses == 1) & (test[\"spam\"] == 0)).sum()\nprint(f\"Pieces: {accuracy:.1f}% right\")\nprint(f\"Spam caught: {caught} of {test['spam'].sum()}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\njson.dump({\"pieces_accuracy\": round(accuracy, 1)}, open(\"pieces.json\", \"w\"))",
-     "think": "On the training messages, the vectorizer learns the pieces and counts them. On the test messages, it only counts. Which two methods are these?"
-    },
-    {
-     "type": "run",
-     "title": "Score the fix",
-     "file": "pieces.py",
-     "why": "Compare all three numbers with the word filter: 98.4% right, 149 caught, 7 false alarms.",
-     "expect": "Pieces: 98.7% right. Spam caught: 151 of 163. Normal messages flagged as spam: 5. The word filter got 98.4%, 149 caught and 7 false alarms: the fix made it a little better, not worse.",
-     "makes": "pieces.json",
-     "guess": {
-      "question": "Counting pieces caught W1NNER. On the real test messages, what will it do?",
-      "choices": [
-       "Worse: many more false alarms",
-       "About the same, or a little better",
-       "It catches every spam message"
-      ],
-      "answer": 1,
-      "explain": "A little better: 98.7% right, 151 of 163 spam caught, and 5 false alarms instead of 7. Here the fix cost nothing. But a fix for one trick can break other things, so you always check it on the test messages."
-     }
-    }
-   ]
-  },
-  {
-   "title": "A neural network in PyTorch",
-   "goal": "By the end of this part you will have trained your own neural network on the word counts, and seen that a bigger tool is not always better: it does as well as word counting, not better, and longer training only makes it learn the training texts by heart.",
-   "steps": [
-    {
-     "type": "given",
-     "title": "Turn the counts into tensors",
-     "file": "net.py",
-     "why": "PyTorch works on tensors: tables of numbers it can train on. This keeps the 1,000 most common words, and for each message, whether it has each one.",
-     "expect": "net.py is in your folder, with 17 lines.",
-     "code": "import json\nimport pandas as pd\nimport torch\nimport matplotlib.pyplot as plt\nfrom torch import nn\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\n\ntorch.manual_seed(0)\ndf = pd.read_csv(\"clean_messages.csv\")\ntrain, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"spam\"])\nvec = CountVectorizer(max_features=1000, binary=True)\ntrain_x = torch.tensor(vec.fit_transform(train[\"message\"]).toarray(), dtype=torch.float32)\ntest_x = torch.tensor(vec.transform(test[\"message\"]).toarray(), dtype=torch.float32)\ntrain_y = torch.tensor(train[\"spam\"].values, dtype=torch.float32)\ntest_y = torch.tensor(test[\"spam\"].values, dtype=torch.float32)\nprint(train_x.shape)",
-     "explain": "`max_features=1000` keeps the 1,000 most common words, so the network has 1,000 inputs. `binary=True` gives 1 if a message has the word and 0 if not. `torch.tensor(..., dtype=torch.float32)` turns the table into a tensor. `torch.manual_seed(0)` makes the network start the same way every time, so your numbers match these."
-    },
-    {
-     "type": "write",
-     "title": "Build the network",
-     "file": "net.py",
-     "why": "1,000 inputs, one per word. A hidden layer of 16 units finds mixes of words that go together. One output: big means spam.",
-     "expect": "Three more lines in colour, with numbers in place of the ___. The tab shows no white dot.",
-     "code": "model = nn.Sequential(nn.Linear(1000, 16), nn.ReLU(), nn.Linear(16, 1))\nloss_fn = nn.BCEWithLogitsLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
-     "explain": "`nn.Linear(1000, 16)` takes the 1,000 word inputs to 16 hidden units. `nn.ReLU()` turns each unit's negative numbers into 0: without it, the two layers would be no better than one straight line. `nn.Linear(16, 1)` gives one number. The output is a raw score, called a logit: above 0 means spam, below 0 means normal. `BCEWithLogitsLoss` is the loss for a yes-or-no answer: it is small when the score is high for spam and low for normal messages. `Adam` is the optimizer that nudges the weights.",
-     "blanks": "model = nn.Sequential(nn.Linear(___, 16), nn.ReLU(), nn.Linear(16, ___))\nloss_fn = nn.BCEWithLogitsLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.01)",
-     "think": "How many inputs does each message have (max_features)? And how many numbers does the network give for one message, to say spam or not?",
-     "search": "nn.Linear"
-    },
-    {
-     "type": "write",
-     "title": "Write the training loop",
-     "file": "net.py",
-     "why": "Every network trains the same way: guess, measure the loss, find how each weight should move, move it. One pass over all the training messages is called an epoch. Here there are 30 epochs.",
-     "expect": "Eight more lines in colour. The tab shows no white dot.",
-     "code": "losses = []\nfor epoch in range(30):\n    optimizer.zero_grad()\n    loss = loss_fn(model(train_x).squeeze(1), train_y)\n    loss.backward()\n    optimizer.step()\n    losses.append(loss.item())\nprint(f\"Loss: {losses[0]:.3f} at the start, {losses[-1]:.3f} at the end\")",
-     "explain": "`zero_grad()` clears the last step's directions. `model(train_x)` gives one number per message, and `.squeeze(1)` makes it a flat list like train_y. `backward()` finds how each weight should move to make the loss smaller. `step()` moves them. `loss.item()` is the loss as a plain number, kept for the picture."
-    },
-    {
-     "type": "write",
-     "title": "Score it and draw the loss",
-     "file": "net.py",
-     "why": "Score it on the training texts and on the test texts. The gap between the two tells you if it learned the pattern or the texts. As for the word filter, also count the spam caught and the false alarms: accuracy alone can hide them.",
-     "expect": "Fifteen more lines in colour. The tab shows no white dot.",
-     "code": "with torch.no_grad():\n    train_guess = (model(train_x).squeeze(1) > 0).float()\n    test_guess = (model(test_x).squeeze(1) > 0).float()\ntrain_right = (train_guess == train_y).float().mean().item() * 100\ntest_right = (test_guess == test_y).float().mean().item() * 100\ncaught = int(((test_guess == 1) & (test_y == 1)).sum())\nfalse_alarms = int(((test_guess == 1) & (test_y == 0)).sum())\nprint(f\"Network: {train_right:.1f}% right on the training texts, {test_right:.1f}% on the test texts\")\nprint(f\"Spam caught: {caught} of {int(test_y.sum())}\")\nprint(f\"Normal messages flagged as spam: {false_alarms}\")\nplt.plot(losses)\nplt.xlabel(\"epoch\")\nplt.ylabel(\"loss\")\nplt.savefig(\"net_loss.png\")\njson.dump({\"net_accuracy\": round(test_right, 1)}, open(\"net.json\", \"w\"))",
-     "explain": "`torch.no_grad()` scores without training. An output above 0 means spam, so `> 0` gives each message a guess of 1 or 0. `== train_y` is True where the guess is right, and the mean is the share right. `&` means both, as in nb.py. The picture shows the loss, epoch by epoch."
-    },
-    {
-     "type": "run",
-     "title": "Train the network",
-     "file": "net.py",
-     "why": "Compare with word counting on the same test messages: 98.4% right, 149 spam caught, 7 false alarms.",
-     "expect": "torch.Size([3876, 1000]): 3,876 messages, 1,000 words each. Loss: 0.758 at the start, 0.062 at the end. Network: 99.3% right on the training texts, 98.3% on the test texts. Spam caught: 152 of 163. Normal messages flagged as spam: 11.",
-     "makes": "net_loss.png",
-     "look": "The loss falls fast in the first epochs, then flattens: it has learned most of what it can.",
-     "recall": "What are the four lines of every training step, in order?",
-     "recallChoices": [
-      "fit, predict, score, save",
-      "zero_grad, loss, backward, step",
-      "load, clean, split, train"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "Clear the old directions, measure the loss, find the new directions, move the weights.",
-     "guess": {
-      "question": "Word counting got 98.4%. What will your neural network get on the same test messages?",
-      "choices": [
-       "Much better: about 99.9%",
-       "About the same: about 98%",
-       "Much worse: about 90%"
-      ],
-      "answer": 1,
-      "explain": "98.3%, about the same as word counting's 98.4%. But it catches 152 spam, not 149, and blocks 11 normal messages, not 7: the same accuracy can hide a different trade. On short texts, counting words already gets almost everything. Bigger tools pay off on harder problems, like pictures."
-     }
-    },
-    {
-     "type": "change",
-     "title": "Train ten times longer",
-     "file": "net.py",
-     "why": "An experiment: 300 epochs instead of 30. Does more training make a better filter?",
-     "expect": "The for line now says 300. The tab shows no white dot.",
-     "replaces": "for epoch in range(30):",
-     "line": "for epoch in range(300):"
-    },
-    {
-     "type": "run",
-     "title": "Train it longer",
-     "file": "net.py",
-     "why": "Look at both numbers on the Network line, and at the gap between them. Then the spam caught and the false alarms.",
-     "expect": "Loss: 0.758 at the start, 0.002 at the end. Network: 99.9% right on the training texts, 98.2% on the test texts. Spam caught: 149 of 163. Normal messages flagged as spam: 9.",
-     "makes": "net_loss.png",
-     "recall": "A model is near 100% right on its training data, and no better on the test. What happened?",
-     "recallChoices": [
-      "It is a perfect model",
-      "It learned the training data by heart, not more of the pattern",
-      "The test data is wrong"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "More training made it learn the training texts by heart. The test is the honest score.",
-     "guess": {
-      "question": "300 epochs instead of 30. What happens to the score on the test texts?",
-      "choices": [
-       "It goes up a lot",
-       "It stays about the same, while the training score gets near 100%",
-       "It falls to 87%"
-      ],
-      "answer": 1,
-      "explain": "It stays about the same: 98.2%. The training score goes up to 99.9%, but the network only learned the training texts better, not spam better."
-     }
-    }
-   ]
-  },
-  {
-   "title": "Do it again on new data: game reviews",
-   "goal": "By the end of this part you will have used every idea of this course on new text, with less help: 2,996 reviews of a video game, good or bad, from 58.2% for the baseline to 89.7% for word counting, and the words that made players angry.",
-   "steps": [
-    {
-     "type": "write",
-     "title": "Load and clean the reviews",
-     "file": "reviews.py",
-     "why": "New data: player reviews of Animal Crossing: New Horizons, each with a grade from 0 to 10. A grade of 5 or more is a good review. You did each of these steps before, on the messages.",
-     "expect": "Fourteen lines in colour, with words and numbers in place of the ___. The tab of reviews.py shows no white dot.",
-     "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"\\t\")\ndf = df.drop_duplicates(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= 5).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
-     "explain": "The reviews come from Metacritic, shared by the TidyTuesday project. Long reviews were cut off and end with the word \"Expand\", from the website's button: `str.replace(\"Expand$\", \"\")` takes it off the end (`$` means the end). The good column is 1 for a grade of 5 or more. Here you read the file straight from the web, with no saved copy: it is small and used once. clean_reviews.csv is the copy you keep.",
-     "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"___\")\ndf = df.___(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= ___).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
-     "think": "Remember the messages: what is between the columns of a .tsv file? Which method took out the messages in twice? And which grade is the lowest good one?"
-    },
-    {
-     "type": "run",
-     "title": "Load the reviews",
-     "file": "reviews.py",
-     "why": "Look at the share of good reviews: is a good review the rare one here, or a bad one?",
-     "expect": "2996 reviews, 41.8% of them good. Here good reviews are the rarer ones.",
-     "makes": "clean_reviews.csv"
-    },
-    {
-     "type": "write",
-     "title": "Split, get a baseline, and train",
-     "file": "reviews.py",
-     "why": "The same three ideas as for spam: keep a test part, find the score to beat, and train a word counter.",
-     "expect": "Eight more lines in colour, with words in place of the ___. The tab shows no white dot.",
-     "code": "train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"good\"])\nbaseline = max(test[\"good\"].mean(), 1 - test[\"good\"].mean()) * 100\nprint(f\"Baseline, always the most common answer: {baseline:.1f}% right\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.fit(vec.fit_transform(train[\"text\"]), train[\"good\"])\naccuracy = accuracy_score(test[\"good\"], model.predict(vec.transform(test[\"text\"]))) * 100\nprint(f\"Word counting: {accuracy:.1f}% right\")",
-     "explain": "The baseline always says whichever answer is more common in the test. `max(share, 1 - share)` is how often that is right. The rest is the spam filter's code, on reviews.",
-     "blanks": "train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df[\"___\"])\nbaseline = max(test[\"good\"].mean(), 1 - test[\"good\"].mean()) * 100\nprint(f\"Baseline, always the most common answer: {baseline:.1f}% right\")\nvec = CountVectorizer()\nmodel = MultinomialNB()\nmodel.___(vec.fit_transform(train[\"text\"]), train[\"good\"])\naccuracy = accuracy_score(test[\"good\"], model.predict(vec.___(test[\"text\"]))) * 100\nprint(f\"Word counting: {accuracy:.1f}% right\")",
-     "think": "Which column must have the same share in both parts? Which method learns? And on the test reviews, does the vectorizer learn new words, or only count?"
-    },
-    {
-     "type": "write",
-     "title": "Find the words of angry players",
-     "file": "reviews.py",
-     "why": "The model learned which words mark a good and a bad review. Read them: they tell you why players were angry.",
-     "expect": "Five more lines in colour, with a number in place of the ___. The tab shows no white dot.",
-     "code": "goodness = model.feature_log_prob_[1] - model.feature_log_prob_[0]\nwords = pd.Series(goodness, index=vec.get_feature_names_out()).sort_values()\nprint(\"Words of the bad reviews:\", list(words.index[:12]))\nprint(\"Words of the good reviews:\", list(words.index[-12:]))\njson.dump({\"reviews_accuracy\": round(accuracy, 1), \"baseline_accuracy\": round(baseline, 1)}, open(\"reviews.json\", \"w\"))",
-     "explain": "As for spam: row 1 (good) minus row 0 (bad), for each word. The smallest numbers are the words of bad reviews.",
-     "blanks": "goodness = model.feature_log_prob_[___] - model.feature_log_prob_[0]\nwords = pd.Series(goodness, index=vec.get_feature_names_out()).sort_values()\nprint(\"Words of the bad reviews:\", list(words.index[:12]))\nprint(\"Words of the good reviews:\", list(words.index[-12:]))\njson.dump({\"reviews_accuracy\": round(accuracy, 1), \"baseline_accuracy\": round(baseline, 1)}, open(\"reviews.json\", \"w\"))",
-     "think": "good is 1 and bad is 0. Which row of feature_log_prob_ is the good reviews?"
-    },
-    {
-     "type": "run",
-     "title": "Read the reviews like a model",
-     "file": "reviews.py",
-     "why": "Look at the scores, then read the words of the bad reviews: what were the players angry about?",
-     "expect": "The first line again, then: Baseline, always the most common answer: 58.2% right. Word counting: 89.7% right. Words of the bad reviews: joke, households, unplayable, company, greed, worse, refund... Words of the good reviews: narrative, soundtrack, satisfying, custom...",
-     "makes": "reviews.json",
-     "recall": "What did you do again on the reviews, with less help?",
-     "recallChoices": [
-      "Only the network",
-      "Clean, split, baseline, train a word counter, and read what it learned",
-      "Nothing new: it was the same data"
-     ],
-     "recallAnswer": 1,
-     "recallExplain": "Every idea of the course, on new text. That is how you know you can do it on your own.",
-     "guess": {
-      "question": "Which words do you think mark the bad reviews of this game?",
-      "choices": [
-       "Words about the game being boring, like slow and boring",
-       "Words about money and sharing, like refund, greed and households",
-       "Rude words"
-      ],
-      "answer": 1,
-      "explain": "Money and sharing: households, greed, refund, company, dollars. The game allowed only one island per Switch, so a family had to share it, and many players gave it a 0 for that. The model found this in the words alone."
-     }
-    }
-   ]
+   "title": "Write-up",
+   "goal": "A README with your results, charts and a model card: a project you can show.",
+   "hours": 3,
+   "milestones": []
   }
  ]
 }
