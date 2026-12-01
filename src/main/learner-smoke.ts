@@ -315,6 +315,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       if (process.env.GAIDE_SMOKE_BROWSER) await sh(`open ${JSON.stringify(page)}`, project, 20_000);
       else {
         o.db.setStepStatus(step.id, "done");
+        await o.guide.planChanged(planId);
         log(`  find step: not driven in a real browser (marked done; GAIDE_SMOKE_BROWSER=1 opens ${page})`);
       }
       return true;

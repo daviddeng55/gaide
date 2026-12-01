@@ -1843,6 +1843,25 @@
        "search": "fine-tuning a pretrained model pytorch"
       },
       {
+       "type": "find",
+       "title": "Read the docs for AdamW",
+       "file": "finetune.py",
+       "why": "The loop uses PyTorch's AdamW optimizer, with a learning rate (lr) much smaller than its usual one. Find AdamW in PyTorch's docs (search for it at the top), and read lr under Parameters: its default.",
+       "expect": "The page for torch.optim.AdamW. Under Parameters, lr: the learning rate, 1e-3 (0.001) by default.",
+       "page": "pytorch\\.org/docs/[^/]+/generated/torch\\.optim\\.AdamW",
+       "open": "https://docs.pytorch.org/docs/stable/",
+       "link": "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html",
+       "search": "pytorch AdamW",
+       "recall": "AdamW's usual lr is 0.001. Why does fine-tuning use 0.00003, about 30 times smaller?",
+       "recallChoices": [
+        "To train faster",
+        "The model already knows a lot: big steps would wipe it out, small ones adjust it",
+        "PyTorch needs it on a Mac"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Fine-tuning nudges weights that are already good. A usual-size step would undo what the model learned from a billion sentence pairs."
+      },
+      {
        "type": "write",
        "title": "Write the training loop",
        "file": "finetune.py",
