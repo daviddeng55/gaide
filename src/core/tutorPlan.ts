@@ -179,7 +179,7 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\bfetch_\w+\s*\(/, "sklearn's fetch_ functions download data: use a load_ dataset or a torchvision one"],
 ];
 const PY_FILE = /^[a-z][a-z0-9_]{0,30}\.py$/;
-const MADE_FILE = /^[a-z][a-z0-9_]{0,30}\.(csv|json|png|txt)$/;
+const MADE_FILE = /^[a-z][a-z0-9_]{0,30}\.(csv|json|png|txt|md)$/;
 const MAX_CODE_LINES = 25;
 /** given steps hold more (data loading, a plot): pasted, not typed. */
 const MAX_GIVEN_LINES = 40;

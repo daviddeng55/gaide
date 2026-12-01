@@ -792,6 +792,18 @@ export const DATASETS: Dataset[] = [
     messy:
       "the file has no header row, so read it with header=None and names=[\"label\", \"message\"]; only 13% are spam, so guessing \"ham\" every time is already 87% right; messages use text speak (\"u\", \"2nite\") and HTML codes (\"&lt;\" in 240 of them); 403 messages are in twice",
   },
+  {
+    id: "youtube-spam",
+    topics: ["youtube", "comments", "spam", "text", "video", "music", "social media"],
+    title: "YouTube comments, spam or not (text)",
+    source: "the YouTube Spam Collection (UCI Machine Learning Repository): comments on 5 music videos (Psy, Katy Perry, LMFAO, Eminem, Shakira), all 5 in one file from Christoph Molnar's Interpretable Machine Learning book on GitHub",
+    urls: ["https://raw.githubusercontent.com/christophM/interpretable-ml-book/master/data/TubeSpam.csv"],
+    rows: "1,956 comments",
+    columns: ["COMMENT_ID", "AUTHOR", "DATE", "CONTENT", "CLASS"],
+    predict: "CLASS (1 spam, 0 not) from the words in CONTENT",
+    messy:
+      "about half are spam (1,005 of 1,956), unlike text messages; spam here asks you to subscribe or visit a channel, not to call or claim a prize; 2 comments are empty (CONTENT is missing): drop them; some comments end with an invisible character (\\ufeff)",
+  },
 ];
 
 /** Every URL a plan may load, word for word. */

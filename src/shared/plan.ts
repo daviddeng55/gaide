@@ -373,7 +373,9 @@ export const PlanSchema = z.object({
   profile: ProfileSchema,
   /** The user's project folder, once setup made it. */
   projectDir: z.string().optional(),
-  milestones: z.array(MilestoneSchema).max(12),
+  // A course in chapters grows to about 45 parts over its 7 chapters (setup too); the AI's own plans have their own,
+  // smaller limits (tutorPlan.ts).
+  milestones: z.array(MilestoneSchema).max(60),
   /** The AI tool they build with (src/shared/codingAi.ts). Projects saved before there was a choice use Claude Code. */
   codingAi: z.enum(CODING_AI_IDS).default(DEFAULT_CODING_AI),
   createdAt: z.string(),

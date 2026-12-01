@@ -636,6 +636,319 @@ json.dump({"reviews_accuracy": round(accuracy, 1), "baseline_accuracy": round(ba
       recall=("What did you do again on the reviews, with less help?", ["Only the network", "Clean, split, baseline, train a word counter, and read what it learned", "Nothing new: it was the same data"], 1, "Every idea of the course, on new text. That is how you know you can do it on your own.")),
 ]}
 
+# ---------- chapter 2: a fair test ----------
+
+YOUTUBE = "https://raw.githubusercontent.com/christophM/interpretable-ml-book/master/data/TubeSpam.csv"
+DIABETES = "https://raw.githubusercontent.com/plotly/datasets/master/diabetes.csv"
+
+FAIR_A = '''
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+fit, val = train_test_split(train, test_size=0.2, random_state=42, stratify=train["spam"])
+print(f"{len(fit)} to learn from, {len(val)} to choose with, {len(test)} locked away for the test")
+vec = CountVectorizer()
+model = MultinomialNB()
+model.fit(vec.fit_transform(fit["message"]), fit["spam"])
+'''
+FAIR_B = '''
+val_chances = model.predict_proba(vec.transform(val["message"]))[:, 1]
+rows = []
+for line in [0.5, 0.9, 0.99, 0.999]:
+    blocked = val_chances >= line
+    rows.append({"line": line, "caught": (blocked & (val["spam"] == 1)).sum(), "false_alarms": (blocked & (val["spam"] == 0)).sum()})
+lines = pd.DataFrame(rows)
+print(f"On the {len(val)} messages to choose with ({val['spam'].sum()} spam):")
+print(lines)
+lines.to_csv("lines.csv", index=False)
+'''
+FAIR_C = '''
+line = 0.9
+blocked = model.predict_proba(vec.transform(test["message"]))[:, 1] >= line
+caught = (blocked & (test["spam"] == 1)).sum()
+false_alarms = (blocked & (test["spam"] == 0)).sum()
+accuracy = (blocked == (test["spam"] == 1)).mean() * 100
+print(f"The test, opened once, line at {line}: {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}, {accuracy:.1f}% right")
+json.dump({"fair_accuracy": round(accuracy, 1)}, open("fair.json", "w"))
+'''
+
+m10 = {"title": "Was chapter 1 fair?", "goal": "By the end of this part you will have chosen the filter's line on messages kept back for choosing, then opened the test once: 140 of 163 spam caught, and 1 false alarm, not the 0 that chapter 1 promised.", "steps": [
+    W("Keep a part back for choosing", "fair.py",
+      "In chapter 1 you tried the line at 0.5 and at 0.99 on the test messages, and kept the one that looked best. That is a choice made with the test: its score is no longer a test. The fix: cut the training messages in two, one part to learn from and one part to choose with. The test stays locked away until the very end.",
+      "Thirteen lines in colour, with a word in place of the ___. The tab of fair.py shows no white dot.",
+      FAIR_A,
+      "The first split is the same as in chapter 1, so the test messages are the same 1,293. The second split cuts only the training messages: 80% to learn from (`fit`) and 20% to choose with (`val`, short for validation). The filter learns from `fit` only.",
+      blanks=FAIR_A.replace('fit, val = train_test_split(train,', 'fit, val = train_test_split(___,'),
+      think="Which part do you cut in two: the training messages, or the test? The test must stay locked away.", search="validation set machine learning"),
+    W("Try four lines on the choosing part", "fair.py",
+      "Now you try each line on the messages to choose with, not on the test. For each line: how much spam it catches, and how many normal messages it blocks.",
+      "Ten more lines in colour. The tab shows no white dot.",
+      FAIR_B,
+      "`val_chances` is the filter's chance of spam for each message to choose with. For each line, `blocked` is True for each message it would block. Each row of `rows` is one line and its two counts, and `pd.DataFrame(rows)` makes them a table. It is saved as lines.csv."),
+    R("Choose the line", "fair.py",
+      "Read the table. A good line catches a lot of spam and blocks no normal message.",
+      ex("fair_lines"), "lines.csv",
+      guess=("On the messages to choose with, which is the lowest line that blocks no normal message?", ["0.5", "0.9", "0.99"], 1, ex("fair_lines_guess", ""))),
+    W("Open the test once", "fair.py",
+      "The choice is made: the lowest line with no false alarm is 0.9. Now, and only now, you open the test. You open it once, and you keep whatever it says.",
+      "Seven more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+      FAIR_C,
+      "The same counts as in chapter 1, on the test messages, with the line you chose. `blocked == (test[\"spam\"] == 1)` is True where the filter is right: it blocks spam, or lets a normal message through. The mean is the share right.",
+      blanks=FAIR_C.replace("line = 0.9", "line = ___"),
+      think="Which line did the choosing part pick: the lowest one with no false alarms?"),
+    R("Open the test once", "fair.py",
+      "Compare with chapter 1, which said: line at 0.99, 138 caught, 0 false alarms.",
+      ex("fair"), "fair.json",
+      guess=("Chapter 1 promised 0 false alarms. Now the line was chosen without the test. What will the test show?", ["0 false alarms, the same", "1 false alarm: a little worse, and honest", "Many false alarms"], 1, ex("fair_guess", "")),
+      recall=("Why must you choose the line without the test messages?", ["The test messages are too few", "If you choose with the test, the test only shows how well you chose, not how the filter does on new messages", "The line must always be 0.5"], 1, "Each choice made by looking at the test makes its score look better than it will be on new texts. Choose on a validation part, then open the test once.")),
+]}
+
+LUCK = '''
+import json
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+luck = []
+for seed in range(20):
+    train, test = train_test_split(df, test_size=0.25, random_state=seed, stratify=df["spam"])
+    model = make_pipeline(CountVectorizer(), MultinomialNB())
+    model.fit(train["message"], train["spam"])
+    luck.append(model.score(test["message"], test["spam"]) * 100)
+print(f"20 shuffles: from {min(luck):.1f}% to {max(luck):.1f}% right")
+pd.Series(luck).plot.hist(bins=10, title="One filter, 20 shuffles")
+plt.xlabel("% right on the test")
+plt.savefig("luck.png")
+'''
+FOLDS = '''
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+words = make_pipeline(CountVectorizer(), MultinomialNB())
+scores = cross_val_score(words, train["message"], train["spam"], cv=folds) * 100
+print("Words, 5 folds:", scores.round(1))
+print(f"Words: {scores.mean():.1f}% ± {scores.std():.1f}")
+json.dump({"cv_words_accuracy": round(scores.mean(), 1)}, open("cv.json", "w"))
+'''
+PIECES_CV = '''
+pieces = make_pipeline(CountVectorizer(analyzer="char_wb", ngram_range=(2, 4)), MultinomialNB())
+p = cross_val_score(pieces, train["message"], train["spam"], cv=folds) * 100
+print("Pieces, 5 folds:", p.round(1))
+print(f"Pieces: {p.mean():.1f}% ± {p.std():.1f}")
+json.dump({"cv_words_accuracy": round(scores.mean(), 1), "cv_pieces_accuracy": round(p.mean(), 1)}, open("cv.json", "w"))
+'''
+
+m11 = {"title": "One split is luck", "goal": "By the end of this part you will have seen one filter score from 98.0% to 99.1% on 20 shuffles, and you will have a score that luck can't move much: cross-validation, 98.3% ± 0.3 for words and 98.7% ± 0.1 for pieces.", "steps": [
+    W("Shuffle 20 times", "cv.py",
+      "Every score so far came from one shuffle: random_state=42. Another shuffle puts other messages in the test. Does the score change? Train the same filter on 20 shuffles and keep each score.",
+      "Twenty-one lines in colour, with a word in place of the ___. The tab of cv.py shows no white dot.",
+      LUCK,
+      "`make_pipeline` joins the vectorizer and the model into one: `fit` learns the words and trains the model, and `score` counts the words and scores. This keeps the two steps together, so the words always come from the training part. The loop gives `random_state` a new number each time, so each shuffle is different. `.plot.hist` draws how many scores fell in each range.",
+      blanks=LUCK.replace("random_state=seed, stratify", "random_state=___, stratify"),
+      think="Each shuffle needs its own number. Which name in the loop is a new number each time?", search="sklearn make_pipeline"),
+    R("Shuffle 20 times", "cv.py",
+      "Read the lowest and the highest score, then open the picture.",
+      ex("luck"), "luck.png",
+      look=ex("luck_look", "Each bar is how many of the 20 shuffles gave a score in that range. The bars spread over about one point."),
+      guess=("The same filter, trained on 20 different shuffles. How far apart are its lowest and highest scores?", ["The same every time", "About 1 point", "About 10 points"], 1, ex("luck_guess", ""))),
+    W("Five folds: every message is tested once", "cv.py",
+      "Cross-validation takes luck out: cut the training messages into 5 parts, called folds. Train on 4, test on the fifth, 5 times, so each fold is the test once. The mean of the 5 scores is steadier than one split, and the spread says how much luck there is. The test messages stay locked away.",
+      "Seven more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+      FOLDS,
+      "`StratifiedKFold(n_splits=5)` cuts the messages into 5 folds, each with the same share of spam. `cross_val_score` trains and scores the pipeline once per fold and gives the 5 scores. `.mean()` is their average, `.std()` is how far they spread: the ± after the score.",
+      blanks=FOLDS.replace("n_splits=5", "n_splits=___"),
+      think="How many folds does the text above say to cut the training messages into?", search="sklearn cross_val_score StratifiedKFold"),
+    R("Cross-validate the word filter", "cv.py",
+      "Read the 5 fold scores, then the mean and the ± after it.",
+      ex("cv_words"), "cv.json",
+      recall=("What does cross-validation give you that one split doesn't?", ["A higher score", "Every message is tested once, so the mean depends less on luck, and the spread shows how much luck there is", "It trains faster"], 1, "One split is one draw. Five folds are five draws, and their mean and spread tell you more than any one of them.")),
+    W("Compare pieces, fairly", "cv.py",
+      "In chapter 1, counting pieces of words scored 98.7% and words 98.4% on one split. Is the gap real, or luck? Cross-validate the pieces filter on the same folds.",
+      "Five more lines in colour. The tab shows no white dot.",
+      PIECES_CV,
+      "The same folds and the same training messages, so the two filters meet the same tests. The last line saves both means to cv.json."),
+    R("Compare pieces, fairly", "cv.py",
+      "Compare both lines of ± numbers.",
+      ex("cv_pieces"), "cv.json",
+      guess=("Pieces beat words by 0.3 points on one split. With 5 folds, what do you think?", ["Words win: it was luck", "Pieces still win, by about the same, in 4 of 5 folds", "They come out exactly the same"], 1, ex("cv_pieces_guess", ""))),
+]}
+
+FETCH_YT = f'''
+import pandas as pd
+
+url = "{YOUTUBE}"
+print("Downloading the comments...")
+df = pd.read_csv(url)
+df = df.rename(columns={{"CONTENT": "message", "CLASS": "spam"}})[["message", "spam"]]
+print(f"Empty comments: {{df['message'].isna().sum()}}")
+df = df.dropna()
+df.to_csv("youtube.csv", index=False)
+print(f"Saved {{len(df)}} comments, {{df['spam'].mean() * 100:.1f}}% of them spam")
+'''
+YT_A = '''
+import json
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+yt = pd.read_csv("youtube.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+model = make_pipeline(CountVectorizer(), MultinomialNB())
+model.fit(train["message"], train["spam"])
+for name, part in [("Text messages", test), ("YouTube comments", yt)]:
+    guesses = model.predict(part["message"])
+    caught = ((guesses == 1) & (part["spam"] == 1)).sum()
+    print(f"{name}: {(guesses == part['spam']).mean() * 100:.1f}% right, {caught} of {part['spam'].sum()} spam caught")
+missed = yt[(yt["spam"] == 1) & (model.predict(yt["message"]) == 0)]
+asks = missed[missed["message"].str.contains("subscribe", case=False)]
+print(f"Of the {len(missed)} spam comments it let through, {len(asks)} ask you to subscribe:")
+for text in asks["message"].head(4):
+    print(" -", text[:80])
+first = (model.predict(yt["message"]) == yt["spam"]).mean() * 100
+json.dump({"youtube_accuracy": round(first, 1)}, open("youtube.json", "w"))
+'''
+YT_B = '''
+yt_learn, yt_test = train_test_split(yt, test_size=0.5, random_state=42, stratify=yt["spam"])
+both = pd.concat([train, yt_learn])
+model.fit(both["message"], both["spam"])
+guesses = model.predict(yt_test["message"])
+taught = (guesses == yt_test["spam"]).mean() * 100
+print(f"After {len(yt_learn)} comments: {taught:.1f}% right on the other {len(yt_test)}, {((guesses == 1) & (yt_test['spam'] == 1)).sum()} of {yt_test['spam'].sum()} spam caught")
+print(f"Text messages now: {model.score(test['message'], test['spam']) * 100:.1f}% right")
+json.dump({"youtube_accuracy": round(first, 1), "youtube_taught_accuracy": round(taught, 1)}, open("youtube.json", "w"))
+'''
+
+m12 = {"title": "Spam from a new place", "goal": "By the end of this part you will have tested your filter on 1,954 real YouTube comments: 59.8% right, with 254 of 1,005 spam caught. Then you will have taught it the new place: 89.8% right on comments it never saw.", "steps": [
+    G("Write the download script", "fetch_youtube.py",
+      "New data: 1,956 comments on 5 popular YouTube music videos, each marked spam or not by researchers in Brazil, and shared by the UCI Machine Learning Repository. Every score so far was on text messages. Real spam comes from many places.",
+      "fetch_youtube.py is in your folder, with 10 lines.",
+      FETCH_YT,
+      "The file has 5 columns: an id, the author, the date, the comment (CONTENT) and the label (CLASS: 1 for spam, 0 for not). `rename` gives the two you need the same names as your messages, message and spam, and `[[\"message\", \"spam\"]]` keeps only those two. `isna()` is True where a comment is empty, and `dropna()` takes those rows out: a filter can't read an empty comment. This copy of the data is from the GitHub folder of a well-known book on machine learning."),
+    R("Download the comments", "fetch_youtube.py",
+      "Now the comments are in your folder as youtube.csv.",
+      ex("fetch_youtube"), "youtube.csv"),
+    W("Test the filter on YouTube", "youtube.py",
+      "Your filter learned from text messages. Train it as before, then score it on the test messages and on every YouTube comment. It has never seen one.",
+      "Twenty-four lines in colour, with a word in place of the ___. The tab of youtube.py shows no white dot.",
+      YT_A,
+      "The loop scores the same filter on two parts: the test messages, and all the YouTube comments (`yt`). `str.contains(\"subscribe\", case=False)` keeps the comments with that word in them, in any case. `text[:80]` prints only the first 80 characters of each.",
+      blanks=YT_A.replace('("YouTube comments", yt)]', '("YouTube comments", ___)]'),
+      think="Which table holds the YouTube comments: df, yt or test?"),
+    R("Test the filter on YouTube", "youtube.py",
+      "Compare the two lines, then read the spam it let through.",
+      ex("youtube"), "youtube.json",
+      guess=("Your filter gets 98.4% on text messages. On YouTube comments, what will it get?", ["About 98%: spam is spam", "About 90%", "About 60%: it lets most of the spam through"], 2, ex("youtube_guess", ""))),
+    W("Teach it the new place", "youtube.py",
+      "The fix for a new place is data from it. Give the filter half the comments to learn from, with the text messages, and test it on the other half: comments it has never seen.",
+      "Seven more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+      YT_B,
+      "The comments are cut in two, half to learn from and half to test. `pd.concat([train, yt_learn])` puts the training messages and the comments to learn from in one table, and the filter learns from both. The last print checks the text messages again: learning a new place should not break the old one.",
+      blanks=YT_B.replace("both = pd.concat([train, yt_learn])", "both = pd.concat([train, ___])"),
+      think="Which half of the comments does the filter learn from: yt_learn or yt_test?"),
+    R("Teach it the new place", "youtube.py",
+      "Read the new YouTube score, then check the text messages.",
+      ex("youtube_taught"), "youtube.json",
+      guess=("The filter now learns from 977 comments too. On the other 977, what will it get?", ["About 60%, the same", "About 90%", "100%"], 1, ex("youtube_taught_guess", "")),
+      recall=("Your filter is 98% right on texts and about 60% on YouTube comments. Why?", ["It is broken", "It learned what spam texts look like; spam comments look different, so its test score only holds for data like its training data", "YouTube comments are too short"], 1, "This is called a data shift: new data that looks different from the training data. A test score is a promise only about data like the test. The fix is data from the new place.")),
+]}
+
+CARD = '''
+import json
+
+baseline = json.load(open("baseline.json"))
+fair = json.load(open("fair.json"))
+cv = json.load(open("cv.json"))
+yt = json.load(open("youtube.json"))
+rows = [
+    ("Never say spam (chapter 1)", baseline["baseline_accuracy"]),
+    ("Words, cross-validation", cv["cv_words_accuracy"]),
+    ("Pieces, cross-validation", cv["cv_pieces_accuracy"]),
+    ("Words, the test opened once, line at 0.9", fair["fair_accuracy"]),
+    ("Words, on YouTube comments", yt["youtube_accuracy"]),
+    ("Words, after learning from YouTube", yt["youtube_taught_accuracy"]),
+]
+with open("score_card.md", "w") as f:
+    f.write("| What | % right |\\n|---|---|\\n")
+    for what, score in rows:
+        f.write(f"| {what} | {score} |\\n")
+print(open("score_card.md").read())
+'''
+
+m13 = {"title": "Your honest score card", "goal": "By the end of this part you will have score_card.md: every honest score of this chapter in one table, read from the files your scripts saved. Chapter 7 puts it in your project's write-up.", "steps": [
+    W("Write the score card", "score_card.py",
+      "Each script saved its scores in a .json file. One table puts them side by side, with what each number means. It is written in Markdown, the format of README files on GitHub.",
+      "Twenty-one lines in colour, with a word in place of the ___. The tab of score_card.py shows no white dot.",
+      CARD,
+      "`json.load` reads each saved file back as a dictionary. `rows` is a list of pairs: what was measured, and its score. A Markdown table is lines of cells between | signs, with a |---| line under the header. `\\n` ends each line.",
+      blanks=CARD.replace('cv = json.load(open("cv.json"))', 'cv = json.load(open("___"))'),
+      think="Which file did cv.py save its two cross-validation scores in?"),
+    R("Make the score card", "score_card.py",
+      "Read the table from top to bottom: it is the story of this chapter.",
+      ex("card"), "score_card.md",
+      recall=("Which score best tells a stranger how your filter does on new text messages?", ["The highest score you saw", "Cross-validation, with its ±, and the test opened once", "The training score"], 1, "Cross-validation shows the score and its luck; the test opened once checks it. And the YouTube line says where the promise stops.")),
+]}
+
+DIAB_A = f'''
+import json
+import pandas as pd
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.naive_bayes import GaussianNB
+
+df = pd.read_csv("{DIABETES}")
+df.to_csv("diabetes.csv", index=False)
+print(f"{{len(df)}} women, {{df['Outcome'].mean() * 100:.1f}}% with diabetes")
+X = df.drop(columns="Outcome")
+y = df["Outcome"]
+train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+print(f"Never say diabetes: {{(1 - test_y.mean()) * 100:.1f}}% right")
+model = GaussianNB()
+model.fit(train_X, train_y)
+print(f"One split: {{model.score(test_X, test_y) * 100:.1f}}% right")
+'''
+DIAB_B = '''
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+scores = cross_val_score(GaussianNB(), train_X, train_y, cv=folds) * 100
+print("5 folds:", scores.round(1))
+print(f"Cross-validation: {scores.mean():.1f}% ± {scores.std():.1f}")
+json.dump({"diabetes_cv_accuracy": round(scores.mean(), 1)}, open("diabetes.json", "w"))
+'''
+
+m14 = {"title": "Do it again on new data: diabetes", "goal": "By the end of this part you will have used this chapter's ideas on numbers, not text, with less help: 768 women, a one-split score of 71.4%, and a cross-validation score of 76.2% ± 2.3. With small data, luck matters much more.", "steps": [
+    W("Load the women's health data", "diabetes.py",
+      "New data: 768 women from a long US health study, all 21 or older, with their blood sugar (Glucose), weight for their height (BMI), age and more, and whether they got diabetes (Outcome: 1 or 0). The columns are numbers, not words. You did each of these steps before.",
+      "Sixteen lines in colour, with words in place of the ___. The tab of diabetes.py shows no white dot.",
+      DIAB_A,
+      "`df.drop(columns=\"Outcome\")` keeps every column but the answer: these are the inputs, `X`. `y` is the answer. `GaussianNB` is Naive Bayes for numbers: for each column, it learns the usual values of women with and without diabetes. One problem is left alone here: a 0 in some columns, like BloodPressure, means the value is missing.",
+      blanks=DIAB_A.replace("stratify=y)", "stratify=___)").replace("model.fit(train_X, train_y)", "model.___(train_X, train_y)"),
+      think="Which name holds the answers, so both parts get the same share of diabetes? And which method learns?"),
+    R("Load the women's health data", "diabetes.py",
+      "Compare the one-split score with saying no every time.",
+      ex("diabetes"), "diabetes.csv"),
+    W("Cross-validate it", "diabetes.py",
+      "One split of 768 women is a small test. Cross-validate on the training part, as you did for spam.",
+      "Five more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+      DIAB_B,
+      "The same as cv.py, with the women in place of the messages.",
+      blanks=DIAB_B.replace("n_splits=5", "n_splits=___"),
+      think="How many folds did you use for spam?"),
+    R("Cross-validate it", "diabetes.py",
+      "Compare the 5 fold scores with spam's, which were all within 1 point.",
+      ex("diabetes_cv"), "diabetes.json",
+      guess=("Spam's 5 folds were all within 1 point. With 768 women, how far apart will the folds be?", ["Within 1 point too", "About 6 points", "About 30 points"], 1, ex("diabetes_cv_guess", "")),
+      recall=("Why do the diabetes folds spread more than the spam folds?", ["Numbers are harder than words", "Each fold has only about 115 women, so a few of them change its score a lot", "GaussianNB is random"], 1, "The smaller the data, the more each split is luck. That is when cross-validation matters most.")),
+]}
+
 course = {
     "idea": {
         "title": "Spam Catcher",
@@ -656,7 +969,7 @@ course = {
     # Chapter 1 is written. Chapters 2 to 7 are planned: they show as "coming" until their parts are written.
     "chapters": [
         {"title": "A working filter", "goal": "A spam filter that catches 149 of 163 spam texts, and you know where it goes wrong.", "hours": 5, "milestones": [m1, m2, m3, m4, m5, m6, m7, m8, m9]},
-        {"title": "A fair test", "goal": "A score you can trust: a test set locked away, cross-validation, and spam from a new place.", "hours": 5, "milestones": []},
+        {"title": "A fair test", "goal": "A score you can trust: a line chosen without the test, cross-validation, spam from a new place, and one honest score card.", "hours": 3, "milestones": [m10, m11, m12, m13, m14]},
         {"title": "Better models", "goal": "TF-IDF and logistic regression against Naive Bayes, in one results table, the best picked fairly.", "hours": 5, "milestones": []},
         {"title": "Error analysis", "goal": "50 mistakes sorted into kinds, the biggest kind fixed, and the gain measured.", "hours": 5, "milestones": []},
         {"title": "A language model", "goal": "A small language model trained on your texts, against your filter: score, speed and size.", "hours": 6, "milestones": []},

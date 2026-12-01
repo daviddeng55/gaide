@@ -373,19 +373,25 @@ test("a skipped step isn't counted as done, and Do This Step brings it back as t
 
 test("a course in chapters starts with chapter 1; the next is added only when every step before it is done", async () => {
   const { svc, db } = setup();
-  // Spam Catcher: chapter 1 written, 2 to 7 still coming.
+  // Spam Catcher: chapters 1 and 2 written, 3 to 7 still coming.
   const spam = courseById("spam-filter")!;
   const id = (await svc.pickCourse("spam-filter", "hand"))!;
   const ch1 = spam.chapters[0]!.milestones.length;
   assert.equal(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").length, ch1);
   const view = svc.view().chapters!;
   assert.equal(view.length, 7);
-  assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], ...Array(6).fill([false, false])]);
+  assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], [false, true], ...Array(5).fill([false, false])]);
   assert.equal(view[0]!.milestoneIds.length, ch1);
   assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 7, title: "A working filter" });
   const card = svc.view().courses.find((c) => c.id === "spam-filter")!;
   assert.equal(card.chapters!.length, 7);
-  assert.equal(card.hours, 34, "the hours of all 7 chapters");
+  assert.equal(card.hours, 32, "the hours of all 7 chapters");
+  // Chapter 1 done: Start Chapter adds chapter 2's parts after it.
+  for (const m of db.getPlan(id)!.milestones) for (const s of m.steps) db.setStepStatus(s.id, "done");
+  svc.startChapter();
+  const ch2 = spam.chapters[1]!.milestones;
+  assert.deepEqual(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").slice(ch1).map((m) => m.title), ch2.map((m) => m.title));
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
 
   // A course whose chapter 2 is written: it is added after the last part, once chapter 1 is done.
   const parts = spam.chapters[0]!.milestones;
