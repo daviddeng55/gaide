@@ -308,6 +308,12 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   /** Does the step like a learner. False: stop here (the rest can't work). */
   async function act(step: Step, project: string, tag: string): Promise<boolean> {
     if (step.owner === "codingAi") return claudeWrites(step, project, tag);
+    // A chapter's install step (setup/starter.ts packagesStep): its line, run as the learner pastes it.
+    if (!step.tutor && step.copyText) {
+      const r = await sh(step.copyText.replace("{project}", project), project, 10 * 60_000);
+      if (!r.ok) fail(`${tag}: the install failed:\n${r.out.split("\n").slice(-6).join("\n")}`);
+      return r.ok;
+    }
     const fileOf = /\{project\}\/([\w.-]+\.py)$/;
     if (step.target && "name" in step.target && step.target.name === "vscode.explorer" && / has the lines, saved\.$/.test(step.doneWhen)) {
       const file = join(project, fileOf.exec(JSON.stringify(step.check).match(/\{project\}\/[\w.-]+\.py/)?.[0] ?? "")?.[1] ?? "");

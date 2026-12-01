@@ -168,7 +168,7 @@ export function linesWanted(code: string, blanks?: string): Line[] {
 // ---------- plain-code rules ----------
 
 /** What .venv has (src/core/setup/starter.ts, ML_PACKAGES), and Python's own modules a beginner project needs. */
-const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "matplotlib", "json", "math", "random", "csv", "statistics", "collections", "pathlib", "time", "re"];
+const ALLOWED_IMPORTS = ["pandas", "numpy", "sklearn", "torch", "torchvision", "matplotlib", "json", "math", "random", "csv", "statistics", "collections", "pathlib", "time", "re", "pickle"];
 /** Things a script must not do: ask for typing (the run never ends), open a window, run commands, fetch from the web. */
 const FORBIDDEN: [RegExp, string][] = [
   [/\binput\s*\(/, "input() waits for typing: the run never ends"],
@@ -210,7 +210,7 @@ const MAX_WANT = 34;
 type Files = Map<string, string>;
 
 /** Why a step can't be used as it is, or null. `files` is what the steps before it wrote. */
-export function stepProblem(s: TutorStep, files: Files): string | null {
+export function stepProblem(s: TutorStep, files: Files, imports: readonly string[] = []): string | null {
   if (!PY_FILE.test(s.file)) return `"file" must be a short Python file name like train.py (small letters, no folders), not "${s.file}"`;
   if (s.type === "given") {
     if (!s.code?.trim()) return `a given step needs "code"`;
@@ -228,7 +228,7 @@ export function stepProblem(s: TutorStep, files: Files): string | null {
     if (lines.length > most) return `"code" has ${lines.length} lines: at most ${most}. Split it into two ${s.type} steps`;
     for (const m of s.code.matchAll(/^\s*(?:from|import)\s+([\w.]+)/gm)) {
       const top = m[1]!.split(".")[0]!;
-      if (!ALLOWED_IMPORTS.includes(top)) return `"${top}" isn't installed: only ${ALLOWED_IMPORTS.join(", ")}`;
+      if (!ALLOWED_IMPORTS.includes(top) && !imports.includes(top)) return `"${top}" isn't installed: only ${ALLOWED_IMPORTS.join(", ")}`;
     }
     for (const [re, why] of FORBIDDEN) if (re.test(s.code)) return why;
     const unlisted = urlsIn(s.code).find((u) => !DATASET_URLS.has(u));
@@ -324,13 +324,14 @@ function apply(s: TutorStep, files: Files) {
  * `asWritten`: then its code still goes in the file, so a later step is judged on its own (a run of a file whose write
  * step is wrong is not wrong itself; only the write step needs a repair).
  */
-export function planProblems(ms: TutorMilestone[], start: Files = new Map(), asWritten = false): (string | null)[] {
+/** `imports`: more modules the plan may use, installed by its course (a chapter's packages, courses/index.ts). */
+export function planProblems(ms: TutorMilestone[], start: Files = new Map(), asWritten = false, imports: readonly string[] = []): (string | null)[] {
   const files: Files = new Map(start);
   // The text of each file at its last run: a run is done when its output is newer than the file, so a second run of
   // the same text is done before it starts, and Gaide can't tell when the learner ran it.
   const ranAs = new Map<string, string>();
   return ms.flatMap((m) => m.steps).map((s) => {
-    let p = stepProblem(s, files);
+    let p = stepProblem(s, files, imports);
     if (!p && s.type === "run") {
       if (ranAs.get(s.file) === files.get(s.file)) p = `${s.file} hasn't changed since its last run: Gaide can't tell when this run is done. Change a line of it first`;
       else ranAs.set(s.file, files.get(s.file)!);

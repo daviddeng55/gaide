@@ -5,6 +5,7 @@
 import { ProjectIdeaSchema, type ProjectIdea } from "../../shared/plan.ts";
 import { type TutorMilestone, TutorStepSchema } from "../tutorPlan.ts";
 import { z } from "zod";
+import { moduleOf } from "../setup/starter.ts";
 import carMpg from "./car-mpg.json" with { type: "json" };
 import clothesImages from "./clothes-images.json" with { type: "json" };
 import spotifyGenres from "./spotify-genres.json" with { type: "json" };
@@ -27,13 +28,15 @@ import heroVillain from "./hero-villain.json" with { type: "json" };
  * A chapter of a big course: a few parts that end with a result the learner keeps. A chapter with no parts yet is
  * planned, not written: it shows as "coming" (its title, goal and hours only).
  */
-export type Chapter = { title: string; goal: string; hours: number; milestones: TutorMilestone[] };
+export type Chapter = { title: string; goal: string; hours: number; milestones: TutorMilestone[]; packages?: string[] };
 
 /** `milestones`: every written part, all chapters in order. `chapters`: only for a course in chapters, else empty. */
 export type Course = { id: string; idea: ProjectIdea; milestones: TutorMilestone[]; chapters: Chapter[] };
 
 const MilestoneSchema = z.object({ title: z.string(), goal: z.string(), steps: z.array(TutorStepSchema) });
-const ChapterSchema = z.object({ title: z.string(), goal: z.string(), hours: z.number().positive(), milestones: z.array(MilestoneSchema) });
+// `packages`: what the chapter's code needs beyond the setup's ML tools ("transformers==5.24.1"): installed by a step
+// at the chapter's start (setup/starter.ts packagesStep).
+const ChapterSchema = z.object({ title: z.string(), goal: z.string(), hours: z.number().positive(), milestones: z.array(MilestoneSchema), packages: z.array(z.string().regex(/^[a-z][a-z0-9-]*==[\d.]+$/)).optional() });
 
 // A course has its parts, or its chapters (each with its parts), not both.
 const CourseSchema = z.union([
@@ -49,6 +52,9 @@ function course(id: string, data: unknown): Course {
   if (firstPlanned === 0 || (firstPlanned > 0 && c.chapters.slice(firstPlanned).some((ch) => ch.milestones.length))) throw new Error(`${id}: chapter 1 must be written, and no written chapter may come after a planned one`);
   return { id, idea: c.idea, milestones: c.chapters.flatMap((ch) => ch.milestones), chapters: c.chapters };
 }
+
+/** The modules a course's chapters install for themselves, which its code may import. */
+export const importsOf = (c: Course): string[] => c.chapters.flatMap((ch) => (ch.packages ?? []).map(moduleOf));
 
 /** A course's chapters as the learner meets them: one chapter (the whole course) when it has none. */
 export const chaptersOf = (c: Course): Chapter[] => (c.chapters.length ? c.chapters : [{ title: c.idea.title, goal: "", hours: 0, milestones: c.milestones }]);

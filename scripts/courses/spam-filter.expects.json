@@ -67,5 +67,16 @@
  "balanced_guess": "Fewer misses, 26 instead of 37, and 2 more false alarms, 5 instead of 3. Overall a little more right: 99.2%. The trade moved towards catching spam, as the mistakes asked.",
  "balanced_test": "The lines before, then: The test, opened once: 99.1% right, 155 of 163 spam caught, false alarms: 4.",
  "diabetes_mistakes": "class_weight=None: 77.8% right, missed 84 of 201 with diabetes, false alarms: 44. class_weight=balanced: 76.2% right, missed 54 of 201 with diabetes, false alarms: 83.",
- "diabetes_mistakes_guess": "Down: 76.2% from 77.8%. It misses 54 sick women instead of 84, but sends 83 healthy ones for one more test instead of 44. More mistakes in all, but cheaper ones for a health check."
+ "diabetes_mistakes_guess": "Down: 76.2% from 77.8%. It misses 54 sick women instead of 84, but sends 83 healthy ones for one more test instead of 44. More mistakes in all, but cheaper ones for a health check.",
+ "lm_load": "First two lines from the libraries, both normal: a NOTE that Redirects are not supported in MacOs, and a Loading weights bar. Then: sentence-transformers/all-MiniLM-L6-v2: 22,713,216 weights, and the pieces of the W1NNER text: w, ##1, ##nne, ##r, !, you, have, w, ##0, ##n, a, fr, ##33, pr, ##1, ##ze. A piece that starts with ## goes on from the one before.",
+ "lm_load_guess": "About 23 million: 22,713,216. Big for your Mac, tiny for a language model: the ones behind chat assistants have hundreds of billions. And look how it cut W1NNER: into pieces, like your piece counter in chapter 1.",
+ "lm_frozen": "The lines before, then: Each message is now 384 numbers. Pretrained model + logistic regression: 98.2% ± 0.5.",
+ "lm_frozen_guess": "A little lower: 98.2% ± 0.5, below your filter's 99.2% ± 0.3. Knowing English isn't the same as knowing these spam texts: your filter learned their exact pieces, like 150p and txt.",
+ "lm_frozen_test": "The lines before, then: The test: 98.1% right, 152 of 163 spam caught, false alarms: 14. YouTube comments: 51.7% right. W1NNER: 74.4% spam.",
+ "lm_finetune": "Epoch 1: loss 0.006. Epoch 2: loss 0.003. The test: 98.8% right, 154 of 163 spam caught, false alarms: 6. YouTube comments: 67.4% right.",
+ "lm_finetune_guess": "Better: 67.4%, from your filter's 59.8%, with no YouTube comment in its training. It catches 154 spam texts on the test too. It knows what \"subscribe to my channel\" means, not only which pieces spam texts use.",
+ "worth_it": "Your filter: 0.9 MB, thousands of messages a second. The language model: 90.9 MB, a few hundred messages a second. The language model is 96 times bigger, and tens of times slower.",
+ "worth_it_guess": "About 100 times: 96 times bigger, 90.9 MB against 0.9 MB. And tens of times slower, before it even judges spam. On a phone that checks every text, that cost is real.",
+ "reviews_lm": "Word counting: 87.1% ± 1.3. Pretrained model + logistic regression: 87.3% ± 1.5.",
+ "reviews_lm_guess": "A tie: 87.3% ± 1.5 against 87.1% ± 1.3, a gap far smaller than the luck. On these reviews, words like \"refund\" and \"greed\" already say it all, and the bigger model adds nothing."
 }

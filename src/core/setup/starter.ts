@@ -67,6 +67,32 @@ const has = (pkg: string, label: string): Check => ({
   hint: `${label} isn't in .venv yet. Wait until the install ends.`,
 });
 
+/** The module a package is imported as: "transformers==5.24.1" → "transformers". */
+export const moduleOf = (pkg: string) => pkg.split("==")[0]!.replace(/-/g, "_");
+
+/**
+ * One more step for a course chapter that needs packages the setup doesn't install (a pretrained model's library):
+ * installs them into the project's .venv, then writes requirements.txt again, which the check reads. Only that
+ * chapter's learners download them; everyone else's setup stays as it is.
+ */
+export function packagesStep(packages: string[]): NewStep {
+  const names = packages.map(moduleOf).join(" and ");
+  const line = `export PATH="$HOME/.local/bin:$PATH" && uv pip install --python .venv/bin/python ${packages.join(" ")} && uv pip freeze --python .venv/bin/python > requirements.txt`;
+  return {
+    title: `Install ${names}`,
+    instructions: `In Terminal, ${PASTE}. It installs ${names} into .venv, your project's own Python, the same way as the ML tools in setup. It downloads about 60 MB: under a minute on a fast connection.`,
+    whyItMatters: `This chapter's code needs ${names}, which the setup doesn't install: only the projects that reach this chapter download it.`,
+    doneWhen: `${names} is in .venv.`,
+    expect: "Lines about downloading, then \"Installed\" and a list of packages with + in front. requirements.txt is written again.",
+    estimatedMinutes: 2,
+    searchTerms: [`uv pip install ${moduleOf(packages[0]!)}`],
+    check: { kind: "all", checks: packages.map((p) => has(p.split("==")[0]!, moduleOf(p))) },
+    target: { name: "terminal.input" },
+    bubble: `This chapter needs ${names}: paste the line here and press Return`,
+    copyText: `cd {project} && ${line}`,
+  };
+}
+
 export const ML_TOOLS: NewStep = {
   title: "Install Python and the ML tools",
   instructions: `In Terminal, ${PASTE}. Or let Gaide run it: one approval does all of it. It gets Python 3.12 for this project (no password), then installs Jupyter, pandas, scikit-learn, PyTorch and matplotlib into .venv, your project's own Python. It downloads about 300 MB: 1 to 3 minutes on a fast connection, longer on a slow one.`,

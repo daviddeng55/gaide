@@ -20,7 +20,7 @@ import { isMode, type Mode } from "../shared/mode.ts";
 import { generatePreview } from "../core/preview.ts";
 import { setupMilestone, slugify } from "../core/setup/milestone0.ts";
 import { practiceMilestone, startMilestone } from "../core/setup/start.ts";
-import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, starterMilestones, starterSetup } from "../core/setup/starter.ts";
+import { isStarter, STARTER_IDEA, STARTER_PROFILE, mlToolsMilestone, packagesStep, starterMilestones, starterSetup } from "../core/setup/starter.ts";
 import { toolsMilestone } from "../core/setup/tools.ts";
 import { cleanLiveUrl } from "../core/wrapup.ts";
 import type { ChapterView, HomeView, ProjectSummary, IdeaPreview, PlanEdit, PlanView } from "../shared/ipc.ts";
@@ -508,6 +508,8 @@ export class ProjectService {
     const build = plan.milestones.filter((m) => m.kind === "build");
     const before: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
     const made = toTutorMilestones([...before, ...next.milestones], new Map(), this.modeOf(plan) ?? "hand", plan.codingAi).slice(-next.milestones.length);
+    // A chapter that needs more packages starts by installing them.
+    if (next.packages?.length) made[0] = { ...made[0]!, steps: [packagesStep(next.packages), ...made[0]!.steps] };
     const ids = made.map((m) => this.db.addMilestone(id, m));
     this.db.setState(`${CHAPTERS}${id}`, JSON.stringify({ ...cs.state, ids: [...cs.state.ids, ids] } satisfies ChapterState));
     this.changed(id);

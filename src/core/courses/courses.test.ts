@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DATASET_URLS, urlsIn } from "../datasets.ts";
-import { courseProblems, guessFrom, planProblems, toTutorMilestones } from "../tutorPlan.ts";
-import { COURSES, missingNumbers } from "./index.ts";
+import { courseProblems, guessFrom, planProblems, recallFrom, toTutorMilestones } from "../tutorPlan.ts";
+import { COURSES, importsOf, missingNumbers } from "./index.ts";
 
 test("every tested course passes the plan checks, is a full course, and loads only listed data", () => {
   assert.ok(COURSES.length > 0);
   for (const c of COURSES) {
     const steps = c.milestones.flatMap((m) => m.steps);
-    assert.deepEqual(planProblems(c.milestones).flatMap((p, i) => (p ? [`${i + 1} ${steps[i]!.title}: ${p}`] : [])), [], c.id);
+    assert.deepEqual(planProblems(c.milestones, new Map(), false, importsOf(c)).flatMap((p, i) => (p ? [`${i + 1} ${steps[i]!.title}: ${p}`] : [])), [], c.id);
     assert.deepEqual(courseProblems(c.milestones), [], c.id);
     for (const s of steps) for (const u of urlsIn(s.code ?? "")) assert.ok(DATASET_URLS.has(u), `${c.id}: ${u}`);
     // Both ways of writing the code make the same number of steps.
@@ -107,4 +107,8 @@ test("no word is typed twice in a row in a tested course's words (\"missing miss
   };
   for (const c of COURSES) walk(c.milestones, "", c.id);
   assert.deepEqual(found, []);
+});
+
+test("every recall question in a tested course is one the guide asks (a long answer is dropped without a word)", () => {
+  for (const c of COURSES) for (const s of c.milestones.flatMap((m) => m.steps).filter((x) => x.recall)) assert.ok(recallFrom(s), `${c.id}: ${s.title}`);
 });

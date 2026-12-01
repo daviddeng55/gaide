@@ -860,7 +860,7 @@ m12 = {"title": "Spam from a new place", "goal": "By the end of this part you wi
       "Read the new YouTube score, then check the text messages.",
       ex("youtube_taught"), "youtube.json",
       guess=("The filter now learns from 977 comments too. On the other 977, what will it get?", ["About 60%, the same", "About 90%", "100%"], 1, ex("youtube_taught_guess", "")),
-      recall=("Your filter is 98% right on texts and about 60% on YouTube comments. Why?", ["It is broken", "It learned what spam texts look like; spam comments look different, so its test score only holds for data like its training data", "YouTube comments are too short"], 1, "This is called a data shift: new data that looks different from the training data. A test score is a promise only about data like the test. The fix is data from the new place.")),
+      recall=("Your filter is 98% right on texts and about 60% on YouTube comments. Why?", ["It is broken", "It learned spam texts; spam comments look different, so its score holds only for data like its training data", "YouTube comments are too short"], 1, "This is called a data shift: new data that looks different from the training data. A test score is a promise only about data like the test. The fix is data from the new place.")),
 ]}
 
 CARD = '''
@@ -1343,7 +1343,7 @@ m23 = {"title": "Fix the real problem: too strict", "goal": "By the end of this 
     R("Open the test once", "balanced.py",
       "Compare with chapter 3's best filter on the same test: 149 caught, 2 false alarms.",
       ex("balanced_test"), "balanced.json",
-      recall=("How did reading the mistakes lead to the fix that worked?", ["It didn't: the fix was a guess", "Counting them showed most were misses with no link or number, so the problem was the filter being too strict, not the links", "It showed which words to delete"], 1, "Error analysis: list the mistakes, sort them, count, and fix the biggest cause. Then test the fix fairly.")),
+      recall=("How did reading the mistakes lead to the fix that worked?", ["It didn't: the fix was a guess", "Counting showed most were misses with no link or number: the filter was too strict, the links weren't the problem", "It showed which words to delete"], 1, "Error analysis: list the mistakes, sort them, count, and fix the biggest cause. Then test the fix fairly.")),
 ]}
 
 DIAB_MISTAKES = '''
@@ -1382,6 +1382,294 @@ m24 = {"title": "Do it again on new data: which mistake costs more?", "goal": "B
       recall=("The balanced model is less often right, but misses 30 fewer sick women. Which is better?", ["The one with more % right, always", "It depends on what each mistake costs: for a health check, a miss costs more, so balanced is better", "Neither: both make mistakes"], 1, "% right counts every mistake the same. Real mistakes don't cost the same, and choosing between them is a human decision, not the model's.")),
 ]}
 
+# ---------- chapter 5: a language model ----------
+
+LM = "sentence-transformers/all-MiniLM-L6-v2"
+
+EMBED_A = f'''
+import json
+import pandas as pd
+import torch
+from transformers import AutoTokenizer, AutoModel
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+
+name = "{LM}"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+weights = sum(p.numel() for p in model.parameters())
+print(f"{{name}}: {{weights:,}} weights")
+print(tokenizer.tokenize("W1NNER! You have w0n a FR33 pr1ze"))
+json.dump({{"weights": weights}}, open("model_info.json", "w"))
+'''
+EMBED_B = '''
+def embed(texts):
+    vectors = []
+    with torch.no_grad():
+        for i in range(0, len(texts), 64):
+            batch = tokenizer(list(texts[i:i + 64]), padding=True, truncation=True, max_length=64, return_tensors="pt")
+            words = model(**batch).last_hidden_state
+            mask = batch["attention_mask"].unsqueeze(-1)
+            vectors.append((words * mask).sum(1) / mask.sum(1))
+    return torch.cat(vectors).numpy()
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+train_vectors = embed(train["message"])
+print("Each message is now", train_vectors.shape[1], "numbers")
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+scores = cross_val_score(LogisticRegression(max_iter=2000), train_vectors, train["spam"], cv=folds) * 100
+print(f"Pretrained model + logistic regression: {scores.mean():.1f}% ± {scores.std():.1f}")
+json.dump({"frozen_cv_accuracy": round(scores.mean(), 1)}, open("frozen.json", "w"))
+'''
+EMBED_C = '''
+classifier = LogisticRegression(max_iter=2000).fit(train_vectors, train["spam"])
+guesses = classifier.predict(embed(test["message"]))
+caught = ((guesses == 1) & (test["spam"] == 1)).sum()
+false_alarms = ((guesses == 1) & (test["spam"] == 0)).sum()
+print(f"The test: {(guesses == test['spam']).mean() * 100:.1f}% right, {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}")
+yt = pd.read_csv("youtube.csv")
+print(f"YouTube comments: {(classifier.predict(embed(yt['message'])) == yt['spam']).mean() * 100:.1f}% right")
+trick = classifier.predict_proba(embed(["W1NNER! You have w0n a FR33 pr1ze. C4ll n0w to cla1m"]))[0, 1]
+print(f"W1NNER: {trick * 100:.1f}% spam")
+json.dump({"frozen_cv_accuracy": round(scores.mean(), 1), "frozen_test_accuracy": round((guesses == test["spam"]).mean() * 100, 1)}, open("frozen.json", "w"))
+'''
+
+m25 = {"title": "A model that already knows English", "goal": "By the end of this part you will have downloaded a small pretrained language model from Hugging Face, 22,713,216 weights trained on a billion sentence pairs, and seen how it cuts a text into pieces.", "steps": [
+    W("Load the pretrained model", "embed.py",
+      "Your filters learned English from 3,876 messages. A pretrained language model learned it from about a billion sentence pairs, before you ever saw it. all-MiniLM-L6-v2 is a small one, made to turn a sentence into numbers that capture what it means. It is free on Hugging Face, the main website for sharing models: the first run downloads it (about 90 MB), and later runs use the copy on your Mac.",
+      "Fifteen lines in colour, with a word in place of the ___. The tab of embed.py shows no white dot.",
+      EMBED_A,
+      "`from_pretrained(name)` downloads the model by its name on Hugging Face, the first time only. The tokenizer cuts text into the pieces the model knows, and `AutoModel` is the model itself. `p.numel()` counts the numbers in each of its weight tables, and the sum is all its weights. `{weights:,}` prints the number with commas.",
+      blanks=EMBED_A.replace("model = AutoModel.from_pretrained(name)", "model = AutoModel.from_pretrained(___)"),
+      think="Which name holds the model's name on Hugging Face? The tokenizer line above uses it too.", search="huggingface transformers AutoModel from_pretrained"),
+    R("Load the pretrained model", "embed.py",
+      "The first run downloads the model: wait for it. Then read how it cut up the W1NNER text.",
+      ex("lm_load"), "model_info.json",
+      look=None,
+      guess=("Your spam filter from chapter 4 has about 0.9 MB of weights. How many weights does this small language model have?", ["About 10,000", "About 1 million", "About 23 million"], 2, ex("lm_load_guess", ""))),
+]}
+
+m26 = {"title": "Use it as is", "goal": "By the end of this part you will have used the language model as is, to turn each message into 384 numbers, and trained your logistic regression on them: 98.2% ± 0.5, below your filter's 99.2%, but it isn't fooled by W1NNER.", "steps": [
+    W("Turn every message into 384 numbers", "embed.py",
+      "The model gives a list of numbers for each piece of a message. Their average is one list of 384 numbers for the whole message: close lists mean close meanings. Your own logistic regression then learns spam from those numbers. The language model doesn't change: it is frozen.",
+      "Eighteen more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+      EMBED_B,
+      "`embed` works on 64 messages at a time. `tokenizer(...)` turns them into pieces, padded to the same length (`padding`) and cut at 64 pieces (`truncation`). `last_hidden_state` is 384 numbers for each piece. `attention_mask` is 1 for a real piece and 0 for padding, so the average leaves the padding out. `torch.no_grad()` runs the model without training it.",
+      blanks=EMBED_B.replace("train_vectors, train[\"spam\"], cv=folds)", "train_vectors, train[\"spam\"], cv=___)"),
+      think="Which name holds the 5 folds, as in every chapter since chapter 2?", search="sentence embeddings mean pooling"),
+    R("Cross-validate it", "embed.py",
+      "It takes about half a minute. Compare its score with your best filter's: 99.2% ± 0.3.",
+      ex("lm_frozen"), "frozen.json",
+      guess=("A model that learned from a billion sentence pairs, with your logistic regression on top. Against your filter's 99.2%?", ["Higher: about 99.8%", "A little lower: about 98%", "Much lower: about 90%"], 1, ex("lm_frozen_guess", ""))),
+    W("Test it on new places", "embed.py",
+      "Open the test once, then try it on the YouTube comments it never learned from, and on the W1NNER trick that fooled your word filter in chapter 1.",
+      "Ten more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+      EMBED_C,
+      "`classifier` is the logistic regression, trained on all the training vectors. Each text is turned into numbers with `embed` before it is judged. `predict_proba(...)[0, 1]` is the chance of spam for the one W1NNER text.",
+      blanks=EMBED_C.replace('guesses = classifier.predict(embed(test["message"]))', 'guesses = classifier.predict(embed(___["message"]))'),
+      think="Which part is opened once, at the end?"),
+    R("Test it on new places", "embed.py",
+      "Compare each line with your filter: on the test, 155 caught and 4 false alarms; on YouTube, 59.8% before it learned any comments.",
+      ex("lm_frozen_test"), "frozen.json",
+      recall=("The language model scores lower on the test, but isn't fooled by W1NNER. Why?", ["It saw W1NNER before", "It cuts W1NNER into pieces it knows, and it knows what the rest of the message means", "It is bigger, so it is always better"], 1, "A pretrained model brings knowledge from its own training: what words mean, and how they are spelled wrong. Your filter knows only your messages.")),
+]}
+
+TUNE_A = f'''
+import json
+import pandas as pd
+import torch
+from torch import nn
+from transformers import AutoTokenizer, AutoModel
+from sklearn.model_selection import train_test_split
+
+torch.manual_seed(0)
+name = "{LM}"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+head = nn.Linear(384, 1)
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+
+def score(texts):
+    batch = tokenizer(list(texts), padding=True, truncation=True, max_length=64, return_tensors="pt")
+    words = model(**batch).last_hidden_state
+    mask = batch["attention_mask"].unsqueeze(-1)
+    return head((words * mask).sum(1) / mask.sum(1)).squeeze(1)
+'''
+TUNE_B = '''
+optimizer = torch.optim.AdamW(list(model.parameters()) + list(head.parameters()), lr=3e-5)
+loss_fn = nn.BCEWithLogitsLoss()
+texts = list(train["message"])
+labels = torch.tensor(train["spam"].values, dtype=torch.float32)
+model.train()
+for epoch in range(2):
+    order = torch.randperm(len(texts))
+    for i in range(0, len(texts), 32):
+        batch = order[i:i + 32]
+        loss = loss_fn(score([texts[j] for j in batch]), labels[batch])
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+    print(f"Epoch {epoch + 1}: loss {loss.item():.3f}")
+'''
+TUNE_C = '''
+model.eval()
+def guess(texts):
+    with torch.no_grad():
+        return torch.cat([score(texts[i:i + 64]) > 0 for i in range(0, len(texts), 64)]).int().numpy()
+
+guesses = guess(list(test["message"]))
+caught = ((guesses == 1) & (test["spam"] == 1)).sum()
+false_alarms = ((guesses == 1) & (test["spam"] == 0)).sum()
+print(f"The test: {(guesses == test['spam']).mean() * 100:.1f}% right, {caught} of {test['spam'].sum()} spam caught, false alarms: {false_alarms}")
+yt = pd.read_csv("youtube.csv")
+print(f"YouTube comments: {(guess(list(yt['message'])) == yt['spam']).mean() * 100:.1f}% right")
+json.dump({"finetuned_test_accuracy": round((guesses == test["spam"]).mean() * 100, 1)}, open("finetuned.json", "w"))
+'''
+
+m27 = {"title": "Fine-tune it", "goal": "By the end of this part you will have fine-tuned the language model on your messages, its own weights and a new head: 98.8% on the test, 154 caught and 6 false alarms, and 67.4% on YouTube comments, the best yet on a place it never learned.", "steps": [
+    W("Load it again, with a head", "finetune.py",
+      "Fine-tuning goes one step further: the model's own 22 million weights learn a little from your messages too. On top goes a head: one layer that turns the 384 numbers into one spam score, like the last layer of your network in chapter 1.",
+      "Twenty lines in colour, with a number in place of the ___. The tab of finetune.py shows no white dot.",
+      TUNE_A,
+      "`nn.Linear(384, 1)` is the head: 384 numbers in, 1 score out. `score` does what `embed` did, then the head: a score above 0 means spam. It has no `torch.no_grad()`, because this time the model trains. `torch.manual_seed(0)` makes the head start the same way each time, so your numbers match these.",
+      blanks=TUNE_A.replace("head = nn.Linear(384, 1)", "head = nn.Linear(___, 1)"),
+      think="How many numbers does the model give for each message?", search="fine-tuning a pretrained model pytorch"),
+    W("Write the training loop", "finetune.py",
+      "The same loop as your network in chapter 1: guess, measure the loss, find how each weight should move, move it. Now 32 messages at a time, in a new random order each epoch, for 2 epochs: about a minute and a half.",
+      "Fourteen more lines in colour, with words in place of the ___. The tab shows no white dot.",
+      TUNE_B,
+      "`AdamW` nudges the weights of the model and the head. `lr=3e-5` is a very small step (0.00003): the model already knows a lot, and big steps would wipe it out. `torch.randperm` shuffles the order each epoch. Each turn of the inner loop trains on 32 messages: a batch.",
+      blanks=TUNE_B.replace("        optimizer.zero_grad()\n        loss.backward()\n        optimizer.step()", "        optimizer.zero_grad()\n        loss.___()\n        optimizer.___()"),
+      think="The four lines of every training step, from chapter 1: clear the directions, measure the loss, find the new directions, move the weights. Which two are missing?"),
+    W("Score it once", "finetune.py",
+      "Open the test once, and try the YouTube comments again.",
+      "Twelve more lines in colour, with a word in place of the ___. The tab shows no white dot.",
+      TUNE_C,
+      "`model.eval()` switches the model from training to judging. `guess` scores 64 texts at a time without training, and `> 0` turns each score into spam (1) or not (0).",
+      blanks=TUNE_C.replace("    with torch.no_grad():", "    with torch.___():"),
+      think="Which torch block runs a model without training it?"),
+    R("Fine-tune it", "finetune.py",
+      "It takes about a minute and a half: the loss line comes after each epoch. Then compare with the frozen model and with your filter.",
+      ex("lm_finetune"), "finetuned.json",
+      guess=("Your filter got 59.8% on YouTube comments. Fine-tuned on your messages only, how will this model do on them?", ["Worse than your filter", "About the same: 60%", "Better: about 67%"], 2, ex("lm_finetune_guess", "")),
+      recall=("What is the difference between using a pretrained model as is, and fine-tuning it?", ["None: both train the whole model", "As is, only your model on top learns; fine-tuned, the pretrained model's own weights learn a little too", "Fine-tuning downloads a bigger model"], 1, "Frozen is fast and simple. Fine-tuning costs more time and care, and here it paid off: more spam caught, and better on a new place.")),
+]}
+
+WORTH_A = '''
+import json
+import pickle
+import time
+import pandas as pd
+import torch
+from transformers import AutoTokenizer, AutoModel
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_messages.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["spam"])
+yours = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4)), LogisticRegression(C=100, max_iter=1000, class_weight="balanced"))
+yours.fit(train["message"], train["spam"])
+start = time.time()
+yours.predict(test["message"])
+your_time = time.time() - start
+your_mb = len(pickle.dumps(yours)) / 1e6
+'''
+WORTH_B = f'''
+name = "{LM}"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+start = time.time()
+with torch.no_grad():
+    for i in range(0, len(test), 64):
+        model(**tokenizer(list(test["message"][i:i + 64]), padding=True, truncation=True, max_length=64, return_tensors="pt"))
+model_time = time.time() - start
+model_mb = sum(p.numel() for p in model.parameters()) * 4 / 1e6
+
+print(f"Your filter: {{your_mb:.1f}} MB, {{len(test) / your_time:,.0f}} messages a second")
+print(f"The language model: {{model_mb:.1f}} MB, {{len(test) / model_time:,.0f}} messages a second")
+print(f"The language model is {{model_mb / your_mb:.0f}} times bigger and {{model_time / your_time:.0f}} times slower")
+json.dump({{"your_mb": round(your_mb, 1), "model_mb": round(model_mb, 1)}}, open("worth_it.json", "w"))
+'''
+
+m28 = {"title": "Is it worth it?", "goal": "By the end of this part you will have measured what the language model costs: 96 times bigger than your filter (90.9 MB against 0.9 MB), and tens of times slower. Then you decide where it is worth it.", "steps": [
+    W("Time and weigh your filter", "worth_it.py",
+      "A better score has a price: size on disk, and time for each message. On a phone, or for millions of messages a day, that price matters. First your filter: how big it is saved, and how long it takes to judge the 1,293 test messages.",
+      "Eighteen lines in colour, with a word in place of the ___. The tab of worth_it.py shows no white dot.",
+      WORTH_A,
+      "This is your best filter from chapter 4. `time.time()` is the clock in seconds: the time after `predict` minus the time before. `pickle.dumps` turns the whole pipeline into bytes, as it would be saved, and `/ 1e6` gives megabytes (MB).",
+      blanks=WORTH_A.replace("your_time = time.time() - start", "your_time = time.time() - ___"),
+      think="Which name holds the clock's time from just before predict?", search="python time.time pickle"),
+    W("Time and weigh the language model", "worth_it.py",
+      "Now the same for the language model: only the work of turning the test messages into numbers, without even the logistic regression on top.",
+      "Fourteen more lines in colour. The tab shows no white dot.",
+      WORTH_B,
+      "Each weight is a 32-bit number: 4 bytes. So the weights times 4, over a million, is its size in MB. `{len(test) / your_time:,.0f}` is how many messages a second, with commas and no decimals."),
+    R("Is it worth it?", "worth_it.py",
+      "The speeds change a little each run; the sizes don't. Read the last line.",
+      ex("worth_it"), "worth_it.json",
+      guess=("How many times bigger is the language model than your filter?", ["About 2 times", "About 10 times", "About 100 times"], 2, ex("worth_it_guess", "")),
+      recall=("Your filter: 99.1% on the test, 0.9 MB, very fast. The fine-tuned model: 98.8%, 90.9 MB, much slower, but 67.4% on YouTube. Which should a phone's spam filter use?", ["The language model: it is newer", "Your filter for texts like these; the language model where messages come from new places and it is worth the cost", "Neither"], 1, "There is no best model, only the best one for the job: its score where it will be used, its size, its speed. Saying why is what makes a choice an engineer's.")),
+]}
+
+REVIEWS_LM_A = '''
+import json
+import pandas as pd
+import torch
+from transformers import AutoTokenizer, AutoModel
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.pipeline import make_pipeline
+
+df = pd.read_csv("clean_reviews.csv")
+train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["good"])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+words = cross_val_score(make_pipeline(CountVectorizer(), MultinomialNB()), train["text"], train["good"], cv=folds) * 100
+print(f"Word counting: {words.mean():.1f}% ± {words.std():.1f}")
+'''
+REVIEWS_LM_B = f'''
+name = "{LM}"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+vectors = []
+with torch.no_grad():
+    for i in range(0, len(train), 32):
+        batch = tokenizer(list(train["text"][i:i + 32]), padding=True, truncation=True, max_length=256, return_tensors="pt")
+        mask = batch["attention_mask"].unsqueeze(-1)
+        vectors.append((model(**batch).last_hidden_state * mask).sum(1) / mask.sum(1))
+vectors = torch.cat(vectors).numpy()
+meaning = cross_val_score(LogisticRegression(max_iter=2000), vectors, train["good"], cv=folds) * 100
+print(f"Pretrained model + logistic regression: {{meaning.mean():.1f}}% ± {{meaning.std():.1f}}")
+json.dump({{"reviews_words_accuracy": round(words.mean(), 1), "reviews_lm_accuracy": round(meaning.mean(), 1)}}, open("reviews_lm.json", "w"))
+'''
+
+m29 = {"title": "Do it again on new data: game reviews", "goal": "By the end of this part you will have asked the same question of the game reviews from chapter 1, with less help: word counting 87.1% ± 1.3, the language model 87.3% ± 1.5. A tie, at 100 times the size.", "steps": [
+    W("Count words in the reviews, fairly", "reviews_lm.py",
+      "The game reviews from chapter 1, saved as clean_reviews.csv: 2,996 player reviews of Animal Crossing: New Horizons, good or bad. Reviews are longer than texts, with more meaning in them: a place where a language model might pay off. First the word counter, cross-validated.",
+      "Sixteen lines in colour, with words in place of the ___. The tab of reviews_lm.py shows no white dot.",
+      REVIEWS_LM_A,
+      "The same split, folds and word counter as before, on the reviews: the `text` column, and `good` as the answer.",
+      blanks=REVIEWS_LM_A.replace('train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["good"])', 'train, test = train_test_split(df, test_size=0.25, random_state=42, stratify=df["___"])').replace("words = cross_val_score(", "words = ___("),
+      think="Which column is the answer for the reviews? And which function gives the 5 fold scores?"),
+    W("Then the language model", "reviews_lm.py",
+      "Now the language model as is, with logistic regression on top. Reviews are long, so it reads up to 256 pieces of each: about half a minute.",
+      "Thirteen more lines in colour, with a number in place of the ___. The tab shows no white dot.",
+      REVIEWS_LM_B,
+      "The same as `embed` in embed.py, written out in place, 32 reviews at a time, with `max_length=256` so it reads more of each review.",
+      blanks=REVIEWS_LM_B.replace("max_length=256", "max_length=___"),
+      think="How many pieces of each review should it read? The text above says."),
+    R("Compare them on reviews", "reviews_lm.py",
+      "Compare the two scores, with their ±.",
+      ex("reviews_lm"), "reviews_lm.json",
+      guess=("On long game reviews, will the language model beat word counting?", ["Yes, by a lot: about 95%", "A tie: about 87% each", "No: it does much worse"], 1, ex("reviews_lm_guess", "")),
+      recall=("The language model ties with word counting on the reviews. What would you use, and why?", ["The language model: it understands meaning", "Word counting: the same score, 100 times smaller and much faster", "Neither"], 1, "When two models tie, the smaller, faster, simpler one wins. A bigger model has to earn its cost.")),
+]}
+
 course = {
     "idea": {
         "title": "Spam Catcher",
@@ -1405,7 +1693,7 @@ course = {
         {"title": "A fair test", "goal": "A score you can trust: a line chosen without the test, cross-validation, spam from a new place, and one honest score card.", "hours": 3, "milestones": [m10, m11, m12, m13, m14]},
         {"title": "Better models", "goal": "Logistic regression, TF-IDF, a tuned setting and a linear SVM against Naive Bayes, 12 filters in one fair table, and the best one tested once.", "hours": 2, "milestones": [m15, m16, m17, m18, m19]},
         {"title": "Error analysis", "goal": "The best filter's mistakes found without the test, sorted into kinds and counted, an obvious fix that fails, and the real fix: 155 of 163 spam caught.", "hours": 2, "milestones": [m20, m21, m22, m23, m24]},
-        {"title": "A language model", "goal": "A small language model trained on your texts, against your filter: score, speed and size.", "hours": 6, "milestones": []},
+        {"title": "A language model", "goal": "A small pretrained language model from Hugging Face, used as is and fine-tuned, against your filter: its score at home and on a new place, its size and its speed.", "hours": 3, "milestones": [m25, m26, m27, m28, m29], "packages": ["transformers==5.24.1"]},
         {"title": "Ship it", "goal": "Your filter as a small web page anyone can try, with tests.", "hours": 5, "milestones": []},
         {"title": "Write-up", "goal": "A README with your results, charts and a model card: a project you can show.", "hours": 3, "milestones": []},
     ],
