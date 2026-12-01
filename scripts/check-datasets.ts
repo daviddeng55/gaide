@@ -4,7 +4,7 @@ import { DATASETS } from "../src/core/datasets.ts";
 
 let bad = 0;
 for (const d of DATASETS) {
-  for (const url of d.urls) {
+  for (const url of [...d.urls, ...(d.rawUrls ?? [])]) {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "gaide-dataset-check" }, signal: AbortSignal.timeout(60_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

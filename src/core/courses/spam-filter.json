@@ -51,13 +51,53 @@
      "goal": "By the end of this part you will have clean_messages.csv: 5,169 real text messages, each marked spam or not, with no message in twice.",
      "steps": [
       {
-       "type": "given",
+       "type": "find",
+       "title": "Find the data's home page",
+       "file": "fetch_data.py",
+       "why": "Every real dataset has a home page that says what is in it, who made it, and how you may use it. The UCI Machine Learning Repository is one of the oldest homes of free ML data. Search it for spam and open the SMS Spam Collection.",
+       "expect": "The SMS Spam Collection page: 5574 instances (one per message), made by researchers in Brazil and Spain from UK and Singapore texts, with a CC BY 4.0 licence.",
+       "page": "archive\\.ics\\.uci\\.edu/dataset/228",
+       "open": "https://archive.ics.uci.edu/",
+       "link": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+       "point": {
+        "text": "Search datasets"
+       },
+       "think": "Click the search box at the top (Search datasets…), type spam and press Return. Then click SMS Spam Collection.",
+       "search": "UCI SMS Spam Collection",
+       "recall": "What does the data's CC BY 4.0 licence let you do?",
+       "recallChoices": [
+        "Nothing: the data is private",
+        "Use and share it, if you say who made it",
+        "Only read it on the website"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "CC BY means anyone may use and share it, with credit to its makers. Check a dataset's licence before you build on it."
+      },
+      {
+       "type": "find",
+       "title": "Find a copy pandas can read",
+       "file": "fetch_data.py",
+       "why": "UCI's Download button gives a .zip, with the messages and a readme inside: pandas can't read that in one line. A teacher, Kevin Markham, keeps the same messages as one plain file in his tutorial on GitHub, where most code and much data lives. Open the file, then its Raw view: the address bar then holds a link pandas can read.",
+       "expect": "A page of plain text: on each line, ham or spam, a tab, then the message. Copy its address: click the address bar and press ⌘C.",
+       "page": "raw\\.githubusercontent\\.com/justmarkham/pycon-2016-tutorial/(refs/heads/)?master/data/sms\\.tsv",
+       "open": "https://github.com/justmarkham/pycon-2016-tutorial/tree/master/data",
+       "link": "https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/refs/heads/master/data/sms.tsv",
+       "point": {
+        "text": "sms.tsv"
+       },
+       "think": "Click sms.tsv in the list of files. Above the file, click Raw. Then copy the address.",
+       "search": "github raw file link"
+      },
+      {
+       "type": "write",
        "title": "Write the download script",
        "file": "fetch_data.py",
-       "why": "You get the messages once and keep a copy in your folder. Every later script reads the copy: no wait, no internet.",
-       "expect": "fetch_data.py is in your folder, with 7 lines.",
-       "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\"\nprint(\"Downloading the text messages...\")\ndf = pd.read_csv(url, sep=\"\\t\", header=None, names=[\"label\", \"message\"])\ndf.to_csv(\"raw_messages.csv\", index=False)\nprint(f\"Saved {len(df)} messages to raw_messages.csv\")",
-       "explain": "These are 5,572 real text messages, collected by researchers in the UK and Singapore and shared by the UCI Machine Learning Repository. The file is a .tsv: a tab (`\\t`) between the columns, not a comma. It has no header row, so `header=None` and `names=` give the two columns their names: label (spam or ham, a normal message) and message."
+       "why": "You get the messages once and keep a copy in your folder. Every later script reads the copy: no wait, no internet. The link is the one you just copied.",
+       "expect": "Seven lines in colour, with your link in place of the ___. The tab of fetch_data.py shows no white dot.",
+       "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/refs/heads/master/data/sms.tsv\"\nprint(\"Downloading the text messages...\")\ndf = pd.read_csv(url, sep=\"\\t\", header=None, names=[\"label\", \"message\"])\ndf.to_csv(\"raw_messages.csv\", index=False)\nprint(f\"Saved {len(df)} messages to raw_messages.csv\")",
+       "explain": "The file is a .tsv: a tab (`\\t`) between the columns, not a comma. It has no header row, so `header=None` and `names=` give the two columns their names: label (spam or ham, a normal message) and message. The UCI page said 5574 messages: your run will say how many there really are.",
+       "blanks": "import pandas as pd\n\nurl = \"___\"\nprint(\"Downloading the text messages...\")\ndf = pd.read_csv(url, sep=\"\\t\", header=None, names=[\"label\", \"message\"])\ndf.to_csv(\"raw_messages.csv\", index=False)\nprint(f\"Saved {len(df)} messages to raw_messages.csv\")",
+       "think": "Paste the Raw link you copied (⌘V) between the quotes."
       },
       {
        "type": "run",
@@ -613,15 +653,27 @@
      "goal": "By the end of this part you will have used every idea of this course on new text, with less help: 2,996 reviews of a video game, good or bad, from 58.2% for the baseline to 89.7% for word counting, and the words that made players angry.",
      "steps": [
       {
+       "type": "find",
+       "title": "Find the reviews on TidyTuesday",
+       "file": "reviews.py",
+       "why": "TidyTuesday is a free project on GitHub that shares a new real dataset every week, with notes on each column. The reviews are in the week of 5 May 2020. Find that week's folder, read its readme for the columns of user_reviews.tsv, then open user_reviews.tsv's Raw view and copy its address.",
+       "expect": "The folder of the week: readme.md, user_reviews.tsv, critic.tsv and more. The readme says user_reviews.tsv has grade (0 to 10), user_name, text and date.",
+       "page": "rfordatascience/tidytuesday/(refs/heads/)?main/data/2020/2020-05-05",
+       "open": "https://github.com/rfordatascience/tidytuesday",
+       "link": "https://raw.githubusercontent.com/rfordatascience/tidytuesday/refs/heads/main/data/2020/2020-05-05/user_reviews.tsv",
+       "think": "Open the data folder, then 2020, then 2020-05-05.",
+       "search": "tidytuesday animal crossing"
+      },
+      {
        "type": "write",
        "title": "Load and clean the reviews",
        "file": "reviews.py",
-       "why": "New data: player reviews of Animal Crossing: New Horizons, each with a grade from 0 to 10. A grade of 5 or more is a good review. You did each of these steps before, on the messages.",
+       "why": "New data: player reviews of Animal Crossing: New Horizons, each with a grade from 0 to 10. A grade of 5 or more is a good review. The url is the Raw link you just copied. You did each of these steps before, on the messages.",
        "expect": "Fourteen lines in colour, with words and numbers in place of the ___. The tab of reviews.py shows no white dot.",
-       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"\\t\")\ndf = df.drop_duplicates(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= 5).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/refs/heads/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"\\t\")\ndf = df.drop_duplicates(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= 5).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
        "explain": "The reviews come from Metacritic, shared by the TidyTuesday project. Long reviews were cut off and end with the word \"Expand\", from the website's button: `str.replace(\"Expand$\", \"\")` takes it off the end (`$` means the end). The good column is 1 for a grade of 5 or more. Here you read the file straight from the web, with no saved copy: it is small and used once. clean_reviews.csv is the copy you keep.",
-       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-05-05/user_reviews.tsv\"\ndf = pd.read_csv(url, sep=\"___\")\ndf = df.___(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= ___).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
-       "think": "Remember the messages: what is between the columns of a .tsv file? Which method took out the messages in twice? And which grade is the lowest good one?"
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.naive_bayes import MultinomialNB\nfrom sklearn.metrics import accuracy_score\n\nurl = \"___\"\ndf = pd.read_csv(url, sep=\"___\")\ndf = df.___(\"text\")\ndf[\"text\"] = df[\"text\"].str.replace(\"Expand$\", \"\", regex=True)\ndf[\"good\"] = (df[\"grade\"] >= ___).astype(int)\nprint(f\"{len(df)} reviews, {df['good'].mean() * 100:.1f}% of them good\")\ndf.to_csv(\"clean_reviews.csv\", index=False)",
+       "think": "Paste the Raw link you copied. Then: what is between the columns of a .tsv file? Which method took out the messages in twice? And which grade is the lowest good one?"
       },
       {
        "type": "run",
@@ -806,6 +858,29 @@
        }
       },
       {
+       "type": "find",
+       "title": "Read the docs for cross_val_score",
+       "file": "cv.py",
+       "why": "Every tool you use has a docs page, and reading it is how you learn a new one on your own. Next you use scikit-learn's cross_val_score. Find its page on scikit-learn.org with the search box, and read the top: what it takes, and what it gives back.",
+       "expect": "The page for sklearn.model_selection.cross_val_score: a one-line summary, then its parameters (estimator, X, y, cv…), then Returns: scores, an array of the score of each run.",
+       "page": "scikit-learn\\.org/.*generated/sklearn\\.model_selection\\.cross_val_score",
+       "open": "https://scikit-learn.org/stable/",
+       "link": "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.cross_val_score.html",
+       "point": {
+        "text": "Search"
+       },
+       "think": "Click the search box at the top of scikit-learn.org, type cross_val_score, and pick the result named sklearn.model_selection.cross_val_score.",
+       "search": "sklearn cross_val_score",
+       "recall": "On its docs page, what does cross_val_score give back?",
+       "recallChoices": [
+        "One score: the best fold",
+        "An array: the score of each fold",
+        "The trained model"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Returns: scores, one per fold. That is why your code takes its .mean() and .std(). The Returns part of a docs page tells you what you get."
+      },
+      {
        "type": "write",
        "title": "Five folds: every message is tested once",
        "file": "cv.py",
@@ -867,13 +942,39 @@
      "goal": "By the end of this part you will have tested your filter on 1,954 real YouTube comments: 59.8% right, with 254 of 1,005 spam caught. Then you will have taught it the new place: 89.8% right on comments it never saw.",
      "steps": [
       {
-       "type": "given",
+       "type": "find",
+       "title": "Find spam from another place",
+       "file": "fetch_youtube.py",
+       "why": "Every score so far was on text messages. Real spam comes from many places: find a spam dataset from somewhere else on UCI. The YouTube Spam Collection has comments on 5 popular music videos, each marked spam or not.",
+       "expect": "The YouTube Spam Collection page: 1956 instances (comments) from 5 videos, made by researchers in Brazil, with a CC BY 4.0 licence.",
+       "page": "archive\\.ics\\.uci\\.edu/dataset/380",
+       "open": "https://archive.ics.uci.edu/",
+       "link": "https://archive.ics.uci.edu/dataset/380/youtube+spam+collection",
+       "think": "Search UCI for youtube.",
+       "search": "UCI YouTube Spam Collection"
+      },
+      {
+       "type": "find",
+       "title": "Find a copy pandas can read",
+       "file": "fetch_youtube.py",
+       "why": "UCI gives a .zip again, with 5 files, one per video. Christoph Molnar's book Interpretable Machine Learning keeps all 5 in one file, TubeSpam.csv, in its GitHub folder. Open it and copy its Raw link, as you did for the messages.",
+       "expect": "A page of plain text, starting with COMMENT_ID,AUTHOR,DATE,CONTENT,CLASS. Copy its address.",
+       "page": "raw\\.githubusercontent\\.com/christophM/interpretable-ml-book/(refs/heads/)?master/data/TubeSpam\\.csv",
+       "open": "https://github.com/christophM/interpretable-ml-book/tree/master/data",
+       "link": "https://raw.githubusercontent.com/christophM/interpretable-ml-book/refs/heads/master/data/TubeSpam.csv",
+       "think": "Click TubeSpam.csv, then Raw, then copy the address.",
+       "search": "github raw file link"
+      },
+      {
+       "type": "write",
        "title": "Write the download script",
        "file": "fetch_youtube.py",
-       "why": "New data: 1,956 comments on 5 popular YouTube music videos, each marked spam or not by researchers in Brazil, and shared by the UCI Machine Learning Repository. Every score so far was on text messages. Real spam comes from many places.",
-       "expect": "fetch_youtube.py is in your folder, with 10 lines.",
-       "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/christophM/interpretable-ml-book/master/data/TubeSpam.csv\"\nprint(\"Downloading the comments...\")\ndf = pd.read_csv(url)\ndf = df.rename(columns={\"CONTENT\": \"message\", \"CLASS\": \"spam\"})[[\"message\", \"spam\"]]\nprint(f\"Empty comments: {df['message'].isna().sum()}\")\ndf = df.dropna()\ndf.to_csv(\"youtube.csv\", index=False)\nprint(f\"Saved {len(df)} comments, {df['spam'].mean() * 100:.1f}% of them spam\")",
-       "explain": "The file has 5 columns: an id, the author, the date, the comment (CONTENT) and the label (CLASS: 1 for spam, 0 for not). `rename` gives the two you need the same names as your messages, message and spam, and `[[\"message\", \"spam\"]]` keeps only those two. `isna()` is True where a comment is empty, and `dropna()` takes those rows out: a filter can't read an empty comment. This copy of the data is from the GitHub folder of a well-known book on machine learning."
+       "why": "New data: 1,956 comments, each marked spam or not. The url is the Raw link you just copied.",
+       "expect": "Ten lines in colour, with your link in place of the ___. The tab of fetch_youtube.py shows no white dot.",
+       "code": "import pandas as pd\n\nurl = \"https://raw.githubusercontent.com/christophM/interpretable-ml-book/refs/heads/master/data/TubeSpam.csv\"\nprint(\"Downloading the comments...\")\ndf = pd.read_csv(url)\ndf = df.rename(columns={\"CONTENT\": \"message\", \"CLASS\": \"spam\"})[[\"message\", \"spam\"]]\nprint(f\"Empty comments: {df['message'].isna().sum()}\")\ndf = df.dropna()\ndf.to_csv(\"youtube.csv\", index=False)\nprint(f\"Saved {len(df)} comments, {df['spam'].mean() * 100:.1f}% of them spam\")",
+       "explain": "The file has 5 columns: an id, the author, the date, the comment (CONTENT) and the label (CLASS: 1 for spam, 0 for not). `rename` gives the two you need the same names as your messages, message and spam, and `[[\"message\", \"spam\"]]` keeps only those two. `isna()` is True where a comment is empty, and `dropna()` takes those rows out: a filter can't read an empty comment. The UCI page said 1956: the 2 empty ones are why you will have 1954.",
+       "blanks": "import pandas as pd\n\nurl = \"___\"\nprint(\"Downloading the comments...\")\ndf = pd.read_csv(url)\ndf = df.rename(columns={\"CONTENT\": \"message\", \"CLASS\": \"spam\"})[[\"message\", \"spam\"]]\nprint(f\"Empty comments: {df['message'].isna().sum()}\")\ndf = df.dropna()\ndf.to_csv(\"youtube.csv\", index=False)\nprint(f\"Saved {len(df)} comments, {df['spam'].mean() * 100:.1f}% of them spam\")",
+       "think": "Paste the Raw link you copied (⌘V) between the quotes."
       },
       {
        "type": "run",
@@ -989,15 +1090,26 @@
      "goal": "By the end of this part you will have used this chapter's ideas on numbers, not text, with less help: 768 women, a one-split score of 71.4%, and a cross-validation score of 76.2% ± 2.3. With small data, luck matters much more.",
      "steps": [
       {
+       "type": "find",
+       "title": "Find the diabetes data",
+       "file": "diabetes.py",
+       "why": "Not every dataset has a home page today. This one's first home, at UCI, was taken down years ago, and copies live on GitHub. Plotly, a charting company, keeps it in its folder of free datasets: find diabetes.csv there and copy its Raw link. A copy is only as good as the page that explains it, so read the columns before you use it.",
+       "expect": "A page of plain text, starting with Pregnancies,Glucose,BloodPressure,SkinThickness,Insulin,BMI,DiabetesPedigreeFunction,Age,Outcome. Copy its address.",
+       "page": "raw\\.githubusercontent\\.com/plotly/datasets/(refs/heads/)?master/diabetes\\.csv",
+       "open": "https://github.com/plotly/datasets",
+       "link": "https://raw.githubusercontent.com/plotly/datasets/refs/heads/master/diabetes.csv",
+       "search": "pima indians diabetes dataset columns"
+      },
+      {
        "type": "write",
        "title": "Load the women's health data",
        "file": "diabetes.py",
        "why": "New data: 768 women from a long US health study, all 21 or older, with their blood sugar (Glucose), weight for their height (BMI), age and more, and whether they got diabetes (Outcome: 1 or 0). The columns are numbers, not words. You did each of these steps before.",
        "expect": "Fifteen lines in colour, with words in place of the ___. The tab of diabetes.py shows no white dot.",
-       "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/plotly/datasets/master/diabetes.csv\")\ndf.to_csv(\"diabetes.csv\", index=False)\nprint(f\"{len(df)} women, {df['Outcome'].mean() * 100:.1f}% with diabetes\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)\nprint(f\"Never say diabetes: {(1 - test_y.mean()) * 100:.1f}% right\")\nmodel = GaussianNB()\nmodel.fit(train_X, train_y)\nprint(f\"One split: {model.score(test_X, test_y) * 100:.1f}% right\")",
+       "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/plotly/datasets/refs/heads/master/diabetes.csv\")\ndf.to_csv(\"diabetes.csv\", index=False)\nprint(f\"{len(df)} women, {df['Outcome'].mean() * 100:.1f}% with diabetes\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)\nprint(f\"Never say diabetes: {(1 - test_y.mean()) * 100:.1f}% right\")\nmodel = GaussianNB()\nmodel.fit(train_X, train_y)\nprint(f\"One split: {model.score(test_X, test_y) * 100:.1f}% right\")",
        "explain": "`df.drop(columns=\"Outcome\")` keeps every column but the answer: these are the inputs, `X`. `y` is the answer. `GaussianNB` is Naive Bayes for numbers: for each column, it learns the usual values of women with and without diabetes. One problem is left alone here: a 0 in some columns, like BloodPressure, means the value is missing.",
-       "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\n\ndf = pd.read_csv(\"https://raw.githubusercontent.com/plotly/datasets/master/diabetes.csv\")\ndf.to_csv(\"diabetes.csv\", index=False)\nprint(f\"{len(df)} women, {df['Outcome'].mean() * 100:.1f}% with diabetes\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=___)\nprint(f\"Never say diabetes: {(1 - test_y.mean()) * 100:.1f}% right\")\nmodel = GaussianNB()\nmodel.___(train_X, train_y)\nprint(f\"One split: {model.score(test_X, test_y) * 100:.1f}% right\")",
-       "think": "Which name holds the answers, so both parts get the same share of diabetes? And which method learns?"
+       "blanks": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\nfrom sklearn.naive_bayes import GaussianNB\n\ndf = pd.read_csv(\"___\")\ndf.to_csv(\"diabetes.csv\", index=False)\nprint(f\"{len(df)} women, {df['Outcome'].mean() * 100:.1f}% with diabetes\")\nX = df.drop(columns=\"Outcome\")\ny = df[\"Outcome\"]\ntrain_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.25, random_state=42, stratify=___)\nprint(f\"Never say diabetes: {(1 - test_y.mean()) * 100:.1f}% right\")\nmodel = GaussianNB()\nmodel.___(train_X, train_y)\nprint(f\"One split: {model.score(test_X, test_y) * 100:.1f}% right\")",
+       "think": "Paste the Raw link you copied. Which name holds the answers, so both parts get the same share of diabetes? And which method learns?"
       },
       {
        "type": "run",
@@ -1143,6 +1255,26 @@
      "title": "The model's knob",
      "goal": "By the end of this part you will have tuned logistic regression's one setting, C, with cross-validation: from 96.3% at the usual C=1 to 98.4% at C=100, chosen without the test.",
      "steps": [
+      {
+       "type": "find",
+       "title": "Read the docs for LogisticRegression",
+       "file": "tune.py",
+       "why": "Logistic regression scored lower than you hoped. Its docs page lists every setting it has, each with what it does and its usual value. Find the page, and read the one called C.",
+       "expect": "The page for sklearn.linear_model.LogisticRegression. Under Parameters, C: \"Inverse of regularization strength\", a float, 1.0 by default: smaller values specify stronger regularization.",
+       "page": "scikit-learn\\.org/.*generated/sklearn\\.linear_model\\.LogisticRegression",
+       "open": "https://scikit-learn.org/stable/",
+       "link": "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html",
+       "think": "Search scikit-learn.org for LogisticRegression. On its page, scroll to Parameters and find C.",
+       "search": "sklearn LogisticRegression C",
+       "recall": "The docs say a smaller C means stronger regularization. What does that do to the model?",
+       "recallChoices": [
+        "It makes it freer to follow the training data",
+        "It keeps its weights small: a simpler model",
+        "It makes it train faster"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Regularization holds the weights back. Small C, strong hold: simpler. Big C, weak hold: freer. The docs said it in one line."
+      },
       {
        "type": "write",
        "title": "Search for the best C",
@@ -1450,6 +1582,25 @@
      "goal": "By the end of this part you will have fixed what the mistakes really said: the filter is too strict. Counting each spam more: 99.2% instead of 99.0%, and on the test, 155 of 163 spam caught instead of 149.",
      "steps": [
       {
+       "type": "find",
+       "title": "Read the docs for class_weight",
+       "file": "balanced.py",
+       "why": "The mistakes say the filter is too strict about spam, the rare kind. LogisticRegression has a setting for that. Go back to its docs page and read class_weight: what \"balanced\" does.",
+       "expect": "Under Parameters, class_weight: the \"balanced\" mode uses the values of y to automatically adjust weights, so each kind counts in inverse proportion to how often it appears.",
+       "page": "scikit-learn\\.org/.*generated/sklearn\\.linear_model\\.LogisticRegression",
+       "open": "https://scikit-learn.org/stable/",
+       "link": "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html",
+       "search": "sklearn class_weight balanced",
+       "recall": "Spam is 13% of the messages. With class_weight=\"balanced\", how much does one spam message count?",
+       "recallChoices": [
+        "The same as a normal one",
+        "About 7 times a normal one: rare kinds count more",
+        "Half a normal one"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "Balanced weights each kind by how rare it is: 87% normal against 13% spam is about 7 to 1, so each spam counts about 7 times."
+      },
+      {
        "type": "write",
        "title": "Make each spam count more",
        "file": "balanced.py",
@@ -1561,15 +1712,35 @@
      "goal": "By the end of this part you will have downloaded a small pretrained language model from Hugging Face, 22,713,216 weights trained on a billion sentence pairs, and seen how it cuts a text into pieces.",
      "steps": [
       {
+       "type": "find",
+       "title": "Find a model on Hugging Face",
+       "file": "embed.py",
+       "why": "Hugging Face is the main website for sharing ML models: over a million, free. You need a small one that turns a sentence into numbers that capture what it means. Filter the models by the task Sentence Similarity, sort them by most downloads, and open all-MiniLM-L6-v2, near the top. Then read its model card: what it is for, how big its numbers are, its licence.",
+       "expect": "The model card for sentence-transformers/all-MiniLM-L6-v2: it maps sentences to a 384 dimensional dense vector space, for tasks like clustering or semantic search, with an apache-2.0 licence.",
+       "page": "huggingface\\.co/sentence-transformers/all-MiniLM-L6-v2",
+       "open": "https://huggingface.co/models",
+       "link": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
+       "think": "On the left, under Tasks, click Sentence Similarity. Sort by Most downloads.",
+       "search": "huggingface sentence similarity models",
+       "recall": "Its model card says all-MiniLM-L6-v2 maps a sentence to how many numbers?",
+       "recallChoices": [
+        "2: spam or not",
+        "384",
+        "22 million"
+       ],
+       "recallAnswer": 1,
+       "recallExplain": "384 numbers per sentence: the card says so on its first line. 22 million is how many weights the model has, not what it gives you. A model card tells you both."
+      },
+      {
        "type": "write",
        "title": "Load the pretrained model",
        "file": "embed.py",
-       "why": "Your filters learned English from 3,876 messages. A pretrained language model learned it from about a billion sentence pairs, before you ever saw it. all-MiniLM-L6-v2 is a small one, made to turn a sentence into numbers that capture what it means. It is free on Hugging Face, the main website for sharing models: the first run downloads it (about 90 MB), and later runs use the copy on your Mac.",
+       "why": "Your filters learned English from 3,876 messages. The model you just found learned it from about a billion sentence pairs, before you ever saw it. Its name on Hugging Face is all its code needs: the first run downloads it (about 90 MB), and later runs use the copy on your Mac.",
        "expect": "Fourteen lines in colour, with a word in place of the ___. The tab of embed.py shows no white dot.",
        "code": "import json\nimport pandas as pd\nimport torch\nfrom transformers import AutoTokenizer, AutoModel\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\n\nname = \"sentence-transformers/all-MiniLM-L6-v2\"\ntokenizer = AutoTokenizer.from_pretrained(name)\nmodel = AutoModel.from_pretrained(name)\nweights = sum(p.numel() for p in model.parameters())\nprint(f\"{name}: {weights:,} weights\")\nprint(tokenizer.tokenize(\"W1NNER! You have w0n a FR33 pr1ze\"))\njson.dump({\"weights\": weights}, open(\"model_info.json\", \"w\"))",
        "explain": "`from_pretrained(name)` downloads the model by its name on Hugging Face, the first time only. The tokenizer cuts text into the pieces the model knows, and `AutoModel` is the model itself. `p.numel()` counts the numbers in each of its weight tables, and the sum is all its weights. `{weights:,}` prints the number with commas.",
-       "blanks": "import json\nimport pandas as pd\nimport torch\nfrom transformers import AutoTokenizer, AutoModel\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\n\nname = \"sentence-transformers/all-MiniLM-L6-v2\"\ntokenizer = AutoTokenizer.from_pretrained(name)\nmodel = AutoModel.from_pretrained(___)\nweights = sum(p.numel() for p in model.parameters())\nprint(f\"{name}: {weights:,} weights\")\nprint(tokenizer.tokenize(\"W1NNER! You have w0n a FR33 pr1ze\"))\njson.dump({\"weights\": weights}, open(\"model_info.json\", \"w\"))",
-       "think": "Which name holds the model's name on Hugging Face? The tokenizer line above uses it too.",
+       "blanks": "import json\nimport pandas as pd\nimport torch\nfrom transformers import AutoTokenizer, AutoModel\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold\n\nname = \"___\"\ntokenizer = AutoTokenizer.from_pretrained(name)\nmodel = AutoModel.from_pretrained(___)\nweights = sum(p.numel() for p in model.parameters())\nprint(f\"{name}: {weights:,} weights\")\nprint(tokenizer.tokenize(\"W1NNER! You have w0n a FR33 pr1ze\"))\njson.dump({\"weights\": weights}, open(\"model_info.json\", \"w\"))",
+       "think": "The model's full name, from the top of its Hugging Face page: the copy button next to it copies it. And which name holds it, for the model line?",
        "search": "huggingface transformers AutoModel from_pretrained"
       },
       {

@@ -9,6 +9,11 @@ export interface Dataset {
   source: string;
   /** Each file to load with pd.read_csv, word for word. More than one: the same table in parts (concat them). */
   urls: string[];
+  /**
+   * The same file by the address GitHub's Raw button gives (…/refs/heads/main/…): what a learner copies when a course
+   * has them find the file themselves. Allowed in code like `urls`; never offered to the AI as a second part.
+   */
+  rawUrls?: string[];
   /** pd.read_csv's sep=, when it isn't a comma. */
   sep?: string;
   rows: string;
@@ -183,6 +188,7 @@ export const DATASETS: Dataset[] = [
     title: "Diabetes in Pima women",
     source: "the US National Institute of Diabetes, from a long study of Pima women in Arizona (all 21 or older)",
     urls: ["https://raw.githubusercontent.com/plotly/datasets/master/diabetes.csv"],
+    rawUrls: ["https://raw.githubusercontent.com/plotly/datasets/refs/heads/master/diabetes.csv"],
     rows: "768 women",
     columns: ["Pregnancies", "Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI", "DiabetesPedigreeFunction", "Age", "Outcome"],
     predict: "Outcome, diabetes or not (1 or 0), from glucose, BMI, age and the rest",
@@ -388,6 +394,7 @@ export const DATASETS: Dataset[] = [
     title: "Animal Crossing: New Horizons user reviews (text)",
     source: "Metacritic user reviews, shared by the TidyTuesday project",
     urls: [`${TIDY}/2020/2020-05-05/user_reviews.tsv`],
+    rawUrls: ["https://raw.githubusercontent.com/rfordatascience/tidytuesday/refs/heads/main/data/2020/2020-05-05/user_reviews.tsv"],
     sep: "\t",
     rows: "2,999 reviews",
     columns: ["grade", "user_name", "text", "date"],
@@ -784,6 +791,7 @@ export const DATASETS: Dataset[] = [
     title: "Text messages, spam or not (text)",
     source: "the SMS Spam Collection from the UCI Machine Learning Repository, from Kevin Markham's tutorial on GitHub",
     urls: ["https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv"],
+    rawUrls: ["https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/refs/heads/master/data/sms.tsv"],
     sep: "\t",
     names: ["label", "message"],
     rows: "5,574 text messages",
@@ -798,6 +806,7 @@ export const DATASETS: Dataset[] = [
     title: "YouTube comments, spam or not (text)",
     source: "the YouTube Spam Collection (UCI Machine Learning Repository): comments on 5 music videos (Psy, Katy Perry, LMFAO, Eminem, Shakira), all 5 in one file from Christoph Molnar's Interpretable Machine Learning book on GitHub",
     urls: ["https://raw.githubusercontent.com/christophM/interpretable-ml-book/master/data/TubeSpam.csv"],
+    rawUrls: ["https://raw.githubusercontent.com/christophM/interpretable-ml-book/refs/heads/master/data/TubeSpam.csv"],
     rows: "1,956 comments",
     columns: ["COMMENT_ID", "AUTHOR", "DATE", "CONTENT", "CLASS"],
     predict: "CLASS (1 spam, 0 not) from the words in CONTENT",
@@ -807,7 +816,7 @@ export const DATASETS: Dataset[] = [
 ];
 
 /** Every URL a plan may load, word for word. */
-export const DATASET_URLS: ReadonlySet<string> = new Set(DATASETS.flatMap((d) => d.urls));
+export const DATASET_URLS: ReadonlySet<string> = new Set(DATASETS.flatMap((d) => [...d.urls, ...(d.rawUrls ?? [])]));
 
 /** The pandas line that loads one of its files, word for word. */
 export function readCsv(d: Dataset, url: string): string {
