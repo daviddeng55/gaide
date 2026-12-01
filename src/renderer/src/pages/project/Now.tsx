@@ -89,8 +89,8 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
                 }
               >
                 {chapterEnd.next.written
-                  ? `Next, chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”: ${chapterEnd.next.goal} It goes on in this same project, with your files from this chapter.`
-                  : `Chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”, is coming soon: ${chapterEnd.next.goal} When it is ready, it goes on in this same project, with your files from this chapter.`}
+                  ? `Next is chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”. ${chapterEnd.next.goal} It goes on in this same project, with your files from this chapter.`
+                  : `Chapter ${chapterEnd.at + 1}, “${chapterEnd.next.title}”, is coming soon. ${chapterEnd.next.goal} When it is ready, it goes on in this same project, with your files from this chapter.`}
               </Finished>
             ) : (
               <Finished

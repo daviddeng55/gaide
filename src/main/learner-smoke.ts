@@ -198,7 +198,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     planId = id;
     const plan = o.db.getPlan(id)!;
     const project = plan.projectDir!;
-    const build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    let build = plan.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
     log(`${mode === "claude" ? "With Claude Code: " : ""}plan for "${plan.idea.title}" in ${Math.round((Date.now() - t0) / 1000)} s: ${plan.milestones.filter((m) => m.kind === "build").map((m) => `${m.title} (${m.steps.length})`).join(", ")}`);
     if (o.projects.view().error) log(`  note: ${o.projects.view().error}`);
 
@@ -214,8 +214,12 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     o.projects.push();
     await o.guide.resume();
 
-    // 3. Every build step, in order, as a learner.
-    for (const [i, step] of build.entries()) {
+    // 3. Every build step, in order, as a learner. A course in chapters: at the end of each chapter, the Now page
+    // must say so; then Start Chapter adds the next one, and its steps are done the same way.
+    let todo = build.map((step, i) => [i, step] as const);
+    let chapter = 1;
+    while (todo.length) {
+    for (const [i, step] of todo) {
       const tag = `${i + 1}/${build.length} "${step.title}"`;
       if (!(await until(() => current()?.id === step.id, 20_000))) {
         const st = o.db.getPlan(planId)!.milestones.flatMap((m) => m.steps).find((x) => x.id === step.id);
@@ -267,6 +271,27 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         fail(`${tag}: didn't tick off. Gaide says: ${current()?.detail ?? "(nothing)"}`);
         break;
       }
+    }
+    todo = [];
+    const next = o.projects.view().chapters?.[chapter];
+    if (fails.length || !next?.written) break;
+    // The chapter's end on the Now page, then its Start Chapter button (the same call the button makes).
+    const main = webContents.getAllWebContents().find((w) => !w.getURL().includes("#/overlay") && /index\.html|localhost/.test(w.getURL()));
+    await main?.executeJavaScript(`location.hash = "#/project/${planId}"`);
+    if (!(await until(async () => /is done/.test((await main?.executeJavaScript(`document.body.innerText`)) ?? ""), 10_000))) fail(`chapter ${chapter}: the Now page doesn't say the chapter is done`);
+    if (main) writeFileSync(join(o.dir, `chapter-${chapter}-done.png`), (await main.capturePage()).toPNG());
+    o.projects.startChapter();
+    const all = o.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
+    if (all.length === build.length) {
+      fail(`chapter ${chapter + 1}: Start Chapter added nothing`);
+      break;
+    }
+    chapter++;
+    log(`chapter ${chapter}: "${next.title}", ${all.length - build.length} steps`);
+    todo = all.slice(build.length).map((step, k) => [build.length + k, step] as const);
+    build = all;
+    o.projects.push();
+    await o.guide.resume();
     }
 
     // 4. Everything done, nothing skipped.
