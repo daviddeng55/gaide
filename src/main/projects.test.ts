@@ -459,3 +459,21 @@ test("a deleted write step doesn't stop the next chapter or a mode switch, when 
   svc.startChapter();
   assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
 });
+
+test("a course whose chapter 1 needs packages starts with their install step", async () => {
+  const { svc, db } = setup();
+  const spam = courseById("spam-filter")!;
+  const parts = spam.chapters[0]!.milestones;
+  COURSES.push({ id: "packages-first", idea: { ...spam.idea, title: "Packages First" }, milestones: parts.slice(0, 3), chapters: [
+    { title: "One", goal: "g1", hours: 1, milestones: parts.slice(0, 2), packages: ["transformers==5.24.1"] },
+    { title: "Two", goal: "g2", hours: 1, milestones: parts.slice(2, 3) },
+  ] });
+  try {
+    const id = (await svc.pickCourse("packages-first", "hand"))!;
+    const build = db.getPlan(id)!.milestones.filter((m) => m.kind === "build");
+    assert.equal(build[0]!.steps[0]!.title, "Install transformers");
+    assert.equal(build.flatMap((m) => m.steps).filter((s) => s.title === "Install transformers").length, 1);
+  } finally {
+    COURSES.pop();
+  }
+});

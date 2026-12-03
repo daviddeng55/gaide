@@ -450,7 +450,11 @@ export class ProjectService {
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // A course in chapters starts with chapter 1 only: the next one is added when the learner starts it.
       const first = course.chapters.length ? course.chapters[0]!.milestones : course.milestones;
-      id = this.startTutor(course.idea, profile, toTutorMilestones(first, new Map(), mode, ai, importsOf(course, 1)), mode, ai, waiting);
+      const made = toTutorMilestones(first, new Map(), mode, ai, importsOf(course, 1));
+      // Chapter 1 may need packages too: its install step first, as for any later chapter (startChapter).
+      const packages = course.chapters[0]?.packages;
+      if (packages?.length) made[0] = { ...made[0]!, steps: [packagesStep(packages), ...made[0]!.steps] };
+      id = this.startTutor(course.idea, profile, made, mode, ai, waiting);
       if (course.chapters.length) {
         const ids = this.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").map((m) => m.id);
         this.db.setState(`${CHAPTERS}${id}`, JSON.stringify({ course: course.id, ids: [ids.slice(-first.length)] } satisfies ChapterState));
