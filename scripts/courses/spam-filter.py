@@ -1289,7 +1289,7 @@ m20 = {"title": "Every mistake, without the test", "goal": "By the end of this p
       think="Which function, imported on the fourth line, gives each message a guess from a filter that didn't see it?", search="sklearn cross_val_predict"),
     R("Find every mistake", "mistakes.py",
       "Read the three numbers: how many mistakes, and on which side.",
-      ex("mistakes"), "mistakes.csv",
+      ex("cv_mistakes"), "mistakes.csv",
       guess=("The filter makes 40 mistakes. Which kind do you think most of them are?", ["False alarms: normal messages it blocks", "Spam it misses", "About half and half"], 1, ex("mistakes_guess", ""))),
 ]}
 
@@ -1532,7 +1532,7 @@ m25 = {"title": "A model that already knows English", "goal": "By the end of thi
       recall=("Its model card says all-MiniLM-L6-v2 maps a sentence to how many numbers?", ["2: spam or not", "384", "22 million"], 1, "384 numbers per sentence: the card says so on its first line. 22 million is how many weights the model has, not what it gives you. A model card tells you both.")),
     W("Load the pretrained model", "embed.py",
       "Your filters learned English from 3,876 messages. The model you just found learned it from about a billion sentence pairs, before you ever saw it. Its name on Hugging Face is all its code needs: the first run downloads it (about 90 MB), and later runs use the copy on your Mac.",
-      "Fifteen lines in colour, with a word in place of the ___. The tab of embed.py shows no white dot.",
+      "Fifteen lines in colour, with words in place of the ___. The tab of embed.py shows no white dot.",
       EMBED_A,
       "`from_pretrained(name)` downloads the model by its name on Hugging Face, the first time only. The tokenizer cuts text into the pieces the model knows, and `AutoModel` is the model itself. `p.numel()` counts the numbers in each of its weight tables, and the sum is all its weights. `{weights:,}` prints the number with commas.",
       blanks=EMBED_A.replace(f'name = "{LM}"', 'name = "___"').replace("model = AutoModel.from_pretrained(name)", "model = AutoModel.from_pretrained(___)"),

@@ -1,6 +1,6 @@
 {
  "fetch": "Downloading the text messages..., then: Saved 5572 messages to raw_messages.csv.",
- "look": "(5572, 2), then the first 5 messages: ham 4825 and spam 747. Spam: 13.4% of all messages. Three spam messages, about a FA Cup final, a £900 prize and fun for £1.50. Messages in twice: 403.",
+ "look": "(5572, 2), then the first 5 messages, then ham 4825 and spam 747. Spam: 13.4% of all messages. Three spam messages, about a FA Cup final, a £900 prize and fun for £1.50. Messages in twice: 403.",
  "look_guess": "About 1 in 8: 13.4% of the messages are spam. Spam is rare, and that changes how you score a filter, as you will see.",
  "clean": "5169 messages left, 653 of them spam. Then the average length: ham 70.9 characters, spam 137.7. Spam is about twice as long.",
  "baseline": "3876 messages to learn from, 1293 to test on. Spam in the test: 163. Never say spam: 87.4% right. Spam caught: 0 of 163.",
@@ -9,7 +9,8 @@
  "words": "The table again, then: 5169 messages, 8713 different words. Spam's top 10: to 599, call 309, you 268, your 242, free 195, then for, the, now, or, is. Most of them, like to, you and the, are common in normal texts too. So a count of spam's words alone can't find spam: you must compare spam with normal texts.",
  "nb": "Word counting: 98.4% right. Spam caught: 149 of 163. Normal messages flagged as spam: 7.",
  "nb_guess": "98.4% right, and it catches 149 of the 163 spam messages, from word counts alone. It also blocks 7 normal messages: no filter is perfect.",
- "mistakes": "40 mistakes on 3876 training messages. Spam it missed: 37. False alarms: 3.",
+ "mistakes": "The same three lines, then 4 spam messages it missed (one about Burger King, one about a missed call) and 4 normal ones it blocked (\"Unlimited texts. Limited minutes.\"). Most spammy: 1000, 500, guaranteed, 18, www, co, tone, 150p, prize, claim. Most normal: gt, lt, he, lor, da, she, later, really, ask, already.",
+ "cv_mistakes": "40 mistakes on 3876 training messages. Spam it missed: 37. False alarms: 3.",
  "t50": "Everything as before, and a last line: Line at 0.5: 149 spam caught, 7 false alarms.",
  "t99": "The last line now says: Line at 0.99: 138 spam caught, 0 false alarms.",
  "t99_guess": "No normal message is blocked at all, and it still catches 138 of the 163 spam messages, 11 fewer than at 0.5. For a phone, losing a friend's text is worse than one more spam: you choose the trade.",
