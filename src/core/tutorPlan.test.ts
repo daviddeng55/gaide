@@ -404,6 +404,14 @@ test("claude mode: Claude writes the pieces, the learner still runs and changes 
   assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
 });
 
+test("claude mode: the request gives the data's address, word for word (every course's download script)", () => {
+  const url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/mpg.csv";
+  const [ask] = toTutorMilestones(ms(write("fetch_data.py", `import pandas as pd\nurl = "${url}"\ndf = pd.read_csv(url)\ndf.to_csv("raw_cars.csv", index=False)`)), new Map(), "claude")[0]!.steps;
+  assert.ok(ask!.copyText!.includes(`Load the data from ${url}, word for word.`));
+  const [plot] = toTutorMilestones(ms(write("digit.py", PLOT)), new Map(), "claude")[0]!.steps;
+  assert.doesNotMatch(plot!.copyText!, /Load the data from/);
+});
+
 test("claude mode: a line changed after the file's next piece is still asked for word for word, by the piece that has it", () => {
   // spotify-genres: model.py's model line, then the piece that scores it, then the change of the model line.
   const out = toTutorMilestones(ms(write("model.py", "from sklearn.linear_model import LogisticRegression\nmodel = LogisticRegression()"), write("model.py", 'print("ok")\nopen("m.txt", "w").write("1")'), run("model.py", "m.txt"), change("model.py", "model = LogisticRegression()", "model = LogisticRegression(max_iter=1000)")), new Map(), "claude")[0]!.steps;

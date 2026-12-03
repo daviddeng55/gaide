@@ -566,6 +566,9 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const prompt = [
     `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
     `What it is for: ${s.why.trim()}`,
+    // The data's address, word for word: the steps after it need its columns and its numbers. (The link a learner
+    // copied in a find step is gone from the clipboard once they copy this request.)
+    urlsIn(s.code!).length ? `Load the data from ${urlsIn(s.code!).join(" and ")}, word for word.` : "",
     // The settings, as numbers: the learner may pick others (core/decide.ts). Not one on a line a later change needs.
     settings.length ? `Settings: ${settings.map((x) => `${x.name} = ${x.value}`).join(", ")}.` : "",
     keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l.trim()}\``).join(", ")}.` : "",
