@@ -357,7 +357,9 @@ export function readsIn(code: string): string[] {
 function apply(s: TutorStep, files: Files) {
   if (s.type === "write" || s.type === "given") files.set(s.file, [files.get(s.file), s.code!].filter((t) => t !== undefined && t !== "").join("\n"));
   if (s.type === "change") {
-    const text = files.get(s.file)!;
+    // No such file: its write step was deleted in the plan editor (the change step stays, and can't be done as it is).
+    const text = files.get(s.file);
+    if (text === undefined) return;
     files.set(s.file, text.split("\n").map((l) => (l.trim() === s.replaces!.trim() ? l.replace(l.trim(), s.line!.trim()) : l)).join("\n"));
   }
 }
@@ -397,7 +399,8 @@ const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? op
 export type { Mode } from "../shared/mode.ts";
 import type { Mode } from "../shared/mode.ts";
 
-export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): NewMilestone[] {
+/** `imports`: more modules the project's .venv has, installed by its course's chapters ("transformers"): a request to the coding AI may use them. */
+export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude", imports: readonly string[] = []): NewMilestone[] {
   const files: Files = new Map(start);
   const flat = ms.flatMap((m) => m.steps);
   let at = -1;
@@ -409,7 +412,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       at++;
       const search = s.search?.trim() || `python ${s.file}`;
       let step: NewStep;
-      if (mode === "claude" && (s.type === "write" || s.type === "given")) step = claudeStep(s, files, flat.slice(at + 1), CODING_AIS[codingAi].name, search);
+      if (mode === "claude" && (s.type === "write" || s.type === "given")) step = claudeStep(s, files, flat.slice(at + 1), CODING_AIS[codingAi].name, search, imports);
       else if (s.type === "given") step = given(s, !files.has(s.file), search);
       else if (s.type === "write") {
         const fresh = !files.has(s.file);
@@ -482,7 +485,8 @@ function findStep(s: TutorStep, search: string): NewStep {
   const way = s.point && s.think ? s.think : undefined;
   return {
     title: s.title,
-    instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. Then " : "In your browser, "}${s.why.charAt(0).toLowerCase()}${s.why.slice(1)}`,
+    // The why keeps its own first letter: it often starts with a name ("UCI's Download button…", "Hugging Face is…").
+    instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. " : "In your browser: "}${s.why}`,
     whyItMatters: s.why,
     doneWhen: "Your browser is on the page.",
     expect: s.expect,
@@ -540,9 +544,9 @@ function allOf(checks: Check[]): Check {
  * the piece does and why, what it must save, which lines a later change needs). The card teaches the same words first,
  * so the live cards and the guess after the turn come after the idea was on screen. Done when Claude has stopped and
  * the file has the piece: one of its library calls, every file a later run waits for, every line a later change
- * changes, and Python can read it. `later`: the steps after this one.
+ * changes, and Python can read it. `later`: the steps after this one. `imports`: the modules its chapters installed.
  */
-export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: string, search: string): NewStep {
+export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: string, search: string, imports: readonly string[] = []): NewStep {
   const fresh = !files.has(s.file);
   const path = `{project}/${s.file}`;
   // The steps that use this piece: up to the next piece of the same file.
@@ -551,7 +555,10 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const before = files.get(s.file) ?? "";
   const makes = [...new Set(uses.filter((x) => x.type === "run" && x.makes && !before.includes(x.makes)).map((x) => x.makes!))];
   // The lines a later change needs, as they are in the code: an item inside a list keeps its indent for the check.
-  const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces).map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim())).filter((l): l is string => !!l))];
+  // Every later change of the file, also one after its next piece (model.py's `model = LogisticRegression()`, changed
+  // after the piece that scores it): no later request has the line, so only this one can ask for it word for word.
+  const changes = later.filter((x) => x.type === "change" && x.file === s.file && x.replaces);
+  const keep = [...new Set(changes.map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim() && !before.split("\n").some((b) => b.trim() === l.trim()))).filter((l): l is string => !!l))];
   const calls = newCalls(s.code!, before);
   const settings = settingsIn(s.code!).filter((x) => !keep.some((l) => l.trim() === x.line.trim()));
   const names = namesIn(s.code!).filter((n) => !new RegExp(`\\b${esc(n)}\\b`).test(before));
@@ -559,13 +566,16 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const prompt = [
     `${fresh ? `Create ${s.file} in this project` : `Add to the end of ${s.file}, after what is there`}: ${explain}`,
     `What it is for: ${s.why.trim()}`,
+    // The data's address, word for word: the steps after it need its columns and its numbers. (The link a learner
+    // copied in a find step is gone from the clipboard once they copy this request.)
+    urlsIn(s.code!).length ? `Load the data from ${urlsIn(s.code!).join(" and ")}, word for word.` : "",
     // The settings, as numbers: the learner may pick others (core/decide.ts). Not one on a line a later change needs.
     settings.length ? `Settings: ${settings.map((x) => `${x.name} = ${x.value}`).join(", ")}.` : "",
     keep.length ? `Write ${keep.length === 1 ? "this line" : "these lines"} exactly as shown, each on its own line, because I will change ${keep.length === 1 ? "it" : "them"} later: ${keep.map((l) => `\`${l.trim()}\``).join(", ")}.` : "",
     names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
     HAS_EPOCHS.test(s.code!) ? METRICS_ASK : "",
-    `Use only ${ALLOWED_IMPORTS.join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
+    `Use only ${[...ALLOWED_IMPORTS, ...imports.filter((m) => !ALLOWED_IMPORTS.includes(m))].join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
   ]
     .filter(Boolean)
     .join("\n");

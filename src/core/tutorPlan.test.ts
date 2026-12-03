@@ -404,6 +404,21 @@ test("claude mode: Claude writes the pieces, the learner still runs and changes 
   assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
 });
 
+test("claude mode: the request gives the data's address, word for word (every course's download script)", () => {
+  const url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/mpg.csv";
+  const [ask] = toTutorMilestones(ms(write("fetch_data.py", `import pandas as pd\nurl = "${url}"\ndf = pd.read_csv(url)\ndf.to_csv("raw_cars.csv", index=False)`)), new Map(), "claude")[0]!.steps;
+  assert.ok(ask!.copyText!.includes(`Load the data from ${url}, word for word.`));
+  const [plot] = toTutorMilestones(ms(write("digit.py", PLOT)), new Map(), "claude")[0]!.steps;
+  assert.doesNotMatch(plot!.copyText!, /Load the data from/);
+});
+
+test("claude mode: a line changed after the file's next piece is still asked for word for word, by the piece that has it", () => {
+  // spotify-genres: model.py's model line, then the piece that scores it, then the change of the model line.
+  const out = toTutorMilestones(ms(write("model.py", "from sklearn.linear_model import LogisticRegression\nmodel = LogisticRegression()"), write("model.py", 'print("ok")\nopen("m.txt", "w").write("1")'), run("model.py", "m.txt"), change("model.py", "model = LogisticRegression()", "model = LogisticRegression(max_iter=1000)")), new Map(), "claude")[0]!.steps;
+  assert.match(out[0]!.copyText!, /exactly as shown.*`model = LogisticRegression\(\)`/);
+  assert.doesNotMatch(out[1]!.copyText!, /exactly as shown/, "not the piece without it");
+});
+
 test("claude mode: a kept line inside a list keeps its indent for the check (found by the learner check on spam-filter)", () => {
   const code = 'texts = [\n    "Hi there",\n    "WINNER! Call now",\n]\nprint(texts)';
   const [ask] = toTutorMilestones(ms(write("try_it.py", code), change("try_it.py", '"WINNER! Call now",', '"W1NN3R! Call now",')), new Map(), "claude")[0]!.steps;
@@ -534,6 +549,8 @@ test("a find step: on a site Gaide guides, ends on a page it can check, and beco
   assert.deepEqual(step!.check, { kind: "window", app: "browser", url: "archive\\.ics\\.uci\\.edu/dataset/228" });
   assert.deepEqual(step!.target, { web: { role: undefined, text: "SMS Spam Collection", match: "contains" } });
   assert.equal(step!.copyText, "https://archive.ics.uci.edu/", "Copy gives where to start");
+  // The why keeps its first letter: a name stays a name ("Then uCI's…" was on a card).
+  assert.match(toTutorMilestones(ms(find({ why: "UCI's Download button gives a .zip." })))[0]!.steps[0]!.instructions, /press Return\. UCI's Download button gives a \.zip\.$/);
   assert.equal(step!.solution, "https://archive.ics.uci.edu/dataset/228/sms+spam+collection", "the exact page only after a try");
   // With an arrow, the way there is the card's words (its named links are spots for the arrow), not a riddle too.
   assert.equal(step!.bubble, "Search for spam");

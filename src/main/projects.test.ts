@@ -420,3 +420,60 @@ test("a course in chapters starts with chapter 1; the next is added only when ev
     COURSES.pop();
   }
 });
+
+test("With Claude, a chapter's requests may use the packages it installs (Spam Catcher's transformers), and only from that chapter on", async () => {
+  const { svc, db } = setup();
+  const id = (await svc.pickCourse("spam-filter", "claude"))!;
+  const asks = () => db.getPlan(id)!.milestones.flatMap((m) => m.steps).filter((s) => s.owner === "codingAi");
+  assert.ok(asks().length > 0);
+  for (const s of asks()) assert.doesNotMatch(s.copyText!, /transformers/, "chapter 1 has no transformers");
+  // Chapters 2 to 5, each once the one before is done.
+  for (let n = 2; n <= 5; n++) {
+    for (const m of db.getPlan(id)!.milestones) for (const s of m.steps) db.setStepStatus(s.id, "done");
+    svc.startChapter();
+  }
+  const ch5 = asks().filter((s) => s.status === "todo" && s.tutor && JSON.parse(s.tutor).code?.includes("transformers"));
+  assert.ok(ch5.length > 0, "chapter 5 asks for code that uses transformers");
+  for (const s of ch5) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
+  // The chapter's install goes in VS Code's terminal: Terminal is where Claude Code runs, and would take it as a request.
+  const install = db.getPlan(id)!.milestones.flatMap((m) => m.steps).find((s) => s.title === "Install transformers")!;
+  assert.deepEqual(install.target, { name: "vscode.panel.terminal" });
+  assert.match(install.instructions, /^In VS Code, click \*\*Terminal\*\*/);
+  // Switching to By Hand and back keeps them.
+  svc.setMode("hand");
+  svc.setMode("claude");
+  for (const s of asks().filter((x) => x.status === "todo" && x.tutor && JSON.parse(x.tutor).code?.includes("transformers"))) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
+});
+
+test("a deleted write step doesn't stop the next chapter or a mode switch, when a later change edits its file", async () => {
+  const { svc, db } = setup();
+  const id = (await svc.pickCourse("spam-filter", "hand"))!;
+  const steps = () => db.getPlan(id)!.milestones.flatMap((m) => m.steps);
+  const change = steps().find((s) => s.tutor && JSON.parse(s.tutor).type === "change")!;
+  const file = JSON.parse(change.tutor!).file as string;
+  // The learner deleted the piece that makes the changed file, in the plan editor.
+  for (const s of steps().filter((x) => x.tutor && ["write", "given"].includes(JSON.parse(x.tutor).type) && JSON.parse(x.tutor).file === file)) svc.edit({ op: "deleteStep", stepId: s.id });
+  svc.setMode("claude");
+  svc.setMode("hand");
+  for (const s of steps()) db.setStepStatus(s.id, "done");
+  svc.startChapter();
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
+});
+
+test("a course whose chapter 1 needs packages starts with their install step", async () => {
+  const { svc, db } = setup();
+  const spam = courseById("spam-filter")!;
+  const parts = spam.chapters[0]!.milestones;
+  COURSES.push({ id: "packages-first", idea: { ...spam.idea, title: "Packages First" }, milestones: parts.slice(0, 3), chapters: [
+    { title: "One", goal: "g1", hours: 1, milestones: parts.slice(0, 2), packages: ["transformers==5.24.1"] },
+    { title: "Two", goal: "g2", hours: 1, milestones: parts.slice(2, 3) },
+  ] });
+  try {
+    const id = (await svc.pickCourse("packages-first", "hand"))!;
+    const build = db.getPlan(id)!.milestones.filter((m) => m.kind === "build");
+    assert.equal(build[0]!.steps[0]!.title, "Install transformers");
+    assert.equal(build.flatMap((m) => m.steps).filter((s) => s.title === "Install transformers").length, 1);
+  } finally {
+    COURSES.pop();
+  }
+});

@@ -658,7 +658,7 @@
        "title": "Find the reviews on TidyTuesday",
        "file": "reviews.py",
        "why": "TidyTuesday is a free project on GitHub that shares a new real dataset every week, with notes on each column. The reviews are in the week of 5 May 2020. Find that week's folder, read its readme for the columns of user_reviews.tsv, then open user_reviews.tsv's Raw view and copy its address.",
-       "expect": "The folder of the week: readme.md, user_reviews.tsv, critic.tsv and more. The readme says user_reviews.tsv has grade (0 to 10), user_name, text and date.",
+       "expect": "On the way, the folder of the week: readme.md, user_reviews.tsv, critic.tsv and more. The readme says user_reviews.tsv has grade (0 to 10), user_name, text and date. At the end, a page of plain text, starting with grade, user_name, text and date. Copy its address.",
        "page": "rfordatascience/tidytuesday/(refs/heads/)?main/data/2020/2020-05-05",
        "open": "https://github.com/rfordatascience/tidytuesday",
        "link": "https://raw.githubusercontent.com/rfordatascience/tidytuesday/refs/heads/main/data/2020/2020-05-05/user_reviews.tsv",
