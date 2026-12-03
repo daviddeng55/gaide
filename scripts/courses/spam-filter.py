@@ -584,7 +584,7 @@ json.dump({"net_accuracy": round(test_right, 1)}, open("net.json", "w"))
 m9 = {"title": "Do it again on new data: game reviews", "goal": "By the end of this part you will have used every idea of this course on new text, with less help: 2,996 reviews of a video game, good or bad, from 58.2% for the baseline to 89.7% for word counting, and the words that made players angry.", "steps": [
     F("Find the reviews on TidyTuesday", "reviews.py",
       "TidyTuesday is a free project on GitHub that shares a new real dataset every week, with notes on each column. The reviews are in the week of 5 May 2020. Find that week's folder, read its readme for the columns of user_reviews.tsv, then open user_reviews.tsv's Raw view and copy its address.",
-      "The folder of the week: readme.md, user_reviews.tsv, critic.tsv and more. The readme says user_reviews.tsv has grade (0 to 10), user_name, text and date.",
+      "On the way, the folder of the week: readme.md, user_reviews.tsv, critic.tsv and more. The readme says user_reviews.tsv has grade (0 to 10), user_name, text and date. At the end, a page of plain text, starting with grade, user_name, text and date. Copy its address.",
       r"rfordatascience/tidytuesday/(refs/heads/)?main/data/2020/2020-05-05",
       open="https://github.com/rfordatascience/tidytuesday", link=REVIEWS,
       think="Open the data folder, then 2020, then 2020-05-05.",
