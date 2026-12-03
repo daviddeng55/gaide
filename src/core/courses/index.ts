@@ -53,8 +53,8 @@ function course(id: string, data: unknown): Course {
   return { id, idea: c.idea, milestones: c.chapters.flatMap((ch) => ch.milestones), chapters: c.chapters };
 }
 
-/** The modules a course's chapters install for themselves, which its code may import. */
-export const importsOf = (c: Course): string[] => c.chapters.flatMap((ch) => (ch.packages ?? []).map(moduleOf));
+/** The modules a course's chapters install for themselves, which its code may import: all, or those of its first `upTo` chapters (the ones a project has added). */
+export const importsOf = (c: Course, upTo = c.chapters.length): string[] => c.chapters.slice(0, upTo).flatMap((ch) => (ch.packages ?? []).map(moduleOf));
 
 /** A course's chapters as the learner meets them: one chapter (the whole course) when it has none. */
 export const chaptersOf = (c: Course): Chapter[] => (c.chapters.length ? c.chapters : [{ title: c.idea.title, goal: "", hours: 0, milestones: c.milestones }]);

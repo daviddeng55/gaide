@@ -420,3 +420,23 @@ test("a course in chapters starts with chapter 1; the next is added only when ev
     COURSES.pop();
   }
 });
+
+test("With Claude, a chapter's requests may use the packages it installs (Spam Catcher's transformers), and only from that chapter on", async () => {
+  const { svc, db } = setup();
+  const id = (await svc.pickCourse("spam-filter", "claude"))!;
+  const asks = () => db.getPlan(id)!.milestones.flatMap((m) => m.steps).filter((s) => s.owner === "codingAi");
+  assert.ok(asks().length > 0);
+  for (const s of asks()) assert.doesNotMatch(s.copyText!, /transformers/, "chapter 1 has no transformers");
+  // Chapters 2 to 5, each once the one before is done.
+  for (let n = 2; n <= 5; n++) {
+    for (const m of db.getPlan(id)!.milestones) for (const s of m.steps) db.setStepStatus(s.id, "done");
+    svc.startChapter();
+  }
+  const ch5 = asks().filter((s) => s.status === "todo" && s.tutor && JSON.parse(s.tutor).code?.includes("transformers"));
+  assert.ok(ch5.length > 0, "chapter 5 asks for code that uses transformers");
+  for (const s of ch5) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
+  // Switching to By Hand and back keeps them.
+  svc.setMode("hand");
+  svc.setMode("claude");
+  for (const s of asks().filter((x) => x.status === "todo" && x.tutor && JSON.parse(x.tutor).code?.includes("transformers"))) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
+});

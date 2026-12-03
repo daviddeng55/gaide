@@ -397,7 +397,8 @@ const fit = (...options: string[]) => options.find((o) => o.length <= 140) ?? op
 export type { Mode } from "../shared/mode.ts";
 import type { Mode } from "../shared/mode.ts";
 
-export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude"): NewMilestone[] {
+/** `imports`: more modules the project's .venv has, installed by its course's chapters ("transformers"): a request to the coding AI may use them. */
+export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map(), mode: Mode = "hand", codingAi: CodingAiId = "claude", imports: readonly string[] = []): NewMilestone[] {
   const files: Files = new Map(start);
   const flat = ms.flatMap((m) => m.steps);
   let at = -1;
@@ -409,7 +410,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
       at++;
       const search = s.search?.trim() || `python ${s.file}`;
       let step: NewStep;
-      if (mode === "claude" && (s.type === "write" || s.type === "given")) step = claudeStep(s, files, flat.slice(at + 1), CODING_AIS[codingAi].name, search);
+      if (mode === "claude" && (s.type === "write" || s.type === "given")) step = claudeStep(s, files, flat.slice(at + 1), CODING_AIS[codingAi].name, search, imports);
       else if (s.type === "given") step = given(s, !files.has(s.file), search);
       else if (s.type === "write") {
         const fresh = !files.has(s.file);
@@ -541,9 +542,9 @@ function allOf(checks: Check[]): Check {
  * the piece does and why, what it must save, which lines a later change needs). The card teaches the same words first,
  * so the live cards and the guess after the turn come after the idea was on screen. Done when Claude has stopped and
  * the file has the piece: one of its library calls, every file a later run waits for, every line a later change
- * changes, and Python can read it. `later`: the steps after this one.
+ * changes, and Python can read it. `later`: the steps after this one. `imports`: the modules its chapters installed.
  */
-export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: string, search: string): NewStep {
+export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: string, search: string, imports: readonly string[] = []): NewStep {
   const fresh = !files.has(s.file);
   const path = `{project}/${s.file}`;
   // The steps that use this piece: up to the next piece of the same file.
@@ -569,7 +570,7 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
     names.length ? `Use these names, so the next steps fit: ${names.map((n) => `\`${n}\``).join(", ")}.` : "",
     makes.length ? `At the end, save ${makes.join(" and ")} in the project folder (plt.savefig, to_csv or json.dump).` : "",
     HAS_EPOCHS.test(s.code!) ? METRICS_ASK : "",
-    `Use only ${ALLOWED_IMPORTS.join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
+    `Use only ${[...ALLOWED_IMPORTS, ...imports.filter((m) => !ALLOWED_IMPORTS.includes(m))].join(", ")} (they are in .venv). No input(), no plt.show(). Write only ${s.file}, and don't run it: I run it myself. Keep it short and plain for a beginner, with a short comment on each part.`,
   ]
     .filter(Boolean)
     .join("\n");

@@ -7,7 +7,7 @@ import { ZodError } from "zod";
 import type { AiClient } from "../core/ai/client.ts";
 import { runCheck } from "../core/checks/run.ts";
 import type { GuideDb, NewMilestone, NewStep } from "../core/db.ts";
-import { COURSES, courseById, type Course } from "../core/courses/index.ts";
+import { COURSES, courseById, importsOf, type Course } from "../core/courses/index.ts";
 import { memoryFor } from "../core/memory.ts";
 import { Pictures } from "../core/pictures.ts";
 import { testReport } from "../core/report.ts";
@@ -342,7 +342,9 @@ export class ProjectService {
     if (!id || !plan || !isMode(raw) || this.modeOf(plan) === null || this.modeOf(plan) === raw) return;
     const build = plan.milestones.filter((m) => m.kind === "build");
     const ms: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
-    const made = toTutorMilestones(ms, new Map(), raw, plan.codingAi).flatMap((m) => m.steps);
+    // A course in chapters: the packages its added chapters installed, which a request to the coding AI may use.
+    const cs = this.chapterState(id);
+    const made = toTutorMilestones(ms, new Map(), raw, plan.codingAi, cs ? importsOf(cs.course, cs.state.ids.length) : []).flatMap((m) => m.steps);
     build
       .flatMap((m) => m.steps.filter((s) => s.tutor))
       .forEach((s, i) => {
@@ -448,7 +450,7 @@ export class ProjectService {
       const ai = waiting ? (this.db.codingAi(waiting) ?? this.lastCodingAi()) : this.lastCodingAi();
       // A course in chapters starts with chapter 1 only: the next one is added when the learner starts it.
       const first = course.chapters.length ? course.chapters[0]!.milestones : course.milestones;
-      id = this.startTutor(course.idea, profile, toTutorMilestones(first, new Map(), mode, ai), mode, ai, waiting);
+      id = this.startTutor(course.idea, profile, toTutorMilestones(first, new Map(), mode, ai, importsOf(course, 1)), mode, ai, waiting);
       if (course.chapters.length) {
         const ids = this.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").map((m) => m.id);
         this.db.setState(`${CHAPTERS}${id}`, JSON.stringify({ course: course.id, ids: [ids.slice(-first.length)] } satisfies ChapterState));
@@ -507,7 +509,7 @@ export class ProjectService {
     if (!next?.milestones.length || currentStep(plan)) return;
     const build = plan.milestones.filter((m) => m.kind === "build");
     const before: TutorMilestone[] = build.map((m) => ({ title: m.title, goal: m.goal, steps: m.steps.filter((s) => s.tutor).map((s) => JSON.parse(s.tutor!) as TutorStep) }));
-    const made = toTutorMilestones([...before, ...next.milestones], new Map(), this.modeOf(plan) ?? "hand", plan.codingAi).slice(-next.milestones.length);
+    const made = toTutorMilestones([...before, ...next.milestones], new Map(), this.modeOf(plan) ?? "hand", plan.codingAi, importsOf(cs.course, cs.state.ids.length + 1)).slice(-next.milestones.length);
     // A chapter that needs more packages starts by installing them.
     if (next.packages?.length) made[0] = { ...made[0]!, steps: [packagesStep(next.packages), ...made[0]!.steps] };
     const ids = made.map((m) => this.db.addMilestone(id, m));
