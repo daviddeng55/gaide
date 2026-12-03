@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isSecretFile } from "../ai/redact.ts";
 
 export type FileChange = { path: string; status: "added" | "modified" | "deleted" | "renamed"; added: number; removed: number };
 export type Changes = { files: FileChange[]; diff: string; truncated: boolean };
@@ -76,8 +77,12 @@ export function budgetDiff(patch: string, max = MAX_DIFF_CHARS): { diff: string;
   const parts = sections(patch)
     .map((s) => ({ ...s, priority: diffPriority(s.path) }))
     .sort((a, b) => a.priority - b.priority);
-  const shown = parts.filter((p) => p.priority < 3);
-  const notes = parts.filter((p) => p.priority === 3).map((p) => `(${p.path}: lockfile changed, not shown)\n`);
+  // A file of keys and passwords (.env, kaggle.json) is named, never quoted, even when .gitignore doesn't list it.
+  const shown = parts.filter((p) => p.priority < 3 && !isSecretFile(p.path));
+  const notes = [
+    ...parts.filter((p) => isSecretFile(p.path)).map((p) => `(${p.path}: may hold keys or passwords, not shown)\n`),
+    ...parts.filter((p) => p.priority === 3 && !isSecretFile(p.path)).map((p) => `(${p.path}: lockfile changed, not shown)\n`),
+  ];
   let left = max - notes.join("").length;
   let truncated = false;
   const chunks: string[] = [];

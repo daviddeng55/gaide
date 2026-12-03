@@ -273,6 +273,40 @@ test("redaction hides card numbers and what follows 'password', and leaves code 
   assert.equal(redact(code).text, code);
 });
 
+test("redaction hides keys and tokens (a learner's .env, code, terminal or Claude's changes), and leaves ML code alone", () => {
+  // Made-up values in each provider's shape.
+  const secrets = [
+    "HF_TOKEN=hf_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789",
+    'OPENAI_API_KEY="sk-proj-Ab12Cd34Ef56Gh78Ij90Kl12Mn34"',
+    "export ANTHROPIC_API_KEY=sk-ant-api03-Ab12Cd34Ef56Gh78Ij90",
+    "genai.configure(api_key='AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q')",
+    "git remote add origin https://x-access-token:ghp_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78@github.com/a/b.git",
+    'kaggle.json: {"username": "sam", "key": "0123456789abcdef0123456789abcdef"}',
+    "AWS_ACCESS_KEY_ID=AKIAABCDEFGHIJKLMNOP",
+    "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY1",
+    "curl -H 'Authorization: Bearer abcDEF123456ghiJKL789'",
+    "WANDB_API_KEY=0123456789abcdef0123456789abcdef01234567",
+  ];
+  for (const s of secrets) {
+    const out = redact(s).text;
+    assert.ok(out.includes("[redacted]"), s);
+    assert.ok(!/hf_aBc|sk-proj-Ab|sk-ant-api|AIzaSyA1|ghp_Ab12|0123456789abcdef0123|AKIAABCD|wJalrXUt|abcDEF123456/.test(out), out);
+  }
+  const key = redact("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nQyNTUxOQAAACD\n-----END OPENSSH PRIVATE KEY-----\nnext line").text;
+  assert.equal(key, "[redacted]\nnext line");
+  const ml = [
+    'pad_token = "[PAD]"',
+    "tokens = tokenizer(text, max_length=512)",
+    "data.sort(key=len)",
+    "key = jax.random.PRNGKey(0)",
+    "max_tokens = 4096",
+    "model = AutoModel.from_pretrained('distilbert-base-uncased')",
+    "url = 'http://localhost:3000/api'",
+    "git log --oneline 3f2a9c1",
+  ];
+  for (const line of ml) assert.equal(redact(line).text, line);
+});
+
 test("API key shape check (keys are entered by the developer, never stored in files)", () => {
   assert.ok(looksLikeApiKey("AIzaSyA1234567890abcdefghijklmnopqrstu"));
   assert.ok(!looksLikeApiKey('abc"; rm -rf ~'));

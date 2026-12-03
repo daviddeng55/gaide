@@ -120,6 +120,32 @@ test("the AI sees the learner's code first; a lockfile is named but never quoted
   assert.ok(c.diff.length <= MAX_DIFF_CHARS);
 });
 
+test("a file of keys and passwords is named but never quoted, even when .gitignore doesn't list it", () => {
+  const section = (path: string, line: string) => `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+${line}\n`;
+  const patch = [
+    section(".env", "HF_TOKEN=hf_madeUpValue1234567890abcdefghij"),
+    section("kaggle.json", '{"username":"sam","key":"0123456789abcdef0123456789abcdef"}'),
+    section("config/secrets.toml", 'db = "postgres://u:p@h/d"'),
+    section("train.py", "print('hi')"),
+  ].join("");
+  const { diff } = budgetDiff(patch);
+  assert.match(diff, /\+print\('hi'\)/);
+  for (const path of [".env", "kaggle.json", "config/secrets.toml"]) assert.ok(diff.includes(`(${path}: may hold keys or passwords, not shown)`), path);
+  assert.ok(!/madeUpValue|0123456789abcdef|postgres:/.test(diff));
+});
+
+test("a window showing a secret file gives its name only", async () => {
+  const { isSecretFile, showsSecretFile } = await import("../ai/redact.ts");
+  for (const f of [".env", ".env.local", "app/.env.production", "kaggle.json", "secrets.toml", "id_ed25519", "server.pem", "service-account-123.json", "client_secret_abc.json"]) assert.ok(isSecretFile(f), f);
+  for (const f of ["train.py", "env.py", ".env-tools/README.md", "metrics.json", "keys.py", "tokenizer.json"]) assert.ok(!isSecretFile(f), f);
+  assert.ok(showsSecretFile("● .env — spam-catcher"));
+  assert.ok(showsSecretFile("spam-catcher — nano .env — 80×24"));
+  assert.ok(showsSecretFile("kaggle.json — Downloads"));
+  assert.ok(!showsSecretFile("● train.py — spam-catcher"));
+  assert.ok(!showsSecretFile("spam-catcher — -zsh — 80×24"));
+  assert.ok(!showsSecretFile(undefined));
+});
+
 test("diff priorities: code, then config and docs, then assets, then lockfiles", () => {
   assert.equal(diffPriority("app/page.tsx"), 0);
   assert.equal(diffPriority("components/Form.jsx"), 0);

@@ -3,6 +3,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { showsSecretFile } from "./ai/redact.ts";
 import { fileURLToPath } from "node:url";
 
 export const AX_HELPER_PATH = fileURLToPath(new URL("../../bin/ax-helper", import.meta.url));
@@ -173,8 +174,12 @@ export class AxHelper {
    * The frontmost app and the text of its focused element (the end of it, up to `maxChars`), plus any selected text.
    * Text is only read when the app's bundle id is in `textFrom`; otherwise just the app's name comes back.
    */
-  focused(opts: { textFrom: string[]; maxChars?: number }): Promise<Focused> {
-    return this.request("focused", opts);
+  async focused(opts: { textFrom: string[]; maxChars?: number }): Promise<Focused> {
+    const f = await this.request<Focused>("focused", opts);
+    // A window showing a file of keys and passwords (.env, kaggle.json): its name only, never its text.
+    if (!showsSecretFile(f.window)) return f;
+    const { text: _text, selected: _selected, ...rest } = f;
+    return rest;
   }
 
   /** Part of an app's tree as indented text, for writing targets. */
