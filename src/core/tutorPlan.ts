@@ -482,7 +482,8 @@ function findStep(s: TutorStep, search: string): NewStep {
   const way = s.point && s.think ? s.think : undefined;
   return {
     title: s.title,
-    instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. Then " : "In your browser, "}${s.why.charAt(0).toLowerCase()}${s.why.slice(1)}`,
+    // The why keeps its own first letter: it often starts with a name ("UCI's Download button…", "Hugging Face is…").
+    instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. " : "In your browser: "}${s.why}`,
     whyItMatters: s.why,
     doneWhen: "Your browser is on the page.",
     expect: s.expect,

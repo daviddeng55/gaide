@@ -534,6 +534,8 @@ test("a find step: on a site Gaide guides, ends on a page it can check, and beco
   assert.deepEqual(step!.check, { kind: "window", app: "browser", url: "archive\\.ics\\.uci\\.edu/dataset/228" });
   assert.deepEqual(step!.target, { web: { role: undefined, text: "SMS Spam Collection", match: "contains" } });
   assert.equal(step!.copyText, "https://archive.ics.uci.edu/", "Copy gives where to start");
+  // The why keeps its first letter: a name stays a name ("Then uCI's…" was on a card).
+  assert.match(toTutorMilestones(ms(find({ why: "UCI's Download button gives a .zip." })))[0]!.steps[0]!.instructions, /press Return\. UCI's Download button gives a \.zip\.$/);
   assert.equal(step!.solution, "https://archive.ics.uci.edu/dataset/228/sms+spam+collection", "the exact page only after a try");
   // With an arrow, the way there is the card's words (its named links are spots for the arrow), not a riddle too.
   assert.equal(step!.bubble, "Search for spam");
