@@ -2,7 +2,8 @@
 import { conceptIn } from "../../../../shared/concepts.ts";
 import { Explore } from "../../explore/Explore.tsx";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Play } from "lucide-react";
+import { Art } from "../Shelf.tsx";
 import { Journey, partOf, partsOf, StepIcon } from "./Journey.tsx";
 import { codeSplit, codeSplitSentence } from "../../../../shared/codeSplit.ts";
 import AccessibilityHelp from "../../AccessibilityHelp.tsx";
@@ -11,7 +12,7 @@ import { CODING_AIS, plansCodingAi } from "../../../../shared/codingAi.ts";
 import type { Plan, Step } from "../../../../shared/plan.ts";
 import { SHARE, type StackId } from "../../../../shared/stacks.ts";
 import { useGuide, usePlan, useTeach } from "../../hooks.ts";
-import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, GuidePreview, inline, Input, Notice, Row, Spinner, StepMark } from "../../ui.tsx";
+import { Button, CopyBox, CopyButton, DoneMark, Dot, FormRow, Group, inline, Input, Notice, Row, Spinner, StepMark } from "../../ui.tsx";
 import Pictures from "./Pictures.tsx";
 import { Decide, ExplainBack, Explanation, Guess, Help, LiveCard, Metrics, Predict, PromptBox, Review, TurnGuess } from "./Teach.tsx";
 
@@ -46,7 +47,12 @@ export default function Now({ plan, goTab }: { plan: Plan; goTab: (t: Tab) => vo
     return (
       <div className="now" style={partStyle}>
         <div className="now-wash" />
-        <StartPage title={plan.idea.title} steps={run.steps} />
+        <StartPage
+          title={plan.idea.title}
+          steps={run.steps}
+          art={planView?.courses.find((c) => c.title === plan.idea.title)?.id}
+          chapter={added.length && chapters ? `Chapter ${added.length} of ${chapters.length}` : null}
+        />
       </div>
     );
 
@@ -230,38 +236,48 @@ function PartDone({ title, index, count, style }: { title: string; index: number
 }
 
 /** The first page of a project: what guiding does, and one button to start. */
-function StartPage({ title, steps }: { title: string; steps: RunnerView["steps"] }) {
+function StartPage({ title, steps, art, chapter }: { title: string; steps: RunnerView["steps"]; art?: string; chapter: string | null }) {
   const parts = partsOf(steps);
+  const first = steps[0];
   return (
-    <section className="mx-auto flex max-w-[460px] flex-col items-center pt-14 text-center">
-      <GuidePreview className="step-sheet !bg-white" />
-      <h2 className="mt-7 text-[20px] leading-tight font-semibold tracking-[-0.015em] text-balance">{title}</h2>
-      <p className="mt-2 text-[13px] leading-relaxed text-label-2">
+    <section className="mx-auto flex max-w-[680px] flex-col pt-6">
+      {/* The course's own card art, wide: the same picture you clicked on the start page. */}
+      <div className="now-banner" data-art={art}>
+        {art && <Art id={art} />}
+        <div className="now-banner-text">
+          <h2>{title}</h2>
+          <p>
+            {chapter ? `${chapter} · ` : ""}
+            {parts.length} {parts.length === 1 ? "part" : "parts"} · {steps.length} steps
+          </p>
+          <div className="mt-5 flex items-center gap-3">
+            <button className="now-banner-go" onClick={() => void window.api.guide.start()}>
+              <Play size={14} fill="currentColor" strokeWidth={0} aria-hidden /> Start Guiding
+            </button>
+            <span className="text-[12px] text-white/80">You can pause at any time</span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-4 text-[13px] leading-relaxed text-label-2">
         Gaide shows you each step on your screen. A small arrow points where to click, and the step ticks off by itself when it’s done.
       </p>
-      <Button variant="primary" size="pill" className="mt-6" onClick={() => void window.api.guide.start()}>
-        Start Guiding
-      </Button>
-      <p className="mt-3 text-[13px] text-label-2">You can pause at any time</p>
-      {/* The whole journey, before the first step: every part waiting, in its own colour. */}
-      <div className="mt-12 w-full text-left">
-        <p className="mb-2 text-[13px] text-label-2">
-          {parts.length} {parts.length === 1 ? "part" : "parts"} · {steps.length} steps
-        </p>
-        <ol className="journey" aria-label={`${parts.length} parts`}>
-          {parts.map((p, i) => (
-            <li key={`${i}-${p.title}`} className="journey-part" style={{ flexGrow: p.steps.length, "--part": p.hue, "--pct": "0%" } as CSSProperties} title={p.title} />
-          ))}
-        </ol>
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-label-2">
-          {parts.map((p, i) => (
-            <li key={`${i}-${p.title}`} className="flex items-center gap-1.5">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.hue }} />
-              {p.title}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {first && (
+        <div className="now-first" style={{ "--part": parts[0]?.hue } as CSSProperties}>
+          <span className="now-first-label">First step</span>
+          <b>{first.title}</b>
+          <span className="text-[12px] text-label-2">In “{first.milestone}”</span>
+        </div>
+      )}
+      {/* The whole journey, before the first step: each part a stop on one path, in its own colour. */}
+      <h3 className="mt-9 mb-3 text-[13px] font-semibold text-label-2">Your path</h3>
+      <ol className="now-path" aria-label={`${parts.length} parts`}>
+        {parts.map((p, i) => (
+          <li key={`${i}-${p.title}`} style={{ "--part": p.hue } as CSSProperties} data-first={i === 0 || undefined} title={`${p.title} · ${p.steps.length} steps`}>
+            <span className="now-stop">{i + 1}</span>
+            <span className="now-stop-name">{p.title}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
