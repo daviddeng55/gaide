@@ -2675,55 +2675,72 @@ select:focus {
   width: 100%;
   height: 100%;
 }
-.shelf-thumb[data-art="car-mpg"] {
+.shelf-thumb[data-art="car-mpg"],
+.now-banner[data-art="car-mpg"] {
   background: linear-gradient(140deg, #1f4fd6, #2f6fed 55%, #5aa2ff);
 }
-.shelf-thumb[data-art="clothes-images"] {
+.shelf-thumb[data-art="clothes-images"],
+.now-banner[data-art="clothes-images"] {
   background: linear-gradient(140deg, #3a3550, #6a5fd0 60%, #8b7ff0);
 }
-.shelf-thumb[data-art="earth-from-space"] {
+.shelf-thumb[data-art="earth-from-space"],
+.now-banner[data-art="earth-from-space"] {
   background: linear-gradient(160deg, #0c1a33, #17365e 55%, #2f5f8f);
 }
-.shelf-thumb[data-art="swift-eras"] {
+.shelf-thumb[data-art="swift-eras"],
+.now-banner[data-art="swift-eras"] {
   background: linear-gradient(150deg, #6b2a5e, #a0447f 55%, #d77aa8);
 }
-.shelf-thumb[data-art="space-rocks"] {
+.shelf-thumb[data-art="space-rocks"],
+.now-banner[data-art="space-rocks"] {
   background: linear-gradient(160deg, #10142e, #2a2f66 55%, #5a4f9e);
 }
-.shelf-thumb[data-art="olympic-sport"] {
+.shelf-thumb[data-art="olympic-sport"],
+.now-banner[data-art="olympic-sport"] {
   background: linear-gradient(150deg, #8a5a00, #c98a12 55%, #f0b84a);
 }
-.shelf-thumb[data-art="plot-writer"] {
+.shelf-thumb[data-art="plot-writer"],
+.now-banner[data-art="plot-writer"] {
   background: linear-gradient(150deg, #22313f, #3b5468 55%, #6d8aa0);
 }
-.shelf-thumb[data-art="watch-next"] {
+.shelf-thumb[data-art="watch-next"],
+.now-banner[data-art="watch-next"] {
   background: linear-gradient(150deg, #5a1020, #a01c34 55%, #e0485e);
 }
-.shelf-thumb[data-art="diamonds"] {
+.shelf-thumb[data-art="diamonds"],
+.now-banner[data-art="diamonds"] {
   background: linear-gradient(150deg, #0f5f73, #1d8aa3 55%, #5ec4d6);
 }
-.shelf-thumb[data-art="rain-tomorrow"] {
+.shelf-thumb[data-art="rain-tomorrow"],
+.now-banner[data-art="rain-tomorrow"] {
   background: linear-gradient(160deg, #2b3a55, #44628f 55%, #6f93c4);
 }
-.shelf-thumb[data-art="pokemon-groups"] {
+.shelf-thumb[data-art="pokemon-groups"],
+.now-banner[data-art="pokemon-groups"] {
   background: linear-gradient(140deg, #b8326a, #e0507a 55%, #f48aa0);
 }
-.shelf-thumb[data-art="everest"] {
+.shelf-thumb[data-art="everest"],
+.now-banner[data-art="everest"] {
   background: linear-gradient(160deg, #1b2a4a, #3a5a8c 55%, #7fa6d6);
 }
-.shelf-thumb[data-art="spam-filter"] {
+.shelf-thumb[data-art="spam-filter"],
+.now-banner[data-art="spam-filter"] {
   background: linear-gradient(140deg, #0f7a5c, #1fa37a 55%, #4cc79a);
 }
-.shelf-thumb[data-art="hero-villain"] {
+.shelf-thumb[data-art="hero-villain"],
+.now-banner[data-art="hero-villain"] {
   background: linear-gradient(150deg, #3a1d8a, #6b2fc0 55%, #b04ad8);
 }
-.shelf-thumb[data-art="ramen-rating"] {
+.shelf-thumb[data-art="ramen-rating"],
+.now-banner[data-art="ramen-rating"] {
   background: linear-gradient(150deg, #a8321c, #d9572b 55%, #f28a4a);
 }
-.shelf-thumb[data-art="football-match"] {
+.shelf-thumb[data-art="football-match"],
+.now-banner[data-art="football-match"] {
   background: linear-gradient(150deg, #1d5a2a, #2f8a3e 55%, #58b85e);
 }
-.shelf-thumb[data-art="spotify-genres"] {
+.shelf-thumb[data-art="spotify-genres"],
+.now-banner[data-art="spotify-genres"] {
   background: linear-gradient(140deg, #d8452a, #ff6b4a 50%, #ff9a6b);
 }
 .shelf-card:hover:not(:disabled) .shelf-thumb {
@@ -3216,6 +3233,67 @@ button.flow-back:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.pick-tested {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 26px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.pick-tested svg {
+  color: #1fa37a;
+}
+.shelf-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.shelf-feature + .shelf-sub {
+  margin-top: 34px;
+}
+/* The featured course: its art big on the left, its words and pitch on the right. */
+.shelf-card-big {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+.shelf-card-big .shelf-thumb {
+  aspect-ratio: 2.3 / 1;
+}
+.shelf-card-big .shelf-text {
+  gap: 6px;
+}
+.shelf-card-big .shelf-text b {
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.shelf-pitch {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--label);
+}
+.shelf-card-big .shelf-action {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+}
+.shelf-card-big:hover:not(:disabled) .shelf-action {
+  text-decoration: none;
+  filter: brightness(1.08);
+}
+.shelf-card-big .shelf-action-mine {
+  background: var(--fill, rgb(0 0 0 / 0.06));
+  color: var(--label);
+}
 .pick-foot {
   margin-top: 36px;
   font-size: 13px;
@@ -3490,4 +3568,138 @@ button.flow-back:hover {
 }
 .cc-chart .cc-alert {
   margin-top: 8px;
+}
+
+/* Now, before the first start: the course's card art as a wide banner, the first step, and the parts as a path. */
+.now-banner {
+  position: relative;
+  overflow: hidden;
+  min-height: 220px;
+  border-radius: 16px;
+  background: #5b6cf0;
+  box-shadow: 0 18px 36px -22px rgb(30 30 80 / 0.65);
+  color: white;
+}
+.now-banner > svg {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46%;
+  height: 100%;
+}
+.now-banner-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 220px;
+  max-width: 52%;
+  padding: 24px 26px;
+}
+.now-banner-text h2 {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.now-banner-text p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.85);
+}
+.now-banner-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: white;
+  color: #1b1d2a;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.5);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.now-banner-go:hover {
+  transform: translateY(-1px);
+}
+.now-banner-go:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.now-first {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 18px;
+  padding: 14px 16px 14px 18px;
+  border: 1.5px solid var(--color-field-border, rgb(0 0 0 / 0.1));
+  border-left: 4px solid var(--part);
+  border-radius: 12px;
+  background: var(--color-elevated, white);
+  font-size: 15px;
+}
+.now-first-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--part);
+}
+.now-path {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  row-gap: 18px;
+}
+.now-path li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+/* The line between stops: each stop draws the half to its left, in its colour. */
+.now-path li:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: color-mix(in srgb, var(--part) 35%, transparent);
+  z-index: -1;
+}
+.now-stop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--part) 55%, transparent);
+  background: var(--color-elevated, white);
+  color: var(--part);
+  font-size: 12px;
+  font-weight: 700;
+}
+.now-path li[data-first] .now-stop {
+  border-color: var(--part);
+  background: var(--part);
+  color: white;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--part) 22%, transparent);
+}
+.now-stop-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--color-label-2, #6b6b72);
+}
+.now-path li[data-first] .now-stop-name {
+  color: var(--color-label, #1b1d2a);
+  font-weight: 600;
 }

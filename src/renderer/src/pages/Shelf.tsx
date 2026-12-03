@@ -21,6 +21,8 @@ export function CourseShelf({
   onStart,
   startLabel,
   disabled,
+  featured,
+  badges = true,
 }: {
   go: Go;
   courses: CourseCard[];
@@ -36,6 +38,10 @@ export function CourseShelf({
   /** The play label on a course not started yet ("Start", "Use This Course"). */
   startLabel?: string;
   disabled?: boolean;
+  /** A course shown first, big, under "Start here"; the rest go under "More courses". */
+  featured?: string;
+  /** The "Tested" badge on each card (off where the page says it once for all). */
+  badges?: boolean;
 }) {
   const [starting, setStarting] = useState<string | null>(null);
   if (!courses.length && !own) return null;
@@ -51,6 +57,65 @@ export function CourseShelf({
     }
   };
 
+  const card = (c: CourseCard, big = false) => {
+      // A course you started is a project with its title: open it, don't start a copy.
+      const mine = projects.find((p) => p.title === c.title);
+      const done = mine ? Math.max(0, mine.done - mine.skipped) : 0;
+      // In a course in chapters, the bar is for the whole course: the chapters before, and this one's share.
+      const ch = mine?.chapter;
+      const share = mine && mine.total ? done / mine.total : 0;
+      const pct = Math.round((ch ? (ch.at - 1 + share) / ch.of : share) * 100);
+      const finished = !!mine && !mine.currentStep;
+      return (
+        <li key={c.id} className={big ? "shelf-featured" : undefined}>
+          <button
+            className={cx("shelf-card", big && "shelf-card-big")}
+            disabled={!!starting || disabled}
+            onClick={() => (mine ? go({ page: "project", id: mine.id, tab: "now" }) : void start(c.id))}
+          >
+            <span className="shelf-thumb" data-art={c.id}>
+              <Art id={c.id} />
+              {badges && (
+                <span className="shelf-badge shelf-tested">
+                  <Check size={11} strokeWidth={3} aria-hidden /> Tested
+                </span>
+              )}
+              <span className="shelf-badge shelf-time">{c.chapters ? `${c.chapters.length} chapters · about ${c.hours} h` : `about ${c.hours} h`}</span>
+              <span className="shelf-play" aria-hidden>
+                <Play size={18} fill="currentColor" strokeWidth={0} />
+              </span>
+              {mine && (
+                <span className="shelf-progress" aria-hidden>
+                  <i style={{ width: `${Math.max(pct, 3)}%` }} />
+                </span>
+              )}
+            </span>
+            <span className="shelf-text">
+              <b>{c.title}</b>
+              {big && <span className="shelf-pitch">{c.pitch}</span>}
+              <span className="shelf-meta">
+                {/* The project adds a setup part first (its size depends on the Mac and the mode), so the project counts more. */}
+                {ch ? `Chapter ${ch.at} of ${ch.of} · ${ch.title}` : c.chapters ? `${c.chapters.length} chapters · ${c.skills[0]}` : `${c.parts} parts · ${c.steps} steps + setup · ${c.skills[0]}`}
+              </span>
+              <span className={cx("shelf-action", mine && "shelf-action-mine")}>
+                {starting === c.id
+                  ? "Starting…"
+                  : finished && ch && ch.at < ch.of
+                    ? `Chapter ${ch.at} done · Open`
+                    : finished
+                    ? "Finished · Open"
+                    : mine
+                      ? `Continue · ${done} of ${mine.total} done`
+                      : (startLabel ?? "Start")}
+              </span>
+            </span>
+          </button>
+        </li>
+      );
+  };
+  const top = featured ? courses.find((c) => c.id === featured) : undefined;
+  const rest = top ? courses.filter((c) => c !== top) : courses;
+
   return (
     <section className="shelf" aria-label={title}>
       {title && (
@@ -59,60 +124,15 @@ export function CourseShelf({
           {note && <p>{note}</p>}
         </header>
       )}
+      {top && (
+        <>
+          <h3 className="shelf-sub">Start here</h3>
+          <ul className="shelf-feature">{card(top, true)}</ul>
+          <h3 className="shelf-sub">More courses</h3>
+        </>
+      )}
       <ul className="shelf-grid">
-        {courses.map((c) => {
-          // A course you started is a project with its title: open it, don't start a copy.
-          const mine = projects.find((p) => p.title === c.title);
-          const done = mine ? Math.max(0, mine.done - mine.skipped) : 0;
-          // In a course in chapters, the bar is for the whole course: the chapters before, and this one's share.
-          const ch = mine?.chapter;
-          const share = mine && mine.total ? done / mine.total : 0;
-          const pct = Math.round((ch ? (ch.at - 1 + share) / ch.of : share) * 100);
-          const finished = !!mine && !mine.currentStep;
-          return (
-            <li key={c.id}>
-              <button
-                className="shelf-card"
-                disabled={!!starting || disabled}
-                onClick={() => (mine ? go({ page: "project", id: mine.id, tab: "now" }) : void start(c.id))}
-              >
-                <span className="shelf-thumb" data-art={c.id}>
-                  <Art id={c.id} />
-                  <span className="shelf-badge shelf-tested">
-                    <Check size={11} strokeWidth={3} aria-hidden /> Tested
-                  </span>
-                  <span className="shelf-badge shelf-time">{c.chapters ? `${c.chapters.length} chapters · about ${c.hours} h` : `about ${c.hours} h`}</span>
-                  <span className="shelf-play" aria-hidden>
-                    <Play size={18} fill="currentColor" strokeWidth={0} />
-                  </span>
-                  {mine && (
-                    <span className="shelf-progress" aria-hidden>
-                      <i style={{ width: `${Math.max(pct, 3)}%` }} />
-                    </span>
-                  )}
-                </span>
-                <span className="shelf-text">
-                  <b>{c.title}</b>
-                  <span className="shelf-meta">
-                    {/* The project adds a setup part first (its size depends on the Mac and the mode), so the project counts more. */}
-                    {ch ? `Chapter ${ch.at} of ${ch.of} · ${ch.title}` : c.chapters ? `${c.chapters.length} chapters · ${c.skills[0]}` : `${c.parts} parts · ${c.steps} steps + setup · ${c.skills[0]}`}
-                  </span>
-                  <span className={cx("shelf-action", mine && "shelf-action-mine")}>
-                    {starting === c.id
-                      ? "Starting…"
-                      : finished && ch && ch.at < ch.of
-                        ? `Chapter ${ch.at} done · Open`
-                        : finished
-                        ? "Finished · Open"
-                        : mine
-                          ? `Continue · ${done} of ${mine.total} done`
-                          : (startLabel ?? "Start")}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {rest.map((c) => card(c))}
         {own && (
           <li>
             <button className="shelf-card shelf-own" onClick={() => go("new")} disabled={!!starting}>
