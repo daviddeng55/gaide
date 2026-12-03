@@ -373,7 +373,11 @@ function registerIpc() {
   ipcMain.handle("teach:prompt", () => teach.writePrompt());
   ipcMain.handle("teach:predict", (_e, option: unknown) => teach.predict(Number(option)));
   ipcMain.handle("teach:turn-guess", (_e, option: unknown) => teach.turnGuess(option === "not sure" ? "not sure" : Number(option)));
-  ipcMain.handle("teach:show-me", (_e, what: unknown) => teach.showMe(what === "guess" ? "guess" : "live"));
+  ipcMain.handle("teach:show-me", (_e, what: unknown) => teach.showMe(what === "guess" || what === "review" ? what : "live"));
+  ipcMain.handle("teach:review-ok", () => teach.reviewOk());
+  ipcMain.handle("teach:decide-pick", (_e, row: unknown, option: unknown) => teach.decidePick(Number(row), Number(option)));
+  ipcMain.handle("teach:decide-text", (_e, text: unknown) => teach.decideText(str(text, 4000)));
+  ipcMain.handle("teach:decide-gaide", () => teach.decideGaide());
   ipcMain.handle("teach:follow", (_e, on: unknown) => teach.setFollow(on === true));
   ipcMain.handle("teach:explain-back", (_e, answer: unknown) => teach.explainBack(str(answer, 1000)));
   ipcMain.handle("teach:dismiss", (_e, what: unknown) => {
@@ -445,6 +449,16 @@ else {
     overlay.onDone = () => void guide.doneClicked();
     overlay.onTutor = (action) => {
       if (action === "line") return void guide.showLine();
+      // Decide at levels 2 and 3: the request is typed in Gaide's window, at the step.
+      if (action === "decide-open") {
+        const id = projects?.view().plan?.id;
+        return void showMain(id ? `project/${id}/now` : undefined);
+      }
+      // The picture on the card, to play with: Gaide's window at the Ideas page, at that idea.
+      if (action === "picture-try") {
+        const id = teach?.view().picture?.id;
+        if (id) showMain(`ideas/${id}`);
+      }
       // The permission is off: System Settings at Accessibility, and Gaide's window at its three-step help.
       if (action === "permission") {
         const id = projects?.view().plan?.id;

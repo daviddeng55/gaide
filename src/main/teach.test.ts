@@ -7,20 +7,27 @@ import type { AxHelper, Focused } from "../core/ax.ts";
 import type { EndedCommand } from "../core/observe/trouble.ts";
 import { GuideDb } from "../core/db.ts";
 import { samplePlan } from "../core/fixtures.ts";
+import type { NewPlan } from "../core/db.ts";
+import { toTutorMilestones } from "../core/tutorPlan.ts";
 import type { First } from "../core/runner.ts";
 import type { GuideListener, GuideService } from "./guide.ts";
 import type { CardClaude, TeachView } from "../shared/ipc.ts";
 import { TeachService } from "./teach.ts";
 import { WRITING_PATH } from "../shared/plan.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const PROMPT = "david@mac send-log %";
 const START = `Last login: Mon Nov 16 09:12:01 on ttys003\n${PROMPT}`;
 const FAILED = `${START} nmp run dev\nzsh: command not found: nmp\n${PROMPT}`;
 
-function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean } = {}) {
+/** `dir`: where the project's files are (the review reads them); none by default. */
+function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerminal?: boolean; dir?: string; plan?: NewPlan; step?: [number, number] } = {}) {
   const db = new GuideDb(":memory:");
-  const plan = db.getPlan(db.createPlan(samplePlan()))!;
-  const step = plan.milestones[1].steps[2]; // Run dev server
+  const plan = db.getPlan(db.createPlan(o.plan ?? samplePlan()))!;
+  const [mi, si] = o.step ?? [1, 2];
+  const step = plan.milestones[mi]!.steps[si]!; // Run dev server
   const provider = new MockProvider(reply);
   const said: (First | null)[] = [];
   let listener: GuideListener = {};
@@ -28,11 +35,13 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
   const reads: { textFrom: string[] }[] = [];
   const ended: EndedCommand[] = [];
   const opened: { file: string; line?: number }[] = [];
-  const followed: { path: string; line?: number }[] = [];
+  const followed: { path: string; line?: number; words?: { from: number; to: number } }[] = [];
+  /** What Decide gave the card's Copy, each time (null: locked until the checklist passes). */
+  const requests: (string | null | undefined)[] = [];
   /** The Claude block the card was last given (setTutor's last argument). */
   const claude: { last: CardClaude | null } = { last: null };
   const guide = {
-    projectFile: (file: string) => `/proj/${file}`,
+    projectFile: (file: string) => `${o.dir ?? "/proj"}/${file}`,
     openFile: async (file: string, line?: number) => void opened.push({ file, line }),
     setListener: (l: GuideListener) => void (listener = l),
     activePlan: () => plan,
@@ -42,6 +51,7 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     view: () => ({ run: { current: { copyText: "npm run dev", detail: "" } } }),
     lendArrow: async () => {},
     setStepPrompt: () => {},
+    setRequest: (_id: string, x: string | null | undefined) => void requests.push(x),
     setTutor: (_s: unknown, _t: unknown, _ai: unknown, c: CardClaude | null) => void (claude.last = c ?? null),
     tutorLooks: () => null,
     locate: async () => ({}),
@@ -60,8 +70,9 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     guide,
     send: (v) => void sent.push(v),
     ax: () => ax,
-    editor: { poll: () => ended.splice(0), follow: (path, line) => void followed.push({ path, line }) },
+    editor: { poll: () => ended.splice(0), follow: (path, line, words) => void followed.push({ path, line, ...(words ? { words } : {}) }) },
     lookMs: 0,
+    metricsMs: 0,
     liveMs: 40,
     readMs: 0,
   });
@@ -78,7 +89,13 @@ function setup(reply: (r: ChatRequest) => string, o: { aiReady?: boolean; atTerm
     ended.push(c);
     await teach.look();
   };
-  return { claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+  return { requests, claude, db, plan, step, provider, said, teach, opened, followed, shows, reads, runsInEditor, sent, listener: () => listener, nextStep: (id: string) => listener.stepShown?.(plan.id, id) };
+}
+
+
+/** The learner goes through Claude's parts after a turn (Next on each), as the card asks before the review and guess. */
+function walkAll(teach: { view(): { walk: unknown }; tutorAction(a: "walk-next"): void }) {
+  for (let i = 0; i < 20 && teach.view().walk; i++) teach.tutorAction("walk-next");
 }
 
 test("a failed command: the AI gets the terminal's new text and the step; the bubble gives the fix to copy; a command that works brings the step back", async () => {
@@ -206,7 +223,8 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     let v = t.teach.view().live;
     assert.equal(v?.part, "train");
     assert.equal(v?.file, "train.py");
-    assert.equal(v?.text, "Right now Claude is writing the training loop. It helps the model learn from its mistakes, again and again, and it is for each pass over the training data.");
+    // About this very line, with its own number (lineWords.ts), not the part in general.
+    assert.equal(v?.text, "Goes over all the training data 5 times. Each pass is one epoch.");
     // The loss waits in line until the training loop has been up a while.
     await wait(10);
     assert.equal(t.teach.view().live?.part, "train");
@@ -219,6 +237,7 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
     assert.equal(t.provider.calls.length, 0);
     // The turn ends: the explanation takes the card's place.
     l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(0);
     v = t.teach.view().live;
     assert.equal(v, null);
@@ -234,15 +253,16 @@ test("live cards: each of Claude's edits names its ML part on the card (no AI); 
   }
 });
 
-test("live cards: Show Me opens the file at the part's line; Follow Along (off at first) has VS Code open each card's file", async () => {
+test("live cards: Show Me opens the file at the part's line; Follow Along (on at first) has VS Code open each card's file", async () => {
   const t = setup(() => "{}", { aiReady: false });
   try {
     const l = t.listener();
+    t.teach.setFollow(false); // turned off: nothing opens by itself
     l.turnStart?.();
     l.edit?.(edit("train.py", "x = 1", "for epoch in range(5):"));
     assert.equal(t.teach.view().live?.line, 2);
     assert.equal(t.teach.view().follow, false);
-    assert.deepEqual(t.followed, []); // not asked for: nothing opens by itself
+    assert.deepEqual(t.followed, []);
     await t.teach.showMe("live");
     assert.deepEqual(t.opened, [{ file: "train.py", line: 2 }]);
     t.teach.setFollow(true);
@@ -250,7 +270,7 @@ test("live cards: Show Me opens the file at the part's line; Follow Along (off a
     l.edit?.(edit("train.py", "criterion = nn.CrossEntropyLoss()"));
     await wait(60);
     assert.equal(t.teach.view().live?.part, "loss");
-    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1 }]);
+    assert.deepEqual(t.followed, [{ path: "/proj/train.py", line: 1, words: { from: 12, to: 31 } }]); // nn.CrossEntropyLoss
     t.teach.setFollow(false);
     l.turnStart?.();
     l.edit?.(edit("train.py", "    loss.backward()"));
@@ -264,7 +284,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
   let guess: Record<string, unknown> = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -279,6 +299,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     l.turnStart?.();
     l.edit?.(edit("train.py", ...lines));
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     let g = t.teach.view().turnGuess!;
     assert.equal(g.line, "loss.backward()");
@@ -299,6 +320,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     // A turn with no live card on screen: no guess.
     l.turnStart?.();
     l.turn?.({ ...edit("train.py", "x = 1"), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     assert.equal(t.teach.view().turnGuess, null);
     assert.deepEqual(calls(), ["guess", "explain", "explain"]);
@@ -307,6 +329,7 @@ test("the guess after Claude's turn: about a part they saw on a card; the answer
     l.turnStart?.();
     l.edit?.(edit("train.py", ...lines));
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     assert.equal(t.teach.view().turnGuess, null);
     assert.equal(t.teach.view().explanation?.text, "The loop trains the model.");
@@ -320,7 +343,7 @@ test("Claude's turn on the card: the live card, then the guess (picked on the ca
   const guess = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -336,12 +359,14 @@ test("Claude's turn on the card: the live card, then the guess (picked on the ca
     let c = t.claude.last;
     assert.equal(c?.state, "live");
     assert.equal(c?.state === "live" && c.file, "train.py");
-    assert.equal(c?.state === "live" && c.follow, false);
+    assert.equal(c?.state === "live" && c.follow, true, "Follow Along is on at first");
     t.teach.tutorAction("follow");
-    assert.equal(t.claude.last?.state === "live" && t.claude.last.follow, true, "Follow Along turns on from the card");
+    assert.equal(t.claude.last?.state === "live" && t.claude.last.follow, false, "and turns off from the card");
+    t.teach.tutorAction("follow");
     t.teach.tutorAction("showme");
     assert.equal(t.opened.at(-1)?.file, "train.py");
     l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
     await wait(20);
     c = t.claude.last;
     assert.equal(c?.state, "guess", "the guess takes the live card's place");
@@ -365,7 +390,7 @@ test("Not sure yet twice in a row: the next 3 turns with a live card are explain
   const guess = {
     part: "train",
     line: "loss.backward()",
-    clue: "learn from its mistakes",
+    clue: "all the training data",
     question: "What does loss.backward() work out?",
     options: ["How much each weight should change", "The model's accuracy", "Which rows to load next"],
     answer: 0,
@@ -381,6 +406,7 @@ test("Not sure yet twice in a row: the next 3 turns with a live card are explain
       l.turnStart?.();
       l.edit?.(edit("train.py", ...lines));
       l.turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+      walkAll(t.teach); // Claude's parts, one at a time, then the review and the guess
       await wait(20);
     };
     for (let i = 0; i < 2; i++) {
@@ -416,4 +442,179 @@ test("on the step that waits for a part Gaide is still writing: no stuck offer a
   assert.equal(t.teach.view().stuck, null);
   assert.equal(t.teach.view().hint, null);
   t.teach.stop?.();
+});
+
+test("review: a problem in a line Claude added is shown first, then asked with a hint, then 'which line?'; each time the explanation follows", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-review-"));
+  const lines = [
+    "from sklearn.model_selection import train_test_split",
+    "from sklearn.preprocessing import StandardScaler",
+    "X, y = load_data()",
+    "X = StandardScaler().fit_transform(X)",
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)",
+    "model = LogisticRegression()",
+    "model.fit(X_train, y_train)",
+    "print(model.score(X_test, y_test))",
+  ];
+  writeFileSync(join(dir, "train.py"), lines.join("\n") + "\n");
+  const t = setup(() => "Claude scaled, split and trained a model.", { dir });
+  const turn = async () => {
+    t.listener().turnStart?.();
+    t.listener().turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    // Claude's parts first (each marked in VS Code), then only what the review itself marks is kept.
+    for (let w = t.teach.view().walk; w && w.at < w.parts.length - 1; w = t.teach.view().walk) t.teach.tutorAction("walk-next");
+    t.followed.length = 0;
+    walkAll(t.teach);
+    await wait(20);
+  };
+  try {
+    t.teach.setFollow(true);
+    await turn();
+    const card = (): CardClaude | null => t.claude.last;
+    let c = card();
+    assert.equal(c?.state, "review", "first time: shown and explained, no question");
+    assert.equal(c?.state === "review" && c.line, 4);
+    assert.equal(c?.state === "review" && c.title, "It scales the data before the split");
+    assert.deepEqual(t.followed.at(-1), { path: `${dir}/train.py`, line: 4 }, "VS Code marks the line");
+    assert.equal(t.teach.view().explanation, null, "the explanation waits");
+    t.teach.tutorAction("showme");
+    assert.deepEqual(t.opened.at(-1), { file: "train.py", line: 4 });
+    t.teach.tutorAction("review-ok");
+    await wait(20);
+    assert.equal(t.claude.last?.state, "explained", "then what Claude changed");
+
+    await turn();
+    c = card();
+    assert.equal(c?.state, "guess", "second time: a question");
+    assert.equal(c?.state === "guess" && c.label, "Check Claude’s Code");
+    assert.match(c?.state === "guess" ? c.question : "", /Hint: Which rows does the scaler learn from\?/);
+    const right = t.teach.view().turnGuess!.options.indexOf("It scales the data before the split");
+    t.teach.tutorAction(`turn-${right}` as "turn-0");
+    await wait(20);
+    assert.equal(t.claude.last?.state, "explained");
+    assert.equal(t.teach.view().turnGuess?.answer, right);
+
+    t.followed.length = 0;
+    await turn();
+    c = card();
+    assert.equal(c?.state === "guess" && c.line, "", "after a right answer: which line? (the line itself not shown)");
+    assert.ok(c?.state === "guess" && c.options.includes("X = StandardScaler().fit_transform(X)"));
+    assert.deepEqual(t.followed, [], "VS Code doesn't mark the line: that would give it away");
+    const events = t.db.events({ projectId: t.plan.id, kinds: ["understanding"] }).reverse().filter((e) => (e.data as { kind?: string } | undefined)?.kind === "code_review");
+    assert.deepEqual(events.map((e) => (e.data as { level: string }).level), ["show", "guided"]);
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("the live loss chart: metrics.jsonl read as it grows; an overfitting alert once the test loss rises 2 epochs in a row", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gaide-metrics-"));
+  const t = setup(() => "", { dir });
+  try {
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics, null, "no file: no chart");
+    const lines = [
+      { epoch: 1, train_loss: 1.0, test_loss: 1.1 },
+      { epoch: 2, train_loss: 0.8, test_loss: 0.9 },
+      { epoch: 3, train_loss: 0.6, test_loss: 0.85 },
+    ];
+    writeFileSync(join(dir, "metrics.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics?.points.length, 3);
+    assert.equal(t.teach.view().metrics?.overfit, null);
+    assert.equal(t.claude.last?.state, "chart", "training now: the chart is on the card");
+    lines.push({ epoch: 4, train_loss: 0.5, test_loss: 0.9 }, { epoch: 5, train_loss: 0.4, test_loss: 0.95 });
+    writeFileSync(join(dir, "metrics.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    t.teach.readMetrics();
+    assert.deepEqual({ ...t.teach.view().metrics?.overfit, text: undefined }, { at: 5, best: 3, text: undefined });
+    writeFileSync(join(dir, "metrics.jsonl"), "");
+    t.teach.readMetrics();
+    assert.equal(t.teach.view().metrics, null, "a new run starts the file empty: the chart starts again");
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("a picture on the card: offered when Claude's code adds a ReLU, opened wider on See it, not offered again after Got It", async () => {
+  const t = setup(() => "Claude wrote the model.");
+  try {
+    const l = t.listener();
+    l.turnStart?.();
+    l.edit?.(edit("model.py", "class Net(nn.Module):", "    self.act = nn.ReLU()", '    print("uses train_test_split(")'));
+    let c: CardClaude | null = t.claude.last;
+    assert.deepEqual(c?.state === "live" && c.picture, { label: "how a network bends" });
+    t.teach.tutorAction("picture");
+    c = t.claude.last;
+    assert.deepEqual(c, { state: "picture", id: "network", label: "how a network bends" });
+    t.teach.tutorAction("picture-close");
+    assert.equal(t.teach.view().picture, null);
+    l.turnStart?.();
+    l.edit?.(edit("model2.py", "self.act = nn.ReLU()"));
+    assert.equal(t.teach.view().picture, null, "seen once: not offered again");
+    l.edit?.(edit("data.py", "X_tr, X_te, y_tr, y_te = train_test_split(X, y)"));
+    assert.equal(t.teach.view().picture?.id, "split", "another idea is");
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("Decide: the learner makes the request; choices on the card, then gaps and their own words with Copy locked until the list passes", async () => {
+  const code = "import torch\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfor epoch in range(10):\n    loss = step()";
+  const ms = toTutorMilestones([{ title: "Train", goal: "Train it.", kind: "build", steps: [{ type: "write", title: "Write the training", file: "train.py", code, explain: "It trains.", why: "So it learns.", expect: "Saved." }] } as never], new Map(), "claude");
+  const t = setup(() => "", { plan: { ...samplePlan(), milestones: ms } as NewPlan, step: [0, 0] });
+  const requests = t.requests;
+  try {
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    let c: CardClaude | null = t.claude.last;
+    assert.equal(c?.state === "decide" && c.level, "choices");
+    assert.deepEqual(c?.state === "decide" && c.choices.map((x) => x.name), ["lr", "epochs"]);
+    t.teach.tutorAction("pick-0-2");
+    assert.match(requests.at(-1) ?? "", /^Settings: lr = 0\.01, epochs = 10\.$/m, "the pick is in the request to copy");
+    t.listener().turnStart?.(); // sent
+    assert.equal(t.teach.view().decide, null);
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    t.listener().turnStart?.(); // a second one from choices
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    c = t.claude.last;
+    assert.equal(c?.state === "decide" && c.level, "gaps", "after 2: gaps");
+    assert.equal(requests.at(-1), null, "gaps left: Copy waits");
+    t.teach.decideGaide();
+    assert.match(requests.at(-1) ?? "", /^Create train\.py/, "Gaide's version: the way out");
+    t.listener().turnStart?.(); // sent with Gaide's version: not counted
+    t.listener().stepShown?.(t.plan.id, t.step.id);
+    assert.equal(t.teach.view().decide?.level, "gaps", "still gaps");
+  } finally {
+    t.teach.stop();
+  }
+});
+
+test("after Claude's turn: its parts one at a time (Next, Back), each boxed in VS Code, then the guess on any of them", async () => {
+  const guess = { part: "split", line: "X_train, X_test = train_test_split(X, test_size=0.2)", clue: "cuts the rows in two", question: "What does test_size=0.2 keep back?", options: ["A fifth of the rows", "All the rows", "No rows"], answer: 0, why: "0.2 is 20%." };
+  const isGuess = (r: ChatRequest) => r.messages.some((m) => m.content.includes("ONE guess"));
+  const t = setup((r) => (isGuess(r) ? JSON.stringify(guess) : "It splits and trains."));
+  try {
+    t.teach.setFollow(true);
+    const lines = ["X_train, X_test = train_test_split(X, test_size=0.2)", "model.fit(X_train, y_train)"];
+    t.listener().turnStart?.();
+    // Claude wrote the whole file at once: no live card was read.
+    t.listener().turn?.({ ...edit("train.py", ...lines), at: new Date().toISOString() });
+    let c = t.claude.last;
+    assert.equal(c?.state, "walk");
+    assert.ok(c?.state === "walk" && c.at === 1 && c.of === 2 && c.words === "train_test_split" && c.part === "the train and test split");
+    assert.deepEqual(t.followed.at(-1), { path: "/proj/train.py", line: 1, words: { from: 18, to: 34 } });
+    assert.equal(t.teach.view().turnGuess, null, "the guess waits for the walk");
+    t.teach.tutorAction("walk-next");
+    c = t.claude.last;
+    assert.ok(c?.state === "walk" && c.at === 2 && c.words === "model.fit");
+    assert.deepEqual(t.followed.at(-1), { path: "/proj/train.py", line: 2, words: { from: 0, to: 9 } });
+    t.teach.tutorAction("walk-back");
+    assert.ok(t.claude.last?.state === "walk" && t.claude.last.at === 1);
+    t.teach.tutorAction("walk-next");
+    t.teach.tutorAction("walk-next");
+    await wait(20);
+    assert.equal(t.teach.view().walk, null);
+    assert.equal(t.teach.view().turnGuess?.part, "split", "every part was read, so the guess may be on any of them");
+  } finally {
+    t.teach.stop();
+  }
 });

@@ -244,19 +244,9 @@ export function coachFor(step: Pick<Step, "title"> & { bubble?: string }, skill:
     return { ...base, say: `${title}. You know this one: do it from memory`, button: "show", note: `You did this ${nth(rec!.solo)} by yourself. This time, do it from memory.` };
   if (skill.kind === "prompt")
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
-  const before = times === 0 ? `New to you: ${lowerFirst(skill.label)}. This one is important, so you type it yourself from the start` : `You did this ${nth(times)} before. This time, type it yourself`;
-  // The step's own words say where and how (New File, under which line); the character's bubble has no room for the
-  // lines, so it says where they are.
-  if (skill.kind === "file")
-    return { ...base, say: step.bubble ? (/Gaide's window/.test(step.bubble) ? step.bubble : `${stop(step.bubble)}. Gaide's window shows the lines`) : `${title}: type the lines from Gaide's window into the file yourself, then press ⌘S`, stepWordsOnCard: true, button: "show", note: `${before}: typing it is how it sticks. The window says what each line does.` };
-  if (skill.kind === "command" && o.command && !o.command.includes("\n") && o.command.length <= 90)
-    return {
-      ...base,
-      // The step's own words with the command in place of "this" (they say where: VS Code's terminal, its empty line).
-      say: step.bubble && /\btype this\b/.test(step.bubble) ? step.bubble.replace(/\btype this\b/, `type \`${o.command}\``) : `${title}: type \`${o.command}\` yourself, then press Return`,
-      stepWordsOnCard: true,
-      button: "none",
-      note: `${before}: typing it is how it sticks.`,
-    };
+  // Lines or a command shown on the card get Copy: typing out what you can see teaches nothing (David, 2026-11-28).
+  // Help still fades for what they've done alone often: "recall" (above) hides it.
+  if (skill.kind === "file" || skill.kind === "command")
+    return { ...base, button: "copy", note: times === 0 ? `New to you: ${lowerFirst(skill.label)}. Read what each line does, then copy it.` : `You did this ${nth(times)} before. Read it, then copy it.` };
   return { ...base, button: "show", note: `You did this ${nth(times)} before. Try it without the steps first.` };
 }

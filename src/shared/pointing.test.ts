@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPoint, estimateBubble, intersect, keepClear, leader, overlap, place, sameRect, spots, stage, travel, visiblePart, within, type Rect } from "./pointing.ts";
+import { anchorPoint, estimateBubble, intersect, keepClear, leader, offLine, overlap, place, sameRect, spots, stage, travel, underLine, visiblePart, within, type Rect } from "./pointing.ts";
 
 const display = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -277,4 +277,38 @@ test("in a browser the card waits in a bottom corner, away from the arrow's side
   // A small screen: the usual place too.
   const small = cornered({ x: 120, y: 160 }, { x: 0, y: 0, w: 800, h: 600 }, card);
   assert.ok(small.bubble.y < 600 - 300 - 12);
+});
+
+test("offLine: the arrow aims at the typing line from just below it, or from above near the screen's bottom", () => {
+  const display = { x: 0, y: 0, w: 1440, h: 900 };
+  const card = { w: 340, h: 200 };
+  const line = { x: 100, y: 300, w: 600, h: 18 };
+  const tip = { x: 120, y: 309 };
+  const below = offLine(tip, line, display, card);
+  assert.deepEqual(below, { x: 120, y: 321 });
+  // Arrow and card both below the line: nothing covers it.
+  const p = place(below, display, card, line);
+  assert.equal(p.facing[0], "s");
+  assert.ok(p.bubble.y >= line.y + line.h);
+  // Near the bottom: above the line, and the card above too.
+  const low = { ...line, y: 820 };
+  const above = offLine({ x: 120, y: 829 }, low, display, card);
+  assert.deepEqual(above, { x: 120, y: 817 });
+  const q = place(above, display, card, low);
+  assert.equal(q.facing[0], "n");
+  assert.ok(q.bubble.y + card.h <= low.y);
+  // A big area (the whole window) isn't the line: a fixed step off the tip.
+  assert.deepEqual(offLine(tip, { x: 0, y: 0, w: 800, h: 600 }, display, card), { x: 120, y: 323 });
+});
+
+test("the card about Claude's line stands right under it, or above it near the screen's bottom", () => {
+  const display = { x: 0, y: 0, w: 1470, h: 956 };
+  const p = underLine({ x: 827, y: 490, w: 0, h: 18 }, display, { w: 320, h: 160 });
+  assert.deepEqual(p.bubble, { x: 809, y: 518 });
+  assert.equal(p.above, false);
+  const low = underLine({ x: 827, y: 880, w: 0, h: 18 }, display, { w: 320, h: 160 });
+  assert.deepEqual(low.bubble, { x: 809, y: 710 });
+  assert.equal(low.above, true);
+  // Near the right edge: kept on screen.
+  assert.equal(underLine({ x: 1400, y: 100, w: 0, h: 18 }, display, { w: 320, h: 160 }).bubble.x, 1470 - 320 - 12);
 });

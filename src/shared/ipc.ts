@@ -1,5 +1,6 @@
 // The contract between the windows (renderer) and the main process. Windows only get `window.api`.
 import type { SkillView } from "../core/skills.ts";
+import type { ConceptId } from "./concepts.ts";
 import type { Copyable } from "./bubble.ts";
 import type { CodingAiId } from "./codingAi.ts";
 import type { Point, Rect } from "./pointing.ts";
@@ -92,7 +93,7 @@ export type CardIntro = { part: string; goal: string; project?: string; pause?: 
 /** `permission`: open System Settings at Accessibility, and Gaide's window at its help (the permission is off). */
 /** `showme`, `follow`, `turn-N`/`turn-unsure`, `claude-close`: the Claude block (CardClaude): open the file, Follow
  * Along on or off, a pick in the guess after Claude's turn, and closing the turn's explanation. */
-export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close"] as const;
+export const TUTOR_ACTIONS = ["help", "more", "close", "line", "see", "permission", "showme", "follow", "turn-0", "turn-1", "turn-2", "turn-3", "turn-unsure", "claude-close", "review-ok", "picture", "picture-close", "picture-try", "pick-0-0", "pick-0-1", "pick-0-2", "pick-1-0", "pick-1-1", "pick-1-2", "pick-2-0", "pick-2-1", "pick-2-2", "decide-gaide", "decide-open", "walk-next", "walk-back"] as const;
 export type TutorAction = (typeof TUTOR_ACTIONS)[number];
 
 /**
@@ -105,9 +106,26 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  * (`guess`; `answer` and `why` once picked), then what it changed (`explained`). The same as Gaide's window shows.
  */
 export type CardClaude =
-  | { state: "live"; text: string; file: string; line?: number; follow: boolean }
-  | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string }
-  | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string };
+  /** `spot`: where Claude's line is on screen (global points), when VS Code shows it: the card stands under it. */
+  | { state: "live"; text: string; file: string; line?: number; words?: string; part?: string; follow: boolean; picture?: { label: string }; spot?: Rect }
+  /**
+   * After Claude's turn, at the learner's own speed: each part Claude wrote, one at a time (`at` of `of`). VS Code
+   * boxes its words in blue; Next goes on, and after the last part come the review and the guess.
+   */
+  | { state: "walk"; at: number; of: number; part: string; words?: string; file: string; line?: number; text: string; spot?: Rect }
+  /** Step 6: the picture of an idea Claude's code just added (a ReLU, a Conv2d, a split), the card opened wider. */
+  | { state: "picture"; id: ConceptId; label: string }
+  | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
+  /** A problem Gaide's plain-code review found in Claude's line, shown and explained (the first time; no question). */
+  | { state: "review"; title: string; file: string; line: number; code: string; why: string; fix: string }
+  /**
+   * Step 5, Decide: the learner makes the request. "choices": each setting picked on the card (with why); "gaps" and
+   * "write": the text is typed in Gaide's window (the card can't take keys). Copy waits until every check is ok.
+   */
+  | { state: "decide"; level: "choices" | "gaps" | "write"; choices: { name: string; options: string[]; picked: number; why: string }[]; checks: { label: string; ok: boolean }[]; ok: boolean }
+  /** Training now: the live loss chart (metrics.jsonl), with the overfitting alert when the rule saw it. */
+  | { state: "chart"; points: { epoch: number; train?: number; test?: number }[]; overfit: { best: number; text: string } | null }
+  | { state: "explained"; ai: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string; picture?: { label: string } };
 
 export type CardTutor =
   | { state: "offer"; text: string }
@@ -363,14 +381,40 @@ export type TeachView = {
   /** What Claude Code just changed, explained (streams in). */
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
   /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
-  live: { part: string; what: string; text: string; file: string; line?: number } | null;
+  /** `words`: the words on the line that make it this part (VS Code boxes them in blue; the card names them). */
+  live: { part: string; what: string; text: string; file: string; line?: number; words?: string; spot?: Rect } | null;
+  /** After the coding AI's turn: its parts, one at a time, before the review and the guess (`at`: the one shown). */
+  walk: { at: number; parts: { part: string; what: string; text: string; file: string; line?: number; words?: string }[]; spot?: Rect } | null;
   /** Follow along (the learner turns it on): Gaide's helper in VS Code opens each file Claude writes, keyboard left where it is. */
   follow: boolean;
   /**
    * After the coding AI's turn: a guess on one key line it wrote, about a part whose live card they saw. `picked`: their
    * choice, or "not sure"; `answer` and `why` are only sent once they've picked. The explanation waits until then.
    */
-  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string } | null;
+  turnGuess: { part: string; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string } | null;
+  /**
+   * After the coding AI's turn: a problem the plain-code review (core/codeReview.ts) found on a line it added, shown
+   * and explained. Later times the same problem comes as a question (in `turnGuess`, with a `label`).
+   */
+  review: { kind: string; title: string; file: string; line: number; code: string; why: string; fix: string } | null;
+  /**
+   * The live loss chart: metrics.jsonl in the project, one point per epoch (core/metrics.ts). `overfit`: the test loss
+   * went up 2 epochs in a row while the train loss went down; `best` is the epoch to stop near.
+   */
+  /** Decide (core/decide.ts): the learner's request for the step on screen, its level, picks and checklist. */
+  decide: {
+    stepId: string;
+    level: "choices" | "gaps" | "write";
+    choices: { name: string; options: string[]; why: string[]; picked: number }[];
+    text: string;
+    checks: { label: string; ok: boolean }[];
+    ok: boolean;
+    /** They asked for Gaide's version: this request doesn't count toward the next level. */
+    gaide: boolean;
+  } | null;
+  /** An idea with a picture that Claude's code added this turn (shared/concepts.ts pictureInCode): offered, or open. */
+  picture: { id: ConceptId; label: string; open: boolean } | null;
+  metrics: { points: { epoch: number; train?: number; test?: number }[]; overfit: { at: number; best: number; text: string } | null } | null;
   /** The Claude Code prompt for the current step. */
   prompt: { stepId: string; prompt?: string; tip?: string; loading: boolean; error?: string } | null;
   /** The latest answer from the hint ladder (streams in). */
@@ -530,7 +574,13 @@ export type Api = {
     predict: (option: number) => Promise<void>;
     turnGuess: (option: number | "not sure") => Promise<void>;
     /** Show me: VS Code opens the file at the line, of the live card or of the guess. */
-    showMe: (what: "live" | "guess") => Promise<void>;
+    showMe: (what: "live" | "guess" | "review") => Promise<void>;
+    /** Decide: pick option `option` of setting `row`; the request's text (levels 2 and 3); Gaide's own version. */
+    decidePick: (row: number, option: number) => Promise<void>;
+    decideText: (text: string) => Promise<void>;
+    decideGaide: () => Promise<void>;
+    /** "Got It" on a review: the turn's explanation comes next. */
+    reviewOk: () => Promise<void>;
     setFollow: (on: boolean) => Promise<void>;
     explainBack: (answer: string) => Promise<void>;
     dismiss: (what: "explanation" | "hint" | "explainBack" | "stuck") => Promise<void>;

@@ -1,11 +1,14 @@
-// The cursor guide's card (PRD §5.9): a FIG. label, the step's title, and what to do as an action strip, a row of
-// small pictures (the app, then paste, then Return; shared/strip.ts), then the command to type. Words stay only for
-// what the strip can't show. A thin leader line runs from the card to the exact spot (Overlay.tsx). When the step's
-// check passes, the card shows a green check; then the next card slides in. Why a step matters is in Gaide's window.
+// The cursor guide's card (PRD §5.9), in three parts so a beginner is never flooded:
+//   1. What to do: the step's title, the action strip (shared/strip.ts), the code and Copy, Done.
+//   2. What's happening: one status line (Claude writing or its part walked, what Gaide sees, Claude done, training).
+//   3. Learn more: closed at first; why, the guesses, Claude's changes, a picture, Stuck? as rows, one open at a time.
+// A thin leader line runs from the card to the exact spot (Overlay.tsx). When the step's check passes, the card shows
+// a green check; then the next card slides in.
 import {
   AppWindow,
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
@@ -30,6 +33,53 @@ import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
 import { Spinner } from "../ui.tsx";
+import { LossChart } from "./LossChart.tsx";
+import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
+import { shortRequestSay } from "../../../shared/requestPreview.ts";
+import { CARD_PICTURE_SAYS, CardPicture } from "../explore/CardPicture.tsx";
+
+/** The status line while training: "epoch 2 · loss 0.41 ↓" (the arrow: training loss went down or up since the last epoch). */
+function trainingWords(points: { epoch: number; train?: number }[]): string {
+  const last = points.at(-1);
+  const losses = points.map((p) => p.train).filter((v): v is number => v !== undefined);
+  const [prev, now] = [losses.at(-2), losses.at(-1)];
+  if (!last || now === undefined) return `Training now: epoch ${last?.epoch ?? 1}.`;
+  const arrow = prev === undefined ? "" : now < prev ? " ↓" : now > prev ? " ↑" : "";
+  return `epoch ${last.epoch} · loss ${now.toFixed(2)}${arrow}`;
+}
+
+/** The full chart, under the status line: training and test loss, the last numbers, and one line on what the gap means. */
+function ChartBlock({ points, overfit }: { points: { epoch: number; train?: number; test?: number }[]; overfit: { best: number; text: string } | null }) {
+  const lastOf = (key: "train" | "test") => points.map((p) => p[key]).filter((v): v is number => v !== undefined).at(-1);
+  const [train, test] = [lastOf("train"), lastOf("test")];
+  return (
+    <div className="cc-chart">
+      <LossChart points={points} best={overfit?.best} />
+      <div className="cc-chart-stats">
+        <div>
+          training loss<b>{train?.toFixed(2) ?? "–"}</b>
+        </div>
+        <div>
+          test loss<b>{test?.toFixed(2) ?? "–"}</b>
+        </div>
+      </div>
+      {overfit ? (
+        <p className="cc-alert">
+          <b>Overfitting. </b>
+          {overfit.text}
+        </p>
+      ) : (
+        train !== undefined &&
+        test !== undefined &&
+        test > train && (
+          <p className="cc-chart-hint">
+            Test loss is above training loss. <b>A small gap is normal.</b> A gap that grows means the model memorises.
+          </p>
+        )
+      )}
+    </div>
+  );
+}
 
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
@@ -79,12 +129,13 @@ function Termed({ text }: { text: string }) {
   });
 }
 
-/** The card's width: 360 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
+/** The card's width: 320 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 7.0; // one character of the 11.5 px code font
 export function cardWidth(card: StepCard | null): number {
-  if (!card?.type || card.gaideRuns) return 360;
+  if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
+  if (!card?.type || card.gaideRuns || card.claude?.state === "walk" || card.claude?.state === "live") return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(500, Math.max(360, longest * CHAR_PX + 52)));
+  return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + 40)));
 }
 
 /** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
@@ -275,15 +326,17 @@ const REVIEW_LABEL = "From last time";
 
 
 /** A button in the tutor block. Its click goes to the main process, like Done (the overlay takes clicks only on buttons). */
-function TutorButton({ action, primary, choice, children }: { action: TutorAction; primary?: boolean; choice?: boolean; children: ReactNode }) {
+function TutorButton({ action, primary, choice, round, label, row, children }: { action: TutorAction; primary?: boolean; choice?: boolean; round?: boolean; label?: string; row?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
       tabIndex={-1}
-      className="cc-tutor-btn"
+      className={row ? "cc-tutor-btn cc-more-row" : "cc-tutor-btn"}
       data-action={action}
       data-primary={primary ? "" : undefined}
       data-choice={choice ? "" : undefined}
+      data-round={round ? "" : undefined}
+      aria-label={label}
       onMouseDown={(e) => {
         e.preventDefault();
         void window.api.overlayTutor(action);
@@ -343,16 +396,146 @@ function where(file: string, line?: number) {
  */
 function ClaudeBlock({ c }: { c: CardClaude }) {
   if (c.state === "live")
+    // Claude is writing: the same slim look as the walk (the part, its boxed words, one sentence), with no buttons:
+    // VS Code already shows the line (Follow Along), and the walk after the turn goes through every part.
+    return (
+      <div className="cc-walk" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        <p className="cc-walk-top">
+          <span>Claude is writing</span>
+          <span>{where(c.file, c.line)}</span>
+        </p>
+        <p className="cc-walk-part">
+          {(c.part ?? "this part")[0]!.toUpperCase() + (c.part ?? "this part").slice(1)}
+          {c.words && (
+            <>
+              {" "}
+              <code className="cc-boxed">{c.words}</code>
+            </>
+          )}
+        </p>
+        <p className="cc-walk-text">{c.text}</p>
+      </div>
+    );
+  if (c.state === "walk")
+    // Slim: where, the part and its boxed words, one sentence, then dots and round ‹ › (the step's own text waits).
+    return (
+      <div className="cc-walk" data-boxed={c.words ? "" : undefined} role="status" aria-live="polite">
+        <p className="cc-walk-top">
+          <span>Claude wrote this</span>
+          <span>{where(c.file, c.line)}</span>
+        </p>
+        <p className="cc-walk-part">
+          {c.part[0]!.toUpperCase() + c.part.slice(1)}
+          {c.words && (
+            <>
+              {" "}
+              <code className="cc-boxed">{c.words}</code>
+            </>
+          )}
+        </p>
+        <p className="cc-walk-text">{c.text.replace(/^Right now Claude is writing [^.]*\.\s*/, "").replace(/^Claude wrote [^.]*\.\s*/, "") || c.text}</p>
+        <div className="cc-walk-bot">
+          <span className="cc-walk-dots" aria-label={`Part ${c.at} of ${c.of}`}>
+            {Array.from({ length: c.of }, (_, i) => (
+              <i key={i} data-on={i === c.at - 1 ? "" : undefined} />
+            ))}
+          </span>
+          <span className="cc-walk-btns">
+            {c.at > 1 && (
+              <TutorButton action="walk-back" round label="Back">
+                <ChevronLeft size={14} strokeWidth={2.4} aria-hidden />
+              </TutorButton>
+            )}
+            <TutorButton action="walk-next" primary round={c.at < c.of} label={c.at < c.of ? "Next part" : "Done"}>
+              {c.at < c.of ? <ChevronRight size={14} strokeWidth={2.4} aria-hidden /> : "Done"}
+            </TutorButton>
+          </span>
+        </div>
+      </div>
+    );
+  if (c.state === "decide")
     return (
       <div className="cc-claude" role="status" aria-live="polite">
-        <span className="cc-label">Claude wrote this</span>
-        <p className="cc-claude-file">{where(c.file, c.line)}</p>
-        <p>{c.text}</p>
+        <span className="cc-label">You make the request</span>
+        <p>{DECIDE_ASK[c.level]}</p>
+        {c.level === "choices" &&
+          c.choices.map((row, r) => (
+            <div key={row.name} className="cc-decide-row">
+              <p className="cc-guess-q">{SETTING_QUESTION[row.name] ?? row.name}</p>
+              <div className="cc-tutor-row cc-decide-chips">
+                {row.options.map((o, i) => (
+                  <TutorButton key={i} action={`pick-${r}-${i}` as TutorAction} primary={i === row.picked}>
+                    {o}
+                  </TutorButton>
+                ))}
+              </div>
+              <p className="cc-decide-why">{row.why}</p>
+            </div>
+          ))}
+        <p className="cc-decide-checks">
+          {c.checks.map((x) => (
+            <span key={x.label} data-ok={x.ok ? "" : undefined}>
+              {x.ok ? "✓" : "○"} {x.label}
+            </span>
+          ))}
+        </p>
+        {c.level !== "choices" && (
+          <div className="cc-tutor-row">
+            <TutorButton action="decide-open" primary>
+              Write It in Gaide
+            </TutorButton>
+            <TutorButton action="decide-gaide">Show Gaide’s Version</TutorButton>
+          </div>
+        )}
+      </div>
+    );
+  if (c.state === "picture")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">See it: {c.label}</span>
+        <p>{CARD_PICTURE_SAYS[c.id]}</p>
+        <div style={{ marginTop: 6 }}>
+          <CardPicture id={c.id} />
+        </div>
         <div className="cc-tutor-row">
-          <TutorButton action="showme" primary>
-            Show Me
+          <TutorButton action="picture-close" primary>
+            Got It
           </TutorButton>
-          <TutorButton action="follow">{c.follow ? "✓ " : ""}Follow Along</TutorButton>
+          <TutorButton action="picture-try">Try It in Gaide</TutorButton>
+        </div>
+      </div>
+    );
+  if (c.state === "chart")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Training now</span>
+        <p className="cc-claude-file">metrics.jsonl · epoch {c.points.at(-1)?.epoch}</p>
+        <LossChart points={c.points} best={c.overfit?.best} />
+        {c.overfit && (
+          <p className="cc-alert">
+            <b>Overfitting. </b>
+            {c.overfit.text}
+          </p>
+        )}
+      </div>
+    );
+  if (c.state === "review")
+    return (
+      <div className="cc-claude" role="status" aria-live="polite">
+        <span className="cc-label">Gaide checked Claude’s code</span>
+        <p className="cc-claude-file">{where(c.file, c.line)}</p>
+        <pre className="cc-claude-line">{c.code}</pre>
+        <p className="cc-guess-q">{c.title}.</p>
+        <p>{c.why}</p>
+        <p>
+          <b>Fix: </b>
+          {c.fix}
+        </p>
+        <div className="cc-tutor-row">
+          <TutorButton action="review-ok" primary>
+            Got It
+          </TutorButton>
+          <TutorButton action="showme">Show Me</TutorButton>
         </div>
       </div>
     );
@@ -361,9 +544,9 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
     const picks: TutorAction[] = ["turn-0", "turn-1", "turn-2", "turn-3"];
     return (
       <div className="cc-claude" role="status" aria-live="polite">
-        <span className="cc-label">Your guess</span>
+        <span className="cc-label">{c.label ?? "Your guess"}</span>
         <p className="cc-claude-file">{where(c.file)}</p>
-        <pre className="cc-claude-line">{c.line}</pre>
+        {c.line && <pre className="cc-claude-line">{c.line}</pre>}
         <p className="cc-guess-q">{c.question}</p>
         {!answered && (
           <div className="cc-claude-picks">
@@ -441,6 +624,13 @@ type Box = { x: number; y: number; w: number; h: number };
 const partOf = new Map<string, number>();
 
 /** Where a button is inside the card (its offsets added up to the card's own corner). */
+/** The bar and the title below it, as one box (the gap between them too, so no press falls through it). */
+function gripBox(bar: Box, title: Box | null): Box {
+  if (!title) return bar;
+  const [x, y] = [Math.min(bar.x, title.x), Math.min(bar.y, title.y)];
+  return { x, y, w: Math.max(bar.x + bar.w, title.x + title.w) - x, h: Math.max(bar.y + bar.h, title.y + title.h) - y };
+}
+
 function boxIn(card: HTMLElement, b: HTMLElement): Box {
   let [x, y] = [0, 0];
   for (let e: HTMLElement | null = b; e && e !== card; e = e.offsetParent as HTMLElement | null) [x, y] = [x + e.offsetLeft, y + e.offsetTop];
@@ -491,9 +681,11 @@ export function CursorCard({
   onGrip?: (e: { x: number; y: number }) => void;
   onUngrip?: () => void;
 }) {
+  // A request to the coding AI with its own explanation: the card says it short (the explanation is in Learn more).
+  const shortRequest = card?.owner === "codingAi" && !!card.explain;
   // While Gaide runs the step, its timer says how long it takes: no "about 3 minutes" chip as well.
-  const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title }).flatMap((b) =>
-    b.kind === "chips" && card?.running ? (b.chips.some((c) => c.kind !== "wait") ? [{ ...b, chips: b.chips.filter((c) => c.kind !== "wait") }] : []) : [b],
+  const blocks = actionStrip(shortRequest ? shortRequestSay(card!.say ?? text) : (card?.say ?? text), { app: card?.app, title: card?.title }).flatMap((b) =>
+    b.kind === "chips" && card?.running ? (b.chips.some((ch) => ch.kind !== "wait") ? [{ ...b, chips: b.chips.filter((ch) => ch.kind !== "wait") }] : []) : [b],
   );
   const own = card?.own ?? [];
   const root = useRef<HTMLDivElement>(null);
@@ -506,32 +698,15 @@ export function CursorCard({
       return next;
     });
 
-  // ---------- the parts ----------
-  const parts: { key: string; node: ReactNode }[] = [];
-  const before = card && (card.ran || card.result || card.intro || card.guess?.label || card.note);
-  if (before)
-    parts.push({
-      key: "before",
-      node: (
-        <>
-          {card.ran && (
-            <div className="cc-ran">
-              <span className="cc-label">Your run · {card.ran.title}</span>
-              <p>
-                <Termed text={card.ran.text} />
-              </p>
-            </div>
-          )}
-          {card.result && <ResultBlock r={card.result} />}
-          {card.intro && <IntroBlock i={card.intro} />}
-          {card.guess?.label && <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} />}
-          {card.note && <p className="cc-note">{card.note}</p>}
-        </>
-      ),
-    });
-  // A guess about the step comes before doing it: guess, then do, then see.
-  if (card?.guess && !card.guess.label) parts.push({ key: "guess", node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
+  const c = card?.claude;
+  // Claude's parts walked one at a time, after its turn.
+  const walking = c?.state === "walk";
+  // Following Claude's code (while it writes, and the walk after): the card is the step's title and Claude's part,
+  // under the line it is about. What to do comes back when the learner is done with the parts.
+  const following = walking || c?.state === "live";
 
+  // ---------- what to do: the step's own words, then its code a few lines at a time ----------
+  const parts: { key: string; node: ReactNode }[] = [];
   // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
   const pieces = card?.type && !card.gaideRuns && !card.owner ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
   // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
@@ -540,16 +715,15 @@ export function CursorCard({
   // Where the lines go, in words (never line numbers: they read like the file's own). "In x.py, at the end": the
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
-  const verb = card?.owner === "ai" ? "paste" : "type";
   const request = card?.owner === "codingAi";
   const pieceLabel = (i: number) =>
-    i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;
+    i > 0 ? "Then, right under those, paste:" : appendTo ? `At the end of ${appendTo}, under what's there, paste:` : pieces && pieces.length > 1 ? "Paste these lines:" : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
   const doCount = pieces?.length ?? 1;
   // What to type comes right under the row that says to type or paste it: the words after that row (what happens
   // next, what to wait for) go under the box and its Copy button. "Type claude and press Return" first, then "press
   // Return at each question…", not the other way round. Only for one box (code in parts keeps its words on top).
-  const typeRow = card?.type && doCount === 1 ? blocks.findIndex((b) => b.kind === "chips" && b.chips.some((c) => c.kind === "type" || c.kind === "paste")) : -1;
+  const typeRow = card?.type && doCount === 1 ? blocks.findIndex((b) => b.kind === "chips" && b.chips.some((ch) => ch.kind === "type" || ch.kind === "paste")) : -1;
   const [topBlocks, underBlocks] = typeRow >= 0 ? [blocks.slice(0, typeRow + 1), blocks.slice(typeRow + 1)] : [blocks, []];
   const strip = (bs: typeof blocks) =>
     bs.map((b, k) =>
@@ -560,10 +734,10 @@ export function CursorCard({
       ) : (
         <div key={k} className="cc-strip">
           {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
-          {b.chips.map((c, j) => (
+          {b.chips.map((ch, j) => (
             <span key={j} className="cc-step">
               {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
-              <ChipView chip={c} boxed={card?.type} at={card?.at} />
+              <ChipView chip={ch} boxed={card?.type} at={card?.at} />
             </span>
           ))}
         </div>
@@ -598,16 +772,8 @@ export function CursorCard({
               </p>
             </div>
           )}
-          {/* A request to the coding AI: first what it will write and why, then the request (teach, then do). */}
-          {request && card?.explain && (
-            <div className="cc-explain">
-              <span className="cc-label">What it will write</span>
-              <p>
-                <Words text={card.explain} />
-              </p>
-            </div>
-          )}
-          {card?.type && (
+          {/* A short request: only Copy here (the card's words said what it asks for). */}
+          {card?.type && !shortRequest && (
             <div className="cc-type">
               {pieces && pieceLabel(i) && <p className="cc-where">{pieceLabel(i)}</p>}
               {(card.gaideRuns || own.length > 0 || card.owner) && (
@@ -647,14 +813,6 @@ export function CursorCard({
               )}
             </div>
           )}
-          {last && !request && card?.explain && (
-            <div className="cc-explain">
-              <span className="cc-label">What these lines do</span>
-              <p>
-                <Words text={card.explain} />
-              </p>
-            </div>
-          )}
           {last && children}
           {i === 0 && underBlocks.length > 0 && <div className="cc-do cc-do-after">{strip(underBlocks)}</div>}
           {last && card?.running && !done && <RunningBlock r={card.running} />}
@@ -663,19 +821,73 @@ export function CursorCard({
     });
   }
 
+  // ---------- what's happening: one line that changes ----------
+  // Claude writing or walked through: its part, under the line. Else what Gaide sees, Claude's turn done, or training.
+  const ai = c?.state === "explained" ? c.ai : "Claude";
+  let status: ReactNode = null;
+  if (c && following) status = <ClaudeBlock c={c} />;
+  else if (card?.hint && !card.tutor)
+    status = (
+      <div className="cc-status" data-tone="warn" role="status">
+        <i aria-hidden />
+        <p>
+          <Words text={card.hint} />
+        </p>
+      </div>
+    );
+  else if (c && (c.state === "explained" || c.state === "guess" || c.state === "review"))
+    status = (
+      <div className="cc-status" data-tone={c.state === "review" ? "warn" : "done"} role="status">
+        <i aria-hidden />
+        <p>
+          <b>{ai} is done.</b> {c.state === "review" ? "Gaide found a problem in its code: see below." : "See what it did below."}
+        </p>
+      </div>
+    );
+
+  // ---------- Learn more: the extras, closed, one open at a time ----------
+  type Item = { key: string; label: string; node?: ReactNode; action?: TutorAction };
+  const items: Item[] = [];
+  const see = card ? conceptIn(card.title, card.why, card.explain, card.type) : null;
+  if (card?.why) items.push({ key: "why", label: "Why this step", node: <p className="cc-more-text"><Termed text={card.why} /></p> });
+  if (card?.intro) items.push({ key: "intro", label: `About this part: ${card.intro.part}`, node: <IntroBlock i={card.intro} /> });
+  if (card?.ran) items.push({ key: "ran", label: `Your run: ${card.ran.title}`, node: <p className="cc-more-text"><Termed text={card.ran.text} /></p> });
+  if (card?.result) items.push({ key: "result", label: "How your last guess went", node: <ResultBlock r={card.result} /> });
+  if (card?.guess) items.push({ key: "guess", label: card.guess.label ?? (card.guess.picked === null ? "Guess first" : "Your guess"), node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
+  if (card?.note) items.push({ key: "note", label: card.note, node: <p className="cc-more-text">{card.note}</p> });
+  if (card?.explain) items.push({ key: "explain", label: request ? "What it will write" : "What these lines do", node: <p className="cc-more-text"><Words text={card.explain} /></p> });
+  if (c?.state === "guess") items.push({ key: "c-guess", label: c.picked === null ? "Guess what Claude's code does" : "Your guess on Claude's code", node: <ClaudeBlock c={c} /> });
+  if (c?.state === "review") items.push({ key: "c-review", label: "Gaide checked Claude's code", node: <ClaudeBlock c={c} /> });
+  if (c?.state === "explained") items.push({ key: "c-explained", label: `What ${c.ai} changed`, node: <ClaudeBlock c={c} /> });
+  if (c?.state === "picture") items.push({ key: "c-picture", label: `See it: ${c.label}`, node: <ClaudeBlock c={c} /> });
+  else if (c && "picture" in c && c.picture) items.push({ key: "picture", label: `See it: ${c.picture.label}`, action: "picture" });
+  else if (see) items.push({ key: "see", label: `See it: ${see.label}`, action: "see" });
+  if (card?.tutor) items.push({ key: "stuck", label: "Stuck? Gaide looked", node: <TutorBlock t={card.tutor} /> });
+  else if (card?.canAsk || (askable && card)) items.push({ key: "stuck", label: "Stuck? Ask Gaide", action: "help" });
+
+  // Opened by the learner (here, or in the main process: the tutor, a picture), or a problem in Claude's code.
+  const forced = card?.tutor ? "stuck" : c?.state === "picture" ? "c-picture" : c?.state === "review" ? "c-review" : null;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  useEffect(() => {
+    setMoreOpen(false);
+    setOpenKey(null);
+  }, [stepId]);
+  // Training: the status line has a "chart" button; it opens the full chart under it (by itself on overfitting).
+  const chart = !status && c?.state === "chart" ? c : null;
+  // null: not clicked yet, so it follows the overfitting alert.
+  const [chartOpen, setChartOpen] = useState<boolean | null>(null);
+  useEffect(() => setChartOpen(null), [stepId]);
+  const chartShown = chartOpen ?? !!chart?.overfit;
+  const listOpen = moreOpen || !!forced;
+  const itemOpen = forced ?? openKey;
+
   const shown = all ? -1 : Math.min(page, parts.length - 1);
   const onLast = all || shown === parts.length - 1;
   // A hard word's meaning stays open until clicked again, or the learner moves to another part or step.
   const [meaning, setMeaning] = useState<Meaning | null>(null);
-  const see = card ? conceptIn(card.title, card.why, card.explain, card.type) : null;
-  useEffect(() => setMeaning(null), [stepId, shown]);
+  useEffect(() => setMeaning(null), [stepId, shown, itemOpen]);
   const terms = { seen: new Set<string>(), open: meaning, toggle: (m: Meaning) => setMeaning((o) => (o?.word === m.word ? null : m)) };
-  // A guess picked: on to doing the step.
-  const picked = card?.guess && !card.guess.label ? card.guess.picked : null;
-  const guessPart = parts.findIndex((p) => p.key === "guess");
-  useEffect(() => {
-    if (picked !== null && picked !== undefined && guessPart >= 0) setPage((p) => (p === guessPart ? p + 1 : p));
-  }, [picked, guessPart]);
 
   // Where the buttons are now, for the overlay (it takes clicks only on them). Said after every render: the overlay
   // may have put its own (measured) boxes back for the same step, and keeps ours only if they differ.
@@ -686,15 +898,18 @@ export function CursorCard({
     const copy = q(".guide-copy")[0];
     const doneBtn = q(".cc-done-btn")[0];
     const bar = q(".cc-bar")[0];
+    const title = q(".cc-title")[0];
     const l: CardLayout = {
       h: el.offsetHeight,
       copy: copy ? boxIn(el, copy) : null,
       choices: q(".cc-choice").map((b) => boxIn(el, b)),
       done: doneBtn ? boxIn(el, doneBtn) : null,
       tutor: q(".cc-tutor-btn").map((b) => ({ ...boxIn(el, b), action: b.dataset.action as TutorAction })),
-      pages: q(".cc-page-btn").map((b) => boxIn(el, b)),
+      // Next and Back, and the Learn more list's own buttons (they open and close here, on the card).
+      pages: q(".cc-page-btn, .cc-more-btn").map((b) => boxIn(el, b)),
       terms: q(".cc-term").map((b) => boxIn(el, b)),
-      grip: bar && onGrip ? boxIn(el, bar) : null,
+      // The top bar and the step's title, as one handle (the bar alone was too thin to find).
+      grip: bar && onGrip ? gripBox(boxIn(el, bar), title ? boxIn(el, title) : null) : null,
     };
     onLayout(l);
   });
@@ -703,138 +918,179 @@ export function CursorCard({
     setPage(Math.max(0, Math.min(parts.length - 1, to)));
     window.api.overlayRelease();
   };
-  const pageButton = (to: number, label: ReactNode, primary?: boolean) => (
+  /** A button that acts here on the card (Next, Back, Learn more and its rows). */
+  const here = (cls: string, onPress: () => void, body: ReactNode, attrs?: Record<string, string | undefined>) => (
     <button
       type="button"
       tabIndex={-1}
-      className="cc-page-btn"
-      data-primary={primary ? "" : undefined}
+      className={cls}
+      {...attrs}
       onMouseDown={(e) => {
         e.preventDefault();
-        go(to);
+        onPress();
+        window.api.overlayRelease();
       }}
       onMouseLeave={() => window.api.overlayRelease()}
     >
-      {label}
+      {body}
     </button>
+  );
+  const pageButton = (to: number, label: ReactNode, primary?: boolean) => here("cc-page-btn", () => go(to), label, { "data-primary": primary ? "" : undefined });
+
+  const chartLine = chart && (
+    <>
+      <div className="cc-status" data-tone={chart.overfit ? "warn" : "busy"} role="status">
+        <i aria-hidden />
+        <p>{chart.overfit ? "Training: it starts to overfit." : trainingWords(chart.points)}</p>
+        {here("cc-more-btn cc-chart-btn", () => setChartOpen(!chartShown), chartShown ? "▴ chart" : "▾ chart")}
+      </div>
+      {chartShown && <ChartBlock points={chart.points} overfit={chart.overfit} />}
+    </>
+  );
+
+  const more = items.length > 0 && (
+    <div className="cc-more" data-open={listOpen ? "" : undefined}>
+      {here(
+        "cc-more-btn cc-more-head",
+        () => {
+          setMoreOpen(!listOpen);
+          if (listOpen) setOpenKey(null);
+        },
+        <>
+          {listOpen ? <ChevronDown size={13} strokeWidth={2.4} aria-hidden /> : <ChevronRight size={13} strokeWidth={2.4} aria-hidden />}
+          Learn more{!listOpen && <span className="cc-more-n">{items.length}</span>}
+        </>,
+      )}
+      {listOpen &&
+        items.map((it) =>
+          it.action ? (
+            <TutorButton key={it.key} action={it.action} row>
+              <span>{it.label}</span>
+              <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+            </TutorButton>
+          ) : (
+            <div key={it.key} className="cc-more-item" data-open={itemOpen === it.key ? "" : undefined}>
+              {here(
+                "cc-more-btn cc-more-row",
+                () => setOpenKey(itemOpen === it.key ? null : it.key),
+                <>
+                  <span>{it.label}</span>
+                  {itemOpen === it.key ? <ChevronDown size={12} strokeWidth={2.4} aria-hidden /> : <ChevronRight size={12} strokeWidth={2.4} aria-hidden />}
+                </>,
+              )}
+              {itemOpen === it.key && <div className="cc-more-body">{it.node}</div>}
+            </div>
+          ),
+        )}
+    </div>
   );
 
   return (
     <TermsCtx.Provider value={terms}>
       <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
-      <header
-        className="cc-bar"
-        data-grip={onGrip ? "" : undefined}
-        title={onGrip ? "Drag to move the card. Double-click: Gaide places it again." : undefined}
-        onMouseDown={(e) => {
-          if (!onGrip) return;
-          e.preventDefault();
-          if (e.detail >= 2) return onUngrip?.();
-          onGrip({ x: e.clientX, y: e.clientY });
-        }}
-      >
-        {/* How far through the plan: a round bar, as on the course pages, then the step's number. */}
-        <span className="cc-track" aria-hidden>
-          {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} />}
-        </span>
-        <span className="cc-fig">{done ? "Done" : card ? `${card.n} of ${card.of}` : "Gaide"}</span>
-        {!all && parts.length > 1 && (
-          <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
-            {parts.map((p, i) => (
-              <i key={p.key} data-on={i === shown ? "" : undefined} />
-            ))}
+        <header
+          className="cc-bar"
+          data-grip={onGrip ? "" : undefined}
+          title={onGrip ? "Drag to move the card. Double-click: Gaide places it again." : undefined}
+          onMouseDown={(e) => {
+            if (!onGrip) return;
+            e.preventDefault();
+            if (e.detail >= 2) return onUngrip?.();
+            onGrip({ x: e.clientX, y: e.clientY });
+          }}
+        >
+          {/* How far through the plan: a round bar, as on the course pages, then the step's number. */}
+          <span className="cc-track" aria-hidden>
+            {card && card.of > 0 && <i className="cc-progress" style={{ width: `${Math.min(100, ((card.n - (done ? 0 : 1)) / card.of) * 100)}%` }} />}
           </span>
-        )}
-        <span className="cc-check" aria-hidden>
-          <Check size={11} strokeWidth={3} />
-        </span>
-      </header>
-      {card && <p className="cc-title">{card.title}</p>}
-      {/* Why this step, in a line: on the first part, so the code that follows has a reason. */}
-      {card?.why && (all || shown === 0) && (
-        <p className="cc-why">
-          <Termed text={card.why} />
-        </p>
-      )}
-      {/* A hard idea in this step: its interactive picture is in Gaide's window. */}
-      {see && (all || shown === 0) && (
-        <div className="cc-tutor-row">
-          <TutorButton action="see">See it: {see.label}</TutorButton>
-        </div>
-      )}
-      {all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
-      {meaning && (
-        <div className="cc-meaning" role="status" aria-live="polite">
-          <span className="cc-label">{meaning.word}</span>
-          <p>{meaning.means}</p>
-        </div>
-      )}
-      {/* Once the tutor has looked, its answer takes the check's place: one explanation, not two. */}
-      {card?.hint && !(card.tutor && card.tutor.state !== "offer") && (
-        <div className="cc-hint" role="status">
-          <span className="cc-label">Gaide sees</span>
-          <p>
-            <Words text={card.hint} />
+          <span className="cc-fig">{done ? "Done" : card ? `${card.n} of ${card.of}` : "Gaide"}</span>
+          {!all && !following && parts.length > 1 && (
+            <span className="cc-dots" aria-label={`Part ${shown + 1} of ${parts.length}`}>
+              {parts.map((p, i) => (
+                <i key={p.key} data-on={i === shown ? "" : undefined} />
+              ))}
+            </span>
+          )}
+          <span className="cc-check" aria-hidden>
+            <Check size={11} strokeWidth={3} />
+          </span>
+        </header>
+        {card && (
+          <p
+            className="cc-title"
+            data-grip={onGrip ? "" : undefined}
+            onMouseDown={(e) => {
+              if (!onGrip) return;
+              e.preventDefault();
+              if (e.detail >= 2) return onUngrip?.();
+              onGrip({ x: e.clientX, y: e.clientY });
+            }}
+          >
+            {card.title}
           </p>
-          {card.canAsk && !card.tutor && (
+        )}
+        {following ? null : all ? parts.map((p) => <div key={p.key}>{p.node}</div>) : parts[shown]?.node}
+        {/* You make the request (With Claude): that is what to do now. */}
+        {c?.state === "decide" && <ClaudeBlock c={c} />}
+        {status ?? chartLine}
+        {meaning && !following && (
+          <div className="cc-meaning" role="status" aria-live="polite">
+            <span className="cc-label">{meaning.word}</span>
+            <p>{meaning.means}</p>
+          </div>
+        )}
+        {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
+        {card?.noPermission && (
+          <div className="cc-hint" role="alert">
+            <span className="cc-label">Gaide can’t point</span>
+            <p>Your Mac turned off Gaide’s Accessibility switch, so there is no arrow. The steps and checks still work.</p>
             <div className="cc-tutor-row">
-              <TutorButton action="help" primary>
-                Why? Ask Gaide
+              <TutorButton action="permission" primary>
+                Fix in Settings
               </TutorButton>
             </div>
-          )}
-        </div>
-      )}
-      {card?.tutor && <TutorBlock t={card.tutor} />}
-      {card?.claude && <ClaudeBlock c={card.claude} />}
-      {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
-      {card?.noPermission && (
-        <div className="cc-hint" role="alert">
-          <span className="cc-label">Gaide can’t point</span>
-          <p>Your Mac turned off Gaide’s Accessibility switch, so there is no arrow. The steps and checks still work.</p>
-          <div className="cc-tutor-row">
-            <TutorButton action="permission" primary>
-              Fix in Settings
-            </TutorButton>
           </div>
-        </div>
-      )}
-      <footer className="cc-foot">
-        {askable && (
-          <>
-            <kbd className="guide-key">⌥G</kbd>
-            <span>Ask</span>
-          </>
         )}
-        <span className="cc-foot-end">
-          {!all && shown > 0 && pageButton(shown - 1, <ChevronLeft size={12} strokeWidth={2.4} aria-label="Back" />)}
-          {!onLast &&
-            pageButton(
-              shown + 1,
+        {more}
+        {!walking && (
+          <footer className="cc-foot">
+            {askable && (
               <>
-                Next
-                <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
-              </>,
-              true,
+                <kbd className="guide-key">⌥G</kbd>
+                <span>Ask</span>
+              </>
             )}
-          {card && !done && onDone && onLast && (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="cc-done-btn"
-              data-hot={hotDone ? "" : undefined}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onDone();
-              }}
-              onMouseLeave={() => window.api.overlayRelease()}
-            >
-              Done
-              <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
-            </button>
-          )}
-        </span>
-      </footer>
+            <span className="cc-foot-end">
+              {!all && !following && shown > 0 && pageButton(shown - 1, <ChevronLeft size={12} strokeWidth={2.4} aria-label="Back" />)}
+              {!onLast &&
+                !following &&
+                pageButton(
+                  shown + 1,
+                  <>
+                    Next
+                    <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
+                  </>,
+                  true,
+                )}
+              {card && !done && onDone && onLast && !following && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="cc-done-btn"
+                  data-hot={hotDone ? "" : undefined}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onDone();
+                  }}
+                  onMouseLeave={() => window.api.overlayRelease()}
+                >
+                  Done
+                  <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
+                </button>
+              )}
+            </span>
+          </footer>
+        )}
       </div>
     </TermsCtx.Provider>
   );

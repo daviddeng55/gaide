@@ -72,9 +72,12 @@ test("VS Code's terminal: the exit code says whether a command failed", () => {
 test("follow along: Gaide writes the file and line for the helper to open, and stopping clears it", () => {
   const dir = mkdtempSync(join(tmpdir(), "gaide-editor-"));
   const e = new EditorTerminal({ dir, install: false });
-  e.follow("/proj/train.py", 12, 5000);
+  e.follow("/proj/train.py", 12, undefined, 5000);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "follow.json"), "utf8")), { at: 5000, path: "/proj/train.py", line: 12 });
-  e.follow("/proj/nb.ipynb", undefined, 6000);
+  // The words to box in blue, by column.
+  e.follow("/proj/train.py", 8, { from: 14, to: 30 }, 5500);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "follow.json"), "utf8")), { at: 5500, path: "/proj/train.py", line: 8, words: { from: 14, to: 30 } });
+  e.follow("/proj/nb.ipynb", undefined, { from: 0, to: 4 }, 6000);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "follow.json"), "utf8")), { at: 6000, path: "/proj/nb.ipynb" });
   e.stop();
   assert.equal(existsSync(join(dir, "follow.json")), false);

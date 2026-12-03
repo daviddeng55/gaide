@@ -139,13 +139,57 @@ export async function smokeCard(c: DevContext, dir: string) {
   await wait(1600);
   await shot("card-review.png");
 
+  // 3a. A request to Claude Code: page 1 what it will write, page 2 paste and Copy.
+  const request = {
+    title: "Ask Claude Code: keep some messages for the test",
+    n: 23,
+    of: 36,
+    say: "First read what Claude Code will write, below. Then, in Terminal, where Claude Code is open, click the line you type on, paste the request (press ⌘V) and press Return. When it asks for permission to make or change a file, press Return to say yes. While it writes, the card says which part it is on; **Show Me** opens the file there.",
+    why: "You test a filter on messages it never learned from, like new texts on a real phone. A quarter of the messages are kept back for that.",
+    explain: "`train_test_split` shuffles the rows and cuts them in two: `test_size=0.25` keeps 25% for the test. `random_state=42` makes the shuffle the same every time, so your numbers match these.",
+    type: "Create baseline.py in this project: …\nSettings: test_size = 0.25.",
+    app: "Terminal",
+    owner: "codingAi" as const,
+  };
+  await c.overlay.point({ x: 260, y: 160 }, request.say, { card: request as never });
+  await wait(1400);
+  await shot("card-request-1.png");
+  await (c.overlay as unknown as { win: { webContents: { executeJavaScript: (s: string) => Promise<unknown> } } }).win.webContents.executeJavaScript(
+    `document.querySelector(".cc-page-btn[data-primary]")?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))`,
+  );
+  await wait(800);
+  await shot("card-request-2.png");
+
   // 3b. With Claude: Claude's turn on the card. While it writes, the guess after the turn, then what it changed.
   const claudeStep = { title: "Train the network", n: 22, of: 36, say: "Paste the request into Claude Code and press Return", app: "VS Code", owner: "codingAi" as const };
   const claudeCards = [
     { state: "live" as const, text: "The training loop: it goes over all the cars 20 times, and each time the network gets a little better.", file: "train.py", line: 14, follow: false },
+    { state: "live" as const, text: "Right now Claude is writing the split. It helps check the model on data it never saw, and it is for an honest test. Claude set test_size = 0.25: the share of the rows kept back for the test (0.2 is 20%).", file: "baseline.py", line: 8, words: "train_test_split", part: "the split", follow: true },
+    { state: "walk" as const, at: 2, of: 4, part: "the train and test split", words: "train_test_split", file: "baseline.py", line: 8, text: "Right now Claude is writing the train and test split. It helps check the model on data it never saw, and it is for an honest test." } as never,
     { state: "guess" as const, file: "train.py", line: "for epoch in range(EPOCHS):", question: "What does this line do?", options: ["Loads the data once", "Repeats the whole training pass EPOCHS times", "Saves the model"], picked: null },
     { state: "explained" as const, ai: "Claude Code", files: [{ path: "train.py", added: 31, removed: 0 }, { path: "net.py", added: 4, removed: 1 }], text: "train.py now trains the network: a loop that goes over the data 20 times, works out the loss, and moves each weight a little to make it smaller. At the end it prints the score on test cars.", done: true },
+    { state: "review" as const, title: "It scales the data before the split", file: "train.py", line: 12, code: "X = StandardScaler().fit_transform(X)", why: "The scaler learns the mean and spread of every row, the test rows too. Then the test is not on new data.", fix: "Split first. Fit the scaler on the training rows only, then use it on the test rows." },
+    {
+      state: "chart" as const,
+      points: [1.0, 0.8, 0.66, 0.6, 0.57, 0.59, 0.63, 0.68].map((test, i) => ({ epoch: i + 1, train: 1.05 - i * 0.11 + i * i * 0.004, test })),
+      overfit: { best: 5, text: "The test loss went up 2 epochs in a row while the training loss went down: the model starts to learn the training data by heart (overfitting). The test loss was lowest at epoch 5: stop near there, or train fewer epochs." },
+    },
   ];
+  claudeCards.push(
+    {
+      state: "decide" as const,
+      level: "choices" as const,
+      choices: [
+        { name: "lr", options: ["0.0001", "0.001", "0.01"], picked: 1, why: "Gaide’s pick. It sets the learning rate: how big a step the optimizer takes each time it changes the weights." },
+        { name: "epochs", options: ["5", "10", "20"], picked: 2, why: "2× bigger: it trains longer, and after a point it learns the training data by heart (overfitting)." },
+      ],
+      checks: [{ label: "the file train.py", ok: true }, { label: "the name model", ok: true }, { label: "keep test data back (the split)", ok: true }, { label: "the metrics.jsonl line each epoch", ok: true }],
+      ok: true,
+    } as never,
+    { state: "decide" as const, level: "write" as const, choices: [], checks: [{ label: "the file train.py", ok: true }, { label: "keep test data back (the split)", ok: false }, { label: "the metrics.jsonl line each epoch", ok: false }], ok: false } as never,
+  );
+  for (const id of ["network", "conv", "split"] as const)
+    claudeCards.push({ state: "picture" as const, id, label: { network: "how a network bends", conv: "a filter sliding over a picture", split: "keeping data back for the test" }[id] } as never);
   for (const [i, claude] of claudeCards.entries()) {
     await c.overlay.point({ x: 260, y: 160 }, claudeStep.say, { card: { ...claudeStep, claude } });
     await wait(1400);

@@ -14,6 +14,8 @@ const OUT = path.join(DIR, "terminal-events.jsonl");
 const FOLLOW = path.join(DIR, "follow.json");
 /** A follow request older than this is old news. */
 const FOLLOW_MS = 10_000;
+/** How long the line Claude is writing stays marked, if no newer line comes first. */
+const MARK_MS = 8_000;
 /** Gaide touches the flag every few seconds while it guides. Older than this: Gaide isn't guiding. */
 const FRESH_MS = 60_000;
 /** How much of a command's output is kept (the end of it). */
@@ -28,21 +30,55 @@ function guiding() {
 }
 
 /**
- * Follow along: opens the file Gaide names (at its line) beside the terminal, with the keyboard left where it is. Only
- * in the window whose folder has the file, and only while Gaide guides.
+ * The line Claude is writing: a soft yellow background over the whole line, a bar on its left edge, and a mark in the
+ * scroll bar, so the eye finds it among Claude's other new lines. One line at a time.
  */
-function watchFollow(context) {
+function makeMark() {
+  return vscode.window.createTextEditorDecorationType({
+    isWholeLine: true,
+    backgroundColor: "rgba(255, 196, 0, 0.16)",
+    borderColor: "rgba(255, 196, 0, 0.9)",
+    borderStyle: "solid",
+    borderWidth: "0 0 0 3px",
+    overviewRulerColor: "rgba(255, 196, 0, 0.9)",
+    overviewRulerLane: vscode.OverviewRulerLane.Full,
+  });
+}
+
+/**
+ * The words on that line that make it the part Gaide's card is about (`train_test_split`, `loss.backward`): a blue
+ * box round them, the same blue as the card's edge, so the eye goes from the card to the words.
+ */
+function makeBox() {
+  return vscode.window.createTextEditorDecorationType({
+    border: "2px solid rgba(47, 111, 237, 0.95)",
+    borderRadius: "4px",
+    backgroundColor: "rgba(47, 111, 237, 0.14)",
+  });
+}
+
+/**
+ * Follow along: opens the file Gaide names (at its line) beside the terminal, with the keyboard left where it is,
+ * puts the line in the middle of the screen and marks it. Only in the window whose folder has the file, and only
+ * while Gaide guides. `now` and `isGuiding` are for tests.
+ */
+function follower(mark, o = {}, box = null) {
   let last = 0;
-  const open = async () => {
-    let req;
-    try {
-      req = JSON.parse(fs.readFileSync(FOLLOW, "utf8"));
-    } catch {
-      return;
+  let marked = null;
+  let timer = null;
+  const unmark = () => {
+    clearTimeout(timer);
+    if (marked) {
+      marked.setDecorations(mark, []);
+      if (box) marked.setDecorations(box, []);
     }
+    marked = null;
+  };
+  const open = async (req) => {
+    const now = o.now ? o.now() : Date.now();
     if (!req || typeof req.path !== "string" || typeof req.at !== "number" || req.at <= last) return;
     last = req.at;
-    if (Date.now() - req.at > FOLLOW_MS || !guiding()) return;
+    if (now - req.at > FOLLOW_MS || !(o.isGuiding ?? guiding)()) return;
     const uri = vscode.Uri.file(req.path);
     if (!vscode.workspace.getWorkspaceFolder(uri) || !fs.existsSync(req.path)) return;
     // Already on screen: show it there. Otherwise beside the editor in front (or the first column if none).
@@ -58,11 +94,39 @@ function watchFollow(context) {
       // vscode.open picks the file's own editor (a notebook opens as a notebook).
       await vscode.commands.executeCommand("vscode.open", uri, options);
     } catch {
-      /* the file can't be opened: nothing to show */
+      return; /* the file can't be opened: nothing to show */
+    }
+    unmark();
+    if (line === null) return;
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === uri.fsPath);
+    if (!editor || line >= editor.document.lineCount) return;
+    const range = new vscode.Range(line, 0, line, 0);
+    editor.setDecorations(mark, [range]);
+    // The words, by column, only when they fit on the line as it is now (Claude may have changed it since).
+    const w = req.words;
+    const text = editor.document.lineAt(line).text;
+    if (box && w && Number.isInteger(w.from) && Number.isInteger(w.to) && w.from >= 0 && w.to > w.from && w.to <= text.length)
+      editor.setDecorations(box, [new vscode.Range(line, w.from, line, w.to)]);
+    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+    marked = editor;
+    timer = setTimeout(unmark, MARK_MS);
+  };
+  return { open, unmark };
+}
+
+function watchFollow(context) {
+  const mark = makeMark();
+  const box = makeBox();
+  const f = follower(mark, {}, box);
+  const read = () => {
+    try {
+      return JSON.parse(fs.readFileSync(FOLLOW, "utf8"));
+    } catch {
+      return null;
     }
   };
-  fs.watchFile(FOLLOW, { interval: 500 }, () => void open());
-  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) });
+  fs.watchFile(FOLLOW, { interval: 100 }, () => void f.open(read()));
+  context.subscriptions.push({ dispose: () => fs.unwatchFile(FOLLOW) }, { dispose: f.unmark }, mark, box);
 }
 
 function activate(context) {
@@ -107,4 +171,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, follower, MARK_MS };

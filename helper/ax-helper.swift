@@ -168,6 +168,7 @@ struct Query {
     var fromApp = false // search from the app itself, not its windows (the Dock's icons hang off the app)
     var inExtras = false // the menu bar's status icons (Spotlight, Wi-Fi, …), owned by system apps
     var caret = false // a text area: return where the text cursor is (where you type), not the whole area
+    var thin = false // keep elements 0 points wide too (VS Code's text box at the cursor of an editor without focus)
 
     init(_ q: [String: Any]) {
         role = q["role"] as? String
@@ -178,6 +179,7 @@ struct Query {
         fromApp = q["fromApp"] as? Bool ?? false
         inExtras = q["extras"] as? Bool ?? false
         caret = q["caret"] as? Bool ?? false
+        thin = q["thin"] as? Bool ?? false
     }
 
     /// 0 = no match; higher = better (exact beats prefix beats contains).
@@ -253,7 +255,7 @@ func find(_ req: [String: Any]) throws -> [String: Any] {
         visited += 1
         let n = read(el)
         let s = q.score(n)
-        if s > 0, let f = n.frame, f.width >= 1, f.height >= 1, screens.intersects(f) {
+        if s > 0, let f = n.frame, f.width >= (q.thin ? 0 : 1), f.height >= 1, screens.intersects(f.insetBy(dx: q.thin ? -1 : 0, dy: 0)) {
             hits.append((s, win, Double(f.width * f.height), web, n))
         }
         let inWeb = web || n.role == "AXWebArea"

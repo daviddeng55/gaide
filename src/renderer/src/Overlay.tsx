@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
-import { cornered, leader, parked, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { cornered, leader, offLine, parked, place, stage, travel, underLine, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
@@ -474,7 +474,11 @@ export default function Overlay() {
      * The cursor guide: the arrow glides to the exact spot, and the card stands beside it, clear of the target. A new
      * step waits for the last one's green check, then slides in; the same step only moves or changes its words.
      */
-    function pointCursor(ev: Extract<OverlayEvent, { type: "point" }>, n: number) {
+    function pointCursor(given: Extract<OverlayEvent, { type: "point" }>, n: number) {
+      // The card is about words Claude is writing, boxed in blue in VS Code: that box is the link, so no arrow.
+      const cl = given.card?.claude;
+      const boxed = (cl?.state === "live" || cl?.state === "walk") && !!cl.words;
+      const ev = boxed ? { ...given, arrow: false } : given;
       if (guyAt.current) {
         guyAt.current = null; // the character steps aside
         setGuy((g) => ({ ...g, visible: false, slide: false, pose: "idle" }));
@@ -493,10 +497,21 @@ export default function Overlay() {
       const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
       // In VS Code the learner types in the editor or reads the terminal: the card waits at the screen's right edge.
       const inVsCode = !!card && (card.app === "VS Code" || (!card.app && /^In VS Code\b/.test(card.say)));
+      // Where you type (Terminal's line, Claude Code's box): the arrow points at the line from just below it (or above,
+      // near the screen's bottom), so the arrow and the leader line never cover the text you type.
+      const aim = ev.typing ? offLine(ev.tip, ev.area, ev.display, size) : ev.tip;
+      // Claude's line, found on screen: the card stands right under it (it moves when Claude moves on to a new part).
+      const spot = boxed && cl && "spot" in cl && cl.spot ? { ...cl.spot, x: cl.spot.x - ev.display.x, y: cl.spot.y - ev.display.y } : null;
       // On a web page the card waits in a bottom corner, away from the arrow: beside it, it covered the page.
-      const auto = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : card?.browser ? cornered(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
+      const auto = spot
+        ? underLine(spot, ev.display, size)
+        : inVsCode
+          ? parked(aim, ev.display, size, ev.area)
+          : card?.browser
+            ? cornered(aim, ev.display, size, ev.area)
+            : place(aim, ev.display, size, ev.area);
       // Put somewhere by the learner: there (kept on screen), whatever the step.
-      const mine = placedAt.current;
+      const mine = spot ? null : placedAt.current;
       const p = mine
         ? { ...auto, bubble: { x: Math.max(8, Math.min(ev.display.w - size.w - 8, mine.x)), y: Math.max(8, Math.min(ev.display.h - size.h - 8, mine.y)) } }
         : auto;

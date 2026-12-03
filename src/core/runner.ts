@@ -57,6 +57,12 @@ export type Watch = { ref: number; frame: Rect };
 /** Something to do before a step (start Claude Code in the project): the words for it, and what to copy (if any). */
 export type First = { say: string; copy?: string };
 
+/**
+ * What the card says at a target: first open what holds it (VS Code's closed panel: "First open VS Code's panel"),
+ * then what to do first (start Claude Code), else the target's own words.
+ */
+const sayOf = (first: First | null, located: { say?: string }) => located.say ?? first?.say;
+
 /** Where to click to open an app that isn't open (its Dock icon, or Spotlight), and what to say there. */
 export type Opener = { tip: Point; text: string; area?: Rect };
 
@@ -102,8 +108,18 @@ export type RunnerOptions = {
   openAppHint?: Record<string, string>;
   /** The Claude Code prompt written for a step, once it's ready (for the bubble's Copy button). */
   promptFor?: (stepId: string) => string | undefined;
+  /**
+   * The learner's own request for a coding AI's step (Decide, core/decide.ts), in place of the step's: its text, or
+   * null while its checklist doesn't pass (no Copy then, and no request shown). Undefined: the step's own request.
+   */
+  requestFor?: (stepId: string) => string | null | undefined;
   /** What must happen before a step can be done, looked at again as the guide follows the target (null = nothing). */
   before?: (step: Step) => Promise<First | null>;
+  /**
+   * Where the step's arrow points, when the guide knows better than the step (its coding AI runs in VS Code's
+   * terminal, not in Terminal). Without it: the step's own target (targetFor).
+   */
+  aim?: (step: Step) => Promise<TargetRef | undefined>;
   /** How long a prefetched location stays good (windows move). */
   prefetchMaxAgeMs?: number;
   /**
@@ -231,7 +247,7 @@ export function tickableAhead(s: Step): boolean {
 export function explainOf(step: Pick<Step, "explain" | "instructions" | "doneWhen">): string | undefined {
   if (step.explain) return step.explain;
   if (!/ has the lines, saved\.$/.test(step.doneWhen)) return undefined;
-  const m = /(?:Type the lines yourself\.|shows the answer\.)\s+(.+?)\s+Then press ⌘S\./.exec(step.instructions);
+  const m = /(?:Type the lines yourself\.|Copy the lines in\.|shows the answer\.)\s+(.+?)\s+Then press ⌘S\./.exec(step.instructions);
   return m?.[1]?.trim() || undefined;
 }
 
@@ -652,7 +668,7 @@ export class StepRunner {
     if (this.prefetching.has(step.id)) return;
     this.prefetching.add(step.id);
     try {
-      this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate(targetFor(step)!) });
+      this.prefetched.set(step.id, { at: Date.now(), located: await this.o.locator.locate((await this.aimOf(step))!) });
     } catch {
       /* located again when shown */
     } finally {
@@ -698,11 +714,16 @@ export class StepRunner {
     return { located: await this.lookup(step) };
   }
 
+  /** Where the step's arrow points: the guide's choice (see RunnerOptions.aim), else the step's own target. */
+  private async aimOf(step: Step): Promise<TargetRef | undefined> {
+    return this.o.aim ? await this.o.aim(step).catch(() => targetFor(step)) : targetFor(step);
+  }
+
   /** A lookup that fails (the helper restarting) counts as "not showing": the guide keeps looking. */
   private async lookup(step: Step): Promise<Located> {
     const t0 = Date.now();
     try {
-      return this.spots.length && step.id === this.step?.id ? await this.spotLookup(step) : await this.o.locator.locate(targetFor(step)!);
+      return this.spots.length && step.id === this.step?.id ? await this.spotLookup(step) : await this.o.locator.locate((await this.aimOf(step))!);
     } catch {
       return { missing: "element", appName: "" };
     } finally {
@@ -728,7 +749,7 @@ export class StepRunner {
    * to point at; the step's check moves on).
    */
   private async spotLookup(step: Step): Promise<Located> {
-    const ref = targetFor(step)!;
+    const ref = (await this.aimOf(step))!;
     const look = async (i: number): Promise<Located> => {
       const r = i < 0 ? await this.o.locator.locate(ref) : await this.o.locator.locateLabel!(this.spots[i], ref);
       return "tip" in r && i >= 0 ? { ...r, spot: this.spots[i] } : r;
@@ -815,7 +836,8 @@ export class StepRunner {
     const why = firstSentence(fillText(step.whyItMatters, vars));
     const extra = help?.why ? fillText(help.why, vars) : undefined;
     const runs = help?.button === "do" ? help.command : undefined;
-    const toType = typeText(step, this.revealed);
+    const mine = this.o.requestFor?.(step.id);
+    const toType = mine !== undefined ? (mine ?? undefined) : typeText(step, this.revealed);
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : toType ? fillText(toType, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
     const app = say ? undefined : appOfTarget(step.target);
@@ -874,7 +896,9 @@ export class StepRunner {
     if (help?.button === "none") return undefined;
     if (help?.button === "show") return { text: "", action: "show" };
     if (help?.button === "do") return { text: help.command ?? "", action: "do" };
-    const own = typeText(step, this.revealed);
+    const mine = this.o.requestFor?.(step.id);
+    if (mine === null) return undefined; // their request doesn't pass its checklist yet: Copy waits
+    const own = mine ?? typeText(step, this.revealed);
     if (own) return { text: fillText(own, vars) };
     const prompt = this.o.promptFor?.(step.id);
     if (prompt) return { text: prompt, prompt: true };
@@ -984,7 +1008,7 @@ export class StepRunner {
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       this.targetFound = true;
-      const say = first?.say ?? located.say;
+      const say = sayOf(first, located);
       this.shown = { kind: "tip", at: located.tip, say, spot: located.spot };
       const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
       await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say, located.spot) });
@@ -1030,7 +1054,7 @@ export class StepRunner {
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       const at = this.shown.kind === "tip" ? this.shown.at : undefined;
-      if (at && (first?.say ?? located.say) === this.shown.say && located.spot === this.shown.spot && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
+      if (at && sayOf(first, located) === this.shown.say && located.spot === this.shown.spot && Math.hypot(located.tip.x - at.x, located.tip.y - at.y) <= MOVED_PX) {
         this.unconfirmed = null;
         this.follow(step, epoch, located);
         return;

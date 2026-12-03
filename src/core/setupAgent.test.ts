@@ -48,8 +48,10 @@ test("it stops at the first program that fails, keeps what it printed, and never
   assert.equal(await agent.do("d", cmd("one"), o), null);
   agent.clear();
   assert.equal(agent.for("c")?.state, "running"); // a running job is never dropped
+  assert.equal(agent.running()?.stepId, "c"); // what the card names while the next step waits
   release();
   assert.equal((await slow)?.state, "ran");
+  assert.equal(agent.running(), null);
   agent.clear();
   assert.equal(agent.for("c"), null);
 });

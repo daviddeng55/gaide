@@ -251,7 +251,9 @@ export class GuideService {
       onChange: () => this.push(),
       openAppHint: OPEN_APP_HINT,
       promptFor: (stepId) => this.prompts.get(stepId),
+      requestFor: (stepId) => (this.requests.has(stepId) ? this.requests.get(stepId)! : undefined),
       before: async (step) => (this.trouble?.stepId === step.id ? this.trouble.first : this.aiFirst(step)),
+      aim: (step) => this.aim(step),
       help: (step, revealed) => this.withResult(step, this.stepHelp(step, revealed)),
       onPassed: (step, o) => {
         this.judgeGuess(step);
@@ -274,6 +276,8 @@ export class GuideService {
    */
   private ahead = new SetupAgent();
   private aheadTried = new Set<string>();
+  /** A setup step the learner said yes to while Gaide was still doing another: it starts when that one ends. */
+  private wanted: string | null = null;
   private lastWin: CoachView["lastWin"] = null;
   /** How many steps have come up since `lastWin` was set. */
   private winAge = 0;
@@ -387,6 +391,12 @@ export class GuideService {
     // It failed: the learner does it, with the command to copy (the window shows what went wrong).
     if (job?.state === "failed") return { say: `Gaide's run didn't work: its window says why. Paste the command here and press Return to try it yourself`, button: "copy" };
     const setup = this.setupFor(step);
+    const busy = this.agent.running();
+    if (setup && busy) {
+      const before = this.activePlan()?.milestones.flatMap((m) => m.steps).find((x) => x.id === busy.stepId)?.title.replace(/[.\s]+$/, "") ?? "the last step";
+      const waits = this.wanted === step.id || this.db.getState(AUTO_SETUP) === "1";
+      return { say: `Gaide is still finishing ${before}. ${waits ? "This step starts right after" : "Then it can do this one"}`, button: waits ? "none" : "do", command: setup.command, gaide: true };
+    }
     if (setup && step.copyText === PLANT_BUG) return { say: "Gaide hides one bug in a copy of your network. Click Do it for me", button: "do", command: setup.command, gaide: true };
     if (setup) return { say: `${title}. This is one-time setup: Gaide can do it for you`, button: "do", command: setup.command, gaide: true };
     const c = this.coaching(step, revealed);
@@ -714,7 +724,7 @@ export class GuideService {
     book[skill.id] = after(book[skill.id], { helped, level });
     this.db.setState(SKILLS, JSON.stringify(book));
     const next = levelOf(book[skill.id], { typeFirst: skill.typeFirst, kind: skill.kind });
-    const then = next === "recall" ? "Next time: from memory." : next === "type" ? "Next time you type it yourself." : "";
+    const then = next === "recall" ? "Next time: from memory." : next === "type" && skill.kind === "prompt" ? "Next time you write the request yourself." : "";
     this.winAge = 0;
     this.lastWin = {
       title: step.title,
@@ -741,8 +751,15 @@ export class GuideService {
     if (always) this.db.setState(AUTO_SETUP, "1");
     const step = this.currentStep();
     const setup = step && this.setupFor(step);
-    if (!step || !setup || !this.started || this.runner?.view().paused || this.agent.busy) {
+    if (!step || !setup || !this.started || this.runner?.view().paused) {
       if (always) this.push();
+      return false;
+    }
+    // Still doing an earlier step (it can run on after its check passed): this one waits, and the card says so.
+    if (this.agent.busy) {
+      this.wanted = step.id;
+      this.push();
+      void this.runner?.reshow();
       return false;
     }
     // Already being done ahead (or done, waiting for its check): not twice.
@@ -755,6 +772,7 @@ export class GuideService {
     const projectId = this.db.getState(ACTIVE);
     this.db.logEvent({ projectId, stepId: step.id, kind: "gaide_did", text: setup.command.slice(0, 300), data: { auto: this.db.getState(AUTO_SETUP) === "1" } });
     const dir = this.vars().project;
+    this.wanted = null;
     const job = await this.agent.do(step.id, setup, {
       dirs: { home: homedir(), project: dir && existsSync(dir) ? dir : undefined },
       env: { ...process.env, PATH: this.path },
@@ -765,6 +783,10 @@ export class GuideService {
     });
     await this.refreshPath(); // a tool it installed is found by the next check
     this.runner?.recheck();
+    // The step on screen moved on while this ran: do the new one if the learner asked for it, or said yes to all.
+    const now = this.currentStep();
+    if (now && now.id !== step.id && (this.wanted === now.id || this.db.getState(AUTO_SETUP) === "1")) queueMicrotask(() => void this.doSetup());
+    else this.push();
     return job?.state === "ran";
   }
 
@@ -877,6 +899,27 @@ export class GuideService {
   private aiSeen = new AiLookout(aiWhere, () => void this.runner?.reshow());
 
   /**
+   * Where the arrow points. A step that says to paste the prompt in Terminal, while the coding AI runs only in VS
+   * Code's terminal (in the project): VS Code's Terminal tab (or the way to open its panel), not Terminal, which may
+   * have no window at all. Otherwise the step's own target.
+   */
+  private async aim(step: Step): Promise<TargetRef | undefined> {
+    const t = targetFor(step);
+    const app = await this.aiInEditor(step, t);
+    return app ? { name: "vscode.panel.terminal" } : t;
+  }
+
+  /** The editor the coding AI runs in (VS Code), when the step points at a terminal app and the AI isn't in one. */
+  private async aiInEditor(step: Step, t = targetFor(step)): Promise<string | null> {
+    if (!t || !("name" in t) || !t.name.startsWith("terminal.")) return null;
+    const plan = this.activePlan();
+    const dir = this.vars().project;
+    if (!plan || !dir || !existsSync(dir) || !wantsPrompt(plan, step)) return null;
+    const { where, apps } = await this.aiSeen.now(dir, plan.codingAi);
+    return where === "here" ? aiRunsElsewhere(t.name, apps) : null;
+  }
+
+  /**
    * On a step where they ask the coding AI for something, it has to be open in the project folder. Until it is, the
    * bubble says to start it there (with the command to copy) instead of the step. When it is open, but in another app
    * than the one the arrow points at (VS Code's terminal, not Terminal), the bubble says where to paste the prompt.
@@ -893,12 +936,25 @@ export class GuideService {
       const app = aiRunsElsewhere(t && "name" in t ? t.name : undefined, apps);
       if (!app) return null;
       const place = appLabel(app);
+      // The arrow points at VS Code's terminal then (see aim): say what to do there.
+      if (t && "name" in t && t.name.startsWith("terminal.")) return { say: `${a.name} is open in ${place}'s terminal: click the line you type on there, paste the prompt (⌘V) and press Return`, copy: this.prompts.get(step.id) };
       return { say: `Not here: ${a.name} is open in ${place}${place === "VS Code" ? "'s terminal" : ""}. Paste the prompt there and press Return`, copy: this.prompts.get(step.id) };
     }
     const copy = fillText(`cd {project} && ${a.command}`, this.vars());
     return where === "elsewhere"
       ? { say: `${a.name} is open in another folder. Type ${a.exit} there, then paste this here and press Return`, copy }
       : { say: `First start ${a.name} in your project: paste this here and press Return`, copy };
+  }
+
+  /** The learner's own requests (Decide): the text to copy, or null while its checklist doesn't pass. */
+  private requests = new Map<string, string | null>();
+
+  /** Decide changed the learner's request for a step (undefined: back to the step's own). Shown again if on screen. */
+  setRequest(stepId: string, text: string | null | undefined) {
+    if (text === undefined ? !this.requests.has(stepId) : this.requests.get(stepId) === text) return;
+    if (text === undefined) this.requests.delete(stepId);
+    else this.requests.set(stepId, text);
+    if (this.runner?.view().current?.id === stepId) void this.runner.reshow();
   }
 
   /** Coding AI prompts written for steps (by the teaching layer), for the bubble's Copy button. */

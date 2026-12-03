@@ -1,0 +1,385 @@
+{
+  "01-iris-sklearn": {
+    "parts": {
+      "load": ["load_iris("],
+      "split": ["train_test_split("],
+      "prep": ["StandardScaler()"],
+      "model": ["LogisticRegression(max_iter"],
+      "train": ["model.fit("],
+      "test": ["model.predict(X_test)", "accuracy_score(y_test"]
+    }
+  },
+  "02-breast-cancer-logreg": {
+    "parts": {
+      "load": ["load_breast_cancer()"],
+      "split": ["train_test_split(", "cross_val_score(model"],
+      "prep": ["StandardScaler(),"],
+      "model": ["LogisticRegression(max_iter"],
+      "train": ["model.fit(X_train"],
+      "test": ["cross_val_score(model", "model.predict(X_test)", "model.predict_proba(X_test)", "accuracy_score(y_test", "roc_auc_score(y_test", "confusion_matrix(y_test", "classification_report(y_test", "model.predict(sample)", "model.predict_proba(sample)"]
+    }
+  },
+  "03-house-prices-ridge": {
+    "parts": {
+      "load": ["fetch_california_housing("],
+      "split": ["train_test_split("],
+      "prep": ["StandardScaler(),"],
+      "model": ["RidgeCV(alphas"],
+      "train": ["model.fit("],
+      "test": ["model.predict(X_test)", "mean_absolute_error(y_test"]
+    }
+  },
+  "04-wine-random-forest": {
+    "parts": {
+      "load": ["load_wine()"],
+      "split": ["train_test_split("],
+      "model": ["RandomForestClassifier(n_estimators"],
+      "train": ["model.fit("],
+      "test": ["model.predict(X_test)", "accuracy_score(y_test", "classification_report(y_test", "confusion_matrix(y_test", "ConfusionMatrixDisplay(confusion_matrix"],
+      "plot": ["plt.subplots(", "ConfusionMatrixDisplay(confusion_matrix", "disp.plot(", "ax.set_", "ax.grid(", "ax.tick_params(", "spine.set_visible", "fig.tight_layout()", "plt.show()"]
+    }
+  },
+  "04-wine-random-forest.bug-train-on-test": {
+    "like": "04-wine-random-forest",
+    "bugs": [{ "bug": "train-on-test", "at": "model.fit(X_test, y_test)", "note": "The model learns from the test rows, so the test score is not fair." }]
+  },
+  "05-digits-knn": {
+    "parts": {
+      "load": ["load_digits()"],
+      "split": ["train_test_split(", "StratifiedKFold(", "cross_val_score(model"],
+      "model": ["KNeighborsClassifier(n_neighbors"],
+      "train": ["final_model.fit("],
+      "test": ["cross_val_score(model", "final_model.predict(X_test)", "accuracy_score(y_test", "classification_report(y_test", "confusion_matrix(y_test"]
+    }
+  },
+  "05-digits-knn.bug-select-on-test": {
+    "like": "05-digits-knn",
+    "bugs": [{ "bug": "select-on-test", "at": "cross_val_score(model, X_test, y_test", "note": "k is chosen on the test rows, so the final test score is too high." }]
+  },
+  "06-titanic-csv": {
+    "parts": {
+      "load": ["pd.read_csv(path)", "def load_data(path):", "df = load_data(path)"],
+      "prep": ["df.dropna(subset", "str.lower().map(", "pd.to_numeric(df[col]", "class TitanicImputer", ".fillna(", "TitanicImputer()"],
+      "split": ["train_test_split(", "cross_val_score(model"],
+      "model": ["LogisticRegression(max_iter", "RandomForestClassifier(", "TitanicImputer(), StandardScaler(), LogisticRegression"],
+      "train": ["models[best_name].fit(X_train", "best.fit(X, y)"],
+      "test": ["cross_val_score(model", "best.predict(X_test)", "accuracy_score(y_test", "confusion_matrix(y_test", "classification_report(y_test", "best.predict_proba(examples)"]
+    }
+  },
+  "06-titanic-csv.bug-fill-before-split": {
+    "like": "06-titanic-csv",
+    "bugs": [{ "bug": "fill-before-split", "at": "df[\"Age\"].fillna(df[\"Age\"].median())", "note": "The median age is taken from all rows, test rows too, before the split." }]
+  },
+  "07-diabetes-linear": {
+    "parts": {
+      "load": ["load_diabetes("],
+      "split": ["train_test_split("],
+      "model": ["LinearRegression()"],
+      "train": ["model.fit("],
+      "test": ["model.predict(X_test)", "r2_score(y_test", "mean_squared_error(y_test", "mean_absolute_error(y_test"],
+      "plot": ["plt.subplots(", "ax.set_", "ax.plot(", "ax.annotate(", "ax.scatter(", "ax.text(", "ax.grid(", "ax.spines", "ax.tick_params(", "fig.tight_layout()", "plt.show()"]
+    }
+  },
+  "07-diabetes-linear.bug-score-on-train": {
+    "like": "07-diabetes-linear",
+    "bugs": [{ "bug": "score-on-train", "at": "model.predict(X_train)", "note": "The score is on the rows the model learned from, so it looks better than it is." }]
+  },
+  "08-mnist-mlp-torch": {
+    "parts": {
+      "load": ["datasets.MNIST("],
+      "prep": ["transforms."],
+      "loader": ["DataLoader("],
+      "model": ["class MLP(nn.Module)", "nn.Sequential(", "nn.Flatten()", "nn.Linear(", "nn.ReLU()", "nn.Dropout(", "model = MLP()"],
+      "train": ["def train_one_epoch", "model.train()", "for images, labels in loader:", "optimizer.zero_grad()", "F.cross_entropy(model(images)", "loss.backward()", "optimizer.step()", "total_loss += loss.item()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["F.cross_entropy("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for images, labels in loader:", "preds = model(images)", "correct += (preds", "evaluate(model, test_loader"]
+    }
+  },
+  "08-mnist-mlp-torch.bug-no-eval": {
+    "like": "08-mnist-mlp-torch",
+    "bugs": [{ "bug": "no-eval", "at": "def evaluate(", "note": "No model.eval() and no torch.no_grad() in the test: dropout stays on, and the test keeps gradients." }]
+  },
+  "09-mnist-cnn-torch": {
+    "parts": {
+      "load": ["datasets.MNIST("],
+      "prep": ["transforms."],
+      "loader": ["DataLoader("],
+      "model": ["class SimpleCNN(nn.Module)", "nn.Conv2d(", "nn.MaxPool2d(", "nn.Dropout(", "nn.Linear(", "SimpleCNN().to", "self.pool(F.relu", "torch.flatten(x, 1)", "self.dropout(F.relu", "return self.fc2(x)"],
+      "train": ["def train_one_epoch", "model.train()", "for batch_idx, (images, labels) in enumerate(loader)", "optimizer.zero_grad()", "loss.backward()", "optimizer.step()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["F.cross_entropy("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for images, labels in loader:", "evaluate(model, test_loader"],
+      "save": ["torch.save("]
+    }
+  },
+  "09-mnist-cnn-torch.bug-no-seed": {
+    "like": "09-mnist-cnn-torch",
+    "bugs": [{ "bug": "no-seed", "at": "shuffle=True", "note": "No torch.manual_seed: each run shuffles and starts the weights differently, so results can't be repeated." }]
+  },
+  "10-fashion-cnn-torch": {
+    "parts": {
+      "load": ["datasets.FashionMNIST("],
+      "prep": ["transforms."],
+      "split": ["random_split("],
+      "loader": ["DataLoader(", "torch.utils.data.Subset("],
+      "model": ["class FashionCNN(nn.Module)", "nn.Sequential(", "nn.Conv2d(", "nn.MaxPool2d(", "nn.Dropout2d(", "nn.Flatten()", "nn.Linear(", "nn.ReLU(", "nn.Dropout(fc_dropout)", "FashionCNN().to"],
+      "train": ["def train_one_epoch", "model.train()", "for images, labels in loader:", "optimizer.zero_grad(", "loss.backward()", "optimizer.step()", "scheduler.step()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["F.cross_entropy("],
+      "optimizer": ["torch.optim.AdamW(", "OneCycleLR("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for images, labels in loader:", "evaluate(model, val_loader", "evaluate(model, test_loader"],
+      "save": ["torch.save("]
+    }
+  },
+  "11-cifar-resnet-finetune": {
+    "parts": {
+      "load": ["datasets.CIFAR10("],
+      "prep": ["transforms."],
+      "loader": ["DataLoader("],
+      "model": ["resnet18(weights", "nn.Linear(model.fc", "build_model()"],
+      "train": ["def train_one_epoch", "model.train()", "for step, (images, targets) in enumerate(loader, 1)", "optimizer.zero_grad(", "scaler.scale(loss).backward()", "scaler.step(optimizer)", "scheduler.step()", "for epoch in range(", "train_one_epoch("],
+      "loss": ["nn.CrossEntropyLoss(", "loss = criterion(outputs, targets)"],
+      "optimizer": ["torch.optim.SGD(", "OneCycleLR("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "evaluate(model, test_loader"],
+      "save": ["torch.save("]
+    }
+  },
+  "12-sentiment-tfidf": {
+    "parts": {
+      "load": ["pd.read_csv(path)", "def load_data(path)", "df = load_data("],
+      "prep": ["].dropna()", "astype(str).str.strip()", "TfidfVectorizer("],
+      "split": ["train_test_split("],
+      "model": ["LogisticRegression(", "Pipeline([", "build_pipeline("],
+      "train": ["model.fit(X_train"],
+      "test": ["model.predict(X_test)", "accuracy_score(y_test", "classification_report(y_test", "confusion_matrix(y_test", "model.predict(samples)"]
+    }
+  },
+  "13-spam-naive-bayes": {
+    "parts": {
+      "load": ["def load_dataset(path)", "load_dataset(args.csv)", "rows = read_rows(path)", "csv.DictReader(f)"],
+      "prep": ["def tokenize(", "tokens = tokenize(text)", "re.sub("],
+      "split": ["def stratified_split(", "= stratified_split("],
+      "model": ["class NaiveBayesSpamFilter", "NaiveBayesSpamFilter(alpha"],
+      "train": ["def fit(self, messages, labels)", ".fit(train_x, train_y)", ".fit(messages, labels)"],
+      "test": ["def evaluate(model", "pred = model.predict(text)", "evaluate(model, test_x"]
+    }
+  },
+  "14-xor-torch": {
+    "parts": {
+      "load": ["inputs = torch.tensor(", "targets = torch.tensor("],
+      "model": ["nn.Sequential(", "nn.Linear(", "nn.Tanh()"],
+      "loss": ["nn.BCEWithLogitsLoss()", "loss = loss_fn("],
+      "optimizer": ["torch.optim.Adam("],
+      "train": ["for epoch in range(", "optimizer.zero_grad()", "logits = model(inputs)", "loss.backward()", "optimizer.step()"]
+    }
+  },
+  "14-xor-torch.bug-no-optimizer-step": {
+    "like": "14-xor-torch",
+    "bugs": [{ "bug": "no-optimizer-step", "at": "loss.backward()", "note": "No optimizer.step(): the gradients are found but the weights never change." }]
+  },
+  "15-linear-regression-torch": {
+    "parts": {
+      "load": ["def make_data(", "make_data(true_w"],
+      "model": ["def predict(x, w, b)", "return w * x + b"],
+      "loss": ["def mse_loss(", "torch.mean((y_pred - y) ** 2)", "loss = mse_loss(", "final_loss = mse_loss("],
+      "train": ["def gradients(", "def train(x, y", "for epoch in range(", "grad_w, grad_b = gradients(", "w = w - lr", "b = b - lr", "w, b = train("]
+    }
+  },
+  "16-kfold-svm": {
+    "parts": {
+      "load": ["load_iris("],
+      "prep": ["StandardScaler()"],
+      "model": ["SVC(kernel"],
+      "split": ["StratifiedKFold(", "cross_val_score(model"],
+      "train": ["cross_val_score(model"],
+      "test": ["cross_val_score(model"]
+    }
+  },
+  "17-gradient-boosting-tabular": {
+    "parts": {
+      "load": ["pd.read_csv(DATA_PATH)"],
+      "prep": ["df.dropna(subset", "encode_target(", "clean_features(", "ColumnTransformer(", "SimpleImputer(", "OneHotEncoder(", "pd.to_numeric(stripped", "X = X.drop(columns=id_cols)", "preprocess),"],
+      "model": ["Pipeline([", "GradientBoostingClassifier("],
+      "split": ["train_test_split("],
+      "train": ["model.fit(X_train"],
+      "test": ["model.predict_proba(X_test)", "(proba >= 0.5)", "accuracy_score(y_test", "roc_auc_score(y_test", "confusion_matrix(y_test", "classification_report(y_test"]
+    }
+  },
+  "17-gradient-boosting-tabular.bug-target-leak": {
+    "like": "17-gradient-boosting-tabular",
+    "bugs": [{ "bug": "target-leak", "at": "X = clean_features(df)", "note": "The Churn column stays in the inputs, so the model sees the answer." }]
+  },
+  "18-time-series-lstm": {
+    "parts": {
+      "load": ["def make_sine_series(", "make_sine_series(N_SAMPLES"],
+      "prep": ["def make_windows(", "make_windows(train_series", "make_windows(test_series"],
+      "split": ["split = int(len(series) * TRAIN_FRAC)", "train_series = series[:split]", "test_series = clean_series[split"],
+      "loader": ["DataLoader(TensorDataset("],
+      "model": ["class SineLSTM(nn.Module)", "nn.LSTM(", "nn.Linear(hidden_size", "SineLSTM(hidden_size"],
+      "train": ["def train_one_epoch", "model.train()", "for xb, yb in loader:", "optimizer.zero_grad()", "loss = loss_fn(model(xb), yb)", "loss.backward()", "clip_grad_norm_", "optimizer.step()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["nn.MSELoss()", "loss = loss_fn(model(xb), yb)", "total += loss_fn("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for xb, yb in loader:", "total += loss_fn(", "evaluate(model, test_loader", "def predict_next(", "predict_next(model", "def rollout(", "rollout(model"]
+    }
+  },
+  "19-autoencoder-mnist": {
+    "parts": {
+      "load": ["datasets.MNIST("],
+      "prep": ["transforms.ToTensor()"],
+      "loader": ["DataLoader("],
+      "model": ["class Autoencoder(nn.Module)", "nn.Sequential(", "nn.Conv2d(", "nn.ReLU(", "nn.Flatten()", "nn.Linear(", "nn.Unflatten(", "nn.ConvTranspose2d(", "nn.Sigmoid()", "Autoencoder(args.latent_dim)"],
+      "train": ["def train_one_epoch", "model.train()", "for images, _ in loader:", "optimizer.zero_grad()", "loss = criterion(", "loss.backward()", "optimizer.step()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["nn.BCELoss()", "loss = criterion(", "total += criterion("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for images, _ in loader:", "total += criterion(", "evaluate(model, test_loader", "def show_reconstructions(", "recons = model(images)", "show_reconstructions(model"],
+      "plot": ["plt.subplots(", "imshow(", "set_title(", ".axis(", ".text(-8", "fig.suptitle(", "plt.tight_layout()", "plt.show()", "def show_reconstructions(", "show_reconstructions(model"]
+    }
+  },
+  "19-autoencoder-mnist.bug-no-zero-grad": {
+    "like": "19-autoencoder-mnist",
+    "bugs": [{ "bug": "no-zero-grad", "at": "loss.backward()", "note": "No optimizer.zero_grad(): the gradients of every batch add up, so the steps grow wrong." }]
+  },
+  "20-kmeans-clusters": {
+    "parts": {
+      "load": ["load_iris()"],
+      "prep": ["StandardScaler()", "scaler.fit_transform(X)"],
+      "model": ["KMeans(n_clusters"],
+      "train": ["kmeans.fit_predict("],
+      "test": ["silhouette_score(", "adjusted_rand_score("],
+      "plot": ["ax.", "plt.", "fig.", "def style_axes(", "def plot_clusters(", "plot_clusters(", "PCA(n_components", "pca.fit_transform(", "pca.transform("]
+    }
+  },
+  "21-custom-dataset-torch": {
+    "parts": {
+      "load": ["pd.read_csv(csv_path)", "def load_frame(", "load_frame(csv_path"],
+      "prep": ["pd.get_dummies(", "X.apply(pd.to_numeric", "X = (X - x_mean) / x_std", "np.nan_to_num(X", "y = (y - y_mean) / y_std", "x_mean = np.nan", "x_std = np", "y_mean = float", "y_std = float", "stats = dict("],
+      "split": ["perm = rng.permutation(n)", "val_idx, train_idx = perm", "def make_datasets("],
+      "loader": ["PyTorch Dataset over", "class CSVRegressionDataset(Dataset)", "def __len__", "def __getitem__", "CSVRegressionDataset(X[", "DataLoader(", "def make_datasets("],
+      "model": ["class RegressionNet(nn.Module)", "nn.Linear(", "nn.ReLU()", "nn.Sequential(", "RegressionNet(len"],
+      "train": ["def run_epoch(", "model.train(training)", "for xb, yb in loader:", "optimizer.zero_grad()", "loss.backward()", "optimizer.step()", "for epoch in range(", "train_loss = run_epoch("],
+      "loss": ["nn.MSELoss()", "loss = loss_fn(pred, yb)"],
+      "optimizer": ["torch.optim.AdamW(", "ReduceLROnPlateau("],
+      "test": ["@torch.no_grad()", "def evaluate_original_scale(", "model.eval()", "val_loss = run_epoch(", "evaluate_original_scale(model, ds"],
+      "save": ["torch.save("]
+    }
+  },
+  "22-early-stopping-torch": {
+    "parts": {
+      "load": ["load_breast_cancer()"],
+      "split": ["train_test_split("],
+      "prep": ["StandardScaler().fit(X_train)", "scaler.transform("],
+      "loader": ["TensorDataset(", "DataLoader(", "to_tensor_dataset("],
+      "model": ["class MLP(nn.Module)", "nn.Sequential(", "nn.Linear(", "nn.ReLU()", "nn.Dropout(", "MLP(X_train"],
+      "train": ["def train_one_epoch", "model.train()", "for xb, yb in loader:", "optimizer.zero_grad()", "loss = criterion(model(xb), yb)", "loss.backward()", "optimizer.step()", "for epoch in range(", "train_one_epoch(model", "class EarlyStopping", "stopper.step("],
+      "loss": ["nn.BCEWithLogitsLoss()", "loss = criterion(model(xb), yb)", "total_loss += criterion("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for xb, yb in loader:", "accuracy_score(labels, preds)", "evaluate(model, val_loader", "test_loss, test_acc, test_probs", "roc_auc_score(test_labels", "classification_report(test_labels"]
+    }
+  },
+  "22-early-stopping-torch.bug-scale-before-split": {
+    "like": "22-early-stopping-torch",
+    "parts": { "prep": ["X = StandardScaler().fit_transform(X)"] },
+    "bugs": [{ "bug": "scale-before-split", "at": "X = StandardScaler().fit_transform(X)", "note": "The scaler learns the mean and spread of all rows, test rows too, before the split." }]
+  },
+  "23-pipeline-gridsearch": {
+    "parts": {
+      "load": ["load_breast_cancer("],
+      "split": ["train_test_split(", "StratifiedKFold("],
+      "prep": ["(\"scaler\", StandardScaler())"],
+      "model": ["Pipeline([", "SVC(kernel", "GridSearchCV("],
+      "train": ["search.fit("],
+      "test": ["search.score(X_test", "search.predict(X_test)", "classification_report(y_test"]
+    }
+  },
+  "24-decision-tree-plot": {
+    "parts": {
+      "load": ["load_iris()"],
+      "model": ["DecisionTreeClassifier(random_state"],
+      "train": ["clf.fit("],
+      "plot": ["plt.subplots(", "plot_tree(", "ax.set_title(", "plt.tight_layout()", "plt.show()"]
+    }
+  },
+  "25-text-embedding-torch": {
+    "parts": {
+      "load": ["def load_csv(", "csv.DictReader(f)", "rows = load_csv("],
+      "prep": ["def tokenize(", "TOKEN_RE.findall", "class Vocab", "vocab.encode(", "Vocab(train_tokens", "tokenize(t, use_bigrams) for t"],
+      "split": ["def stratified_split(", "= stratified_split("],
+      "loader": ["def make_batches(", "make_batches("],
+      "model": ["class EmbeddingBagClassifier(nn.Module)", "nn.EmbeddingBag(", "nn.Dropout(", "nn.Linear(", "nn.init.", "EmbeddingBagClassifier(len"],
+      "train": ["def run_epoch(", "model.train(training)", "make_batches(data, batch_size, training", "optimizer.zero_grad()", "loss.backward()", "clip_grad_norm_", "optimizer.step()", "for epoch in range(", "tr_loss, tr_acc = run_epoch("],
+      "loss": ["F.cross_entropy("],
+      "optimizer": ["torch.optim.Adam("],
+      "test": ["def predict(model", "model.eval()", "with torch.no_grad()", "F.softmax(", "va_loss, va_acc = run_epoch(", "predict(model, vocab"]
+    }
+  },
+  "26-hf-distilbert": {
+    "parts": {
+      "load": ["load_dataset(\"imdb\")"],
+      "split": [".shuffle(seed=SEED).select("],
+      "prep": ["AutoTokenizer.from_pretrained(", "def tokenize(batch)", "return tokenizer(batch", ".map(tokenize", "DataCollatorWithPadding(", "inputs = tokenizer(samples"],
+      "model": ["AutoModelForSequenceClassification.from_pretrained("],
+      "train": ["TrainingArguments(", "trainer = Trainer(", "trainer.train()"],
+      "test": ["def compute_metrics(", "np.argmax(logits", "(preds == labels).mean()", "trainer.evaluate()", "trainer.model.eval()", "with torch.no_grad()", "preds = trainer.model(**inputs)"],
+      "save": ["trainer.save_model(", "tokenizer.save_pretrained("]
+    }
+  },
+  "27-mse-from-scratch-numpy": {
+    "parts": {
+      "load": ["def make_data(", "make_data()"],
+      "prep": ["def standardize(", "standardize(X)", "(X - mean) / std", "mean = X.mean", "std = X.std", "std[std == 0]"],
+      "model": ["class LinearRegressionGD", "def predict(self, X)", "return X @ self.w", "LinearRegressionGD(lr"],
+      "loss": ["def mse(", "np.mean((y_pred - y_true) ** 2)", "self.losses.append(self.mse("],
+      "train": ["def fit(self, X, y)", "for _ in range(self.n_iters)", "y_pred = self.predict(X)", "error = y_pred - y", "grad_w =", "grad_b =", "self.w -=", "self.b -=", ").fit(X_scaled, y)"],
+      "plot": ["def plot_loss(", "plt.", "ax.", "fig.", "plot_loss(model.losses)"]
+    }
+  },
+  "28-cifar-cnn-augment": {
+    "parts": {
+      "load": ["torchvision.datasets.CIFAR10("],
+      "prep": ["T.Compose(", "T.RandomCrop(", "T.RandomHorizontalFlip()", "T.ToTensor()", "T.Normalize("],
+      "loader": ["DataLoader("],
+      "model": ["def conv_bn(", "nn.Sequential(", "nn.Conv2d(", "nn.BatchNorm2d(", "nn.ReLU(", "conv_bn(", "class CNN(nn.Module)", "nn.Flatten()", "nn.Linear(", "nn.Dropout(", "CNN(num_classes"],
+      "train": ["def train_one_epoch", "model.train()", "for images, labels in loader:", "optimizer.zero_grad(", "loss.backward()", "optimizer.step()", "scheduler.step()", "for epoch in range(", "train_one_epoch(model"],
+      "loss": ["F.cross_entropy("],
+      "optimizer": ["torch.optim.SGD(", "OneCycleLR("],
+      "test": ["@torch.no_grad()", "def evaluate(", "model.eval()", "for images, labels in loader:", "evaluate(model, test_loader"],
+      "save": ["torch.save("]
+    },
+    "bugs": [{ "bug": "select-on-test", "at": "if test_acc > best_acc", "note": "Not planted: Claude wrote it. The best epoch is chosen by test accuracy, so the reported best test score is too high." }]
+  },
+  "28-cifar-cnn-augment.bug-score-on-train": {
+    "like": "28-cifar-cnn-augment",
+    "bugs": [{ "bug": "score-on-train", "at": "evaluate(model, train_loader", "note": "The score each epoch is on the training images, and it is printed as the test score." }]
+  },
+  "29-xgboost-regression": {
+    "parts": {
+      "load": ["pd.read_csv(DATA_PATH)"],
+      "prep": ["def prepare_features(", "df.drop(columns=[TARGET]", "pd.to_datetime(", "parsed.dt.", "X = X.drop(columns=col)", "cat.codes", "X.astype(float)", "df.dropna(subset", "prepare_features(df)"],
+      "split": ["train_test_split("],
+      "model": ["XGBRegressor("],
+      "train": ["model.fit(X_train"],
+      "test": ["model.predict(X_test)", "mean_squared_error(y_test"]
+    }
+  },
+  "29-xgboost-regression.bug-target-leak": {
+    "like": "29-xgboost-regression",
+    "bugs": [{ "bug": "target-leak", "at": "LEAKY_OR_ID = {\"instant\"}", "note": "casual + registered = cnt, so keeping them gives the model the answer." }]
+  },
+  "30-mnist-notebook-style": {
+    "parts": {
+      "load": ["datasets.MNIST("],
+      "prep": ["transforms."],
+      "loader": ["DataLoader("],
+      "plot": ["next(iter(train_loader))", "plt.", "ax.", "fig.", "for ax, img, label in zip", "smoothed =", "batches_per_epoch ="],
+      "model": ["class Net(nn.Module)", "nn.Conv2d(", "nn.Linear(", "F.max_pool2d(", "torch.flatten(x, 1)", "F.relu(self.fc1", "return self.fc2", "Net().to", "print(model)"],
+      "optimizer": ["torch.optim.Adam("],
+      "train": ["model.train()", "for epoch in range(", "for i, (x, y) in enumerate(", "optimizer.zero_grad()", "loss = F.cross_entropy(model(x), y)", "loss.backward()", "optimizer.step()", "losses.append(loss.item())", "running += loss.item()"],
+      "loss": ["F.cross_entropy("],
+      "test": ["model.eval()", "with torch.no_grad()", "for x, y in test_loader", "out = model(x)", "test_loss +=", "correct += (out", "test_loss /=", "accuracy {correct"]
+    }
+  },
+  "30-mnist-notebook-style.bug-train-on-test": {
+    "like": "30-mnist-notebook-style",
+    "bugs": [{ "bug": "train-on-test", "at": "enumerate(test_loader, 1)", "note": "The training loop reads the test images, so the test score is not fair." }]
+  }
+}

@@ -1797,6 +1797,26 @@ select:focus {
 .cc-claude .cc-label {
   color: var(--accent);
 }
+/* The words VS Code boxes in blue (resources/gaide-vscode: makeBox): the same blue here, on the card's edge and round
+   the words, so the eye goes from the card to the code. A fixed blue, not the Mac's accent: VS Code's box can't follow it. */
+.cc-claude[data-boxed] {
+  box-shadow: inset 4px 0 0 rgb(47 111 237);
+  padding-left: 14px;
+}
+.cc-walk-of {
+  margin: 0 0 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--bubble-ink-2, rgb(0 0 0 / 0.5));
+}
+.cc-boxed {
+  font: 12px var(--mono, ui-monospace, monospace);
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1.5px solid rgb(47 111 237);
+  background: rgb(47 111 237 / 0.12);
+  color: rgb(47 111 237);
+}
 .cc-claude-file {
   margin: 2px 0 4px;
   font: 12px/1.4 var(--font-mono);
@@ -1817,6 +1837,38 @@ select:focus {
   flex-direction: column;
   gap: 5px;
   margin-top: 7px;
+}
+/* Decide (step 5): a setting's question, its three values, why the picked one; the checklist under them. */
+.cc-decide-row {
+  margin-top: 8px;
+}
+.cc-decide-chips {
+  margin-top: 4px;
+}
+.cc-decide-why {
+  margin-top: 4px;
+  color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
+}
+.cc-decide-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 45%, transparent);
+}
+.cc-decide-checks [data-ok] {
+  color: var(--green, #1a8f3c);
+}
+/* The overfitting alert under the loss chart (step 3). */
+.cc-alert {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+}
+.cc-alert b {
+  color: var(--orange);
 }
 .cc-claude-answer {
   margin-top: 6px;
@@ -2017,12 +2069,14 @@ select:focus {
   content: "↳ ";
 }
 
-/* The card's top bar: grab it to move the card (it takes the press, like a button). */
-.cc-bar[data-grip] {
+/* The card's top bar and the step's title: grab them to move the card (they take the press, like a button). */
+.cc-bar[data-grip],
+.cc-title[data-grip] {
   pointer-events: auto;
   cursor: grab;
 }
-.cc-bar[data-grip]:active {
+.cc-bar[data-grip]:active,
+.cc-title[data-grip]:active {
   cursor: grabbing;
 }
 
@@ -2035,6 +2089,469 @@ select:focus {
 }
 .cc-change p {
   margin: 2px 0 0;
+}
+
+/* ---------- the card, slim and dark (draft C) ----------
+   Dark like the Mac's own small panels: calm on a dark editor, clear on a white page. The card's colours come from
+   these variables, so every box on it follows. Smaller type and padding than before; the title stays, so the learner
+   always sees what the step is. */
+.cc {
+  --bubble: rgb(30 30 34 / 0.94);
+  --bubble-ink: rgb(255 255 255 / 0.9);
+  --bubble-edge: rgb(255 255 255 / 0.12);
+  --accent: #4d8dff;
+  --accent-soft: rgb(77 141 255 / 0.2);
+  --green: #3ccf6e;
+  --orange: #ff9f5a;
+  --holo: #a99cff;
+  padding: 0 14px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.5),
+    inset 0 0 0 0.5px var(--bubble-edge),
+    0 12px 32px -8px rgb(0 0 0 / 0.5);
+}
+.cc[data-done] {
+  box-shadow:
+    0 0 0 1.5px var(--green),
+    0 12px 32px -8px rgb(0 0 0 / 0.5);
+}
+.cc-bar {
+  margin: 0 -14px 8px;
+  padding: 11px 14px 0;
+  gap: 8px;
+  font-size: 11px;
+}
+.cc-track {
+  height: 3px;
+}
+.cc-title {
+  margin-bottom: 4px;
+  font-size: 15px;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+}
+.cc-why,
+.cc-say,
+.cc-guess-about,
+.cc-guess-q {
+  font-size: 13px;
+  line-height: 18px;
+}
+.cc-why {
+  margin-bottom: 8px;
+}
+.cc-label {
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.cc-guess .cc-label {
+  color: var(--holo);
+}
+.cc-guess,
+.cc-result,
+.cc-hint,
+.cc-ran,
+.cc-tutor,
+.cc-meaning,
+.cc-change,
+.cc-claude {
+  padding: 8px 10px 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.cc-choice {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  background: rgb(255 255 255 / 0.06);
+}
+.cc-code {
+  font-size: 12px;
+  line-height: 15.5px;
+  background: rgb(0 0 0 / 0.3);
+}
+.cc-foot {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.cc-done-btn,
+.cc-page-btn {
+  min-height: 28px;
+  font-size: 13px;
+}
+.cc-done-btn {
+  padding: 4px 12px 4px 14px;
+}
+.cc-tutor-btn {
+  min-height: 26px;
+  padding: 3px 11px;
+  font-size: 12.5px;
+}
+.cc-boxed {
+  border-color: #6d9bff;
+  background: rgb(109 155 255 / 0.15);
+  color: #9dbcff;
+}
+
+/* Claude's parts, one at a time: a thin blue edge (VS Code's box colour), where, the part, one sentence, then the
+   dots and round ‹ ›. */
+.cc-walk {
+  margin: 6px -14px 0;
+  padding: 8px 14px 0 12px;
+  border-top: 0.5px solid var(--bubble-edge);
+  box-shadow: inset 2px 0 0 #6d9bff;
+}
+.cc-walk-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 600 11px/14px var(--font-sans);
+  color: color-mix(in srgb, var(--bubble-ink) 50%, transparent);
+}
+.cc-walk-top span:last-child {
+  font: 11px/14px var(--font-mono);
+}
+.cc-walk-part {
+  margin-top: 5px !important;
+  font-weight: 600;
+}
+.cc-walk-text {
+  margin-top: 3px !important;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--bubble-ink) 75%, transparent);
+}
+.cc-walk-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+}
+.cc-walk-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.cc-walk-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+}
+.cc-walk-dots i[data-on] {
+  background: #6d9bff;
+}
+.cc-walk-btns {
+  display: inline-flex;
+  gap: 5px;
+}
+.cc-tutor-btn[data-round] {
+  justify-content: center;
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--bubble-ink);
+}
+.cc-tutor-btn[data-round][data-primary] {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* What's happening, in one line under what to do: a coloured dot, then the words. */
+.cc-status {
+  display: flex;
+  gap: 8px;
+  margin: 10px -14px 0;
+  padding: 8px 14px 0;
+  border-top: 0.5px solid var(--bubble-edge);
+  font-size: 12.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--bubble-ink) 80%, transparent);
+}
+.cc-status > i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cc-status[data-tone="done"] > i {
+  background: var(--green);
+}
+.cc-status[data-tone="warn"] > i {
+  background: var(--orange);
+}
+
+/* Learn more: closed at first; the extras as rows, one open at a time. */
+.cc-more {
+  margin: 10px -14px 0;
+  padding: 6px 14px 0;
+  border-top: 0.5px solid var(--bubble-edge);
+}
+.cc-more-btn {
+  pointer-events: auto; /* the overlay page has none: without this, a click falls through to the page */
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.cc-more-head {
+  gap: 4px;
+  padding: 3px 0;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 60%, transparent);
+}
+.cc-more-n {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  background: rgb(255 255 255 / 0.1);
+}
+.cc-more-row,
+.cc-tutor-btn.cc-more-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 0;
+  border: 0;
+  border-top: 0.5px solid rgb(255 255 255 / 0.06);
+  border-radius: 0;
+  background: none;
+  color: var(--bubble-ink);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: left;
+}
+.cc-more-row > svg {
+  flex: none;
+  opacity: 0.4;
+}
+.cc-more-head + .cc-more-item .cc-more-row,
+.cc-more-head + .cc-more-row {
+  border-top: 0;
+}
+.cc-more-item[data-open] .cc-more-row {
+  font-weight: 600;
+}
+.cc-more-body {
+  margin: 0 -6px 6px;
+  padding: 2px 6px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.cc-more-body > .cc-claude,
+.cc-more-body > .cc-guess,
+.cc-more-body > .cc-tutor,
+.cc-more-body > .cc-result,
+.cc-more-body > .cc-intro {
+  padding: 4px 0 0;
+  background: none;
+}
+.cc-more-text {
+  padding-top: 4px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+/* ---------- the card, look A: terminal (2026-11-30) ----------
+   Near-black, the code font everywhere, sharp corners, thin lines between the parts, green for "running / OK" and
+   amber for "look here". It sits on top of draft C: only the colours, font, corners and buttons change. */
+.cc {
+  --bubble: rgb(13 17 23 / 0.97);
+  --bubble-ink: #c9d1d9;
+  --bubble-edge: #30363d;
+  --accent: #3fb950;
+  --accent-soft: rgb(63 185 80 / 0.1);
+  --green: #3fb950;
+  --orange: #d29922;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 18px;
+  letter-spacing: 0;
+  border-radius: 6px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    0 0 0 1px var(--bubble-edge),
+    0 16px 40px -8px rgb(0 0 0 / 0.6);
+}
+.cc[data-done] {
+  box-shadow:
+    0 0 0 1px var(--green),
+    0 16px 40px -8px rgb(0 0 0 / 0.6);
+}
+.cc-bar {
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #21262d;
+  font-family: var(--font-mono);
+  color: #6e7681;
+}
+.cc-track,
+.cc-progress {
+  height: 2px;
+  border-radius: 0;
+}
+.cc-check {
+  border-radius: 3px;
+}
+.cc-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+  color: #f0f6fc;
+}
+.cc-title::before {
+  content: "$ ";
+  color: var(--green);
+}
+.cc-label,
+.cc-done-btn,
+.cc-page-btn,
+.cc .guide-copy,
+.cc-tutor-btn {
+  font-family: var(--font-mono);
+}
+.cc-label {
+  font-weight: 500;
+  font-size: 11px;
+}
+.cc-code {
+  border-radius: 4px;
+  background: #161b22;
+  box-shadow: inset 0 0 0 1px #21262d;
+}
+.cc-chip,
+.cc-choice,
+.cc-claude,
+.cc-alert,
+.cc-hint,
+.cc-ran,
+.cc-tutor,
+.cc-meaning,
+.cc-change,
+.cc-result,
+.cc-more-body,
+.cc .guide-copy {
+  border-radius: 4px;
+}
+.cc .guide-copy {
+  font-size: 12px;
+}
+.cc-done-btn,
+.cc-page-btn,
+.cc-page-btn[data-primary],
+.cc-tutor-btn {
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 400;
+}
+.cc-done-btn,
+.cc-page-btn[data-primary] {
+  border: 1px solid var(--green);
+  background: transparent;
+  color: var(--green);
+}
+.cc-done-btn[data-hot] {
+  background: rgb(63 185 80 / 0.15);
+}
+.cc-page-btn {
+  border-color: var(--bubble-edge);
+}
+.cc-status,
+.cc-more {
+  border-top: 1px solid #21262d;
+}
+.cc-status {
+  align-items: flex-start;
+  font-size: 11.5px;
+  color: #8b949e;
+}
+.cc-status > i {
+  box-shadow: 0 0 6px currentColor;
+  color: var(--accent);
+}
+.cc-status[data-tone="done"] > i {
+  color: var(--green);
+}
+.cc-status[data-tone="warn"] > i {
+  color: var(--orange);
+}
+.cc-status > p {
+  flex: 1;
+}
+.cc-more-head {
+  font-size: 11.5px;
+  color: #6e7681;
+}
+
+/* Training: the "chart" button on the status line, and the full chart it opens under it. */
+.cc-more-btn.cc-chart-btn {
+  flex: none;
+  width: auto;
+  margin-top: -1px;
+  padding: 0 7px;
+  border: 1px solid var(--bubble-edge);
+  border-radius: 4px;
+  color: var(--bubble-ink);
+  font-size: 11px;
+  line-height: 17px;
+}
+.cc-chart {
+  margin: 8px -14px 0;
+  padding: 8px 14px 0;
+  border-top: 1px solid #21262d;
+  color: var(--bubble-ink);
+}
+.cc-chart-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cc-chart-stats > div {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #161b22;
+  box-shadow: inset 0 0 0 1px #21262d;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: #6e7681;
+}
+.cc-chart-stats b {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #f0f6fc;
+}
+.cc-chart-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #8b949e;
+}
+.cc-chart-hint b {
+  font-weight: 400;
+  color: var(--orange);
 }
 
 /* Home, no projects yet: the tested courses, one row each, the whole row a Start button. */
@@ -2954,4 +3471,7 @@ button.flow-back:hover {
   list-style: decimal;
   font-size: 14px;
   color: var(--label);
+}
+.cc-chart .cc-alert {
+  margin-top: 8px;
 }

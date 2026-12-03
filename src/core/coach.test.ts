@@ -75,10 +75,9 @@ test("the help fades with the learner's own record, and comes back after 'Show m
   // First time: every part, Copy button, the step's own words.
   assert.deepEqual([help().level, help().button, help().say], ["show", "copy", undefined]);
   rec = after(rec, { helped: true, level: "show" });
-  // Second time: the command is shown, no Copy: they type it.
-  assert.deepEqual([help().level, help().button, help().say], ["type", "none", "Start your website: type `npm run dev` yourself, then press Return"]);
+  // Second time: still shown, still Copy (typing out what you can see teaches nothing); a copy here counts as alone.
+  assert.deepEqual([help().level, help().button, help().say], ["type", "copy", undefined]);
   assert.match(help().note, /did this once before/);
-  assert.equal(help().stepWordsOnCard, true, "the card keeps the step's own words, with the command in its box");
   rec = after(rec, { helped: false, level: "type" });
   assert.equal(help().level, "type");
   rec = after(rec, { helped: false, level: "type" });
@@ -139,23 +138,17 @@ test("the ML project: Gaide sets up Python and PyTorch; the learner types the mo
   assert.equal(skill("Train for three rounds"), null, "changing one number: nothing to practise");
   assert.deepEqual(skill("Save this version yourself"), { id: "git-commit", label: "Save a version with Git", kind: "command", typeFirst: true });
   assert.equal(skill("Build your image")?.id, "docker-build");
-  // Typed from the first time, without a Copy button; then from memory after two times alone.
+  // Shown with a Copy button from the first time (typing out what you can see teaches nothing).
   const model = coachFor(by("Write your model"), skill("Write your model")!, undefined);
-  assert.deepEqual([model.level, model.button], ["type", "show"]);
+  assert.deepEqual([model.level, model.button, model.say], ["type", "copy", undefined]);
   assert.match(model.note, /^New to you: build a model in PyTorch/);
-  // The bubble: the step's own words (where and how), and where the lines are (the bubble has no room for them).
-  assert.equal(model.say, `${by("Write your model").bubble}. Gaide's window shows the lines`, "the bubble has no room for the lines: it says where they are");
-  const look = coachFor({ title: "Write look.py", bubble: "Make look.py: click New File, type look.py. Then type the lines and press ⌘S" }, skill("Write your model")!, undefined);
-  assert.equal(look.say, "Make look.py: click New File, type look.py. Then type the lines and press ⌘S. Gaide's window shows the lines");
   // Lines in a file never go to "from memory": each step's lines are new and the check wants them, so they stay shown.
   assert.equal(coachFor(by("Make your network deeper"), skill("Write your model")!, { solo: 2, helped: 0 }).level, "type");
   assert.equal(coachFor(by("Make your network deeper"), skill("Write your model")!, { solo: 9, helped: 0 }).level, "type");
   assert.equal(levelOf({ solo: 2, helped: 0 }, { kind: "file" }), "type");
   assert.equal(levelOf({ solo: 2, helped: 0 }, { kind: "command" }), "recall", "commands still go to from memory");
   const commit = coachFor(by("Save this version yourself"), skill("Save this version yourself")!, undefined, { command: 'git commit -am "x"' });
-  assert.deepEqual([commit.level, commit.button], ["type", "none"]);
-  const run = coachFor({ title: "Look at the data", bubble: "In VS Code's terminal: click its empty line, type this and press Return" }, skill("Train your model")!, undefined, { command: ".venv/bin/python look.py" });
-  assert.equal(run.say, "In VS Code's terminal: click its empty line, type `.venv/bin/python look.py` and press Return");
+  assert.deepEqual([commit.level, commit.button], ["type", "copy"]);
   // "Just ship it" still shows everything, and other skills still start with every part shown.
   assert.equal(levelOf(undefined, { ship: true, typeFirst: true }), "show");
   assert.equal(levelOf(undefined, { typeFirst: false }), "show");

@@ -175,7 +175,7 @@ export class Overlay {
           return r && TUTOR_ACTIONS.includes(action as TutorAction) ? [{ ...r, action: action as TutorAction }] : [];
         })
       : [];
-    const pages = Array.isArray(z.pages) ? z.pages.slice(0, 2).map(rect).filter((r): r is Rect => !!r) : [];
+    const pages = Array.isArray(z.pages) ? z.pages.slice(0, 16).map(rect).filter((r): r is Rect => !!r) : [];
     const terms = Array.isArray(z.terms) ? z.terms.slice(0, 24).map(rect).filter((r): r is Rect => !!r) : [];
     this.zones = { bubble: rect(z.bubble), guy: rect(z.guy), copy: rect(z.copy), choices, done: rect(z.done), tutor, pages, terms, grip: rect(z.grip) };
     this.watchCursor();

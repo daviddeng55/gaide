@@ -114,6 +114,21 @@ export function place(tip: Point, display: Rect, bubble: { w: number; h: number 
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** How far from the typing line the arrow's tip stays, when the line's own box isn't known. */
+const LINE_DROP = 14;
+
+/**
+ * Where to aim at a line you type on (`tip` and `area` display-relative): just under the line, so the arrow (its body
+ * goes down from the tip) and the card are below it. Near the screen's bottom, just above it instead. `area` counts
+ * as the line only when it is about one line tall.
+ */
+export function offLine(tip: Point, area: Rect | null | undefined, display: Rect, bubble: { w: number; h: number }): Point {
+  const line = area && area.h <= 40 ? area : null;
+  const below = { x: tip.x, y: line ? line.y + line.h + 3 : tip.y + LINE_DROP };
+  if (below.y + ARROW_SIZE + GAP + bubble.h <= display.h - 8) return below;
+  return { x: tip.x, y: line ? line.y - 3 : tip.y - LINE_DROP };
+}
+
 /** Room kept from the screen's edge, and above for the menu bar, when the card is parked. */
 const PARK_EDGE = 12;
 const MENU_BAR = 40;
@@ -370,4 +385,20 @@ export function travel(d: number, figH: number): Travel {
 export function leader(tip: Point, card: Rect, minLength = 14): { from: Point; to: Point } | null {
   const from = { x: clamp(tip.x, card.x, card.x + card.w), y: clamp(tip.y, card.y, card.y + card.h) };
   return Math.hypot(tip.x - from.x, tip.y - from.y) < minLength ? null : { from, to: tip };
+}
+
+/** The gap between Claude's line and the card under it (room for the card's little pointer). */
+const UNDER_GAP = 10;
+
+/**
+ * The card about the line Claude is writing: right under that line, its left edge just before the code starts, so the
+ * eye goes from the boxed words straight down to the words that explain them. Above the line when there's no room
+ * below. `spot` is the line (one line tall), relative to the display, like the result.
+ */
+export function underLine(spot: Rect, display: Rect, card: { w: number; h: number }): Placement & { above: boolean } {
+  const x = clamp(spot.x - 18, PARK_EDGE, display.w - card.w - PARK_EDGE);
+  const below = spot.y + spot.h + UNDER_GAP;
+  const above = below + card.h > display.h - PARK_EDGE;
+  const y = above ? Math.max(MENU_BAR, spot.y - UNDER_GAP - card.h) : below;
+  return { tip: { x: spot.x, y: spot.y + spot.h / 2 }, facing: above ? "se" : "ne", bubble: { x, y }, above };
 }

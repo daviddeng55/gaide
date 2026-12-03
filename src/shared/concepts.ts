@@ -27,3 +27,21 @@ export function conceptIn(...texts: (string | undefined)[]): (typeof CONCEPTS)[n
   const text = texts.filter(Boolean).join("\n");
   return CONCEPTS.find((c) => c.re.test(text)) ?? null;
 }
+
+/**
+ * The ideas with a picture for the card (step 6), found in the code Claude adds: a ReLU (how a network bends), a
+ * Conv2d (a filter sliding), a split (keeping data back). `lines`: added code, strings and comments already out.
+ */
+const IN_CODE: { id: ConceptId; re: RegExp }[] = [
+  { id: "conv", re: /\bnn\.Conv2d\(/ },
+  { id: "network", re: /\bnn\.ReLU\b|\bF\.relu\(/ },
+  { id: "split", re: /\btrain_test_split\(|\brandom_split\(/ },
+];
+
+export function pictureInCode(lines: string[]): (typeof CONCEPTS)[number] | null {
+  for (const line of lines) {
+    const hit = IN_CODE.find((c) => c.re.test(line));
+    if (hit) return CONCEPTS.find((c) => c.id === hit.id)!;
+  }
+  return null;
+}
