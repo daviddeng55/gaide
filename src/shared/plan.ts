@@ -84,12 +84,76 @@ export const CommandCheckSchema = z.object({
 });
 
 /**
- * Stricter rules for checks the AI writes (src/core/planner.ts): the older programs may only look, too. Not in the
- * schema itself, so plans already saved still read. Returns why `argv` isn't allowed, or null.
+ * Git options a check may pass: ones that only change what Git prints. Every other option is refused, because some
+ * run a program or write a file: `git ls-remote --upload-pack=<cmd>` and `git grep -O<cmd>` run <cmd>, and
+ * `git log --output=<file>` writes over <file>. Git also takes the start of a long option (`--outp` is `--output`),
+ * so this is a list of what is allowed, not of what is refused.
+ */
+const GIT_LOOK_OPTIONS = new Set([
+  "--untracked", "--cached", "--others", "--exclude-standard", "--ignored", "--staged", "--oneline", "--porcelain", "--short", "--branch",
+  "--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--no-color", "--no-patch", "--quiet", "--exit-code", "--count",
+  "--all", "--heads", "--tags", "--refs", "--first-parent", "--merges", "--no-merges", "--reverse", "--abbrev-ref", "--is-inside-work-tree",
+  "--show-toplevel", "--verify", "--full-name", "--ignore-case", "--word-regexp", "--extended-regexp", "--fixed-strings", "--perl-regexp",
+  "--files-with-matches", "--files-without-match", "--line-number",
+]);
+/** Git options with a value that only picks or formats what is printed: `--max-count=5`, `--format=%H`. */
+const GIT_LOOK_VALUE = /^--(?:max-count|abbrev|since|until|after|before|author|committer|grep|format|pretty)=/;
+/** Git's short options, alone or together (`-q`, `-qE`, `-5`). Not -O (`git grep -O<cmd>` runs <cmd>) and not -u (`git ls-remote -u <cmd>` too). */
+const GIT_LOOK_SHORT = /^-(?:[EFIPacehilnopqrstvwz]+|\d+)$/;
+
+/**
+ * A word in a check that isn't an option: a name, a pattern, or a file in the project. Never a place elsewhere on the
+ * Mac (`/…`, `~/…`, `{home}`, `..`), and never a Git address that runs a program (`ext::<cmd>`).
+ */
+function wordProblem(w: string): string | null {
+  if (w.includes("::")) return `"${w}" isn't allowed in a check`;
+  if (/^(?:\/|~|\{home\})/.test(w) || w.split("/").includes("..")) return `a check may only name files inside the project, not "${w}"`;
+  return null;
+}
+
+/** Words after a check's fixed start: plain words only (see wordProblem), and no options but `flags`. */
+function wordsProblem(prog: string, words: string[], flags: string[] = []): string | null {
+  for (const w of words) {
+    if (w.startsWith("-")) {
+      if (!flags.includes(w)) return `${prog} may not use ${w} in a check`;
+    } else {
+      const p = wordProblem(w);
+      if (p) return p;
+    }
+  }
+  return null;
+}
+
+/** `git <look> …`: only options from the lists above, and plain words. After `--` come only files. */
+function gitOptionsProblem(args: string[]): string | null {
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--") return wordsProblem("git", args.slice(i + 1));
+    if (!a.startsWith("-")) {
+      const p = wordProblem(a);
+      if (p) return p;
+      continue;
+    }
+    if (!GIT_LOOK_OPTIONS.has(a) && !GIT_LOOK_VALUE.test(a) && !GIT_LOOK_SHORT.test(a)) return `git may not use ${a} in a check (only options that change what Git prints)`;
+    // `git grep -e <pattern>`: the pattern is a pattern, whatever it looks like.
+    if (args[0] === "grep" && /^-[a-zA-Z]*e$/.test(a)) i++;
+  }
+  return null;
+}
+
+/**
+ * The rules every command check follows when it runs (core/checks/run.ts), and that a check the AI writes must pass
+ * before it's saved (core/planner.ts): each program may only look, with options that only change what it prints.
+ * Not in the schema itself, so plans already saved still read (a check this refuses just never passes).
+ * Returns why `argv` isn't allowed, or null.
  */
 export function aiArgvProblem(argv: string[]): string | null {
   const [prog, ...args] = argv;
-  const only = (ok: string[][], what: string) => (ok.some((o) => o.every((w, i) => args[i] === w)) ? null : `${prog} may only ${what}`);
+  /** `ok`: the words the check may start with. After them come only plain words (no options). */
+  const only = (ok: string[][], what: string) => {
+    const start = ok.find((o) => o.every((w, i) => args[i] === w));
+    return start ? wordsProblem(prog, args.slice(start.length)) : `${prog} may only ${what}`;
+  };
   switch (prog) {
     case "node":
       return args.length === 1 && ["--version", "-v"].includes(args[0]) ? null : "node may only run --version";
@@ -99,13 +163,13 @@ export function aiArgvProblem(argv: string[]): string | null {
       if (args[0] === "config") {
         // Reading a setting only: `git config [--global] [--get] <key>`, never setting one.
         const rest = args.slice(1).filter((a) => a !== "--global" && a !== "--get");
-        return rest.length === 1 && /^[\w.-]+$/.test(rest[0]) ? null : "git config may only read a setting";
+        return rest.length === 1 && /^\w[\w.-]*$/.test(rest[0]) ? null : "git config may only read a setting";
       }
       if (args[0] === "remote") return only([["remote", "-v"], ["remote", "get-url"]], "list remotes");
       if (args[0] === "branch") return args.every((a) => ["branch", "--show-current", "-a", "-r", "--list"].includes(a)) ? null : "git branch may only list";
       if (args[0] === "tag") return args.every((a) => ["tag", "-l", "--list"].includes(a)) ? null : "git tag may only list";
       const LOOK = ["--version", "status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files", "ls-remote", "grep", "describe", "shortlog", "cat-file"];
-      return LOOK.includes(args[0] ?? "") ? null : "git may only look (status, log, diff, ls-files, grep…)";
+      return LOOK.includes(args[0] ?? "") ? gitOptionsProblem(args) : "git may only look (status, log, diff, ls-files, grep…)";
     }
     case "gh":
       return only([["--version"], ["auth", "status"], ["repo", "view"]], "run --version, auth status or repo view");
@@ -122,6 +186,22 @@ export function aiArgvProblem(argv: string[]): string | null {
       return only([["--version"], ["list"]], "run --version or list");
     case "xcode-select":
       return only([["-p"], ["--print-path"], ["--version"]], "print its path");
+    case "python3":
+    case ".venv/bin/python": {
+      const problem = argvProblem(argv);
+      if (problem) return problem;
+      // `--version`, `-m <module>`, or `-m pip <look>`: then only files and names (pytest may be told to be quiet or stop early).
+      const start = args[0] !== "-m" ? 1 : args[1] === "pip" ? 3 : 2;
+      return wordsProblem(prog, args.slice(start), args[1] === "pytest" || args[1] === "unittest" ? ["-q", "-v", "-x"] : []);
+    }
+    case "docker": {
+      const problem = argvProblem(argv);
+      if (problem) return problem;
+      const start = Math.max(...DOCKER_LOOK.filter((d) => d.every((w, i) => args[i] === w)).map((d) => d.length));
+      return wordsProblem(prog, args.slice(start));
+    }
+    case "xcodebuild":
+      return argvProblem(argv) ?? wordsProblem(prog, args.slice(1), args[0] === "-list" ? ["-project", "-workspace"] : []);
     default:
       return argvProblem(argv);
   }

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commandEnv, expand, leftEdge, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, sectionOf, shortPath, wordCount, type CheckContext } from "./run.ts";
+import { checkStats, commandEnv, expand, leftEdge, LONG_QUIET_MS, pollInterval, QUIET_MS, runCheck, sectionOf, shortPath, wordCount, type CheckContext } from "./run.ts";
 import { compareVersions, knownDirs, mergePaths, pathFilesStamp } from "./shellPath.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gaide-check-"));
@@ -23,10 +23,14 @@ test("command checks: exit code, output pattern, minimum version, missing progra
   assert.ok((await runCheck({ kind: "command", argv: ["node", "--version"], minVersion: "18" }, ctx())).ok);
   const old = await runCheck({ kind: "command", argv: ["node", "--version"], minVersion: "999" }, ctx());
   assert.ok(!old.ok && /older than 999/.test(old.detail));
-  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(3)"], exitCode: 3 }, ctx())).ok);
-  assert.ok(!(await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(1)"] }, ctx())).ok);
-  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "console.log('loggedIn: true')"], output: "loggedIn: true" }, ctx())).ok);
-  const quiet = await runCheck({ kind: "command", argv: ["node", "-e", "console.log(String.fromCharCode(115, 101, 99, 114, 101, 116))"], output: "nope" }, ctx());
+  // `dir` isn't a Git repository: rev-parse ends with 128.
+  assert.ok((await runCheck({ kind: "command", argv: ["git", "rev-parse", "--verify", "HEAD"], exitCode: 128 }, ctx())).ok);
+  assert.ok(!(await runCheck({ kind: "command", argv: ["git", "rev-parse", "--verify", "HEAD"] }, ctx())).ok);
+  assert.ok((await runCheck({ kind: "command", argv: ["git", "--version"], output: "git version" }, ctx())).ok);
+  const home = join(dir, "quiet-home");
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, ".gitconfig"), "[gaide]\n\tword = secret\n");
+  const quiet = await runCheck({ kind: "command", argv: ["git", "config", "--global", "gaide.word"], output: "nope" }, { ...ctx(), home });
   assert.ok(!quiet.ok && !quiet.detail.includes("secret")); // output never leaks into the result
   const missing = await runCheck({ kind: "command", argv: ["vercel", "--version"] }, { ...ctx(), path: "/nonexistent" });
   assert.equal(missing.detail, "vercel isn't installed");
@@ -135,13 +139,10 @@ test("app checks look for .app bundles; all stops at the first failure; any take
   const c = { ...ctx(), appDirs: [apps] };
   assert.equal((await runCheck({ kind: "app", names: ["Visual Studio Code", "Cursor"] }, c)).detail, "Cursor is installed");
   assert.ok(!(await runCheck({ kind: "app", names: ["Visual Studio Code"] }, c)).ok);
-  const marker = join(dir, "should-not-run");
-  const all = await runCheck(
-    { kind: "all", checks: [{ kind: "file", path: "{home}/nope" }, { kind: "command", argv: ["node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`] }] },
-    c,
-  );
+  const started = checkStats.spawns;
+  const all = await runCheck({ kind: "all", checks: [{ kind: "file", path: "{home}/nope" }, { kind: "command", argv: ["git", "--version"] }] }, c);
   assert.ok(!all.ok);
-  assert.ok(!(await runCheck({ kind: "file", path: marker }, c)).ok); // the second check never ran
+  assert.equal(checkStats.spawns, started); // the second check never ran
   assert.ok((await runCheck({ kind: "any", checks: [{ kind: "file", path: "{home}/nope" }, { kind: "app", names: ["Cursor"] }] }, c)).ok);
 });
 
@@ -235,13 +236,40 @@ test("paths in check details are short: relative inside the project, ~ for home"
 test("command checks fill {project}, {home} and {githubUser} in their arguments (there's no shell to do it)", async () => {
   const project = join(dir, "argv-project");
   mkdirSync(project, { recursive: true });
-  writeFileSync(join(project, "main.js"), "console.log('hi')\n");
-  // node --check <file>: passes only when the file is really there and parses.
-  assert.ok((await runCheck({ kind: "command", argv: ["node", "--check", "{project}/main.js"] }, ctx({ project }))).ok);
-  assert.ok((await runCheck({ kind: "command", argv: ["node", "--check", "{home}/argv-project/main.js"] }, ctx({ project }))).ok);
-  assert.ok((await runCheck({ kind: "command", argv: ["node", "-e", "process.exit(process.argv[1] === 'ada' ? 0 : 1)", "{githubUser}"] }, ctx({ githubUser: "ada" }))).ok);
-  const missing = await runCheck({ kind: "command", argv: ["node", "-e", "", "{githubUser}"] }, ctx());
+  writeFileSync(join(project, "main.py"), "print('hi from ada')\n");
+  execFileSync("git", ["init", "-q", project]);
+  // py_compile <file>: passes only when the file is really there and parses.
+  assert.ok((await runCheck({ kind: "command", argv: ["python3", "-m", "py_compile", "{project}/main.py"] }, ctx({ project }))).ok);
+  assert.ok(!(await runCheck({ kind: "command", argv: ["python3", "-m", "py_compile", "{project}/nope.py"] }, ctx({ project }))).ok);
+  const grep = (who: string) => ["git", "grep", "--untracked", "-q", "-e", who, "--", "main.py"];
+  assert.ok((await runCheck({ kind: "command", argv: grep("{githubUser}") }, ctx({ project, githubUser: "ada" }))).ok);
+  assert.ok(!(await runCheck({ kind: "command", argv: grep("{githubUser}") }, ctx({ project, githubUser: "bob" }))).ok);
+  const missing = await runCheck({ kind: "command", argv: grep("{githubUser}") }, ctx({ project }));
   assert.equal(missing.needs, "githubUser");
+  // A file elsewhere on the Mac is never named, not even the home folder's.
+  const home = await runCheck({ kind: "command", argv: ["python3", "-m", "py_compile", "{home}/argv-project/main.py"] }, ctx({ project }));
+  assert.ok(!home.ok && /inside the project/.test(home.detail));
+});
+
+test("command checks never run a program or write a file through an option, whoever wrote them", async () => {
+  const project = join(dir, "option-project");
+  mkdirSync(project, { recursive: true });
+  execFileSync("git", ["init", "-q", project]);
+  writeFileSync(join(project, "a.txt"), "x\n");
+  const marker = join(project, "ran");
+  const tries = [
+    ["git", "ls-remote", `--upload-pack=touch ${marker}`, "."],
+    ["git", "ls-remote", "-u", `touch ${marker}`, "."],
+    ["git", "grep", "--untracked", `-Otouch ${marker}`, "x"],
+    ["git", "log", `--output=${marker}`],
+    ["git", "log", `--outp=${marker}`],
+    ["node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`],
+  ];
+  for (const argv of tries) {
+    const r = await runCheck({ kind: "command", argv }, ctx({ project }));
+    assert.ok(!r.ok, argv.join(" "));
+    assert.ok(!(await runCheck({ kind: "file", path: marker }, ctx())).ok, `${argv.join(" ")} ran`);
+  }
 });
 
 test("a failing check with a hint says the hint; a passing one, or one that needs a value, doesn't", async () => {

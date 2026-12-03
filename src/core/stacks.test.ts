@@ -104,6 +104,48 @@ test("AI-written checks may only look, for the older programs too (node -e, git 
   for (const argv of good) assert.equal(checkProblem({ kind: "command", argv }), null, argv.join(" "));
 });
 
+test("AI-written checks never pass an option that runs a program or writes a file, nor name a place outside the project", async () => {
+  const { checkProblem } = await import("./planner.ts");
+  const bad = [
+    ["git", "ls-remote", "--upload-pack=touch x", "."], // runs the program
+    ["git", "ls-remote", "-u", "touch x", "."],
+    ["git", "ls-remote", "--upl=touch x", "."], // Git takes the start of a long option
+    ["git", "ls-remote", "ext::sh -c touch% x"],
+    ["git", "grep", "-Otouch x", "y"],
+    ["git", "grep", "--open-files-in-pager=touch x", "y"],
+    ["git", "log", "--output=README.md"], // writes over the file
+    ["git", "diff", "--no-index", "{home}/.ssh/id_ed25519", "/dev/null"],
+    ["git", "config", "-e"],
+    ["npm", "test", "--node-options=--require=/tmp/x.js"],
+    ["npm", "run", "build", "--script-shell=/tmp/x"],
+    ["gh", "auth", "status", "--show-token"],
+    ["code", "--list-extensions", "--install-extension", "x.y"],
+    ["claude", "--version", "--dangerously-skip-permissions"],
+    ["python3", "-m", "pytest", "-p", "evil"],
+    [".venv/bin/python", "-m", "pytest", "/Users/someone/Downloads/evil.py"],
+    [".venv/bin/python", "-m", "py_compile", "../../elsewhere.py"],
+    ["python3", "-m", "py_compile", "~/x.py"],
+    ["docker", "compose", "config", "-f", "/tmp/x.yml"],
+    ["xcodebuild", "-list", "-exportArchive"],
+  ];
+  for (const argv of bad) assert.ok(checkProblem({ kind: "command", argv }), argv.join(" "));
+  const good = [
+    ["git", "rev-list", "--count", "HEAD"],
+    ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+    ["git", "log", "--oneline", "-5", "--format=%s"],
+    ["git", "diff", "--stat", "HEAD~1..HEAD"],
+    ["git", "grep", "--untracked", "-q", "-E", "-e", "--output=x", "--", "*.py"], // a pattern after -e may look like an option
+    ["git", "remote", "get-url", "origin"],
+    ["python3", "-m", "py_compile", "{project}/main.py"],
+    [".venv/bin/python", "-m", "pytest", "-q", "tests"],
+    [".venv/bin/python", "-m", "pip", "show", "pandas"],
+    ["docker", "image", "inspect", "digits"],
+    ["gh", "repo", "view", "{githubUser}/x"],
+    ["xcodebuild", "-list", "-project", "App.xcodeproj"],
+  ];
+  for (const argv of good) assert.equal(checkProblem({ kind: "command", argv }), null, argv.join(" "));
+});
+
 test("the scripted setup and tool steps follow the same look-only rules", async () => {
   const { checkProblem } = await import("./planner.ts");
   const { setupMilestone } = await import("./setup/milestone0.ts");

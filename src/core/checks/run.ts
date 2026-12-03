@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
-import { CHECK_PROGRAMS, type Check, type WindowApp } from "../../shared/plan.ts";
+import { aiArgvProblem, CHECK_PROGRAMS, type Check, type WindowApp } from "../../shared/plan.ts";
 import { compareVersions } from "./shellPath.ts";
 
 export type CheckVars = {
@@ -175,6 +175,10 @@ async function checkOne(c: Check, ctx: CheckContext): Promise<Outcome> {
     case "command": {
       // The schema already allows only these; checked again because a check could be built in code.
       if (!(CHECK_PROGRAMS as readonly string[]).includes(c.argv[0])) return { ok: false, detail: `${c.argv[0]} isn't allowed` };
+      // Whoever wrote the check (the AI, a plan saved before these rules, a change sent from a window), it only looks:
+      // no option that runs a program or writes a file (git ls-remote --upload-pack=…, node -e).
+      const problem = aiArgvProblem(c.argv);
+      if (problem) return { ok: false, detail: problem };
       const where = c.cwd === "home" || !ctx.vars.project || !existsSync(ctx.vars.project) ? home : ctx.vars.project;
       // {project}, {home}, {githubUser} and ~ in the arguments are filled in too: there's no shell to do it, and a
       // check like `python -m py_compile {project}/main.py` could otherwise never pass. The program stays as it is.
