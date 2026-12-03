@@ -178,9 +178,11 @@ export function codingAiSteps(id: CodingAiId): Record<CodingAiRole, NewStep> {
       copyText: a.command,
     },
     // Its own step, with its own check: the next commands are for Terminal, and would go to the coding AI otherwise.
+    // The sign-in step ticks off as soon as the browser sign-in works, while the coding AI may still show a screen or
+    // two that only take Return ("Login successful", security notes): so the words start there, not at /exit.
     leave: {
       title: `Leave ${a.name}`,
-      instructions: `In Terminal, in the box where ${a.name} waits, type \`${a.exit}\` and press Return. (You start it again later, inside your project.)`,
+      instructions: `In Terminal, ${a.name} may still show a screen or two that say to press Return (or Enter): press Return until you see a box you can type in. Type \`${a.exit}\` in that box and press Return. (You start it again later, inside your project.)`,
       whyItMatters: `The next commands are for Terminal itself. While ${a.name} is open, it would read them as requests.`,
       doneWhen: `${a.name} is closed.`,
       expect: `${a.name}'s box is gone. The last line is Terminal's own again: it ends in % and waits for a command.`,
@@ -188,7 +190,7 @@ export function codingAiSteps(id: CodingAiId): Record<CodingAiRole, NewStep> {
       searchTerms: [`${a.name.toLowerCase()} exit`],
       check: { kind: "codingAi", open: "none" },
       target: { name: "terminal.input" },
-      bubble: `Type ${a.exit} here and press Return to leave ${a.name}`,
+      bubble: `First press Return until ${a.name} shows a box to type in. Then type ${a.exit} and press Return`,
       copyText: a.exit,
     },
     start: {

@@ -470,9 +470,14 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
  * A find step on the card: where to start (Copy puts it on the clipboard for the address bar), what to look for, and,
  * early on, an arrow at the link to click. It ticks off when the browser is on the page. After a real try, Gaide's
  * help shows the exact page (the runner reveals `solution` in place of `copyText`).
+ *
+ * With an arrow (`point`), the card's words are the way there (`think`), not "Click …" alone: a button or link they
+ * name with capitals ("Then click Raw") is a spot the arrow moves on to after the first click (shared/strip.ts
+ * spotsIn). Without one, `think` stays the card's "Work it out" (help fades: only the goal).
  */
 function findStep(s: TutorStep, search: string): NewStep {
   const start = s.open ?? s.link!;
+  const way = s.point && s.think ? s.think : undefined;
   return {
     title: s.title,
     instructions: `${s.open ? "In your browser, click the address bar, paste the address (⌘V) and press Return. Then " : "In your browser, "}${s.why.charAt(0).toLowerCase()}${s.why.slice(1)}`,
@@ -483,9 +488,9 @@ function findStep(s: TutorStep, search: string): NewStep {
     searchTerms: [search],
     check: { kind: "window", app: "browser", url: s.page! },
     target: s.point ? { web: { role: s.point.role, text: s.point.text, match: s.point.match ?? "contains" } } : { name: "chrome.address" },
-    bubble: fit(s.point ? `Click ${s.point.text}` : s.open ? "Paste the address here, press Return, then find it on the site" : "Find it on the site"),
+    bubble: fit(way ?? (s.point ? `Click ${s.point.text}` : s.open ? "Paste the address here, press Return, then find it on the site" : "Find it on the site")),
     copyText: start,
-    ...(s.think ? { think: s.think } : {}),
+    ...(s.think && !way ? { think: s.think } : {}),
     ...(s.link && s.link !== start ? { solution: s.link } : {}),
   };
 }

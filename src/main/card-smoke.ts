@@ -3,10 +3,11 @@
 // one-approval setup step (which it doesn't run: it would install Python). Saves pictures of the overlay alone.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GIT_IDENTITY } from "../core/setup/milestone0.ts";
+import { codingAiSteps, GIT_IDENTITY } from "../core/setup/milestone0.ts";
 import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
 import { predictionFor } from "../core/predict.ts";
-import { LOOK_PY, NET_MODEL_BLANKS } from "../core/setup/starter.ts";
+import { LOOK_PY, ML_TOOLS, NET_MODEL_BLANKS } from "../core/setup/starter.ts";
+import { markCode } from "../shared/bubble.ts";
 import { fillText, ownValuesIn } from "../shared/plan.ts";
 import type { DevContext } from "./dev.ts";
 
@@ -150,6 +151,26 @@ export async function smokeCard(c: DevContext, dir: string) {
     await wait(1400);
     await shot(`card-claude-${i + 1}.png`);
   }
+
+  // 3c. From a tester's run: the coding AI's sign-in (what to type comes first, the rest under it), leaving it (Return
+  // until its box shows), Gaide running a step (the time so far), and a find step on a web page (the card in a corner).
+  const ai = codingAiSteps("claude");
+  for (const [name, s] of [["card-signin.png", ai.signIn], ["card-leave.png", ai.leave]] as const) {
+    await c.overlay.point({ x: 700, y: 520 }, s.bubble, {
+      copy: { text: s.copyText! },
+      card: { title: s.title, n: 7, of: 19, say: markCode(s.bubble, s.copyText), app: "Terminal", type: s.copyText, why: s.whyItMatters },
+    });
+    await wait(1600);
+    await shot(name);
+  }
+  const running = { title: ML_TOOLS.title, n: 14, of: 19, say: `Gaide is doing this step for you (${ML_TOOLS.title}). It takes about 3 minutes`, running: { since: Date.now() - 83_000, minutes: 3 } };
+  await c.overlay.point({ x: 700, y: 520 }, running.say, { arrow: false, card: running });
+  await wait(1600);
+  await shot("card-running.png");
+  const find = { title: "Find the data's home page", n: 1, of: 16, say: "Click the search box at the top (Search datasets…), type spam and press Return. Then click SMS Spam Collection.", type: "https://archive.ics.uci.edu/", browser: true, why: "Every real dataset has a home page that says what is in it, who made it, and how you may use it." };
+  await c.overlay.point({ x: 560, y: 140 }, find.say, { copy: { text: find.type }, area: { x: 420, y: 127, w: 300, h: 28 }, card: find });
+  await wait(1600);
+  await shot("card-web.png");
 
   // 4. The real starter, through the real runner: steps already done on this Mac tick off; Gaide makes the folder.
   const id = c.projects.startStarter();

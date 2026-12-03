@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
-import { leader, parked, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
+import { cornered, leader, parked, place, stage, travel, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
@@ -493,7 +493,8 @@ export default function Overlay() {
       const doneBox = doneBtn ? { x: doneBtn.offsetLeft, y: doneBtn.offsetTop, w: doneBtn.offsetWidth, h: doneBtn.offsetHeight } : null;
       // In VS Code the learner types in the editor or reads the terminal: the card waits at the screen's right edge.
       const inVsCode = !!card && (card.app === "VS Code" || (!card.app && /^In VS Code\b/.test(card.say)));
-      const auto = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
+      // On a web page the card waits in a bottom corner, away from the arrow: beside it, it covered the page.
+      const auto = inVsCode ? parked(ev.tip, ev.display, size, ev.area) : card?.browser ? cornered(ev.tip, ev.display, size, ev.area) : place(ev.tip, ev.display, size, ev.area);
       // Put somewhere by the learner: there (kept on screen), whatever the step.
       const mine = placedAt.current;
       const p = mine

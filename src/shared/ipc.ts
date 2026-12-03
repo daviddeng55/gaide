@@ -50,6 +50,8 @@ export type StepCard = {
   say: string;
   /** The app the step happens in (Terminal, VS Code), for the card's action strip. Not while it says how to get there. */
   app?: string;
+  /** The step happens in a browser, on a web page: the card waits in a bottom corner, not over the page (pointing.ts cornered). */
+  browser?: boolean;
   /** The spot the arrow points at now (a named button, like "Install"): its chip on the strip is marked. */
   at?: string;
   /** A question to guess before the step ("predict, then check"), answered on the card. `picked`: their choice, null until then. */
@@ -74,6 +76,11 @@ export type StepCard = {
   canAsk?: boolean;
   /** macOS doesn't let Gaide use Accessibility (never given, or lost after an update): no arrow, and a way to fix it. */
   noPermission?: boolean;
+  /**
+   * Gaide is doing this step itself (one-time setup): when it started (ms since 1970), and about how many minutes it
+   * takes. The card counts up from it, so a long install doesn't look stuck.
+   */
+  running?: { since: number; minutes: number };
 };
 
 /** `pause`: the part before was just finished: a good place to stop for today, and how long this part takes. */

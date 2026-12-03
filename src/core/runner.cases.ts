@@ -974,6 +974,24 @@ test("a step Gaide offers to do itself: the bubble stays by the cursor with Gaid
   t.runner.stop();
 });
 
+test("while Gaide runs a step, the card has when it started and about how long it takes; a browser step's card says it's in a browser", async () => {
+  const since = Date.now() - 65_000;
+  let running = "";
+  const t = setup(["a", "chrome.address"], {}, undefined, {}, { a: { estimatedMinutes: 3 } }, undefined, (s) =>
+    s.id === running ? { say: "Gaide is doing this step for you (a). It takes about 3 minutes", button: "none", gaide: true, runningSince: since } : null,
+  );
+  running = t.db.getPlan(t.projectId)!.milestones[0]!.steps[0]!.id;
+  await t.runner.start();
+  assert.deepEqual(t.cards.at(-1)?.running, { since, minutes: 3 });
+  assert.equal(t.cards.at(-1)?.browser, undefined);
+  t.done.add("a");
+  await t.runner.recheck();
+  for (let i = 0; i < 100 && t.cards.at(-1)?.title !== "chrome.address"; i++) await wait(10);
+  assert.equal(t.cards.at(-1)?.browser, true);
+  assert.equal(t.cards.at(-1)?.running, undefined);
+  t.runner.stop();
+});
+
 /**
  * A one-step plan whose words name spots (buttons the arrow points at one by one), on a stand-in screen: `up` holds
  * the named buttons showing now, `own` the step's own target. `click` is the learner clicking somewhere.

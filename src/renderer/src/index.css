@@ -555,10 +555,32 @@ select:focus {
   flex: none;
   color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
 }
+/*
+ * Where (the app) is a label, not a button: no fill and no edge, so nobody tries to click it to open the app (a tester
+ * did). Only its icon is tinted. The arrow shows the way into an app that isn't open.
+ */
 .cc-chip[data-kind="app"] {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 45%, transparent);
+  padding-left: 0;
+  background: none;
+  box-shadow: none;
   font-weight: 600;
+}
+.cc-do-after {
+  margin-top: 10px;
+}
+/* Gaide runs the step: a spinner and the time so far (CursorCard RunningBlock). */
+.cc-running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.cc-running-sub {
+  font-weight: 400;
+  color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
 }
 .cc-chip[data-kind="app"] > svg {
   color: var(--accent);

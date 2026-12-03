@@ -184,3 +184,25 @@ test("another window of the same app on top of the target counts as covered; the
   const same = locator({ found: { [APPS.vscode.bundleId]: frame }, at: () => ({ ...vscode, sameWindow: true }) });
   assert.ok("tip" in (await same.loc.locate({ name: "vscode.explorer" })));
 });
+
+test("a part of a web page: found in the browser in front; not on the page yet, the address bar, to open it (never the window)", async () => {
+  const search = { x: 400, y: 128, w: 240, h: 26 };
+  const bar = { x: 160, y: 50, w: 900, h: 30 };
+  const page = (on: boolean) => (q: AxQuery) => (q.text === "Search datasets" ? (on ? { frame: search } : null) : q.text === "Address and search bar" ? { frame: bar } : { frame: { x: 0, y: 0, w: 1440, h: 900 } });
+  const web = { web: { text: "Search datasets", match: "contains" as const } };
+  // On the page: the search box itself.
+  const on = await locator({ front: APPS.chrome.bundleId, found: { [APPS.chrome.bundleId]: page(true) } }).loc.locate(web);
+  assert.ok("tip" in on && !on.say);
+  assert.deepEqual(on.area, search);
+  // Still on another site: the address bar, with words that say to open the page first.
+  const off = await locator({ front: APPS.chrome.bundleId, found: { [APPS.chrome.bundleId]: page(false) } }).loc.locate(web);
+  assert.ok("tip" in off);
+  assert.deepEqual(off.area, bar);
+  assert.match(off.say ?? "", /^First open the page/);
+  // In Safari: its own address bar, not the middle of its window.
+  const safariBar = { x: 300, y: 40, w: 700, h: 28 };
+  const safari = (q: AxQuery) => (q.text === "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD" ? { frame: safariBar } : q.role === "AXWindow" ? { frame: { x: 0, y: 0, w: 1440, h: 900 } } : null);
+  const s = await locator({ front: APPS.safari.bundleId, found: { [APPS.safari.bundleId]: safari } }).loc.locate(web);
+  assert.ok("tip" in s);
+  assert.deepEqual(s.area, safariBar);
+});

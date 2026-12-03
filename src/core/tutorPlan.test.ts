@@ -11,6 +11,7 @@ import { twice, writeCourse } from "./planner.ts";
 import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, readsIn, writes, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
 import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
+import { spotsIn } from "../shared/strip.ts";
 
 const matches = (line: string, typed: string) => new RegExp(linePattern(line), "m").test(samePython(typed));
 
@@ -516,7 +517,13 @@ test("a find step: on a site Gaide guides, ends on a page it can check, and beco
   assert.deepEqual(step!.target, { web: { role: undefined, text: "SMS Spam Collection", match: "contains" } });
   assert.equal(step!.copyText, "https://archive.ics.uci.edu/", "Copy gives where to start");
   assert.equal(step!.solution, "https://archive.ics.uci.edu/dataset/228/sms+spam+collection", "the exact page only after a try");
-  assert.equal(step!.think, "Search for spam");
-  // Later, with no arrow: the address bar.
-  assert.deepEqual(toTutorMilestones(ms(find({})))[0]!.steps[0]!.target, { name: "chrome.address" });
+  // With an arrow, the way there is the card's words (its named links are spots for the arrow), not a riddle too.
+  assert.equal(step!.bubble, "Search for spam");
+  assert.equal(step!.think, undefined);
+  assert.deepEqual(spotsIn("Click the search box, type spam and press Return. Then click SMS Spam Collection.").labels, ["SMS Spam Collection"]);
+  assert.equal(toTutorMilestones(ms(find({ point: { text: "Search datasets" } })))[0]!.steps[0]!.bubble, "Click Search datasets");
+  // Later, with no arrow: the address bar, and the hint stays a hint.
+  const later = toTutorMilestones(ms(find({ think: "Search UCI for youtube." })))[0]!.steps[0]!;
+  assert.deepEqual(later.target, { name: "chrome.address" });
+  assert.equal(later.think, "Search UCI for youtube.");
 });

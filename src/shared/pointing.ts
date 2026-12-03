@@ -137,6 +137,26 @@ export function parked(tip: Point, display: Rect, bubble: { w: number; h: number
   return { tip: local, facing: local.y <= spot.y + 20 ? "se" : "ne", bubble: spot };
 }
 
+/**
+ * Where the card waits in a browser: in a bottom corner of the screen, on the side away from the arrow. A web page
+ * puts what matters at the top and in the middle (its search box, its links, the text to read), and a card beside the
+ * arrow covered it (a tester: "it's blocking Search datasets"). The leader line still joins the card to the arrow.
+ * When both corners would hide the arrow or its target, or the screen is small: the usual place beside the arrow.
+ */
+export function cornered(tip: Point, display: Rect, bubble: { w: number; h: number }, area?: Rect | null): Placement {
+  const usual = place(tip, display, bubble, area);
+  if (display.w < bubble.w * 2.5) return usual;
+  const local = { x: tip.x - display.x, y: tip.y - display.y };
+  const y = Math.max(MENU_BAR, display.h - bubble.h - PARK_EDGE);
+  const [right, left] = [display.w - bubble.w - PARK_EDGE, PARK_EDGE];
+  for (const x of local.x < display.w / 2 ? [right, left] : [left, right]) {
+    const box = { x, y, ...bubble };
+    const hides = within(local, box, ARROW_SIZE + GAP) || (area ? overlap(box, grow(keepClear(area, local), CLEAR)) > 0 : false);
+    if (!hides) return { tip: local, facing: `${local.y <= y + 20 ? "s" : "n"}${x + bubble.w / 2 >= local.x ? "e" : "w"}` as Facing, bubble: { x, y } };
+  }
+  return usual;
+}
+
 /** Whether `p` is on `r`, or within `margin` px of it. */
 export function within(p: Point, r: Rect | null, margin = 0): boolean {
   return !!r && p.x >= r.x - margin && p.x <= r.x + r.w + margin && p.y >= r.y - margin && p.y <= r.y + r.h + margin;

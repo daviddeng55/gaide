@@ -60,7 +60,8 @@
        "open": "https://archive.ics.uci.edu/",
        "link": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
        "point": {
-        "text": "Search datasets"
+        "text": "Search datasets",
+        "role": "AXTextField"
        },
        "think": "Click the search box at the top (Search datasets…), type spam and press Return. Then click SMS Spam Collection.",
        "search": "UCI SMS Spam Collection",
@@ -85,7 +86,7 @@
        "point": {
         "text": "sms.tsv"
        },
-       "think": "Click sms.tsv in the list of files. Above the file, click Raw. Then copy the address.",
+       "think": "Click sms.tsv in the list of files. Then click Raw. On the page that opens, click the address bar and press ⌘C.",
        "search": "github raw file link"
       },
       {

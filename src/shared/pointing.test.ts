@@ -257,3 +257,24 @@ test("in VS Code the card waits at the screen's right edge, unless that hides th
   const small = parked({ x: 120, y: 160 }, { x: 0, y: 0, w: 800, h: 600 }, card);
   assert.ok(small.bubble.x < 800 - 360 - 12);
 });
+
+test("in a browser the card waits in a bottom corner, away from the arrow's side, unless that hides the arrow or its target", async () => {
+  const { cornered } = await import("./pointing.ts");
+  const display = { x: 0, y: 0, w: 1470, h: 920 };
+  const card = { w: 360, h: 300 };
+  // A search box at the top left of the page: the bottom right corner, clear of the page's top and middle.
+  const search = cornered({ x: 500, y: 140 }, display, card, { x: 380, y: 128, w: 240, h: 26 });
+  assert.deepEqual(search.bubble, { x: 1470 - 360 - 12, y: 920 - 300 - 12 });
+  // A Raw button at the top right: the bottom left corner.
+  const raw = cornered({ x: 1200, y: 300 }, display, card, { x: 1180, y: 290, w: 40, h: 22 });
+  assert.deepEqual(raw.bubble, { x: 12, y: 608 });
+  // A link at the bottom right, under that corner: the other corner.
+  const low = cornered({ x: 1300, y: 800 }, display, card, { x: 1260, y: 790, w: 80, h: 20 });
+  assert.equal(low.bubble.x, 12);
+  // A page-wide box at the bottom: only the part near the arrow is kept clear, so a corner still works.
+  const wide = cornered({ x: 300, y: 820 }, display, card, { x: 0, y: 700, w: 1470, h: 220 });
+  assert.deepEqual(wide.bubble, { x: 1098, y: 608 });
+  // A small screen: the usual place too.
+  const small = cornered({ x: 120, y: 160 }, { x: 0, y: 0, w: 800, h: 600 }, card);
+  assert.ok(small.bubble.y < 600 - 300 - 12);
+});

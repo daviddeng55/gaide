@@ -87,7 +87,7 @@ export type Checker = (check: Check, vars: CheckVars) => Promise<CheckResult>;
 /** `hint`: a hint of the guide's own for the card (what Gaide saw when it ran the learner's file), when the check has none. */
 /** `ran`: what the learner's last run showed, in their numbers, for the card (shown with the step after it). */
 /** `tutor`: Gaide's AI tutor block for the card. `canAsk`: an AI is there, so a hint on the card can offer to have it look. */
-export type StepHelp = { ran?: { title: string; text: string }; hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean; tutor?: CardTutor; claude?: CardClaude; canAsk?: boolean; line?: { n: number; change: string }; noPermission?: boolean };
+export type StepHelp = { ran?: { title: string; text: string }; hint?: string; say?: string; why?: string; button: "copy" | "show" | "do" | "none"; command?: string; gaide?: boolean; runningSince?: number; hideType?: boolean; guess?: CardGuess; result?: GuessResult; stepWordsOnCard?: boolean; tutor?: CardTutor; claude?: CardClaude; canAsk?: boolean; line?: { n: number; change: string }; noPermission?: boolean };
 
 export type RunnerOptions = {
   db: GuideDb;
@@ -819,6 +819,8 @@ export class StepRunner {
     const type = runs ?? (help?.hideType || help?.gaide ? undefined : toType ? fillText(toType, vars) : this.o.promptFor?.(step.id));
     const own = type && !runs ? this.ownValues(step) : [];
     const app = say ? undefined : appOfTarget(step.target);
+    const t = step.target;
+    const browser = !!t && ("web" in t || ("name" in t && t.name.startsWith("chrome.")));
     const intro = this.intro(step);
     return {
       title: step.title,
@@ -826,6 +828,7 @@ export class StepRunner {
       of: all.length,
       say: say ?? this.text(step, false, true),
       ...(app ? { app } : {}),
+      ...(browser ? { browser } : {}),
       ...(at ? { at } : {}),
       ...(type ? { type } : {}),
       ...(runs ? { gaideRuns: true } : {}),
@@ -846,6 +849,7 @@ export class StepRunner {
       ...(help?.line ? { line: help.line } : {}),
       ...(help?.claude ? { claude: help.claude } : {}),
       ...(help?.noPermission ? { noPermission: true } : {}),
+      ...(help?.runningSince ? { running: { since: help.runningSince, minutes: step.estimatedMinutes } } : {}),
     };
   }
 
@@ -921,9 +925,12 @@ export class StepRunner {
   private follow(step: Step, epoch: number, located: Extract<Located, { tip: Point }>) {
     const locator = this.o.locator;
     const watch = located.watch;
+    // The arrow is on the way to the target (`say`: the address bar while the page isn't open, the button that opens a
+    // panel): the target itself is looked for as often as one that isn't showing, so the arrow moves as it comes up.
+    const every = located.say ? this.seekMs() : this.trackMs;
     // Nothing to read, or a long quiet (the learner is away): the regular lookup only.
-    if (!watch || !locator.frameOf || this.noQuickLook === step.id || performance.now() - this.activeAt >= QUIET_MS) return this.track(step, epoch, this.trackMs);
-    const fullAt = performance.now() + this.trackMs;
+    if (!watch || !locator.frameOf || this.noQuickLook === step.id || performance.now() - this.activeAt >= QUIET_MS) return this.track(step, epoch, every);
+    const fullAt = performance.now() + every;
     const seq = ++this.followSeq;
     let last = watch.frame;
     let moved = false;

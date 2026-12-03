@@ -382,7 +382,7 @@ export class GuideService {
     const title = step.title.replace(/[.\s]+$/, "");
     const job = this.jobFor(step.id);
     if (job?.state === "running")
-      return { say: `Gaide is doing this step for you (${title}). ${step.estimatedMinutes > 1 ? `It takes about ${step.estimatedMinutes} minutes` : "One moment"}`, button: "none", gaide: true };
+      return { say: `Gaide is doing this step for you (${title}). ${step.estimatedMinutes > 1 ? `It takes about ${step.estimatedMinutes} minutes` : "One moment"}`, button: "none", gaide: true, runningSince: job.since };
     if (job?.state === "ran") return { say: `Gaide ran the command for you. It ticks off when Gaide's check sees it worked`, button: "none", gaide: true };
     // It failed: the learner does it, with the command to copy (the window shows what went wrong).
     if (job?.state === "failed") return { say: `Gaide's run didn't work: its window says why. Paste the command here and press Return to try it yourself`, button: "copy" };

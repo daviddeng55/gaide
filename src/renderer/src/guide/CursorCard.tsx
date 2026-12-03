@@ -29,6 +29,7 @@ import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
+import { Spinner } from "../ui.tsx";
 
 /** A hard word the learner clicked: the word, and what it means. */
 type Meaning = { word: string; means: string };
@@ -242,6 +243,29 @@ function IntroBlock({ i }: { i: CardIntro }) {
       <p>
         <Termed text={i.goal} />
       </p>
+    </div>
+  );
+}
+
+/**
+ * Gaide is running the step for the learner (one-time setup): a spinner and the time so far, counting up each second,
+ * so a download of minutes doesn't look stuck. The same count as in Gaide's window.
+ */
+function RunningBlock({ r }: { r: { since: number; minutes: number } }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - r.since) / 1000));
+  const over = r.minutes > 1 && s > r.minutes * 60;
+  return (
+    <div className="cc-running" role="status">
+      <Spinner size={13} />
+      <span>
+        Still working · <span className="tabular-nums">{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</span>
+        {r.minutes > 1 && <span className="cc-running-sub">{over ? " · a slow connection takes longer" : ` of about ${r.minutes} min`}</span>}
+      </span>
     </div>
   );
 }
@@ -467,7 +491,10 @@ export function CursorCard({
   onGrip?: (e: { x: number; y: number }) => void;
   onUngrip?: () => void;
 }) {
-  const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title });
+  // While Gaide runs the step, its timer says how long it takes: no "about 3 minutes" chip as well.
+  const blocks = actionStrip(card?.say ?? text, { app: card?.app, title: card?.title }).flatMap((b) =>
+    b.kind === "chips" && card?.running ? (b.chips.some((c) => c.kind !== "wait") ? [{ ...b, chips: b.chips.filter((c) => c.kind !== "wait") }] : []) : [b],
+  );
   const own = card?.own ?? [];
   const root = useRef<HTMLDivElement>(null);
   const stepId = card ? `${card.n}:${card.title}` : "";
@@ -519,6 +546,29 @@ export function CursorCard({
     i > 0 ? `Then, right under those, ${verb}:` : appendTo ? `At the end of ${appendTo}, under what's there, ${verb}:` : pieces && pieces.length > 1 ? `${verb === "paste" ? "Paste" : "Type"} these lines:` : null;
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
   const doCount = pieces?.length ?? 1;
+  // What to type comes right under the row that says to type or paste it: the words after that row (what happens
+  // next, what to wait for) go under the box and its Copy button. "Type claude and press Return" first, then "press
+  // Return at each question…", not the other way round. Only for one box (code in parts keeps its words on top).
+  const typeRow = card?.type && doCount === 1 ? blocks.findIndex((b) => b.kind === "chips" && b.chips.some((c) => c.kind === "type" || c.kind === "paste")) : -1;
+  const [topBlocks, underBlocks] = typeRow >= 0 ? [blocks.slice(0, typeRow + 1), blocks.slice(typeRow + 1)] : [blocks, []];
+  const strip = (bs: typeof blocks) =>
+    bs.map((b, k) =>
+      b.kind === "text" ? (
+        <p key={k} className="cc-say">
+          <Words text={b.text} />
+        </p>
+      ) : (
+        <div key={k} className="cc-strip">
+          {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
+          {b.chips.map((c, j) => (
+            <span key={j} className="cc-step">
+              {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
+              <ChipView chip={c} boxed={card?.type} at={card?.at} />
+            </span>
+          ))}
+        </div>
+      ),
+    );
   for (let i = 0; i < doCount; i++) {
     const piece = pieces?.[i];
     const last = i === doCount - 1;
@@ -526,27 +576,7 @@ export function CursorCard({
       key: `do-${i}`,
       node: (
         <>
-          {i === 0 ? (
-            <div className="cc-do">
-              {blocks.map((b, k) =>
-                b.kind === "text" ? (
-                  <p key={k} className="cc-say">
-                    <Words text={b.text} />
-                  </p>
-                ) : (
-                  <div key={k} className="cc-strip">
-                    {/* The arrow goes with the chip after it, so a row that wraps starts with "› Type", not ends with "›". */}
-                    {b.chips.map((c, j) => (
-                      <span key={j} className="cc-step">
-                        {j > 0 && <ChevronRight className="cc-then" size={12} strokeWidth={2.4} aria-hidden />}
-                        <ChipView chip={c} boxed={card?.type} at={card?.at} />
-                      </span>
-                    ))}
-                  </div>
-                ),
-              )}
-            </div>
-          ) : null}
+          {i === 0 ? <div className="cc-do">{strip(topBlocks)}</div> : null}
           {i === 0 && card?.line && (
             <div className="cc-change">
               <span className="cc-label">Line {card.line.n} of your file</span>
@@ -626,6 +656,8 @@ export function CursorCard({
             </div>
           )}
           {last && children}
+          {i === 0 && underBlocks.length > 0 && <div className="cc-do cc-do-after">{strip(underBlocks)}</div>}
+          {last && card?.running && !done && <RunningBlock r={card.running} />}
         </>
       ),
     });

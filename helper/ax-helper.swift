@@ -33,10 +33,12 @@ let BASIC_ATTRS = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXHelp", 
 /// Roles whose value is short and names the element (a label, a field). A text area's value is its whole
 /// contents (a terminal's scrollback), so it's never read.
 let VALUE_ROLES: Set<String> = ["AXStaticText", "AXTextField", "AXComboBox", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"]
+/// Roles that can have a placeholder (the grey words in an empty box), read as one more name.
+let PLACEHOLDER_ROLES: Set<String> = ["AXTextField", "AXComboBox"]
 
 struct Node {
     let el: AXUIElement
-    var role = "", subrole = "", title = "", desc = "", help = "", ident = "", value = ""
+    var role = "", subrole = "", title = "", desc = "", help = "", ident = "", value = "", placeholder = ""
     var frame: CGRect? = nil
     var enabled = true
     var children: [AXUIElement] = []
@@ -66,6 +68,12 @@ func read(_ el: AXUIElement) -> Node {
     if VALUE_ROLES.contains(n.role) {
         var v: AnyObject?
         if AXUIElementCopyAttributeValue(el, "AXValue" as CFString, &v) == .success { n.value = String(str(v).prefix(200)) }
+    }
+    // A search box on a web page often has no label, only grey words inside it ("Search datasets…"): Chrome gives
+    // those as the placeholder, not as the title or description.
+    if PLACEHOLDER_ROLES.contains(n.role) {
+        var v: AnyObject?
+        if AXUIElementCopyAttributeValue(el, "AXPlaceholderValue" as CFString, &v) == .success { n.placeholder = String(str(v).prefix(200)) }
     }
     return n
 }
@@ -100,6 +108,7 @@ func describe(_ n: Node) -> [String: Any] {
     if !n.help.isEmpty { d["help"] = String(n.help.prefix(120)) }
     if !n.ident.isEmpty { d["identifier"] = n.ident }
     if !n.value.isEmpty { d["value"] = n.value }
+    if !n.placeholder.isEmpty { d["placeholder"] = n.placeholder }
     if !n.enabled { d["enabled"] = false }
     return d
 }
@@ -177,7 +186,7 @@ struct Query {
         if let subrole, subrole != n.subrole { return 0 }
         guard let text else { return 1 }
         var best = 0
-        for raw in [n.title, n.desc, n.value, n.ident, n.help] where !raw.isEmpty {
+        for raw in [n.title, n.desc, n.value, n.placeholder, n.ident, n.help] where !raw.isEmpty {
             let s = raw.lowercased()
             // VS Code adds the shortcut to labels: "Explorer (⇧⌘E)". Compare without it too.
             let bare = s.replacingOccurrences(of: #"\s*\([^)]*\)\s*$"#, with: "", options: .regularExpression)

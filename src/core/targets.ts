@@ -94,8 +94,21 @@ const chrome = (query: AxQuery, anchor?: Anchor, own: { safari?: AxQuery; firefo
 const ADDRESS_FIELD = { safari: { role: "AXTextField", text: "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD", match: "exact" }, firefox: { role: "AXComboBox", text: "address", match: "contains" } } as const;
 const PAGE = { safari: { role: "AXWebArea" }, firefox: { role: "AXWebArea" } } as const;
 
-/** A part of the page in the browser (a link, a search box), found by its role and text, in any browser. */
-export const webTarget = (query: AxQuery): Target => chrome(query, "center", { safari: query, firefox: query });
+/**
+ * Not on the page yet (still on the last step's site, or a new tab): the address bar, to open it. The card's Copy
+ * button holds the address. A tester saw "Click sms.tsv" while still on UCI's page, with nothing to point at.
+ */
+export const OPEN_PAGE = { name: "chrome.address", say: "First open the page: click here, paste the address and press Return" } as const;
+
+/**
+ * A part of the page in the browser (a link, a search box), found by its role and text, in any browser. While it
+ * isn't on the page, the arrow points at the address bar (OPEN_PAGE), never at the browser's window.
+ */
+export const webTarget = (query: AxQuery): Target => {
+  const t = chrome(query, "center", { safari: query, firefox: query });
+  const isWindow = (q: AxQuery) => q.role === "AXWindow" && !q.text;
+  return { ...t, reveal: OPEN_PAGE, alts: t.alts?.filter((a) => !isWindow(a.query)).map((a) => ({ ...a, reveal: OPEN_PAGE })) };
+};
 
 export const TARGETS = {
   // VS Code: activity bar, layout controls, the panel's terminal, menu bar.

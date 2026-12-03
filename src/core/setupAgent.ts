@@ -13,6 +13,8 @@ export type Job = {
   state: "running" | "ran" | "failed";
   /** The end of what the programs printed (for the window, when something went wrong). */
   output: string;
+  /** When it started (ms since 1970): the card and the window count up from it while it runs. */
+  since: number;
 };
 
 export type RunProgram = (argv: string[], o: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number }) => Promise<{ ok: boolean; output: string }>;
@@ -59,7 +61,7 @@ export class SetupAgent {
    */
   async do(stepId: string, what: Doable, o: { dirs: { home: string; project?: string }; env: NodeJS.ProcessEnv; changed?: () => void }): Promise<Job | null> {
     if (this.busy) return null;
-    const job: Job = { stepId, command: what.command, state: "running", output: "" };
+    const job: Job = { stepId, command: what.command, state: "running", output: "", since: Date.now() };
     this.job = job;
     o.changed?.();
     let ok = true;
