@@ -11,7 +11,7 @@
  "k3_guess": "Yes: weak Pokémon (about 50 in everything), tough and slow ones, and fast special attackers. K-means got no labels, only numbers, and found groups a player would recognise.",
  "k3names": "The table again, then: Group 0: Watchog, Furret, Raticate…; Group 1: Groudon, Slaking, Regigigas, Tyranitar…; Group 2: Arceus, Eternatus, Reshiram, Rayquaza…. Pikachu is in group 0, Snorlax and Shuckle in group 1, Gengar and Mewtwo in group 2.",
  "raw": "Silhouette: 0.262. Group sizes 256, 393 and 336, with the same three kinds of Pokémon as before, in a different order: tough (Groudon, Slaking), weak (Furret, Raticate), fast and special (Arceus, Lugia).",
- "raw_guess": "Almost the same groups: 256, 393 and 336, against 265, 400 and 320. Pokémon stats already have spreads between 26.6 and 29.6, so scaling changes little here. In the last part, with calories in hundreds and sugar in tens, it matters a lot.",
+ "raw_guess": "Almost the same groups: 256, 393 and 336, against 265, 400 and 320. Pokémon stats already have spreads between 26.6 and 29.6, so scaling changes little here. In the last part, with calories in hundreds and sugar in tens, it will matter a lot.",
  "elbow": "1 groups: spread 5910, 2 groups: spread 3992, 3 groups: spread 3466, down to 10 groups: spread 2176.",
  "elbow_guess": "Only a little: from 2283 to 2176, against 5910 to 3992 for the first split. Each new group helps less than the one before.",
  "k5": "Silhouette: 0.232, a little lower than with 3, yet the groups are easier to name: fast (Speed 97.0: Dragapult), special (Sp. Atk 113.0: Arceus), hard hitters (Attack 109.0: Slaking), walls (Defense 121.0: Regirock), and not yet evolved. Pikachu 4, Snorlax 2, Shuckle 3, Gengar 0, Mewtwo 1.",

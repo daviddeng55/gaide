@@ -96,7 +96,7 @@
      "type": "write",
      "title": "Rank the countries",
      "file": "countries.py",
-     "why": "Group the ramen by country and average their stars. Only countries with 50 or more ramen: an average of 3 is luck.",
+     "why": "Group the ramen by country and average their stars. Only countries with 50 or more ramen: an average of only 3 ramen is luck.",
      "expect": "Ten lines in colour, with a word in place of the ___. The tab of countries.py shows no white dot.",
      "code": "import pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv(\"ramen.csv\")\nby_country = df.groupby(\"country\")[\"stars\"].agg([\"mean\", \"count\"])\nby_country = by_country[by_country[\"count\"] >= 50].sort_values(\"mean\")\nprint(by_country.round(2))\nby_country[\"mean\"].plot.barh(title=\"Average stars, countries with 50 or more ramen\")\nplt.tight_layout()\nplt.savefig(\"countries.png\")",
      "explain": "`groupby(\"country\")[\"stars\"].agg([\"mean\", \"count\"])` makes one row per country, with its average and how many ramen. The next line keeps the countries with 50 or more, from worst to best.",
@@ -333,7 +333,7 @@
      "why": "Describe a ramen the model never saw, the way the data does, and ask for its stars.",
      "expect": "Three more lines in colour. The tab shows no white dot.",
      "code": "mine = pd.DataFrame({\"variety\": [\"Spicy Chicken Cup Noodle\"], \"brand\": [\"Nissin\"], \"country\": [\"Japan\"], \"style\": [\"Cup\"]})\nmine[\"text\"] = mine[\"variety\"]\nprint(f\"Your ramen: {model.predict(words.transform(mine['text']))[0]:.2f} stars\")",
-     "explain": "mine is a table with one row, with the same columns as the data. The text line must match the one at the top, so for now it is the variety only."
+     "explain": "mine is a table with one row, with the same columns as the data. For now its text is the variety only: the next step builds it like the text line at the top."
     },
     {
      "type": "change",

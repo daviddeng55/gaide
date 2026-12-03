@@ -261,7 +261,7 @@
      "title": "Score the short trees",
      "file": "forest.py",
      "why": "Look at the gap between the two lines now.",
-     "expect": "On characters it trained on: 73.7% right. On new characters: 69.7% right. The gap is gone: now the training score tells the truth, and the test score hardly moved.",
+     "expect": "On characters it trained on: 73.7% right. On new characters: 69.7% right. The gap is almost gone: now the training score is close to the truth, and the test score hardly moved.",
      "makes": "forest.json"
     }
    ]

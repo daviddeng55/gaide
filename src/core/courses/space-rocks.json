@@ -123,10 +123,10 @@
      "type": "write",
      "title": "Clean the meteorites",
      "file": "clean.py",
-     "why": "Drop the gaps and the mistakes. Mass goes from a fraction of a gram to 60 tonnes, so you also make log_mass: its number of digits.",
+     "why": "Drop the gaps and the mistakes. Mass goes from a fraction of a gram to 60 tonnes, so you also make log_mass: about how many zeros it has.",
      "expect": "Ten lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.",
      "code": "import numpy as np\nimport pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\ndf = df.dropna(subset=[\"mass\", \"year\", \"lat\", \"long\"])\ndf = df[(df[\"year\"] <= 2016) & ~((df[\"lat\"] == 0) & (df[\"long\"] == 0)) & (df[\"mass\"] > 0)]\ndf[\"log_mass\"] = np.log10(df[\"mass\"])\nprint(f\"{len(df)} meteorites left\")\nprint(df[[\"mass\", \"log_mass\"]].describe().round(1))\ndf.to_csv(\"clean_meteorites.csv\", index=False)",
-     "explain": "`~` means not: the rows NOT at 0, 0. `np.log10` of a mass is its number of digits, about: 10 grams is 1, 1,000 grams is 3, 1,000,000 grams is 6.",
+     "explain": "`~` means not: the rows NOT at 0, 0. `np.log10` of a mass counts its zeros, about: 10 grams is 1, 1,000 grams is 3, 1,000,000 grams is 6.",
      "blanks": "import numpy as np\nimport pandas as pd\n\ndf = pd.read_csv(\"raw_meteorites.csv\")\ndf = df.dropna(subset=[\"mass\", \"year\", \"lat\", \"long\"])\ndf = df[(df[\"year\"] <= 2016) & ~((df[\"lat\"] == 0) & (df[\"long\"] == 0)) & (df[\"mass\"] > 0)]\ndf[\"log_mass\"] = np.___(df[\"mass\"])\nprint(f\"{len(df)} meteorites left\")\nprint(df[[\"mass\", \"log_mass\"]].describe().round(1))\ndf.to_csv(\"clean_meteorites.csv\", index=False)",
      "think": "Which numpy function gives the logarithm in base 10?"
     },
@@ -346,13 +346,13 @@
   },
   {
    "title": "Seen falling, or found later?",
-   "goal": "By the end of this part you will have trained a classifier for something rare, 2 meteorites in 100, and seen why accuracy alone lies about it.",
+   "goal": "By the end of this part you will have trained a classifier for something rare, 3 meteorites in 100, and seen why accuracy alone lies about it.",
    "steps": [
     {
      "type": "write",
      "title": "A baseline for a rare class",
      "file": "fell.py",
-     "why": "Only about 2 meteorites in 100 were seen falling. Saying 'found' every time is almost always right, and useless.",
+     "why": "Only about 3 meteorites in 100 were seen falling. Saying 'found' every time is almost always right, and useless.",
      "expect": "Eleven lines in colour, with a word in place of the ___. The tab of fell.py shows no white dot.",
      "code": "import json\nimport pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score, recall_score\n\ndf = pd.read_csv(\"clean_meteorites.csv\")\ndf[\"fell\"] = (df[\"fall\"] == \"Fell\").astype(int)\ninputs = [\"log_mass\", \"year\", \"lat\", \"long\"]\ntrain_x, test_x, train_y, test_y = train_test_split(df[inputs], df[\"fell\"], test_size=0.25, random_state=42, stratify=df[\"fell\"])\nprint(f\"Always say Found: {(test_y == 0).mean() * 100:.1f}% right, and it catches 0 of the {test_y.sum()} that fell\")",
      "explain": "fell is 1 when someone saw it fall. `stratify` keeps the same few falls in both parts. The baseline says 0, found, for every meteorite.",

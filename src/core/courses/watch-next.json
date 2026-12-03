@@ -140,7 +140,7 @@
      "recallAnswer": 1,
      "recallExplain": "A word that is everywhere can't tell texts apart. Rare words can.",
      "guess": {
-      "question": "Text 3 is \"the dragon and the detective\". Which of its words gets the lowest weight?",
+      "question": "Text 3 is \"the dragon and the detective\". Which of its words gets the highest weight?",
       "choices": [
        "dragon",
        "the",
@@ -479,7 +479,7 @@
      "title": "Find songs that sound alike",
      "file": "songs.py",
      "why": "Sound is numbers, not words: so scale them, as for the Pokémon or the cars, then find the nearest songs.",
-     "expect": "Nine more lines in colour, with words and a number in place of the ___. The tab shows no white dot.",
+     "expect": "Nine more lines in colour, with a word and a number in place of the ___. The tab shows no white dot.",
      "code": "scaled = StandardScaler().fit_transform(df[sound])\nneighbours = NearestNeighbors(n_neighbors=6)\nneighbours.fit(scaled)\nfavourite = \"Blinding Lights\"\ni = df.index[df[\"song\"] == favourite][0]\ndistance, found = neighbours.kneighbors(scaled[i:i + 1])\npicks = df.iloc[found[0][1:]]\nprint(f\"Sounds like {favourite}:\", list(picks[\"song\"] + \" by \" + picks[\"performer\"]))\npicks.to_csv(\"song_picks.csv\", index=False)",
      "explain": "`StandardScaler` puts every measure on the same scale: tempo in beats a minute would drown out the rest. `NearestNeighbors(n_neighbors=6)` finds the 6 nearest songs: the song itself, and 5 more. `kneighbors` gives their distances and their row numbers.",
      "blanks": "scaled = ___().fit_transform(df[sound])\nneighbours = NearestNeighbors(n_neighbors=___)\nneighbours.fit(scaled)\nfavourite = \"Blinding Lights\"\ni = df.index[df[\"song\"] == favourite][0]\ndistance, found = neighbours.kneighbors(scaled[i:i + 1])\npicks = df.iloc[found[0][1:]]\nprint(f\"Sounds like {favourite}:\", list(picks[\"song\"] + \" by \" + picks[\"performer\"]))\npicks.to_csv(\"song_picks.csv\", index=False)",

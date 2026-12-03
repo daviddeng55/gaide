@@ -229,7 +229,7 @@
      "title": "Read the three-question tree",
      "file": "tree.py",
      "why": "Follow one path from the top: what does it ask a climber without oxygen?",
-     "expect": "Longer rules: without oxygen, it asks about Ama Dablam and the season; with oxygen, about the year and hired help. Then: Depth 3: 76.2% right on the training climbers, 76.6% on the test.",
+     "expect": "Longer rules: without oxygen, it asks about Ama Dablam and the season; with oxygen, about the year and hired (1 if the climber is paid staff, like a Sherpa guide). Then: Depth 3: 76.2% right on the training climbers, 76.6% on the test.",
      "makes": "tree_rules.txt",
      "guess": {
       "question": "Three questions instead of one. How much better on the test climbers?",
@@ -371,7 +371,7 @@
      "why": "Your best score so far, and the picture of what matters.",
      "expect": "Forest of 100 trees: 78.3% right. Then the 6 inputs that matter most, ending with year 0.141 and oxygen_used 0.476.",
      "makes": "importance.png",
-     "look": "The longest bar by far is oxygen_used, then hired and year. The peak and age matter much less.",
+     "look": "The longest bar by far is oxygen_used, then year and hired. The peak and age matter much less.",
      "guess": {
       "question": "Which input do you think helps the forest the most?",
       "choices": [
@@ -380,7 +380,7 @@
        "The season"
       ],
       "answer": 1,
-      "explain": "Bottled oxygen, by far: 0.476 of all the importance, more than the next five together. Then year (0.141): climbs got safer over time, and hired help (0.132)."
+      "explain": "Bottled oxygen, by far: 0.476 of all the importance, more than the next five together. Then year (0.141): climbs got safer over time, and hired (0.132): paid staff, like Sherpa guides, reach the top more often."
      }
     },
     {
@@ -423,7 +423,7 @@
      "why": "The forest learns from every climber now, then gives the chance for one plan: yours. Put your own age in the plan when it works.",
      "expect": "Twenty-three lines in colour. The tab of my_climb.py shows no white dot.",
      "code": "import pandas as pd\nfrom sklearn.ensemble import RandomForestClassifier\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\nforest = RandomForestClassifier(n_estimators=100, min_samples_leaf=20, random_state=0)\nforest.fit(x, y)\nplan = {\n    \"year\": 2019,\n    \"age\": 25,\n    \"male\": 1,\n    \"oxygen_used\": 1,\n    \"hired\": 0,\n    \"solo\": 0,\n    \"season\": \"Spring\",\n    \"peak\": \"Everest\",\n}\nmine = pd.get_dummies(pd.DataFrame([plan]), columns=[\"season\", \"peak\"]).reindex(columns=x.columns, fill_value=0)\nchance = forest.predict_proba(mine)[0, 1] * 100\nprint(f\"Your chance of reaching the top: {chance:.0f}%\")\nwith open(\"my_chance.txt\", \"w\") as f:\n    f.write(f\"{plan}\\n{chance:.0f}%\\n\")",
-     "explain": "To judge a new plan, the forest learns from all the climbers: there is no test part here. `plan` is one climber as a dictionary: year, age, male (1 or 0), oxygen_used, hired (a paid guide or porter), solo, season and peak. `reindex(columns=x.columns, fill_value=0)` gives it the same columns as the training data, with 0 for the seasons and peaks it isn't. `predict_proba(...)[0, 1]` is the chance of 1, reaching the top."
+     "explain": "To judge a new plan, the forest learns from all the climbers: there is no test part here. `plan` is one climber as a dictionary: year, age, male (1 or 0), oxygen_used, hired (1 if the climber is a paid guide or porter), solo, season and peak. `reindex(columns=x.columns, fill_value=0)` gives it the same columns as the training data, with 0 for the seasons and peaks it isn't. `predict_proba(...)[0, 1]` is the chance of 1, reaching the top."
     },
     {
      "type": "run",

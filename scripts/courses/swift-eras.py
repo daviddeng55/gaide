@@ -171,7 +171,7 @@ m2 = {"title": "Hear the eras in numbers", "goal": "By the end of this part you 
 
 m3 = {"title": "One test, one score", "goal": "By the end of this part you will have trained a forest to tell the era from the sound, scored on one test part, against a baseline of always saying country.", "steps": [
     W("Train a forest and score it once", "one_split.py", "The usual way: keep a quarter of the songs back, train on the rest, score on the quarter.",
-      "Some lines in colour, with words in place of the ___. The tab of one_split.py shows no white dot.", ONE,
+      "Some lines in colour, with a word in place of the ___. The tab of one_split.py shows no white dot.", ONE,
       "`random_state=0` picks which songs go to the test. Remember it: it matters more than you think.",
       blanks=blank(ONE, ('forest.fit(train_x, train_y)', 'forest.___(train_x, train_y)')),
       think="Which method trains the forest?"),

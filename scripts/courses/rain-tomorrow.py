@@ -210,7 +210,7 @@ print(f"Saved {{len(df)}} days to raw_weather.csv")
     R("Download the weather", "fetch_data.py", "Now the data is in your folder as raw_weather.csv.", ex("fetch"), "raw_weather.csv"),
     W("Look at the weather", "look.py", "Before a model, you look: what each column holds, which are words, and how often it rains.",
       "Eleven lines in colour, with a word in place of the ___. The tab of look.py shows no white dot.", LOOK,
-      "`dtypes` shows that date is an object: text, not a date. `(df[\"precipitation\"] > 0)` is True on days with any rain, and its mean is the share of rainy days.",
+      "`dtypes` shows that date is str: text, not a date. `(df[\"precipitation\"] > 0)` is True on days with any rain, and its mean is the share of rainy days.",
       blanks=blank(LOOK, ('print(df.dtypes)', 'print(df.___)')),
       think="Which attribute says the type of each column: numbers or text?", search="pandas dtypes"),
     R("Look at the weather", "look.py", "Seattle is known for rain. Read the last line.", ex("look"), "weather_counts.csv",
@@ -311,7 +311,7 @@ m7 = {"title": "The forecast that cheats", "goal": "By the end of this part you 
 
 m8 = {"title": "Do it again on new data: Apple's share price", "goal": "By the end of this part you will have tried the same tricks on Apple's share price, with less help, and found an honest answer: yesterday doesn't tell you tomorrow, and a model that seems to learn only remembers.", "steps": [
     W("Load Apple's share price", "stock.py", "New data: Apple's share price at the close of each trading day, 2015 to 2017. Can the weather tricks forecast tomorrow's move?",
-      "Sixteen lines in colour, with words and numbers in place of the ___. The tab of stock.py shows no white dot.", STOCK1,
+      "Sixteen lines in colour, with numbers in place of the ___. The tab of stock.py shows no white dot.", STOCK1,
       "`pct_change()` is the change from the day before, as a share (times 100: a percent). up_tomorrow compares tomorrow's close (`shift(-1)`) with today's. `iloc[:-1]` drops the last day: it has no tomorrow.",
       blanks=blank(STOCK1, ('df["change_yesterday"] = df["change"].shift(1)', 'df["change_yesterday"] = df["change"].shift(___)'), ('df["up_tomorrow"] = (df["AAPL.Close"].shift(-1) > df["AAPL.Close"]).astype(int)', 'df["up_tomorrow"] = (df["AAPL.Close"].shift(___) > df["AAPL.Close"]).astype(int)')),
       think="Remember the rain: which shift gives each row the day before's value, and which gives the next day's?"),

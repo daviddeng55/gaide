@@ -184,7 +184,7 @@ m3 = {"title": "The nearest athletes", "goal": "By the end of this part you will
       blanks=blank(KNN, ('knn.fit(scaler.transform(train_x), train_y)', 'knn.___(scaler.___(train_x), train_y)')),
       think="Which method trains? And which scaler method uses what it learned to scale new numbers?", search="KNeighborsClassifier"),
     R("Ask one neighbour", "knn.py", "Compare with the baseline.", ex("knn1"), "knn.json",
-      guess=("The baseline always says the most common sport. How will one nearest athlete do?", ["Worse than the baseline", "Better, about 66%", "Perfect"], 1, ex("knn1_guess", ""))),
+      guess=("The baseline always says the most common sport. How will one nearest athlete do?", ["Worse than the baseline", "Better, about 54%", "Perfect"], 1, ex("knn1_guess", ""))),
     C("Ask 25 neighbours", "knn.py", "One neighbour can be an odd one. 25 neighbours vote: the sport most of them do wins.",
       "The knn line now says n_neighbors=25. The tab shows no white dot.",
       "knn = KNeighborsClassifier(n_neighbors=1)", "knn = KNeighborsClassifier(n_neighbors=25)"),

@@ -198,7 +198,7 @@ m2 = {"title": "A network from scratch", "goal": "By the end of this part you wi
     G("Load 3,000 pictures to learn from", "net.py", "The same 3,000 pictures to learn from and 1,000 to test on, in every script, chosen by a fixed shuffle.", "net.py is in your folder, with 14 lines.", DATA,
       "`transforms.ToTensor()` turns each picture into a tensor of 3 × 64 × 64 numbers from 0 to 1 (red, green, blue). `torch.randperm` with a fixed seed shuffles the 27,000 the same way every time: the first 3,000 train, the next 1,000 test."),
     W("Build a picture network", "net.py", "Two layers of filters find edges and patterns; pooling makes the picture smaller each time; then a small network decides among the 10 kinds.",
-      "Some lines in colour, with numbers in place of the ___. The tab shows no white dot.", MODEL,
+      "Some lines in colour, with a number in place of the ___. The tab shows no white dot.", MODEL,
       "`nn.Conv2d(3, 16, 3)` slides 16 filters of 3 × 3 over the 3 colours. `MaxPool2d(2)` halves the size: 64 → 32 → 16. So the second layer's 32 filters give 32 × 16 × 16 numbers to the last layers.",
       blanks=blank(MODEL, ('    nn.Flatten(), nn.Linear(32 * 16 * 16, 64), nn.ReLU(), nn.Linear(64, 10),', '    nn.Flatten(), nn.Linear(32 * 16 * 16, 64), nn.ReLU(), nn.Linear(64, ___),')),
       think="How many kinds of land must the last layer choose among?", search="nn.Conv2d"),
@@ -275,7 +275,7 @@ m5 = {"title": "When you have only a few pictures", "goal": "By the end of this 
 
 m6 = {"title": "Do it again on new data: clothes", "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: the clothes of the Clothes course, in 3,000 pictures.", "steps": [
     W("Load the clothes pictures", "clothes.py", "New pictures: small grey photos of clothes, made 64 × 64 and in 3 colour channels, so ResNet18 can read them.",
-      "Some lines in colour, with words in place of the ___. The tab of clothes.py shows no white dot.", CLOTHES1,
+      "Some lines in colour, with numbers in place of the ___. The tab of clothes.py shows no white dot.", CLOTHES1,
       "Fashion-MNIST, the same pictures as in the Clothes course. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
       blanks=blank(CLOTHES1, ('look = transforms.Compose([transforms.Resize(64), transforms.Grayscale(3), transforms.ToTensor()])', 'look = transforms.Compose([transforms.Resize(___), transforms.Grayscale(___), transforms.ToTensor()])')),
       think="How many pixels wide were the satellite pictures? And how many colour channels does ResNet18 expect?"),

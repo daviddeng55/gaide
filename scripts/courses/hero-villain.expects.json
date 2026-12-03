@@ -11,7 +11,7 @@
  "base": "Always say villain: 59.2% right on 2839 characters.",
  "forest": "On characters it trained on: 96.4% right. On new characters: 70.0% right.",
  "forest_guess": "Much less often: 96.4% on what it trained on, 70.0% on new characters. The deep trees remembered each training character.",
- "short": "On characters it trained on: 73.7% right. On new characters: 69.7% right. The gap is gone: now the training score tells the truth, and the test score hardly moved.",
+ "short": "On characters it trained on: 73.7% right. On new characters: 69.7% right. The gap is almost gone: now the training score is close to the truth, and the test score hardly moved.",
  "importance": "The two scores, then the top 6: Male 0.056, Secret Identity 0.056, Public Identity 0.064, Female 0.112, Year 0.116, APPEARANCES 0.193.",
  "importance_guess": "The appearances: 0.193. Villains are often in a few comics, then gone; heroes come back. Red eyes are a strong clue, but few characters have them.",
  "noappear": "On new characters: 69.0% right, from 69.7%. The Year moves up to 0.148: the forest leans on what is left.",

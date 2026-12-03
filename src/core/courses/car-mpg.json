@@ -69,7 +69,7 @@
      "why": "A model believes every number you give it. Before you train one, you look for gaps, words where numbers should be, and odd values.",
      "expect": "Ten lines in colour, with a word in place of the ___. The tab of inspect_data.py shows no white dot.",
      "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_cars.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.dtypes)\nprint(df.isna().sum())\nprint(df[\"origin\"].value_counts())\nprint(df[\"mpg\"].describe())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
-     "explain": "`shape` is (rows, columns). `head()` shows the first 5 rows. `dtypes` says if each column holds numbers (int64, float64) or words (object). `isna().sum()` counts the empty cells in each column. `value_counts()` counts each word in origin. `describe()` gives the smallest, largest and average mpg. The last line saves the gap counts as a file.",
+     "explain": "`shape` is (rows, columns). `head()` shows the first 5 rows. `dtypes` says if each column holds numbers (int64, float64) or words (str). `isna().sum()` counts the empty cells in each column. `value_counts()` counts each word in origin. `describe()` gives the smallest, largest and average mpg. The last line saves the gap counts as a file.",
      "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_cars.csv\")\nprint(df.shape)\nprint(df.head())\nprint(df.dtypes)\nprint(df.___().sum())\nprint(df[\"origin\"].value_counts())\nprint(df[\"mpg\"].describe())\ndf.isna().sum().to_csv(\"missing_counts.csv\")",
      "think": "Which pandas method marks each empty cell (NaN) as True, so that .sum() can count them?",
      "search": "pandas isna"
@@ -79,7 +79,7 @@
      "title": "Find the problems",
      "file": "inspect_data.py",
      "why": "This run tells you what to clean. Each line of output is a question you answer in the next steps.",
-     "expect": "(398, 9), then the first cars, then the types: origin and name are object (words). horsepower has 6 empty cells. 249 cars are from the usa, 79 japan, 70 europe. mpg goes from 9.0 to 46.6, 23.5 on average.",
+     "expect": "(398, 9), then the first cars, then the types: origin and name are str (words). horsepower has 6 empty cells. 249 cars are from the usa, 79 japan, 70 europe. mpg goes from 9.0 to 46.6, 23.5 on average.",
      "makes": "missing_counts.csv",
      "recall": "Why do you look at a dataset before you train a model on it?",
      "recallChoices": [
@@ -381,7 +381,7 @@
      "code": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ndf = pd.get_dummies(df, columns=[\"origin\"], dtype=float)\ndf[\"inv_weight\"] = 1000 / df[\"weight\"]",
      "explain": "`get_dummies` makes one column per country (origin_europe, origin_japan, origin_usa), with 1 where the car is from there and 0 where not. mpg is miles per gallon, so the fuel a car uses per mile goes up with weight: mpg goes down like 1 divided by weight. `inv_weight` gives the model that curve.",
      "blanks": "import pandas as pd\nimport json\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\n\ndf = pd.read_csv(\"clean_cars.csv\")\ndf = pd.get_dummies(df, columns=[\"___\"], dtype=float)\ndf[\"inv_weight\"] = 1000 / df[\"weight\"]",
-     "think": "Which column holds words, not numbers? The inspect run showed it as 'object'.",
+     "think": "Which column holds words, not numbers? The inspect run showed it as 'str'.",
      "search": "pandas get_dummies"
     },
     {

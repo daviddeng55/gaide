@@ -156,9 +156,9 @@ print(f"Saved {{len(df)}} meteorites to raw_meteorites.csv")
       think="The list was collected up to 2016. Which year must a real meteorite not be after?"),
     R("Find the mistakes", "mistakes.py", "Read each line.", ex("mistakes"), "mistakes.csv",
       guess=("How many meteorites do you think sit at latitude 0, longitude 0, in the sea?", ["None", "About 60", "About 6,000"], 2, ex("mistakes_guess", ""))),
-    W("Clean the meteorites", "clean.py", "Drop the gaps and the mistakes. Mass goes from a fraction of a gram to 60 tonnes, so you also make log_mass: its number of digits.",
+    W("Clean the meteorites", "clean.py", "Drop the gaps and the mistakes. Mass goes from a fraction of a gram to 60 tonnes, so you also make log_mass: about how many zeros it has.",
       "Some lines in colour, with a word in place of the ___. The tab of clean.py shows no white dot.", CLEAN,
-      "`~` means not: the rows NOT at 0, 0. `np.log10` of a mass is its number of digits, about: 10 grams is 1, 1,000 grams is 3, 1,000,000 grams is 6.",
+      "`~` means not: the rows NOT at 0, 0. `np.log10` of a mass counts its zeros, about: 10 grams is 1, 1,000 grams is 3, 1,000,000 grams is 6.",
       blanks=blank(CLEAN, ('df["log_mass"] = np.log10(df["mass"])', 'df["log_mass"] = np.___(df["mass"])')),
       think="Which numpy function gives the logarithm in base 10?"),
     R("Clean the meteorites", "clean.py", "Compare mass and log_mass in the table.", ex("clean"), "clean_meteorites.csv"),
@@ -213,8 +213,8 @@ m4 = {"title": "Find the strangest rocks", "goal": "By the end of this part you 
     R("Flag 1 in 100", "odd.py", "How many are flagged now? Are the strangest the same?", ex("odd100"), "strangest.csv"),
 ]}
 
-m5 = {"title": "Seen falling, or found later?", "goal": "By the end of this part you will have trained a classifier for something rare, 2 meteorites in 100, and seen why accuracy alone lies about it.", "steps": [
-    W("A baseline for a rare class", "fell.py", "Only about 2 meteorites in 100 were seen falling. Saying 'found' every time is almost always right, and useless.",
+m5 = {"title": "Seen falling, or found later?", "goal": "By the end of this part you will have trained a classifier for something rare, 3 meteorites in 100, and seen why accuracy alone lies about it.", "steps": [
+    W("A baseline for a rare class", "fell.py", "Only about 3 meteorites in 100 were seen falling. Saying 'found' every time is almost always right, and useless.",
       "Some lines in colour, with a word in place of the ___. The tab of fell.py shows no white dot.", FELL1,
       "fell is 1 when someone saw it fall. `stratify` keeps the same few falls in both parts. The baseline says 0, found, for every meteorite.",
       blanks=blank(FELL1, ('df["fell"] = (df["fall"] == "Fell").astype(int)', 'df["fell"] = (df["fall"] == "___").astype(int)')),

@@ -134,7 +134,7 @@ print(f"Saved {{len(df)}} reviews to raw_ramen.csv")
 ]}
 
 m2 = {"title": "Which country makes the best ramen?", "goal": "By the end of this part you will have ranked the countries by their average stars, in a table and a chart.", "steps": [
-    W("Rank the countries", "countries.py", "Group the ramen by country and average their stars. Only countries with 50 or more ramen: an average of 3 is luck.",
+    W("Rank the countries", "countries.py", "Group the ramen by country and average their stars. Only countries with 50 or more ramen: an average of only 3 ramen is luck.",
       "Some lines in colour, with a word in place of the ___. The tab of countries.py shows no white dot.", COUNTRY,
       "`groupby(\"country\")[\"stars\"].agg([\"mean\", \"count\"])` makes one row per country, with its average and how many ramen. The next line keeps the countries with 50 or more, from worst to best.",
       blanks=blank(COUNTRY, ('by_country = df.groupby("country")["stars"].agg(["mean", "count"])', 'by_country = df.___("country")["stars"].agg(["mean", "count"])')),
@@ -195,7 +195,7 @@ m5 = {"title": "More than the name", "goal": "By the end of this part you will h
 m6 = {"title": "Rate your own ramen", "goal": "By the end of this part you will have asked the model about a ramen you make up, and about your favourite.", "steps": [
     W("Rate a ramen you make up", "words.py", "Describe a ramen the model never saw, the way the data does, and ask for its stars.",
       "Some more lines in colour. The tab shows no white dot.", MINE,
-      "mine is a table with one row, with the same columns as the data. The text line must match the one at the top, so for now it is the variety only."),
+      "mine is a table with one row, with the same columns as the data. For now its text is the variety only: the next step builds it like the text line at the top."),
     C("Give your ramen the full text", "words.py", "Your ramen has a brand, a country and a style too: build its text as at the top.",
       "The mine text line now joins variety, brand, country and style. The tab shows no white dot.",
       'mine["text"] = mine["variety"]',

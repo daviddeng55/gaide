@@ -237,7 +237,7 @@ m3 = {"title": "Put every stat on the same scale", "goal": "By the end of this p
 
 m4 = {"title": "Let the computer find groups", "goal": "By the end of this part you will have run k-means, a model that finds groups with no labels at all, and read what each group of Pokémon has in common.", "steps": [
     W("Find 3 groups with k-means", "cluster.py", "No one tells k-means what the groups are. It puts 3 centres among the Pokémon, gives each Pokémon to its nearest centre, moves each centre to the middle of its Pokémon, and repeats.",
-      "Fifteen lines in colour, with words and a number in place of the ___. The tab of cluster.py shows no white dot.", CLUSTER,
+      "Fifteen lines in colour, with a number and a word in place of the ___. The tab of cluster.py shows no white dot.", CLUSTER,
       "`silhouette_score` scores the groups from -1 to 1: near 1, each Pokémon is much nearer its own group than the next one; near 0, the groups touch. `KMeans(n_clusters=3)` looks for 3 groups. `n_init=10` tries 10 different starts and keeps the best. `random_state=0` makes it the same every time. `fit_predict` finds the groups and gives each Pokémon its group number, 0 to 2. `groupby(\"group\")[stats].mean()` is each group's average Pokémon.",
       blanks=blank(CLUSTER, ('kmeans = KMeans(n_clusters=3, n_init=10, random_state=0)', 'kmeans = KMeans(n_clusters=___, n_init=10, random_state=0)'), ('df["group"] = kmeans.fit_predict(scaled)', 'df["group"] = kmeans.___(scaled)')),
       think="How many groups does this step ask for? And which method both finds the groups and gives each Pokémon its group?", search="sklearn KMeans"),

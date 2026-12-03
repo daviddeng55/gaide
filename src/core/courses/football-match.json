@@ -171,7 +171,7 @@
      "title": "Work out each team's form",
      "file": "form.py",
      "why": "Fans say a team is in form. Make it a number: the average points over the last 5 matches (3 for a win, 1 for a draw), and the goal difference too.",
-     "expect": "Twenty lines in colour, with words in place of the ___. The tab of form.py shows no white dot.",
+     "expect": "Twenty lines in colour, with a word in place of the ___. The tab of form.py shows no white dot.",
      "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\ndf[\"Date\"] = pd.to_datetime(df[\"Date\"], dayfirst=True)\ndf = df.sort_values(\"Date\").reset_index(drop=True)\nhome = pd.DataFrame({\"match\": df.index, \"team\": df[\"HomeTeam\"], \"side\": \"home\"})\nhome[\"points\"] = df[\"FTR\"].map({\"H\": 3, \"D\": 1, \"A\": 0})\nhome[\"goal_diff\"] = df[\"FTHG\"] - df[\"FTAG\"]\naway = pd.DataFrame({\"match\": df.index, \"team\": df[\"AwayTeam\"], \"side\": \"away\"})\naway[\"points\"] = df[\"FTR\"].map({\"H\": 0, \"D\": 1, \"A\": 3})\naway[\"goal_diff\"] = df[\"FTAG\"] - df[\"FTHG\"]\ngames = pd.concat([home, away]).sort_values(\"match\")\ngames[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\ngames[\"goal_form\"] = games.groupby(\"team\")[\"goal_diff\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\nwide = games.pivot(index=\"match\", columns=\"side\", values=[\"form\", \"goal_form\"])\nwide.columns = [f\"{side}_{name}\" for name, side in wide.columns]\ndf = df.join(wide).dropna(subset=wide.columns)\nprint(df[[\"HomeTeam\", \"AwayTeam\", \"home_form\", \"away_form\", \"FTR\"]].tail())\ndf.to_csv(\"matches.csv\", index=False)\ngames.groupby(\"team\").tail(5).groupby(\"team\")[[\"points\", \"goal_diff\"]].mean().to_csv(\"team_form.csv\")",
      "explain": "home and away make one row per team per match: 3 points for a win, 1 for a draw, and the goal difference from that team's side. `groupby(\"team\")` takes each team's matches in order. `shift(1)` moves them down one row, so a match sees only the ones before it. `rolling(5).mean()` averages the last 5. `pivot` puts the home and away form back on one row per match, named home_form, away_form and so on; `join` adds them to the matches, and `dropna` drops a team's first match, which has no form yet. team_form.csv keeps each team's latest form.",
      "blanks": "import pandas as pd\n\ndf = pd.read_csv(\"raw_matches.csv\")\ndf[\"Date\"] = pd.to_datetime(df[\"Date\"], dayfirst=True)\ndf = df.sort_values(\"Date\").reset_index(drop=True)\nhome = pd.DataFrame({\"match\": df.index, \"team\": df[\"HomeTeam\"], \"side\": \"home\"})\nhome[\"points\"] = df[\"FTR\"].map({\"H\": 3, \"D\": 1, \"A\": 0})\nhome[\"goal_diff\"] = df[\"FTHG\"] - df[\"FTAG\"]\naway = pd.DataFrame({\"match\": df.index, \"team\": df[\"AwayTeam\"], \"side\": \"away\"})\naway[\"points\"] = df[\"FTR\"].map({\"H\": 0, \"D\": 1, \"A\": 3})\naway[\"goal_diff\"] = df[\"FTAG\"] - df[\"FTHG\"]\ngames = pd.concat([home, away]).sort_values(\"match\")\ngames[\"form\"] = games.groupby(\"team\")[\"points\"].transform(lambda s: s.shift(1).___(5, min_periods=1).mean())\ngames[\"goal_form\"] = games.groupby(\"team\")[\"goal_diff\"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())\nwide = games.pivot(index=\"match\", columns=\"side\", values=[\"form\", \"goal_form\"])\nwide.columns = [f\"{side}_{name}\" for name, side in wide.columns]\ndf = df.join(wide).dropna(subset=wide.columns)\nprint(df[[\"HomeTeam\", \"AwayTeam\", \"home_form\", \"away_form\", \"FTR\"]].tail())\ndf.to_csv(\"matches.csv\", index=False)\ngames.groupby(\"team\").tail(5).groupby(\"team\")[[\"points\", \"goal_diff\"]].mean().to_csv(\"team_form.csv\")",
@@ -250,7 +250,7 @@
      "title": "Score the form model again",
      "file": "model.py",
      "why": "Compare with 48.5%.",
-     "expect": "From form: 70.6% right on 377 matches. Better than the shots, and just as useless.",
+     "expect": "From leaky form: 70.6% right on 377 matches. Better than the shots, and just as useless.",
      "makes": "model.json",
      "guess": {
       "question": "The form now counts the match it predicts. What happens to the score?",
@@ -326,7 +326,7 @@
        "About 80"
       ],
       "answer": 0,
-      "explain": "About 4: 4 of 82. A draw is never the likeliest result, so the model almost never says draw. Most models, and most fans, miss draws."
+      "explain": "About 4: 4 of 82. A draw is rarely the likeliest result, so the model almost never says draw. Most models, and most fans, miss draws."
      }
     },
     {

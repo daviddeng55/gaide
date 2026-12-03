@@ -206,7 +206,7 @@
      "title": "Find 3 groups with k-means",
      "file": "cluster.py",
      "why": "No one tells k-means what the groups are. It puts 3 centres among the Pokémon, gives each Pokémon to its nearest centre, moves each centre to the middle of its Pokémon, and repeats.",
-     "expect": "Fourteen lines in colour, with words and a number in place of the ___. The tab of cluster.py shows no white dot.",
+     "expect": "Fourteen lines in colour, with a number and a word in place of the ___. The tab of cluster.py shows no white dot.",
      "code": "import pandas as pd\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.cluster import KMeans\nfrom sklearn.metrics import silhouette_score\n\ndf = pd.read_csv(\"clean_pokemon.csv\")\nstats = [\"HP\", \"Attack\", \"Defense\", \"Sp. Atk\", \"Sp. Def\", \"Speed\"]\nscaled = StandardScaler().fit_transform(df[stats])\nkmeans = KMeans(n_clusters=3, n_init=10, random_state=0)\ndf[\"group\"] = kmeans.fit_predict(scaled)\nprint(f\"Silhouette: {silhouette_score(scaled, df['group']):.3f}\")\nprint(df[\"group\"].value_counts().sort_index())\nprint(df.groupby(\"group\")[stats].mean().round(0))\ndf.to_csv(\"grouped.csv\", index=False)",
      "explain": "`silhouette_score` scores the groups from -1 to 1: near 1, each Pokémon is much nearer its own group than the next one; near 0, the groups touch. `KMeans(n_clusters=3)` looks for 3 groups. `n_init=10` tries 10 different starts and keeps the best. `random_state=0` makes it the same every time. `fit_predict` finds the groups and gives each Pokémon its group number, 0 to 2. `groupby(\"group\")[stats].mean()` is each group's average Pokémon.",
      "blanks": "import pandas as pd\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.cluster import KMeans\nfrom sklearn.metrics import silhouette_score\n\ndf = pd.read_csv(\"clean_pokemon.csv\")\nstats = [\"HP\", \"Attack\", \"Defense\", \"Sp. Atk\", \"Sp. Def\", \"Speed\"]\nscaled = StandardScaler().fit_transform(df[stats])\nkmeans = KMeans(n_clusters=___, n_init=10, random_state=0)\ndf[\"group\"] = kmeans.___(scaled)\nprint(f\"Silhouette: {silhouette_score(scaled, df['group']):.3f}\")\nprint(df[\"group\"].value_counts().sort_index())\nprint(df.groupby(\"group\")[stats].mean().round(0))\ndf.to_csv(\"grouped.csv\", index=False)",
@@ -278,7 +278,7 @@
        "Very different groups"
       ],
       "answer": 0,
-      "explain": "Almost the same groups: 256, 393 and 336, against 265, 400 and 320. Pokémon stats already have spreads between 26.6 and 29.6, so scaling changes little here. In the last part, with calories in hundreds and sugar in tens, it matters a lot."
+      "explain": "Almost the same groups: 256, 393 and 336, against 265, 400 and 320. Pokémon stats already have spreads between 26.6 and 29.6, so scaling changes little here. In the last part, with calories in hundreds and sugar in tens, it will matter a lot."
      }
     },
     {

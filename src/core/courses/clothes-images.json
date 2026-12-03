@@ -274,7 +274,7 @@
           "title": "Draw the matrix and the wrong pictures",
           "file": "errors.py",
           "why": "See the mistakes: the whole matrix, and six pictures from the worst mix-up.",
-          "expect": "Twenty-one more lines at the end.",
+          "expect": "Twenty-three more lines at the end.",
           "code": "from torchvision import datasets\nimport matplotlib.pyplot as plt\n\ntest = datasets.FashionMNIST(root=\"data\", train=False)\nwrong = df[(df[\"real\"] == worst[1]) & (df[\"guess\"] == worst[2])].index[:6]\nfig = plt.figure(figsize=(12, 4.5))\nax = fig.add_subplot(1, 2, 1)\nax.imshow(cm, cmap=\"Blues\")\nax.set_xticks(range(10), classes, rotation=90, fontsize=7)\nax.set_yticks(range(10), classes, fontsize=7)\nax.set_xlabel(\"The model's guess\")\nax.set_ylabel(\"The real class\")\nfor i in range(10):\n    for j in range(10):\n        ax.text(j, i, cm[i, j], ha=\"center\", va=\"center\", fontsize=6, color=\"white\" if cm[i, j] > 400 else \"black\")\nfor k, row in enumerate(wrong):\n    ax = fig.add_subplot(2, 6, 4 + (k // 3) * 6 + k % 3)\n    ax.imshow(test[row][0], cmap=\"gray\")\n    ax.set_title(f\"{classes[worst[1]]}, guessed {classes[worst[2]]}\", fontsize=7)\n    ax.axis(\"off\")\nplt.tight_layout()\nplt.savefig(\"errors.png\")\nprint(\"Saved errors.png\")",
           "explain": "The left half draws the matrix: darker blue is more pictures, with each count written in its square. The test pictures are in the same order as the rows of linear_guesses.csv, so `wrong` finds the rows of the worst mix-up, and the right half draws six of them."
         },
@@ -285,7 +285,7 @@
           "why": "The numbers say which types are hard. The pictures say why.",
           "expect": "Trouser 96%, Sneaker 94%, Ankle boot 94%, Bag 92%, down to Shirt: 56% right. Most often wrong: Shirt guessed as Pullover, 140 times. Saved errors.png.",
           "makes": "errors.png",
-          "look": "In the matrix, find the light squares off the diagonal: shirts, T-shirts, pullovers and coats mix with each other. Then look at the six shirts on the right. Would you have called them shirts?",
+          "look": "In the matrix, find the blue squares off the diagonal (most squares there are almost white): shirts, T-shirts, pullovers and coats mix with each other. Then look at the six shirts on the right. Would you have called them shirts?",
           "recall": "This model gives each pixel a fixed weight. Why does it mix up shirts and pullovers?",
           "recallChoices": [
             "Too few shirts in the data",
@@ -448,7 +448,7 @@
           "title": "Score it, and check the shirts",
           "file": "cnn.py",
           "why": "The line got only 56% of the shirts right. Does a model that sees shapes do better there?",
-          "expect": "Fourteen more lines at the end.",
+          "expect": "Thirteen more lines at the end.",
           "code": "from sklearn.metrics import accuracy_score\n\nguesses, real = [], []\nwith torch.no_grad():\n    for images, labels in test_loader:\n        guesses += model(images).argmax(dim=1).tolist()\n        real += labels.tolist()\nacc = accuracy_score(real, guesses)\nprint(f\"Network accuracy: {acc:.1%}\")\nshirt = 6\nright = sum(1 for r, g in zip(real, guesses) if r == shirt and g == shirt)\nprint(f\"Shirts right: {right / real.count(shirt):.0%}\")\njson.dump({\"cnn\": round(acc, 3), \"shirts\": round(right / real.count(shirt), 3)}, open(\"cnn.json\", \"w\"))",
           "explain": "The score is the same as before. Shirt is type 6 (count from 0 in classes.json). `zip` pairs each real type with its guess, and the sum counts the shirts guessed as shirts."
         },
@@ -488,7 +488,7 @@
           "title": "Load only 500 training pictures",
           "file": "overfit.py",
           "why": "With few pictures, a network can learn each one by heart and not the idea of a shirt. Make that happen on purpose, to see it.",
-          "expect": "Seventeen lines in overfit.py.",
+          "expect": "Sixteen lines in overfit.py.",
           "code": "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader, Subset\nfrom torchvision import datasets, transforms\nimport matplotlib.pyplot as plt\nimport json\n\ntorch.manual_seed(0)\nto_tensor = transforms.ToTensor()\ntrain = datasets.FashionMNIST(root=\"data\", train=True, transform=to_tensor)\ntest = datasets.FashionMNIST(root=\"data\", train=False, transform=to_tensor)\nn = 500\nsmall = Subset(train, range(n))\ntrain_loader = DataLoader(small, batch_size=64, shuffle=True)\ntest_loader = DataLoader(test, batch_size=1000)\nprint(f\"Training on {len(small)} images\")",
           "explain": "The same loading as cnn.py, but `Subset(train, range(n))` keeps only the first 500 training pictures. The test is still all 10,000."
         },
@@ -508,7 +508,7 @@
           "title": "Score both sets each epoch",
           "file": "overfit.py",
           "why": "To see overfitting, score the training pictures and the test pictures after every epoch, side by side.",
-          "expect": "Twenty-two more lines at the end, with a word in place of the ___.",
+          "expect": "Twenty-one more lines at the end, with a word in place of the ___.",
           "code": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfrom sklearn.metrics import accuracy_score\n\ndef accuracy(loader):\n    guesses, real = [], []\n    with torch.no_grad():\n        for images, labels in loader:\n            guesses += model(images).argmax(dim=1).tolist()\n            real += labels.tolist()\n    return accuracy_score(real, guesses)\ntrain_acc, test_acc = [], []\nfor epoch in range(40):\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n    train_acc.append(accuracy(train_loader))\n    test_acc.append(accuracy(test_loader))\n    print(f\"Epoch {epoch + 1}: train {train_acc[-1]:.1%}, test {test_acc[-1]:.1%}\")",
           "explain": "`accuracy` is the scoring from cnn.py, made a function so it can score any loader. Each epoch trains on the 500 pictures, then scores them and the 10,000 test pictures. 40 epochs: each picture is seen 40 times.",
           "blanks": "loss_fn = nn.CrossEntropyLoss()\noptimizer = torch.optim.Adam(model.parameters(), lr=0.001)\nfrom sklearn.metrics import accuracy_score\n\ndef accuracy(loader):\n    guesses, real = [], []\n    with torch.no_grad():\n        for images, labels in loader:\n            guesses += model(images).argmax(dim=1).tolist()\n            real += labels.tolist()\n    return accuracy_score(real, guesses)\ntrain_acc, test_acc = [], []\nfor epoch in range(40):\n    for images, labels in train_loader:\n        optimizer.zero_grad()\n        loss = loss_fn(model(images), labels)\n        loss.backward()\n        optimizer.step()\n    train_acc.append(accuracy(train_loader))\n    test_acc.append(accuracy(___))\n    print(f\"Epoch {epoch + 1}: train {train_acc[-1]:.1%}, test {test_acc[-1]:.1%}\")",
