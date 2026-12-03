@@ -198,7 +198,7 @@
       "question": "The baseline always says the most common sport. How will one nearest athlete do?",
       "choices": [
        "Worse than the baseline",
-       "Better, about 66%",
+       "Better, about 54%",
        "Perfect"
       ],
       "answer": 1,
