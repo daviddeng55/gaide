@@ -16,9 +16,9 @@
 
 ## Course runs (npm run check:courses)
 
-- Done and passing: spotify-genres, car-mpg, clothes-images, spam-filter (all 5 written chapters). Every run step ran, wrote its file, and printed every number its text promises. Every find step's pages loaded.
-- Spam Catcher step 113 "Fine-tune it" took 298 s. That is close to the check's 5-minute limit, and the step says "about a minute and a half". The build was running at the same time, so this timing may be too high: time it again on a quiet Mac.
-- **Not finished when the session's usage limit came:** the other 13 courses (everest onward). The run was still going in the background. Run `GAIDE_PYTHON=<a project's .venv/bin/python> npm run check:courses <id>` for each of them (spam-filter's chapter 5 also needs transformers==5.24.1).
+- **Passing, 13 of 17:** spotify-genres, car-mpg, clothes-images, spam-filter (all 5 written chapters), everest, pokemon-groups, rain-tomorrow, diamonds, watch-next, plot-writer, olympic-sport, football-match, hero-villain. Every run step ran, wrote its file, and printed every number its text promises. Every find step's pages loaded.
+- **Not checked, 4 of 17:** space-rocks, swift-eras, ramen-rating, earth-from-space. Their runs failed only with "stopped after 5 minutes", most after printing all their output, and earth-from-space's 90 MB download was cut off (so its later steps had no data). The power log shows why: the Mac's lid was closed on battery ("Clamshell Sleep" from 03:03), so it slept and woke for a few seconds every 15 minutes. `caffeinate` can't stop that. No step showed a real script error. Run them again with the Mac open: `GAIDE_PYTHON=<a project's .venv/bin/python> npm run check:courses <id>`.
+- Spam Catcher step 113 "Fine-tune it" took 298 s (before the sleep), close to the check's 5-minute limit, and the step says "about a minute and a half". A build ran at about the same time, so time it again on a quiet Mac. If it really takes 5 minutes, the step's words need to change, and the check may stop it.
 
 ## High
 
