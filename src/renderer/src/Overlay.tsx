@@ -33,10 +33,15 @@ const WAVE_MS = 1700;
 const POINT_HOLD_MS = 15000;
 /** New words: the old ones fade out this long first (matches .guide-speech's opacity time in index.css). */
 const BUBBLE_OUT_MS = 130;
+/** The cursor guide's card fades out this long before the next one shows (matches .cc-pop's opacity time). */
+const CARD_OUT_MS = 90;
 /** After a copy, the button says "Copied" and how to paste for this long. */
 const COPIED_MS = 6000;
-/** The cursor guide: the green check shows at least this long before the next card slides in. */
-const CHECK_MS = 650;
+/**
+ * The cursor guide: the green check shows at least this long before the arrow glides on and the card fades out (the
+ * check's pop in index.css takes 220 ms; it stays on during the fade). PRD §4: the next step on screen in under 0.5 s.
+ */
+const CHECK_MS = 220;
 
 const FLIP: Record<Facing, string> = { se: "scale(1,1)", sw: "scale(-1,1)", ne: "scale(1,-1)", nw: "scale(-1,-1)" };
 
@@ -312,9 +317,9 @@ export default function Overlay() {
     /** The pose to settle in once a move or cheer is over. */
     const settled = (): Pose => (thinking.current ? "think" : pointing.current ? "point" : "idle");
 
-    /** Fades the bubble out where it is. */
-    const hush = () => {
-      if (said.current !== null) bubbleClear.current = performance.now() + BUBBLE_OUT_MS;
+    /** Fades the bubble (or the card, `outMs`) out where it is. */
+    const hush = (outMs = BUBBLE_OUT_MS) => {
+      if (said.current !== null) bubbleClear.current = performance.now() + outMs;
       said.current = null;
       setBubble((b) => ({ ...b, shown: false }));
     };
@@ -532,7 +537,7 @@ export default function Overlay() {
       later(Math.max(0, cheerStart.current + CHECK_MS - performance.now()), () => {
         if (n !== seq.current) return;
         showArrow(ev, p.tip, p.facing, n);
-        hush();
+        hush(CARD_OUT_MS);
         later(Math.max(0, bubbleClear.current - performance.now()), () => {
           if (n !== seq.current) return;
           said.current = key;

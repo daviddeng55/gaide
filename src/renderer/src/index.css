@@ -416,7 +416,7 @@ select:focus {
  */
 .cc-pop {
   opacity: 0;
-  transition: opacity 130ms ease-out;
+  transition: opacity 90ms ease-out;
 }
 .cc-pop[data-shown] {
   opacity: 1;
