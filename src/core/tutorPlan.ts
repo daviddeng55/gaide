@@ -357,7 +357,9 @@ export function readsIn(code: string): string[] {
 function apply(s: TutorStep, files: Files) {
   if (s.type === "write" || s.type === "given") files.set(s.file, [files.get(s.file), s.code!].filter((t) => t !== undefined && t !== "").join("\n"));
   if (s.type === "change") {
-    const text = files.get(s.file)!;
+    // No such file: its write step was deleted in the plan editor (the change step stays, and can't be done as it is).
+    const text = files.get(s.file);
+    if (text === undefined) return;
     files.set(s.file, text.split("\n").map((l) => (l.trim() === s.replaces!.trim() ? l.replace(l.trim(), s.line!.trim()) : l)).join("\n"));
   }
 }

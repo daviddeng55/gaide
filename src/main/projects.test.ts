@@ -440,3 +440,18 @@ test("With Claude, a chapter's requests may use the packages it installs (Spam C
   svc.setMode("claude");
   for (const s of asks().filter((x) => x.status === "todo" && x.tutor && JSON.parse(x.tutor).code?.includes("transformers"))) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
 });
+
+test("a deleted write step doesn't stop the next chapter or a mode switch, when a later change edits its file", async () => {
+  const { svc, db } = setup();
+  const id = (await svc.pickCourse("spam-filter", "hand"))!;
+  const steps = () => db.getPlan(id)!.milestones.flatMap((m) => m.steps);
+  const change = steps().find((s) => s.tutor && JSON.parse(s.tutor).type === "change")!;
+  const file = JSON.parse(change.tutor!).file as string;
+  // The learner deleted the piece that makes the changed file, in the plan editor.
+  for (const s of steps().filter((x) => x.tutor && ["write", "given"].includes(JSON.parse(x.tutor).type) && JSON.parse(x.tutor).file === file)) svc.edit({ op: "deleteStep", stepId: s.id });
+  svc.setMode("claude");
+  svc.setMode("hand");
+  for (const s of steps()) db.setStepStatus(s.id, "done");
+  svc.startChapter();
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
+});
