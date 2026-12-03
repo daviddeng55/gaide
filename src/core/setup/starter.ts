@@ -73,22 +73,23 @@ export const moduleOf = (pkg: string) => pkg.split("==")[0]!.replace(/-/g, "_");
 /**
  * One more step for a course chapter that needs packages the setup doesn't install (a pretrained model's library):
  * installs them into the project's .venv, then writes requirements.txt again, which the check reads. Only that
- * chapter's learners download them; everyone else's setup stays as it is.
+ * chapter's learners download them; everyone else's setup stays as it is. In VS Code's terminal, where every run goes:
+ * in a "With Claude" project, Terminal is where Claude Code runs, and a line pasted there is a request to it.
  */
 export function packagesStep(packages: string[]): NewStep {
   const names = packages.map(moduleOf).join(" and ");
   const line = `export PATH="$HOME/.local/bin:$PATH" && uv pip install --python .venv/bin/python ${packages.join(" ")} && uv pip freeze --python .venv/bin/python > requirements.txt`;
   return {
     title: `Install ${names}`,
-    instructions: `In Terminal, ${PASTE}. It installs ${names} into .venv, your project's own Python, the same way as the ML tools in setup. It downloads about 60 MB: under a minute on a fast connection.`,
+    instructions: `In VS Code, click **Terminal** in the panel at the bottom (no panel? in the menu bar, choose **Terminal** → **New Terminal**), click the empty line under it, paste the command (press ⌘V) and press Return. It installs ${names} into .venv, your project's own Python, the same way as the ML tools in setup. It downloads about 60 MB: under a minute on a fast connection.`,
     whyItMatters: `This chapter's code uses ${names}. It isn't part of the setup, so you install it now, once.`,
     doneWhen: `${names} is in .venv.`,
     expect: "Lines about downloading, then \"Installed\" and a list of packages with + in front. requirements.txt is written again.",
     estimatedMinutes: 2,
     searchTerms: [`uv pip install ${moduleOf(packages[0]!)}`],
     check: { kind: "all", checks: packages.map((p) => has(p.split("==")[0]!, moduleOf(p))) },
-    target: { name: "terminal.input" },
-    bubble: `This chapter needs ${names}: paste the line here and press Return`,
+    target: { name: "vscode.panel.terminal" },
+    bubble: `This chapter needs ${names}: in VS Code's terminal (the bottom panel), paste the line and press Return`,
     copyText: `cd {project} && ${line}`,
   };
 }

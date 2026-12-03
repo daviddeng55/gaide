@@ -435,6 +435,10 @@ test("With Claude, a chapter's requests may use the packages it installs (Spam C
   const ch5 = asks().filter((s) => s.status === "todo" && s.tutor && JSON.parse(s.tutor).code?.includes("transformers"));
   assert.ok(ch5.length > 0, "chapter 5 asks for code that uses transformers");
   for (const s of ch5) assert.match(s.copyText!, /Use only [^\n]*\btransformers\b/, s.title);
+  // The chapter's install goes in VS Code's terminal: Terminal is where Claude Code runs, and would take it as a request.
+  const install = db.getPlan(id)!.milestones.flatMap((m) => m.steps).find((s) => s.title === "Install transformers")!;
+  assert.deepEqual(install.target, { name: "vscode.panel.terminal" });
+  assert.match(install.instructions, /^In VS Code, click \*\*Terminal\*\*/);
   // Switching to By Hand and back keeps them.
   svc.setMode("hand");
   svc.setMode("claude");
