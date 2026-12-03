@@ -171,8 +171,11 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
       count={false}
       wide
       title="What do you want to build?"
-      note="Pick one to start. Each course was tested with real data. Or make a project about something you like."
+      note="Pick one to start, or make a project about something you like."
     >
+      <p className="pick-tested">
+        <Check size={14} strokeWidth={2.75} aria-hidden /> Every course is tested with real data
+      </p>
       <div className="pick-shelf">
         <CourseShelf
           go={go}
@@ -180,6 +183,8 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
           projects={home.projects}
           aiReady={home.aiReady}
           title=""
+          featured="spam-filter"
+          badges={false}
           onStart={async (id) => {
             setCourse(id);
             setAt(0);
