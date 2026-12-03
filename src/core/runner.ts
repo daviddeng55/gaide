@@ -418,6 +418,19 @@ export class StepRunner {
   }
 
   /**
+   * Only the card's words changed (the tutor's answer streams in): the card is shown again at once where the arrow
+   * is, with no new lookup (it took 35–75 ms in VS Code, for every piece of the answer). The follow loop keeps the
+   * spot up to date as before. When the arrow isn't on the step's target, as reshow.
+   */
+  async rewrite() {
+    const step = this.step;
+    if (!step || this.paused || !this.running) return;
+    const at = this.atTip;
+    if (this.shown.kind !== "tip" || at?.stepId !== step.id) return this.reshow();
+    await this.pointAt(step, at.located, at.first);
+  }
+
+  /**
    * "Done" from the learner, for a step plain code can't check (view().current.ask). Any other step moves on by its
    * check alone (or by Skip), so this does nothing for those.
    */
@@ -999,6 +1012,16 @@ export class StepRunner {
     return false;
   }
 
+  /** The target the arrow was last put on, and what to do first then (for rewrite: new words, the same spot). */
+  private atTip: { stepId: string; located: Extract<Located, { tip: Point }>; first: First | null } | null = null;
+
+  /** The arrow and the card at a found target. */
+  private async pointAt(step: Step, located: Extract<Located, { tip: Point }>, first: First | null) {
+    const say = sayOf(first, located);
+    const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
+    await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say, located.spot) });
+  }
+
   /** `known`: what to do first, when the caller has already asked. */
   private async present(step: Step, located: Located | null, epoch: number, known?: Promise<First | null>) {
     clearTimeout(this.relocateTimer); // one lookup loop per step
@@ -1008,10 +1031,9 @@ export class StepRunner {
     if (epoch !== this.epoch) return;
     if (located && "tip" in located) {
       this.targetFound = true;
-      const say = sayOf(first, located);
-      this.shown = { kind: "tip", at: located.tip, say, spot: located.spot };
-      const opts = first ? { typing: located.typing, area: located.area, copy: first.copy ? { text: first.copy } : undefined } : this.pointOpts(step, located);
-      await this.o.pointer.point(located.tip, say ?? this.text(step), { ...opts, card: this.card(step, say, located.spot) });
+      this.shown = { kind: "tip", at: located.tip, say: sayOf(first, located), spot: located.spot };
+      this.atTip = { stepId: step.id, located, first };
+      await this.pointAt(step, located, first);
       // Keep following it: windows move and resize, and the text cursor drops a line after Return.
       this.follow(step, epoch, located);
       return;

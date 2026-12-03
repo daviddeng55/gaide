@@ -28,7 +28,8 @@ Then: **Settings** (⌘,) → paste a Gemini API key (saved in the Keychain) or 
 | `npm test` | Unit and integration tests (`node --test`, about 300 tests in about 9 s, no network except a local server). The runner's timing tests are in `src/core/runner.cases.ts`, run in 8 parts balanced by time (`SLOW_MS`: add a new slow test's time there) |
 | `npm run typecheck` | Both TypeScript projects (main/core and windows) |
 | `npm run package` | `release/Gaide-darwin-arm64/Gaide.app` and a zip for testers (ad-hoc signed; `GAIDE_SIGN_IDENTITY="Gaide Signing"` signs it with the self-signed certificate, or a Developer ID; see `scripts/package.ts`) |
-| `node scripts/bench-steps.ts 30` | Step-to-arrow latency (PRD: under 0.5 s) |
+| `node scripts/bench-steps.ts 30` | Step-to-arrow latency of the runner alone (PRD: under 0.5 s) |
+| `node scripts/bench-ai.ts 30 [firstMs]` | Gaide's own share of the wait for a hint's first words (PRD: under 1.5 s), with a stand-in Gemini on this Mac that starts each answer after `firstMs` (700 ms by default) |
 | `npm run icon` | Redraw the app icon |
 
 ## Development runs
@@ -40,6 +41,7 @@ a temporary database) and never touches the Keychain.
 |---|---|
 | `GAIDE_SMOKE=<dir>` | Screenshots of Home, New project, Settings, the overlay and the guide character walking, hopping, pointing (plus its CPU) |
 | `GAIDE_SMOKE_CARD=<dir>` + `GAIDE_PROJECTS_DIR` | Pictures of the cursor guide's card (lines to type, the green check, the next card), then the starter project through the real runner up to its one-approval setup step |
+| `GAIDE_SMOKE_SPEED=<trials>` | Step-to-arrow latency in the real overlay window: from a step's action (a folder made, `git init`) to the arrow's glide and the next card on screen (PRD: under 0.5 s) |
 | `GAIDE_GUIDE_DIR=<dir>` | Use the guide character's model files from another folder instead of `resources/guide` |
 | `GAIDE_SMOKE_SETUP=<dir>` + `GAIDE_PROJECTS_DIR` | Milestone 0 end to end on this Mac, plus a simulated Claude Code turn |
 | `GAIDE_SMOKE_PLAN=<dir>` + `GAIDE_PROJECTS_DIR` + `GAIDE_AI=mock` | Picker → plan → editor → wrap-up, with screenshots |

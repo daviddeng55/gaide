@@ -52,6 +52,8 @@ export const READABLE_APPS = [
 ];
 
 const SIZE = { width: 440, height: 340 };
+/** While an answer streams in, the panel is sent the text at most this often. */
+const PUSH_MS = 40;
 
 type Turn = AskView["turns"][number];
 
@@ -166,6 +168,7 @@ export class AskService {
     this.push();
     this.o.db.logEvent({ projectId: plan?.id ?? null, stepId: step?.id ?? null, kind: "question_asked", text: q, data: { app: s.app, screenText: !!s.text } });
     let timer: NodeJS.Timeout | undefined;
+    let pushedAt = -Infinity;
     this.o.thinking?.(true);
     try {
       const r = await askAboutScreen(this.o.ai, {
@@ -179,11 +182,18 @@ export class AskService {
         history: this.history,
         onText: (piece) => {
           turn.answer += piece;
-          if (!timer)
+          // The first words go out at once; then at most every PUSH_MS.
+          const left = PUSH_MS - (performance.now() - pushedAt);
+          if (timer) return;
+          if (left <= 0) {
+            pushedAt = performance.now();
+            this.push();
+          } else
             timer = setTimeout(() => {
               timer = undefined;
+              pushedAt = performance.now();
               this.push();
-            }, 40);
+            }, left);
         },
       });
       turn.firstMs = r.timing.firstPieceMs ?? undefined;
