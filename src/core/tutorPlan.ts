@@ -552,7 +552,10 @@ export function claudeStep(s: TutorStep, files: Files, later: TutorStep[], ai: s
   const before = files.get(s.file) ?? "";
   const makes = [...new Set(uses.filter((x) => x.type === "run" && x.makes && !before.includes(x.makes)).map((x) => x.makes!))];
   // The lines a later change needs, as they are in the code: an item inside a list keeps its indent for the check.
-  const keep = [...new Set(uses.filter((x) => x.type === "change" && x.replaces).map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim())).filter((l): l is string => !!l))];
+  // Every later change of the file, also one after its next piece (model.py's `model = LogisticRegression()`, changed
+  // after the piece that scores it): no later request has the line, so only this one can ask for it word for word.
+  const changes = later.filter((x) => x.type === "change" && x.file === s.file && x.replaces);
+  const keep = [...new Set(changes.map((x) => s.code!.split("\n").find((l) => l.trim() === x.replaces!.trim() && !before.split("\n").some((b) => b.trim() === l.trim()))).filter((l): l is string => !!l))];
   const calls = newCalls(s.code!, before);
   const settings = settingsIn(s.code!).filter((x) => !keep.some((l) => l.trim() === x.line.trim()));
   const names = namesIn(s.code!).filter((n) => !new RegExp(`\\b${esc(n)}\\b`).test(before));

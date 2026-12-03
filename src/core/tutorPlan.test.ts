@@ -404,6 +404,13 @@ test("claude mode: Claude writes the pieces, the learner still runs and changes 
   assert.equal(toTutorMilestones(ms(write("digit.py", PLOT)))[0]!.steps[0]!.owner, undefined);
 });
 
+test("claude mode: a line changed after the file's next piece is still asked for word for word, by the piece that has it", () => {
+  // spotify-genres: model.py's model line, then the piece that scores it, then the change of the model line.
+  const out = toTutorMilestones(ms(write("model.py", "from sklearn.linear_model import LogisticRegression\nmodel = LogisticRegression()"), write("model.py", 'print("ok")\nopen("m.txt", "w").write("1")'), run("model.py", "m.txt"), change("model.py", "model = LogisticRegression()", "model = LogisticRegression(max_iter=1000)")), new Map(), "claude")[0]!.steps;
+  assert.match(out[0]!.copyText!, /exactly as shown.*`model = LogisticRegression\(\)`/);
+  assert.doesNotMatch(out[1]!.copyText!, /exactly as shown/, "not the piece without it");
+});
+
 test("claude mode: a kept line inside a list keeps its indent for the check (found by the learner check on spam-filter)", () => {
   const code = 'texts = [\n    "Hi there",\n    "WINNER! Call now",\n]\nprint(texts)';
   const [ask] = toTutorMilestones(ms(write("try_it.py", code), change("try_it.py", '"WINNER! Call now",', '"W1NN3R! Call now",')), new Map(), "claude")[0]!.steps;
