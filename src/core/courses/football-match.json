@@ -250,7 +250,7 @@
      "title": "Score the form model again",
      "file": "model.py",
      "why": "Compare with 48.5%.",
-     "expect": "From form: 70.6% right on 377 matches. Better than the shots, and just as useless.",
+     "expect": "From leaky form: 70.6% right on 377 matches. Better than the shots, and just as useless.",
      "makes": "model.json",
      "guess": {
       "question": "The form now counts the match it predicts. What happens to the score?",
@@ -326,7 +326,7 @@
        "About 80"
       ],
       "answer": 0,
-      "explain": "About 4: 4 of 82. A draw is never the likeliest result, so the model almost never says draw. Most models, and most fans, miss draws."
+      "explain": "About 4: 4 of 82. A draw is rarely the likeliest result, so the model almost never says draw. Most models, and most fans, miss draws."
      }
     },
     {
