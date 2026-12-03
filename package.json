@@ -25,6 +25,7 @@
     "smoke:starter": "electron-vite build && GAIDE_PROJECTS_DIR=$(mktemp -d -t gaide-starter) GAIDE_SMOKE_STARTER=$(mktemp -d -t gaide-starter-out) GAIDE_STARTER_SHOTS=1 electron-vite preview"
   },
   "devDependencies": {
+    "@electron/fuses": "^2.1.3",
     "@electron/packager": "^20.3.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.4",

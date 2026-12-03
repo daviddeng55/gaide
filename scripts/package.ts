@@ -15,7 +15,22 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { flipFuses, FuseState, FuseV1Options, FuseVersion, getCurrentFuseWire } from "@electron/fuses";
 import { packager } from "@electron/packager";
+
+/**
+ * Electron's switches ("fuses"), set in its framework before the app is signed. Gaide holds the Accessibility
+ * permission, so it must never run someone else's code: with these on, any program on the Mac could start Gaide as a
+ * plain Node program (ELECTRON_RUN_AS_NODE=1, NODE_OPTIONS, --inspect) and use that permission to read and control
+ * every app. Off, Gaide runs only its own app.asar, checked against the digest packager writes in Info.plist.
+ */
+const FUSES = {
+  [FuseV1Options.RunAsNode]: false,
+  [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+  [FuseV1Options.EnableNodeCliInspectArguments]: false,
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
+  [FuseV1Options.OnlyLoadAppFromAsar]: true,
+} as const;
 
 const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { stdio: "inherit" });
 
@@ -45,6 +60,12 @@ const [appDir] = await packager({
   icon: "resources/icon.icns",
   // The Swift helper can't run from inside the app archive: it goes in Contents/Resources.
   extraResource: ["bin/ax-helper", "resources/gaide-vscode"],
+  // The fuses go into Electron as soon as it's unpacked, so everything after (the asar digest, signing) sees them.
+  afterExtract: [
+    async ({ buildPath, arch }) => {
+      await flipFuses(join(buildPath, "Electron.app"), { version: FuseVersion.V1, resetAdHocDarwinSignature: arch === "arm64", ...FUSES });
+    },
+  ],
   // Developer ID: hardened runtime and Electron's own entitlements (osx-sign's defaults), the helper included.
   // A self-signed certificate (trusted for code signing only) isn't in osx-sign's list of valid names: skip its check.
   // It also has no Team ID. With hardened runtime, library validation then refuses Electron's framework and the app
@@ -75,6 +96,11 @@ if (!identity) {
   run("codesign", ["--force", "--deep", "--sign", "-", app]);
 }
 run("codesign", ["--verify", "--deep", "--strict", app]);
+// The built app has every fuse as set above, or it isn't handed to anyone.
+const wire = await getCurrentFuseWire(app);
+for (const [fuse, on] of Object.entries(FUSES)) {
+  if (wire[Number(fuse) as FuseV1Options] !== (on ? FuseState.ENABLE : FuseState.DISABLE)) throw new Error(`Electron fuse ${FuseV1Options[Number(fuse)]} isn't ${on ? "on" : "off"} in ${app}`);
+}
 if (notaryProfile) run("spctl", ["--assess", "--type", "execute", "--verbose", app]);
 
 // The zip keeps the app's signature and permissions (ditto, like Finder's Compress).
