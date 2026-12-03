@@ -12,6 +12,7 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { AiService } from "./ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
 import { smokeCard } from "./card-smoke.ts";
+import { smokeSpeed } from "./speed-smoke.ts";
 import type { AskService } from "./ask.ts";
 import { AxLocator } from "../core/locator.ts";
 import type { GuideService } from "./guide.ts";
@@ -43,6 +44,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_CARDCLICK ||
   env.GAIDE_SMOKE_SPACE ||
   env.GAIDE_SMOKE_CARD ||
+  env.GAIDE_SMOKE_SPEED ||
   env.GAIDE_SMOKE_PICTURES ||
   env.GAIDE_SMOKE_TUTOR ||
   env.GAIDE_SMOKE_LEARNER ||
@@ -130,6 +132,8 @@ export function runDevChecks(c: DevContext) {
     mkdirSync(env.GAIDE_SMOKE_CARD, { recursive: true });
     done("CARD", smokeCard(c, env.GAIDE_SMOKE_CARD));
   }
+  // GAIDE_SMOKE_SPEED=<trials>: how soon the next arrow and card show after a step passes (speed-smoke.ts).
+  if (env.GAIDE_SMOKE_SPEED) done("SPEED", smokeSpeed(c.overlay, Number(env.GAIDE_SMOKE_SPEED) || 10));
   if (env.GAIDE_SMOKE_SETUP && needs("SETUP", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     done("SETUP", smokeSetup({ dir: env.GAIDE_SMOKE_SETUP, guide: c.guide, projects: c.projects, views: c.guideViews, ax: c.ax, navigate: c.navigate, eventsFile: eventsFile("") }));
   }
