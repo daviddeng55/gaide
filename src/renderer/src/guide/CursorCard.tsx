@@ -32,7 +32,6 @@ import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
-import { Spinner } from "../ui.tsx";
 import { LossChart } from "./LossChart.tsx";
 import { DECIDE_ASK, SETTING_QUESTION } from "../../../shared/decideWords.ts";
 import { shortRequestSay } from "../../../shared/requestPreview.ts";
@@ -312,9 +311,9 @@ function RunningBlock({ r }: { r: { since: number; minutes: number } }) {
   const over = r.minutes > 1 && s > r.minutes * 60;
   return (
     <div className="cc-running" role="status">
-      <Spinner size={13} />
+      <span className="cc-spin" aria-hidden />
       <span>
-        Still working · <span className="tabular-nums">{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</span>
+        Working · <span className="tabular-nums">{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</span>
         {r.minutes > 1 && <span className="cc-running-sub">{over ? " · a slow connection takes longer" : ` of about ${r.minutes} min`}</span>}
       </span>
     </div>

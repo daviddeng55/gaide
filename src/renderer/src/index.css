@@ -580,7 +580,23 @@ select:focus {
 }
 .cc-running-sub {
   font-weight: 400;
+  white-space: nowrap;
   color: color-mix(in srgb, var(--bubble-ink) 62%, transparent);
+}
+/* In the card's own ink, so it shows on the light card and on look A's black one. */
+.cc-spin {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--bubble-ink) 22%, transparent);
+  border-top-color: var(--bubble-ink);
+  animation: spin 0.75s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-spin {
+    animation-duration: 2s;
+  }
 }
 .cc-chip[data-kind="app"] > svg {
   color: var(--accent);
