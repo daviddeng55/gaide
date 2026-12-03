@@ -469,7 +469,8 @@ export class GuideService {
     const next = stepId ? { stepId, card, ai, claude } : null;
     if (JSON.stringify(next) === JSON.stringify(this.tutor)) return;
     this.tutor = next;
-    if (stepId && this.runner?.view().current?.id === stepId) void this.runner.reshow();
+    // Only the card's words change (an answer streaming in): no new lookup, so each piece shows at once.
+    if (stepId && this.runner?.view().current?.id === stepId) void this.runner.rewrite();
   }
 
   /**

@@ -29,6 +29,7 @@ Then: **Settings** (⌘,) → paste a Gemini API key (saved in the Keychain) or 
 | `npm run typecheck` | Both TypeScript projects (main/core and windows) |
 | `npm run package` | `release/Gaide-darwin-arm64/Gaide.app` and a zip for testers (ad-hoc signed; `GAIDE_SIGN_IDENTITY="Gaide Signing"` signs it with the self-signed certificate, or a Developer ID; see `scripts/package.ts`) |
 | `node scripts/bench-steps.ts 30` | Step-to-arrow latency of the runner alone (PRD: under 0.5 s) |
+| `node scripts/bench-ai.ts 30 [firstMs]` | Gaide's own share of the wait for a hint's first words (PRD: under 1.5 s), with a stand-in Gemini on this Mac that starts each answer after `firstMs` (700 ms by default) |
 | `npm run icon` | Redraw the app icon |
 
 ## Development runs

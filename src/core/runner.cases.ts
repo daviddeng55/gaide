@@ -132,6 +132,27 @@ test("the guide can aim the arrow elsewhere (Claude Code in VS Code's terminal);
   t.runner.stop();
 });
 
+test("new words on the card (rewrite) point again at once, with no new lookup; off the target it is a reshow", async () => {
+  const t = setup(["aa"], { aa: { missing: "app", appName: "Terminal" } });
+  await t.runner.start();
+  // Not on its target (the app isn't open): a full reshow, which looks again.
+  const before = t.locates();
+  await t.runner.rewrite();
+  assert.equal(t.locates(), before + 1);
+  // On its target: the same spot again, and no lookup.
+  const t2 = setup(["aa"]);
+  t2.slow.locateMs = 60;
+  await t2.runner.start();
+  const looked = t2.locates();
+  const t0 = performance.now();
+  await t2.runner.rewrite();
+  assert.ok(performance.now() - t0 < 30);
+  assert.equal(t2.locates(), looked);
+  assert.deepEqual(t2.calls.at(-1), { tip: { x: 20, y: 5 }, text: "Do aa in ~/p" });
+  t.runner.stop();
+  t2.runner.stop();
+});
+
 test("before guiding starts, a recheck doesn't poll, tick off steps or point", async () => {
   const t = setup(["a", "bb"]);
   t.done.add("a");

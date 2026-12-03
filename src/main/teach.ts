@@ -65,6 +65,9 @@ const LOOK_MS = 1500;
 /** In the bubble while the AI reads the error. */
 const READING = "That gave an error. One moment: Gaide is reading it.";
 
+/** While an answer streams in, Gaide's window is sent the text at most this often. */
+const PUSH_MS = 50;
+
 export class TeachService {
   private db: GuideDb;
   private ai: AiClient;
@@ -264,20 +267,27 @@ export class TeachService {
     return { dial: this.dial(), aiReady: this.aiReady(), follow: this.follow(), ...this.state };
   }
 
-  /** Sends now, or at most every 50 ms while text streams in. The card's tutor block follows at once. */
+  /**
+   * Sends now, or at most every PUSH_MS while text streams in: the first piece of an answer goes out at once, later ones
+   * wait for the rest of the PUSH_MS. The card's tutor block follows at once.
+   */
   private push(now = true) {
     this.syncTutor();
-    if (now) {
+    const left = PUSH_MS - (performance.now() - this.pushedAt);
+    if (now || (!this.pushTimer && left <= 0)) {
       clearTimeout(this.pushTimer);
       this.pushTimer = undefined;
+      this.pushedAt = performance.now();
       this.send(this.view());
     } else if (!this.pushTimer) {
       this.pushTimer = setTimeout(() => {
         this.pushTimer = undefined;
+        this.pushedAt = performance.now();
         this.send(this.view());
-      }, 50);
+      }, left);
     }
   }
+  private pushedAt = -Infinity;
 
   // ---------- the tutor on the card ----------
 
