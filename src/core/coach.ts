@@ -230,6 +230,19 @@ const stop = (s: string) => s.replace(/[.\s]+$/, "");
 const nth = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
 /**
+ * A command with the part to remember as a blank, for "from memory". A command that ends in a file
+ * (`.venv/bin/python baseline.py`) keeps the file and blanks the program: `___ baseline.py`. Any other keeps its first
+ * word: `git ___`. A one-word command, or a long one, has no frame (null).
+ */
+export function recallFrame(command: string): string | null {
+  const c = command.replace(/^cd \S+ && /, "");
+  const words = c.trim().split(/\s+/);
+  if (words.length < 2 || c.length > 80) return null;
+  const last = words.at(-1)!;
+  return /^[\w./-]+\.\w+$/.test(last) ? `___ ${last}` : `${words[0]} ___`;
+}
+
+/**
  * The help a step gets from the learner's record. `command`: the step's command with its values filled in (none for
  * a request to the coding AI or a click). `revealed`: they asked to be shown, so everything is back for this step.
  */
@@ -240,8 +253,15 @@ export function coachFor(step: Pick<Step, "title"> & { bubble?: string }, skill:
   if (level === "show" || o.revealed)
     return { ...base, button: "copy", note: o.revealed ? "Shown again for this step. Next time Gaide gives a little more help here." : `New to you: ${lowerFirst(skill.label)}. Gaide shows every part this time.` };
   const title = stop(step.title);
-  if (level === "recall")
-    return { ...base, say: `${title}. You know this one: do it from memory`, button: "show", note: `You did this ${nth(rec!.solo)} by yourself. This time, do it from memory.` };
+  if (level === "recall") {
+    // From memory, with a frame: the command with the part to remember as a blank, and what goes there. A bare "you
+    // know this" left the learner with nothing to start from (they had copied it, not typed it: tester, 2026-12-04).
+    const frame = o.command ? recallFrame(o.command) : null;
+    const say = frame
+      ? `${title}. From memory: type \`${frame}\` with the blank filled in, and press Return. The blank: how you ${lowerFirst(skill.label)}`
+      : `${title}. You know this one: do it from memory`;
+    return { ...base, say, button: "show", note: `You did this ${nth(rec!.solo)} before. This time, type it from memory.` };
+  }
   if (skill.kind === "prompt")
     return { ...base, say: `${title}. Write the request yourself: say what to build, where it shows, and to keep it simple`, button: "show", note: `You asked the coding AI ${nth(times)} before. This time, write the request in your own words.` };
   // Lines or a command shown on the card get Copy: typing out what you can see teaches nothing (David, 2026-11-28).

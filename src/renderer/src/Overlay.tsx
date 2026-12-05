@@ -85,6 +85,8 @@ type Words = Omit<BubbleState, "shown">;
 const SPEECH = { cursor: false, card: null, done: false } as const;
 
 /** Which step a card is for: a new step slides in, new words for the same step only change in place. */
+/** The macOS menu bar's height: a target this high up, and this small, is in it. */
+const MENU_BAR_H = 40;
 const stepKey = (card: StepCard | null, text: string) => (card ? `${card.n}:${card.title}` : `t:${text}`);
 
 const PART_TAG = { code: "code", key: "kbd", strong: "strong" } as const;
@@ -507,12 +509,15 @@ export default function Overlay() {
       const aim = ev.typing ? offLine(ev.tip, ev.area, ev.display, size) : ev.tip;
       // Claude's line, found on screen: the card stands right under it (it moves when Claude moves on to a new part).
       const spot = boxed && cl && "spot" in cl && cl.spot ? { ...cl.spot, x: cl.spot.x - ev.display.x, y: cl.spot.y - ev.display.y } : null;
-      // On a web page the card waits in a bottom corner, away from the arrow: beside it, it covered the page.
+      // On a web page the card waits in a bottom corner, away from the arrow: beside it, it covered the page. So it
+      // does for the menu bar (Spotlight's icon): under it, the card covered Spotlight's search box once it opened
+      // (tester, 2026-12-04), and a menu opens down from there too.
+      const inMenuBar = !!ev.area && ev.area.y < MENU_BAR_H && ev.area.h < MENU_BAR_H;
       const auto = spot
         ? underLine(spot, ev.display, size)
         : inVsCode
           ? parked(aim, ev.display, size, ev.area)
-          : card?.browser
+          : card?.browser || inMenuBar
             ? cornered(aim, ev.display, size, ev.area)
             : place(aim, ev.display, size, ev.area);
       // Put somewhere by the learner: there (kept on screen), whatever the step.

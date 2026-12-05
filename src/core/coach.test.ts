@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODING_AIS } from "../shared/codingAi.ts";
-import { after, asksCodingAi, coachFor, doable, levelOf, readSkills, skillOf, type SkillRecord } from "./coach.ts";
+import { after, asksCodingAi, coachFor, doable, levelOf, readSkills, recallFrame, skillOf, type SkillRecord } from "./coach.ts";
 import { step as make } from "./fixtures.ts";
 import { codingAiSteps, GIT_IDENTITY, setupMilestone } from "./setup/milestone0.ts";
 import { startMilestone } from "./setup/start.ts";
@@ -82,7 +82,11 @@ test("the help fades with the learner's own record, and comes back after 'Show m
   assert.equal(help().level, "type");
   rec = after(rec, { helped: false, level: "type" });
   // Twice alone: from memory, with "Show me" one click away.
-  assert.deepEqual([help().level, help().button, help().say], ["recall", "show", "Start your website. You know this one: do it from memory"]);
+  assert.deepEqual([help().level, help().button, help().say], ["recall", "show", "Start your website. From memory: type `npm ___` with the blank filled in, and press Return. The blank: how you start your app"]);
+  // A command that runs a file keeps the file and blanks the program; one word has no frame.
+  assert.equal(recallFrame("cd /Users/me/spam && .venv/bin/python baseline.py"), "___ baseline.py");
+  assert.equal(recallFrame("git status"), "git ___");
+  assert.equal(recallFrame("ls"), null);
   assert.equal(help().stepWordsOnCard, undefined, "from memory: the card says so too");
   // They ask to be shown: everything is back for this step…
   assert.deepEqual([help({ revealed: true }).button, help({ revealed: true }).say], ["copy", undefined]);

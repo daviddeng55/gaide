@@ -84,8 +84,7 @@ export type StepCard = {
   running?: { since: number; minutes: number };
 };
 
-/** `pause`: the part before was just finished: a good place to stop for today, and how long this part takes. */
-export type CardIntro = { part: string; goal: string; project?: string; pause?: { done: string; minutes: number } };
+export type CardIntro = { part: string; goal: string; project?: string };
 
 /** A button in the tutor block on the card: ask Gaide's AI to look, go one level deeper, or close the block. */
 /** `line`: open the learner's file in VS Code at the line a step changes (not the AI: a link to VS Code). */
@@ -107,12 +106,12 @@ export type TutorAction = (typeof TUTOR_ACTIONS)[number];
  */
 export type CardClaude =
   /** `spot`: where Claude's line is on screen (global points), when VS Code shows it: the card stands under it. */
-  | { state: "live"; text: string; file: string; line?: number; words?: string; part?: string; follow: boolean; picture?: { label: string }; spot?: Rect }
+  | { state: "live"; text: string; file: string; line?: number; words?: string; part?: string; follow: boolean; picture?: { label: string }; spot?: Rect; hidden?: boolean }
   /**
    * After Claude's turn, at the learner's own speed: each part Claude wrote, one at a time (`at` of `of`). VS Code
    * boxes its words in blue; Next goes on, and after the last part come the review and the guess.
    */
-  | { state: "walk"; at: number; of: number; part: string; words?: string; file: string; line?: number; text: string; spot?: Rect }
+  | { state: "walk"; at: number; of: number; part: string; words?: string; file: string; line?: number; text: string; spot?: Rect; hidden?: boolean }
   /** Step 6: the picture of an idea Claude's code just added (a ReLU, a Conv2d, a split), the card opened wider. */
   | { state: "picture"; id: ConceptId; label: string }
   | { state: "guess"; file: string; line: string; question: string; options: string[]; picked: number | "not sure" | null; answer?: number; why?: string; label?: string }
@@ -382,9 +381,9 @@ export type TeachView = {
   explanation: { at: string; files: { path: string; added: number; removed: number }[]; text: string; done: boolean; error?: string } | null;
   /** While the coding AI writes: the ML part it is writing now, in plain words (core/observe/liveParts.ts, no AI). */
   /** `words`: the words on the line that make it this part (VS Code boxes them in blue; the card names them). */
-  live: { part: string; what: string; text: string; file: string; line?: number; words?: string; spot?: Rect } | null;
+  live: { part: string; what: string; text: string; file: string; line?: number; words?: string; spot?: Rect; hidden?: boolean } | null;
   /** After the coding AI's turn: its parts, one at a time, before the review and the guess (`at`: the one shown). */
-  walk: { at: number; parts: { part: string; what: string; text: string; file: string; line?: number; words?: string }[]; spot?: Rect } | null;
+  walk: { at: number; parts: { part: string; what: string; text: string; file: string; line?: number; words?: string }[]; spot?: Rect; hidden?: boolean } | null;
   /** Follow along (the learner turns it on): Gaide's helper in VS Code opens each file Claude writes, keyboard left where it is. */
   follow: boolean;
   /**

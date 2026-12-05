@@ -144,7 +144,7 @@ export class TeachService {
     this.live = new LiveCards((c) => {
       // The card stays at the last part's line until this one's is read (no jump to the screen's edge in between).
       const was = this.state.live?.spot;
-      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}), ...(was ? { spot: was } : {}) };
+      this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}), ...(was ? { spot: was } : {}), ...(this.state.live?.hidden ? { hidden: true } : {}) };
       this.push();
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
       // It marks the line, and draws a blue box round the words the card names.
@@ -312,7 +312,7 @@ export class TeachService {
     const { live, turnGuess: g, explanation: x, review: r, picture: p, walk: w } = this.state;
     const offer = p && !p.open ? { picture: { label: p.label } } : {};
     const wp = w?.parts[w.at];
-    if (w && wp) return { state: "walk", at: w.at + 1, of: w.parts.length, part: wp.what, ...(wp.words ? { words: wp.words } : {}), file: wp.file, ...(wp.line ? { line: wp.line } : {}), text: wp.text, ...(w.spot ? { spot: w.spot } : {}) };
+    if (w && wp) return { state: "walk", at: w.at + 1, of: w.parts.length, part: wp.what, ...(wp.words ? { words: wp.words } : {}), file: wp.file, ...(wp.line ? { line: wp.line } : {}), text: wp.text, ...(w.spot ? { spot: w.spot } : {}), ...(w.hidden ? { hidden: true } : {}) };
     if (p?.open && !r && !(g && g.picked === null)) return { state: "picture", id: p.id, label: p.label };
     const d = this.state.decide;
     if (d && !r && !g && !live && !(p?.open))
@@ -327,7 +327,7 @@ export class TeachService {
       const ai = CODING_AIS[this.planAndStep()?.plan.codingAi ?? DEFAULT_CODING_AI].name;
       return { state: "explained", ai, files: x.files, text: x.text, done: x.done, ...(x.error ? { error: x.error } : {}), ...offer };
     }
-    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), ...(live.words ? { words: live.words, part: live.what } : {}), follow: this.follow(), ...(live.spot ? { spot: live.spot } : {}), ...offer };
+    if (live) return { state: "live", text: live.text, file: live.file, ...(live.line ? { line: live.line } : {}), ...(live.words ? { words: live.words, part: live.what } : {}), follow: this.follow(), ...(live.spot ? { spot: live.spot } : {}), ...(live.hidden ? { hidden: true } : {}), ...offer };
     return null;
   }
 
@@ -583,7 +583,7 @@ export class TeachService {
     if (!ax) return;
     const mine = () => (kind === "live" ? this.state.live : this.state.walk && this.walkParts[this.state.walk.at] === c ? this.state.walk : null);
     const start = mine();
-    for (const ms of SPOT_READS_MS) {
+    for (const [i, ms] of SPOT_READS_MS.entries()) {
       const timer = setTimeout(() => {
         this.spotTimers.delete(timer);
         const now = mine();
@@ -592,9 +592,14 @@ export class TeachService {
           .catch(() => null)
           .then((spot) => {
           if (mine() !== now) return;
-          if (JSON.stringify(spot ?? undefined) === JSON.stringify(now.spot)) return;
+          // Not on screen after the last look: VS Code shows something else there (a terminal pulled up over the
+          // code). The card says so, instead of explaining a line the learner can't see (tester, 2026-12-04).
+          const hidden = !spot && i === SPOT_READS_MS.length - 1;
+          if (JSON.stringify(spot ?? undefined) === JSON.stringify(now.spot) && hidden === !!now.hidden) return;
           if (spot) now.spot = spot;
           else delete now.spot;
+          if (hidden) now.hidden = true;
+          else if (spot) delete now.hidden;
           this.push();
         });
       }, ms);

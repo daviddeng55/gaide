@@ -7,6 +7,7 @@
 import {
   AppWindow,
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -283,11 +284,6 @@ function ResultBlock({ r }: { r: GuessResult }) {
 function IntroBlock({ i }: { i: CardIntro }) {
   return (
     <div className="cc-intro">
-      {i.pause && (
-        <p className="cc-intro-pause">
-          You finished {i.pause.done}{/[.?!]$/.test(i.pause.done) ? "" : "."} A good place to stop for today: Gaide keeps your place. The next part takes about {i.pause.minutes} minutes.
-        </p>
-      )}
       <span className="cc-label">{i.part}</span>
       {i.project && <p className="cc-intro-project">{i.project}</p>}
       <p>
@@ -384,6 +380,18 @@ function TutorBlock({ t }: { t: CardTutor }) {
   );
 }
 
+/**
+ * Gaide can't see the line in VS Code (a terminal pulled up over the code, most often): say how to bring the code back,
+ * so the card isn't explaining a line the learner can't see.
+ */
+function HiddenLine() {
+  return (
+    <p className="cc-walk-hidden" role="status">
+      Can’t see this line? The terminal may cover the code: make it smaller (drag its top edge down) to see the line.
+    </p>
+  );
+}
+
 /** The file and its line, short: "train.py:14". */
 function where(file: string, line?: number) {
   return `${file.split("/").pop()}${line ? `:${line}` : ""}`;
@@ -413,6 +421,7 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
           )}
         </p>
         <p className="cc-walk-text">{c.text}</p>
+        {c.hidden && <HiddenLine />}
       </div>
     );
   if (c.state === "walk")
@@ -432,6 +441,7 @@ function ClaudeBlock({ c }: { c: CardClaude }) {
             </>
           )}
         </p>
+        {c.hidden && <HiddenLine />}
         <p className="cc-walk-text">{c.text.replace(/^Right now Claude is writing [^.]*\.\s*/, "").replace(/^Claude wrote [^.]*\.\s*/, "") || c.text}</p>
         <div className="cc-walk-bot">
           <span className="cc-walk-dots" aria-label={`Part ${c.at} of ${c.of}`}>
@@ -688,6 +698,24 @@ export function CursorCard({
   );
   const own = card?.own ?? [];
   const root = useRef<HTMLDivElement>(null);
+  const [requestShown, setRequestShown] = useState(false);
+  /** A button that acts here on the card (Next, Back, Learn more and its rows). */
+  const here = (cls: string, onPress: () => void, body: ReactNode, attrs?: Record<string, string | undefined>) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={cls}
+      {...attrs}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onPress();
+        window.api.overlayRelease();
+      }}
+      onMouseLeave={() => window.api.overlayRelease()}
+    >
+      {body}
+    </button>
+  );
   const stepId = card ? `${card.n}:${card.title}` : "";
   const [page, setPageState] = useState(() => partOf.get(stepId) ?? 0);
   const setPage = (f: number | ((p: number) => number)) =>
@@ -813,6 +841,20 @@ export function CursorCard({
             </div>
           )}
           {last && children}
+          {/* A short request: the words to paste, closed at first, so the learner can read what they send. */}
+          {last && shortRequest && card?.type && (
+            <div className="cc-peek" data-open={requestShown ? "" : undefined}>
+              {here(
+                "cc-more-btn cc-peek-btn",
+                () => setRequestShown(!requestShown),
+                <>
+                  <ChevronRight className="cc-more-chev" size={13} strokeWidth={2.4} aria-hidden />
+                  {requestShown ? "Hide the request" : "See the request you paste"}
+                </>,
+              )}
+              {requestShown && <pre className="cc-peek-text">{card.type.trim()}</pre>}
+            </div>
+          )}
           {i === 0 && underBlocks.length > 0 && <div className="cc-do cc-do-after">{strip(underBlocks)}</div>}
           {last && card?.running && !done && <RunningBlock r={card.running} />}
         </>
@@ -845,6 +887,7 @@ export function CursorCard({
     );
 
   // ---------- Learn more: the extras, closed, one open at a time ----------
+  /** `node`: what the row opens to. `action`: it opens in the main process (Gaide's window, the tutor). Neither: plain words. */
   type Item = { key: string; label: string; node?: ReactNode; action?: TutorAction };
   const items: Item[] = [];
   const see = card ? conceptIn(card.title, card.why, card.explain, card.type) : null;
@@ -853,8 +896,28 @@ export function CursorCard({
   if (card?.ran) items.push({ key: "ran", label: `Your run: ${card.ran.title}`, node: <p className="cc-more-text"><Termed text={card.ran.text} /></p> });
   if (card?.result) items.push({ key: "result", label: "How your last guess went", node: <ResultBlock r={card.result} /> });
   if (card?.guess) items.push({ key: "guess", label: card.guess.label ?? (card.guess.picked === null ? "Guess first" : "Your guess"), node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
-  if (card?.note) items.push({ key: "note", label: card.note, node: <p className="cc-more-text">{card.note}</p> });
-  if (card?.explain) items.push({ key: "explain", label: request ? "What it will write" : "What these lines do", node: <p className="cc-more-text"><Words text={card.explain} /></p> });
+  // A note is one line: shown as it is, not a row that opens to the same words again.
+  if (card?.note) items.push({ key: "note", label: card.note });
+  if (card?.explain) {
+    // A request: say first what the request is for (the explanation is about lines the learner hasn't seen yet).
+    const asks = request ? /^(Create|Add to the end of) ([\w./-]+)/.exec(card.type ?? "") : null;
+    const aiName = /^Ask ([^:]+):/.exec(card.title)?.[1] ?? "the AI";
+    const intro = asks ? `Your request asks ${aiName} to ${asks[1] === "Create" ? "create" : "add lines to the end of"} \`${asks[2]}\`. The lines it writes:` : null;
+    items.push({
+      key: "explain",
+      label: request ? `What ${aiName} will write` : "What these lines do",
+      node: (
+        <p className="cc-more-text">
+          {intro && (
+            <>
+              <Words text={intro} />{" "}
+            </>
+          )}
+          <Words text={card.explain} />
+        </p>
+      ),
+    });
+  }
   if (c?.state === "guess") items.push({ key: "c-guess", label: c.picked === null ? "Guess what Claude's code does" : "Your guess on Claude's code", node: <ClaudeBlock c={c} /> });
   if (c?.state === "review") items.push({ key: "c-review", label: "Gaide checked Claude's code", node: <ClaudeBlock c={c} /> });
   if (c?.state === "explained") items.push({ key: "c-explained", label: `What ${c.ai} changed`, node: <ClaudeBlock c={c} /> });
@@ -866,11 +929,17 @@ export function CursorCard({
 
   // Opened by the learner (here, or in the main process: the tutor, a picture), or a problem in Claude's code.
   const forced = card?.tutor ? "stuck" : c?.state === "picture" ? "c-picture" : c?.state === "review" ? "c-review" : null;
+  // Each new thing that opens by itself (the tutor's answer after its "thinking") is one: it opens the list again.
+  const forcedId = forced && `${forced}:${card?.tutor?.state ?? c?.state ?? ""}`;
   const [moreOpen, setMoreOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // The opened-by-itself thing the learner has since clicked away from: from then on, their clicks decide (the list
+  // could not be closed, and no other row opened, while the tutor's answer was there: tester, 2026-12-04).
+  const [tookOver, setTookOver] = useState<string | null>(null);
   useEffect(() => {
     setMoreOpen(false);
     setOpenKey(null);
+    setTookOver(null);
   }, [stepId]);
   // Training: the status line has a "chart" button; it opens the full chart under it (by itself on overfitting).
   const chart = !status && c?.state === "chart" ? c : null;
@@ -878,8 +947,15 @@ export function CursorCard({
   const [chartOpen, setChartOpen] = useState<boolean | null>(null);
   useEffect(() => setChartOpen(null), [stepId]);
   const chartShown = chartOpen ?? !!chart?.overfit;
-  const listOpen = moreOpen || !!forced;
-  const itemOpen = forced ?? openKey;
+  const learnerDecides = !forcedId || tookOver === forcedId;
+  const listOpen = learnerDecides ? moreOpen : true;
+  const itemOpen = learnerDecides ? openKey : forced;
+  /** A click in the list: the learner decides from now on (until something new opens by itself). */
+  const setMore = (list: boolean, item: string | null) => {
+    if (forcedId) setTookOver(forcedId);
+    setMoreOpen(list);
+    setOpenKey(item);
+  };
 
   const shown = all ? -1 : Math.min(page, parts.length - 1);
   const onLast = all || shown === parts.length - 1;
@@ -917,23 +993,6 @@ export function CursorCard({
     setPage(Math.max(0, Math.min(parts.length - 1, to)));
     window.api.overlayRelease();
   };
-  /** A button that acts here on the card (Next, Back, Learn more and its rows). */
-  const here = (cls: string, onPress: () => void, body: ReactNode, attrs?: Record<string, string | undefined>) => (
-    <button
-      type="button"
-      tabIndex={-1}
-      className={cls}
-      {...attrs}
-      onMouseDown={(e) => {
-        e.preventDefault();
-        onPress();
-        window.api.overlayRelease();
-      }}
-      onMouseLeave={() => window.api.overlayRelease()}
-    >
-      {body}
-    </button>
-  );
   const pageButton = (to: number, label: ReactNode, primary?: boolean) => here("cc-page-btn", () => go(to), label, { "data-primary": primary ? "" : undefined });
 
   const chartLine = chart && (
@@ -951,10 +1010,7 @@ export function CursorCard({
     <div className="cc-more" data-open={listOpen ? "" : undefined}>
       {here(
         "cc-more-btn cc-more-head",
-        () => {
-          setMoreOpen(!listOpen);
-          if (listOpen) setOpenKey(null);
-        },
+        () => setMore(!listOpen, null),
         <>
           {listOpen ? <ChevronDown size={13} strokeWidth={2.4} aria-hidden /> : <ChevronRight size={13} strokeWidth={2.4} aria-hidden />}
           Learn more{!listOpen && <span className="cc-more-n">{items.length}</span>}
@@ -963,18 +1019,23 @@ export function CursorCard({
       {listOpen &&
         items.map((it) =>
           it.action ? (
+            // Opens elsewhere (Gaide's window, the tutor): an arrow out, not a chevron that drops down.
             <TutorButton key={it.key} action={it.action} row>
               <span>{it.label}</span>
-              <ChevronRight size={12} strokeWidth={2.4} aria-hidden />
+              <ArrowUpRight className="cc-more-out" size={13} strokeWidth={2.2} aria-hidden />
             </TutorButton>
+          ) : !it.node ? (
+            <p key={it.key} className="cc-more-plain">
+              {it.label}
+            </p>
           ) : (
             <div key={it.key} className="cc-more-item" data-open={itemOpen === it.key ? "" : undefined}>
               {here(
                 "cc-more-btn cc-more-row",
-                () => setOpenKey(itemOpen === it.key ? null : it.key),
+                () => setMore(true, itemOpen === it.key ? null : it.key),
                 <>
-                  <span>{it.label}</span>
-                  {itemOpen === it.key ? <ChevronDown size={12} strokeWidth={2.4} aria-hidden /> : <ChevronRight size={12} strokeWidth={2.4} aria-hidden />}
+                  <ChevronRight className="cc-more-chev" size={13} strokeWidth={2.4} aria-hidden />
+                  <span className="cc-more-label">{it.label}</span>
                 </>,
               )}
               {itemOpen === it.key && <div className="cc-more-body">{it.node}</div>}

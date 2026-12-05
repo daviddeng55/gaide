@@ -801,14 +801,6 @@ select:focus {
   display: block;
   margin-bottom: 2px;
 }
-/* A part just finished: a good place to stop for today (short sessions). Same soft box, the green of done. */
-.cc-intro-pause {
-  margin: 0 0 9px;
-  padding: 9px 11px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--green) 11%, transparent);
-  color: var(--bubble-ink);
-}
 .cc-intro-project {
   margin-bottom: 3px;
   font-weight: 600;
@@ -2339,18 +2331,21 @@ select:focus {
   line-height: 16px;
   background: rgb(255 255 255 / 0.1);
 }
+/* Each row is a button you can see is one: a soft box, a chevron in front that turns down when it is open
+   (tester, 2026-12-04: the rows read as plain headings). A row that opens elsewhere ends in an arrow out. */
 .cc-more-row,
 .cc-tutor-btn.cc-more-row {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   min-height: 28px;
-  padding: 5px 0;
-  border: 0;
-  border-top: 0.5px solid rgb(255 255 255 / 0.06);
-  border-radius: 0;
-  background: none;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.04);
   color: var(--bubble-ink);
   font-size: 12.5px;
   line-height: 17px;
@@ -2358,19 +2353,40 @@ select:focus {
 }
 .cc-more-row > svg {
   flex: none;
-  opacity: 0.4;
+  color: var(--accent);
 }
-.cc-more-head + .cc-more-item .cc-more-row,
-.cc-more-head + .cc-more-row {
-  border-top: 0;
+.cc-more-label,
+.cc-more-row > span {
+  flex: 1;
+}
+.cc-more-chev {
+  transition: transform 120ms ease-out;
+}
+.cc-more-item[data-open] .cc-more-chev {
+  transform: rotate(90deg);
 }
 .cc-more-item[data-open] .cc-more-row {
   font-weight: 600;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cc-more-out {
+  opacity: 0.7;
+}
+/* A line with nothing to open: plain words, no box. */
+.cc-more-plain {
+  margin: 6px 0 2px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: color-mix(in srgb, var(--bubble-ink) 65%, transparent);
 }
 .cc-more-body {
-  margin: 0 -6px 6px;
-  padding: 2px 6px 6px;
-  border-radius: 8px;
+  margin: 0 0 4px;
+  padding: 2px 8px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
   background: var(--accent-soft);
 }
 .cc-more-body > .cc-claude,
@@ -2465,7 +2481,6 @@ select:focus {
 .cc-meaning,
 .cc-change,
 .cc-result,
-.cc-more-body,
 .cc .guide-copy {
   border-radius: 4px;
 }
@@ -3702,4 +3717,43 @@ button.flow-back:hover {
 .now-path li[data-first] .now-stop-name {
   color: var(--color-label, #1b1d2a);
   font-weight: 600;
+}
+
+/* A short request's words, under its Copy button: closed at first (one small row), so the card stays short, and open
+   to read what is pasted (tester, 2026-12-04: "I can't see what the prompt is"). */
+.cc-peek {
+  margin-top: 6px;
+}
+.cc-more-btn.cc-peek-btn {
+  gap: 5px;
+  padding: 2px 0;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--bubble-ink) 70%, transparent);
+}
+.cc-peek-btn > svg {
+  color: var(--accent);
+}
+.cc-peek[data-open] .cc-more-chev {
+  transform: rotate(90deg);
+}
+.cc-peek-text {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.05);
+  font: 11px/15px ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--bubble-ink);
+}
+
+/* Claude's line isn't on screen in VS Code (the terminal covers the code): one amber line, how to see it. */
+.cc-walk-hidden {
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border-left: 2px solid #d29922;
+  background: rgb(210 153 34 / 0.1);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--bubble-ink);
 }
