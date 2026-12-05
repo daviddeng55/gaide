@@ -82,7 +82,8 @@ const [appDir] = await packager({
   ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
   ignore: [
-    /^\/(src|scripts|helper|release|bin|docs|design)(\/|$)/,
+    /^\/(src|scripts|helper|release|bin|docs|design|worktrees)(\/|$)/,
+    /^\/node_modules\/\.(vite|vitest-cache)(\/|$)/,
     /^\/[^/]+\.(md|ts)$/,
     /^\/tsconfig[^/]*\.json$/,
     /^\/\.(git|gitignore|env.*)(\/|$)/,
