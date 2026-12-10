@@ -63,6 +63,12 @@ export const COURSES: Course[] = [course("spotify-genres", spotifyGenres), cours
 
 export const courseById = (id: string) => COURSES.find((c) => c.id === id) ?? null;
 
+/** The "what you'll see" of every tested course's run step: each is checked against a real run (npm run check:courses). */
+const CHECKED_EXPECTS = new Set(COURSES.flatMap((c) => c.milestones.flatMap((m) => m.steps)).flatMap((s) => (s.type === "run" && s.expect ? [s.expect.trim()] : [])));
+
+/** `expect` is a tested course's run text, checked against a real run: safe to show as what the learner's run showed. */
+export const checkedExpect = (expect: string): boolean => CHECKED_EXPECTS.has(expect.trim());
+
 /**
  * The numbers a run step's "what you'll see" promises that the run didn't print: each decimal (2.25, 0.52) and each
  * percent (82.6%) in `expect` must be in this run's output, or in an earlier run's (a text may compare with an earlier

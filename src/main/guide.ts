@@ -22,6 +22,7 @@ import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { newScores, readScores, scoresIn, scoresKey, seenKey } from "../core/scores.ts";
 import { isStarter, nextAhead, PLANT_BUG } from "../core/setup/starter.ts";
+import { checkedExpect } from "../core/courses/index.ts";
 import { afterAnswer, pickReview, planReview, readReviewRecord, REVIEW, REVIEW_GAP_MS, REVIEW_SIZE, reviewReply, type ReviewQuestion } from "../core/review.ts";
 import { commandToCopy } from "../shared/bubble.ts";
 import { githubIdentity, macFullName, type GithubIdentity } from "../core/setup/gitIdentity.ts";
@@ -428,8 +429,9 @@ export class GuideService {
   private withResult(step: Step, help: StepHelp | null): StepHelp | null {
     let h = help;
     // A review question from last time comes before the step's own guess.
+    this.partReview(step);
     const q = this.reviewQuestion();
-    if (q) h = { ...(h ?? { button: "copy" }), guess: { label: "From last time", about: q.about, question: q.q.question, options: q.q.options, picked: null } };
+    if (q) h = { ...(h ?? { button: "copy" }), guess: { label: q.label, about: q.about, question: q.q.question, options: q.q.options, picked: null } };
     // Only on one card: the first drawn after the results (see resultsOn).
     const about = step.title === this.lastGuess?.title || step.title === this.lastRun?.title; // the run they are about
     if ((this.lastGuess || this.lastRun) && this.resultsOn === null && !about) this.resultsOn = step.id;
@@ -501,13 +503,36 @@ export class GuideService {
 
   // ---------- a review when the learner comes back: one or two questions about what they did before ----------
 
-  private review: { qs: ReviewQuestion[]; i: number } | null = null;
+  /** `back`: after a long time away ("From last time"); else at a new part's start ("From earlier"). */
+  private review: { qs: ReviewQuestion[]; i: number; back: boolean } | null = null;
 
-  private reviewQuestion(): { q: ReviewQuestion; about: string } | null {
+  private reviewQuestion(): { q: ReviewQuestion; about: string; label: string } | null {
     const r = this.review;
     if (!r) return null;
     const n = r.qs.length;
-    return { q: r.qs[r.i], about: `Welcome back. ${n > 1 ? `Question ${r.i + 1} of ${n}` : "One question"} about what you did last time, then you go on.` };
+    if (!r.back) return { q: r.qs[r.i], about: "A new part. First, one question about something you did earlier: remembering it is what makes it stick.", label: "From earlier" };
+    return { q: r.qs[r.i], about: `Welcome back. ${n > 1 ? `Question ${r.i + 1} of ${n}` : "One question"} about what you did last time, then you go on.`, label: "From last time" };
+  }
+
+  /**
+   * At the first step of each part after the first: one question about an earlier step (wrong before first, then the
+   * newest not yet known: review.ts pickReview). Recall a little later, while still at work, is what makes an idea
+   * stay; the review after 4 hours away came too seldom for a learner who does a chapter in one sitting. Once a part.
+   */
+  private partReview(step: Step) {
+    const id = this.db.getState(ACTIVE);
+    const plan = this.activePlan();
+    if (!id || !plan || this.ships()) return;
+    const at = plan.milestones.findIndex((m) => m.steps[0]?.id === step.id);
+    if (at <= 0 || step.status === "done") return;
+    const key = `partReview:${id}:${at}`;
+    if (this.db.getState(key)) return;
+    this.db.setState(key, "1");
+    // The review after a long time away is on now: it is this part's recall too (not a third question after its two).
+    if (this.review) return;
+    const done = new Set(plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title));
+    const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)), 1, isStarter(plan) ? REVIEW : planReview(plan));
+    if (qs.length) this.review = { qs, i: 0, back: false };
   }
 
   /** Now is when the learner was last here (a review starts only after a long time away). */
@@ -525,7 +550,7 @@ export class GuideService {
     if (!id || !plan || !last || Date.now() - last < REVIEW_GAP_MS) return;
     const done = new Set(plan.milestones.flatMap((m) => m.steps).filter((s) => s.status === "done").map((s) => s.title));
     const qs = pickReview(done, readReviewRecord(this.db.getState(`review:${id}`)), REVIEW_SIZE, isStarter(plan) ? REVIEW : planReview(plan));
-    this.review = qs.length ? { qs, i: 0 } : null;
+    this.review = qs.length ? { qs, i: 0, back: true } : null;
   }
 
   private answerReview(choice: number): boolean {
@@ -537,9 +562,9 @@ export class GuideService {
     this.db.setState(key, JSON.stringify(afterAnswer(readReviewRecord(this.db.getState(key)), q, choice, new Date().toISOString())));
     const reply = reviewReply(q, choice);
     // Said on the card at once (the step on screen), and gone with the next step.
-    this.lastGuess = { title: "From last time", text: reply.text, right: reply.right };
+    this.lastGuess = { title: r.back ? "From last time" : "From earlier", text: reply.text, right: reply.right };
     this.guessAge = 1;
-    this.review = r.i + 1 < r.qs.length ? { qs: r.qs, i: r.i + 1 } : null;
+    this.review = r.i + 1 < r.qs.length ? { qs: r.qs, i: r.i + 1, back: r.back } : null;
     this.db.logEvent({ projectId: id, stepId: this.currentStep()?.id, kind: "understanding", text: q.question.slice(0, 120), data: { kind: "review", right: reply.right } });
     this.push();
     void this.runner?.reshow();
@@ -693,19 +718,35 @@ export class GuideService {
     try {
       text = readFileSync(join(dir, "metrics.json"), "utf8");
     } catch {
-      return;
+      return this.noteExpect(step);
     }
     const key = `runMetrics:${projectId}`;
     const before = this.db.getState(key);
-    if (text === before) return; // this run didn't train (it drew the chart): nothing new to say
+    if (text === before) return this.noteExpect(step); // this run didn't train (it drew the chart): what it showed
     this.db.setState(key, text);
     const now = readMetrics(text);
     const said = explainRun(now, readMetrics(before));
-    if (!said) return;
+    if (!said) return this.noteExpect(step);
     this.lastRun = { title: step.title, text: said, story: now?.losses ? lossStory(now.losses) : null };
     this.runAge = 0;
     this.resultsOn = null;
     this.db.logEvent({ projectId, stepId: step.id, kind: "understanding", text: said.slice(0, 200), data: { kind: "run" } });
+  }
+
+  /**
+   * A run that didn't train, with no guess about it: what its output says, from the step's own "what you'll see" (a
+   * tested course's is checked against a real run: npm run check:courses). Shown first on the next card, so the wall
+   * of output in the terminal gets read, not skipped. A guess's answer already says it: then nothing.
+   */
+  private noteExpect(step: Step) {
+    const expect = step.expect?.trim();
+    const plan = this.activePlan();
+    // Only a text known to match a real run: a tested course's (checked), or the hand-written starter's. An AI plan's
+    // could name numbers the learner's run didn't print.
+    if (!expect || !plan || !(checkedExpect(expect) || isStarter(plan)) || this.prediction(step)) return;
+    this.lastRun = { title: step.title, text: expect, story: null };
+    this.runAge = 0;
+    this.resultsOn = null;
   }
 
   /** The step on screen, as saved (the view only has its words). */

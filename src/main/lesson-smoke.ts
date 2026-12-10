@@ -94,4 +94,15 @@ export async function smokeLesson(c: DevContext, dir: string) {
     },
   });
   await parts("after");
+
+  // 4. A new part's first step: its goal, then a question about an earlier step on the same first page (Next waits
+  // for it), then its answer right there.
+  const q = tutor.find((s) => s.recall && s.recallChoices)!;
+  const part = { part: "Part 2 of 9 · A first model", goal: "By the end of this part you will have a filter that scores better than saying no every time." };
+  const first: StepCard = { title: n.title, n: at(n.title) + 1, of, say: n.bubble ?? "", app: "VS Code", type: n.copyText!, why: n.whyItMatters, intro: part };
+  const about = "A new part. First, one question about something you did earlier: remembering it is what makes it stick.";
+  await c.overlay.point({ x: 260, y: 160 }, first.say, { copy: { text: n.copyText! }, card: { ...first, guess: { label: "From earlier", about, question: q.recall!, options: q.recallChoices!, picked: null } } });
+  await parts("review", 2);
+  await c.overlay.point({ x: 260, y: 160 }, first.say, { copy: { text: n.copyText! }, card: { ...first, result: { title: "From earlier", text: `You were right. ${q.recallExplain}`, right: true } } });
+  await parts("reviewed", 2);
 }

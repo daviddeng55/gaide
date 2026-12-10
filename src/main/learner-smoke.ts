@@ -67,7 +67,14 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = () => fake ?? real();
   const page = () => webContents.getAllWebContents().find((w) => w.getURL().includes("#/overlay"));
   const answerGuess = async (title: string) => {
-    const z = o.overlay.peeking.zones.choices[0];
+    // The card must hold still before the click (as for Next below): it settles after it comes in.
+    let z = o.overlay.peeking.zones.choices[0];
+    for (let tries = 0; z && tries < 20; tries++) {
+      await wait(250);
+      const again = o.overlay.peeking.zones.choices[0];
+      if (again && JSON.stringify(z) === JSON.stringify(again)) break;
+      z = again;
+    }
     if (!z) return;
     const d = screen.getPrimaryDisplay().bounds;
     const local = { x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) };
@@ -85,6 +92,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   /** Clicks Next (through the overlay's own click path) until the card's last part, with a picture of each part. */
   const pageThrough = async (name: string, tag: string) => {
     for (let part = 1; part <= 8; part++) {
+      // A guess waits on its page (no Next until it is picked): answered here, as a learner would.
+      if (await page()?.executeJavaScript(`!!document.querySelector(".cc-pop .cc-page-wait")`)) {
+        await answerGuess(tag);
+        await wait(500);
+      }
       await shot(`${name}-${part}`);
       const hasNext = await page()?.executeJavaScript(`!!document.querySelector(".cc-pop .cc-page-btn[data-primary]")`);
       if (!hasNext) return part;
