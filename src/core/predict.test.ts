@@ -68,3 +68,11 @@ test("the question before the four lines doesn't give their order or what step()
     assert.doesNotMatch(p.about, /zero_grad|backward|step\(\)|\bstep\b.*appl/i, t);
   }
 });
+
+test("a wrong guess: an explanation that starts with the answer is not said after it again", () => {
+  const p = { about: "", question: "How many stars on average?", options: ["About 2", "About 3.7", "About 4.9"], answer: { kind: "fixed" as const, index: 1 }, explain: "About 3.7: the average is 3.69 stars." };
+  assert.equal(judge(p, 0, {}).text, 'Not this time. You guessed "About 2". The answer: About 3.7: the average is 3.69 stars.');
+  // An explanation that doesn't start with it keeps "The answer: …." ("About 3.70" is not "About 3.7").
+  assert.equal(judge({ ...p, explain: "About 3.70 is close." }, 0, {}).text, 'Not this time. You guessed "About 2". The answer: About 3.7. About 3.70 is close.');
+  assert.equal(judge({ ...p, explain: "The mean is 3.69." }, 0, {}).text, 'Not this time. You guessed "About 2". The answer: About 3.7. The mean is 3.69.');
+});
