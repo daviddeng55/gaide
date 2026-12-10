@@ -2076,6 +2076,25 @@ select:focus {
 .cc-line-note::before {
   content: "↳ ";
 }
+/* The step's idea, on its own page before what to do: read as the lesson, not as small print. */
+.cc-idea {
+  margin: 6px 0 4px;
+}
+.cc-idea p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--bubble-ink);
+}
+.cc-idea + .cc-guess {
+  margin-top: 12px;
+}
+/* In place of Next while a guess waits: says why there is no Next. */
+.cc-page-wait {
+  font-size: 12.5px;
+  line-height: 30px;
+  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+}
 /* A code word in a note: the note's colour, in the code font, so it reads as the word on the line above. */
 .cc-line-note .guide-code {
   padding: 0 2px;
