@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Notch teacher: A · Blueprint</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0c0c;width:1440px;font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#ccc}
+.sheet-head{height:56px;display:flex;align-items:center;gap:16px;padding:0 32px;color:#e8e8e8;font:600 18px/1 -apple-system,sans-serif}
+.sheet-head small{font-weight:400;color:#9a9a9a;font-size:14px}
+.cap{height:44px;display:flex;align-items:flex-end;padding:0 32px 10px;color:#bdbdbd;font:500 14px/1 -apple-system,sans-serif}
+.cap b{color:#fff;margin-right:8px}
+.screen{position:relative;width:1440px;height:900px;overflow:hidden;background:#1f1f1f;font-family:-apple-system,sans-serif}
+.menubar{position:absolute;inset:0 0 auto 0;height:32px;background:#151515;display:flex;align-items:center;gap:18px;padding:0 20px;font-size:13px;color:#e6e6e6}
+.mb-app{font-weight:700}.mb-right{margin-left:auto}
+.notch{position:absolute;left:627px;top:0;width:186px;height:32px;background:#000;border-radius:0 0 12px 12px;z-index:10}
+.vs-title{position:absolute;top:32px;left:0;right:0;height:35px;background:#181818;border-bottom:1px solid #2b2b2b;text-align:center;line-height:35px;font-size:12.5px;color:#9d9d9d}
+.vs-activity{position:absolute;top:67px;left:0;bottom:22px;width:48px;background:#181818;border-right:1px solid #2b2b2b;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:14px}
+.vs-activity svg{width:22px;height:22px;fill:none;stroke:#858585;stroke-width:1.6}
+.vs-tabs{position:absolute;top:67px;left:48px;right:0;height:35px;background:#181818;display:flex;border-bottom:1px solid #2b2b2b}
+.tab{padding:0 18px;line-height:35px;font-size:13px;color:#8b8b8b;border-right:1px solid #2b2b2b}
+.tab.on{background:#1f1f1f;color:#fff;box-shadow:inset 0 1px 0 #0078d4}
+.vs-crumbs{position:absolute;top:102px;left:48px;height:22px;line-height:22px;padding-left:18px;font-size:12.5px;color:#a9a9a9}
+.vs-code{position:absolute;top:128px;left:48px;right:0;font:13px/20px Menlo,monospace;color:#ccc}
+.ln{height:20px;display:flex;white-space:pre}
+.ln i{font-style:normal;width:52px;text-align:right;padding-right:22px;color:#6e7681;flex:none}
+.ln span{padding-left:12px}
+ck{color:#569cd6}cv{color:#9cdcfe}cf{color:#dcdcaa}cs{color:#ce9178}cp{color:#9cdcfe;font-style:italic}
+cur{display:inline-block;width:2px;height:17px;background:#aeafad;vertical-align:-3px}
+.vs-panel{overflow:hidden;position:absolute;left:48px;right:0;top:560px;bottom:22px;background:#181818;border-top:1px solid #2b2b2b}
+.vs-panel-tabs{height:35px;display:flex;gap:22px;align-items:center;padding-left:20px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:#8b8b8b}
+.vs-panel-tabs .on{color:#e7e7e7;box-shadow:0 1px 0 #e7e7e7}
+.vs-panel pre{padding:6px 20px;font:12.5px/18px Menlo,monospace;color:#cccccc}
+.vs-panel pre b{color:#23d18b;font-weight:400}
+.vs-status{position:absolute;left:0;right:0;bottom:0;height:22px;background:#181818;border-top:1px solid #2b2b2b;display:flex;gap:18px;align-items:center;padding:0 12px;font-size:12px;color:#a0a0a0}
+.st-right{margin-left:auto}
+.ov{position:absolute;z-index:6}
+svg.wire{position:absolute;inset:0;width:1440px;height:900px;z-index:4;pointer-events:none;overflow:visible}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.bp{font-family:"Barlow Semi Condensed",sans-serif;color:#eaf2ff}
+.bp-pill{left:530px;top:0;width:380px;height:32px;background:#000;border-radius:0 0 14px 14px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;outline:1px solid rgba(150,195,255,.45);outline-offset:-1px}
+.bp-pill .gm{width:16px;height:16px;fill:none;stroke:#9cc8ff;stroke-width:1.6}
+.bp-pill .tag{font:600 12px/1 "Barlow Semi Condensed";letter-spacing:.08em;text-transform:uppercase;color:#cfe3ff;display:flex;align-items:center;gap:7px}
+.bp-pill .dot{width:7px;height:7px;border-radius:50%;background:#ffcf4a;box-shadow:0 0 0 0 rgba(255,207,74,.6);animation:bpPing 1.8s ease-out infinite}
+.bp-ring{left:530px;top:0;width:380px;height:32px;border-radius:0 0 14px 14px;border:1px solid rgba(156,200,255,.7);border-top:0;animation:bpRing 2.4s cubic-bezier(.16,1,.3,1) infinite;transform-origin:50% 0}
+@keyframes bpRing{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.12,1.6);opacity:0}}
+@keyframes bpPing{0%{box-shadow:0 0 0 0 rgba(255,207,74,.55)}100%{box-shadow:0 0 0 7px rgba(255,207,74,0)}}
+.bp-card{left:496px;top:0;width:448px;background-color:#0d3358;background-image:linear-gradient(rgba(170,205,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(170,205,255,.07) 1px,transparent 1px);background-size:16px 16px;border:1px solid rgba(160,200,255,.55);border-top:0;border-radius:0 0 18px 18px;padding:44px 24px 18px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6)}
+.bp-card .did{font-size:14px;color:#a9c6ea;display:flex;gap:8px;align-items:center}
+.bp-card .did svg{width:14px;height:14px;stroke:#7fd1a8;fill:none;stroke-width:2}
+.bp-card h2{font:600 24px/1.15 "Barlow Semi Condensed";margin:12px 0 4px;letter-spacing:-.005em}
+.bp-card .sub{font-size:15px;color:#bcd4f2}
+.bp-opts{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bp-opt{height:40px;border:1px solid rgba(170,205,255,.5);border-radius:6px;display:flex;align-items:center;gap:10px;padding:0 12px;font:500 15px/1 "Atkinson Hyperlegible Mono",monospace;color:#eaf2ff;background:rgba(5,25,48,.55)}
+.bp-opt em{font:600 12px/1 "Barlow Semi Condensed";font-style:normal;color:#9cc8ff;letter-spacing:.06em}
+.bp-opt.hover{border-color:#ffcf4a;background:rgba(255,207,74,.1)}
+.bp-more{margin-top:14px;padding-top:10px;border-top:1px dashed rgba(170,205,255,.35);display:flex;justify-content:space-between;font-size:14px;color:#a9c6ea}
+.bp-more b{font-weight:600;color:#eaf2ff}
+.bp-done{left:516px;top:0;width:408px;background:#0d3358;border:1px solid rgba(160,200,255,.55);border-top:0;border-radius:0 0 16px 16px;padding:40px 18px 12px;font-size:15px}
+.bp-done code{font:500 14px "Atkinson Hyperlegible Mono";color:#ffdf8a}
+.bp-done .meta{margin-top:4px;font-size:13px;color:#9cc8ff;letter-spacing:.04em}
+.wire .dim{fill:none;stroke:#9cc8ff;stroke-width:1.2}
+.wire .tick{stroke:#9cc8ff;stroke-width:1.2}
+.wire text{font:600 11.5px "Barlow Semi Condensed";fill:#9cc8ff;letter-spacing:.08em}
+.bp-box{left:104px;top:246px;width:318px;height:44px;border:1px dashed #9cc8ff;border-radius:3px;background:rgba(80,150,255,.09)}
+.bp-schema{left:476px;top:300px;width:214px;padding:10px 12px 12px;border:1px solid rgba(160,200,255,.55);border-radius:8px;background:#0d3358;font-family:"Barlow Semi Condensed";color:#cfe3ff}
+.bp-schema .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9cc8ff}
+.bp-cols{display:flex;gap:3px;margin:8px 0 6px}
+.bp-cols i{flex:1;height:30px;border:1px solid #9cc8ff;border-radius:2px}
+.bp-cols i.x{border-color:#ffcf4a;background:linear-gradient(to top right,transparent 47%,#ffcf4a 48%,#ffcf4a 52%,transparent 53%)}
+.bp-schema .n{font-size:14px;display:flex;justify-content:space-between}
+</style></head>
+<body><div class="sheet-head">A · Blueprint<small>the screen is a drawing sheet: dimension lines, callouts and a schematic of the data</small></div><div class="cap"><b>1. Idle</b>the pill hugs the notch; the pulse means a question is waiting</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ python clean.py
+    mpg  cylinders  horsepower  weight  ...  model_year  origin                       name
+0  18.0          8       130.0    3504  ...          70       1  chevrolet chevelle malibu
+1  15.0          8       165.0    3693  ...          70       1          buick skylark 320
+2  18.0          8       150.0    3436  ...          70       1         plymouth satellite
+3  16.0          8       150.0    3433  ...          70       1              amc rebel sst
+4  17.0          8       140.0    3449  ...          70       1                ford torino
+
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="ov bp-ring"></div><div class="ov bp bp-pill"><svg class="gm" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span class="tag"><span class="dot"></span>1 question</span></div>
+</div><div class="cap"><b>2. Asks</b>the card drops from the notch at an ML decision; long text opens in a panel, never over the code or terminal</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln"><i>7</i><span><cur></cur></span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ python clean.py
+    mpg  cylinders  horsepower  weight  ...  model_year  origin                       name
+0  18.0          8       130.0    3504  ...          70       1  chevrolet chevelle malibu
+1  15.0          8       165.0    3693  ...          70       1          buick skylark 320
+2  18.0          8       150.0    3436  ...          70       1         plymouth satellite
+3  16.0          8       150.0    3433  ...          70       1              amc rebel sst
+4  17.0          8       140.0    3449  ...          70       1                ford torino
+
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="ov bp bp-card">
+  <div class="did"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>Claude loaded raw_cars.csv: 398 cars, 9 columns.</div>
+  <h2>Which column would you drop?</h2><div class="sub">The model will predict mpg from the rest.</div>
+  <div class="bp-opts"><div class="bp-opt hover"><em>A</em>name</div><div class="bp-opt"><em>B</em>horsepower</div><div class="bp-opt"><em>C</em>weight</div><div class="bp-opt"><em>D</em>mpg</div></div>
+  <div class="bp-more"><span>Why it matters: <b>open the panel</b></span><span>Step 3 of 7</span></div></div>
+</div><div class="cap"><b>3. Shows</b>Claude wrote lines 7–8; the VS Code extension marks them; a line runs from the notch to them; click the card to jump and flash</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln mark"><i>7</i><span><cv>df</cv> = <cv>df</cv>.<cf>dropna</cf>(<cp>subset</cp>=[<cs>"horsepower"</cs>])</span></div><div class="ln mark"><i>8</i><span><cv>df</cv> = <cv>df</cv>.<cf>drop</cf>(<cp>columns</cp>=[<cs>"name"</cs>])</span></div><div class="ln"><i>9</i><span><cf>print</cf>(<cs>f"Cars left: </cs>{<cf>len</cf>(<cv>df</cv>)}<cs>"</cs>)</span></div><div class="ln"><i>10</i><span><cv>df</cv>.<cf>to_csv</cf>(<cs>"clean_cars.csv"</cs>, <cp>index</cp>=<ck>False</ck>)</span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre>
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ python clean.py
+Cars left: 392
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="ov bp bp-done">Claude dropped <code>name</code> and 6 cars with no horsepower.<div class="meta">CLEAN.PY · LINES 7–8 · CLICK TO JUMP</div></div><svg class="wire" viewBox="0 0 1440 900"><path class="dim" d="M540 112 V200 L472 268 H424"/>
+  <path class="tick" d="M534 112h12 M424 262v12"/><text x="548" y="170">DROP · L7–8</text></svg>
+  <div class="ov bp-box"></div>
+  <div class="ov bp-schema"><div class="t">Columns</div><div class="bp-cols"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i></div>
+  <div class="n"><span>9 → 8 columns</span><span>398 → 392 rows</span></div></div>
+</div><div style="height:24px"></div></body></html>
