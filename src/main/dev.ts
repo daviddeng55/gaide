@@ -12,6 +12,7 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { AiService } from "./ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
 import { smokeCard } from "./card-smoke.ts";
+import { smokeLesson } from "./lesson-smoke.ts";
 import { smokeSpeed } from "./speed-smoke.ts";
 import type { AskService } from "./ask.ts";
 import { AxLocator } from "../core/locator.ts";
@@ -44,6 +45,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_CARDCLICK ||
   env.GAIDE_SMOKE_SPACE ||
   env.GAIDE_SMOKE_CARD ||
+  env.GAIDE_SMOKE_LESSON ||
   env.GAIDE_SMOKE_SPEED ||
   env.GAIDE_SMOKE_PICTURES ||
   env.GAIDE_SMOKE_TUTOR ||
@@ -130,6 +132,11 @@ export function runDevChecks(c: DevContext) {
     }
     return ok;
   };
+  // GAIDE_SMOKE_LESSON=<dir>: pictures of the card's parts on real course steps (lesson-smoke.ts).
+  if (env.GAIDE_SMOKE_LESSON) {
+    mkdirSync(env.GAIDE_SMOKE_LESSON, { recursive: true });
+    done("LESSON", smokeLesson(c, env.GAIDE_SMOKE_LESSON));
+  }
   if (env.GAIDE_SMOKE_CARD && needs("CARD", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     mkdirSync(env.GAIDE_SMOKE_CARD, { recursive: true });
     done("CARD", smokeCard(c, env.GAIDE_SMOKE_CARD));

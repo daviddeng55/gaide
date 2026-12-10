@@ -2076,6 +2076,18 @@ select:focus {
 .cc-line-note::before {
   content: "↳ ";
 }
+/* A code word in a note: the note's colour, in the code font, so it reads as the word on the line above. */
+.cc-line-note .guide-code {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: inherit;
+  font: 400 12px/15px var(--font-mono);
+}
+/* Lines with their notes are a few at a time (shared/pieces.ts): the box grows to show them all, never cut. */
+.cc-code:has(.cc-line-note) {
+  max-height: none;
+}
 
 /* The card's top bar and the step's title: grab them to move the card (they take the press, like a button). */
 .cc-bar[data-grip],

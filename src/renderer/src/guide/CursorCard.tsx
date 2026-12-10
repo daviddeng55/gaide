@@ -814,7 +814,11 @@ export function CursorCard({
                   piece.lines.map((l, k) => (
                     <div key={k} className="cc-line">
                       <span>{l || " "}</span>
-                      {noteFor(piece, k) && <span className="cc-line-note">{noteFor(piece, k)}</span>}
+                      {noteFor(piece, k) && (
+                        <span className="cc-line-note">
+                          <Words text={noteFor(piece, k)} />
+                        </span>
+                      )}
                     </div>
                   ))
                 ) : own.length ? (
