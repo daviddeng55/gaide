@@ -140,6 +140,10 @@ export function cardWidth(card: StepCard | null): number {
   return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + 40)));
 }
 
+/** The card hanging from the notch (draft I) is wider: it reads like a sheet at the top of the screen, not a tag. */
+export const NOTCH_CARD_W = 460;
+export const widthAt = (card: StepCard | null, notch: boolean) => (notch ? Math.max(NOTCH_CARD_W, cardWidth(card)) : cardWidth(card));
+
 /** Words with commands and keys set apart, and the words to skim for in bold, as in the speech bubble. */
 function Words({ text }: { text: string }) {
   return bubbleParts(text, { strong: true }).map((p, i) =>
@@ -677,6 +681,7 @@ export function CursorCard({
   onLayout,
   onGrip,
   onUngrip,
+  notch = false,
 }: {
   card: StepCard | null;
   text: string;
@@ -696,6 +701,8 @@ export function CursorCard({
   /** The top bar was pressed (a drag starts), or double-clicked (Gaide places the card again). */
   onGrip?: (e: { x: number; y: number }) => void;
   onUngrip?: () => void;
+  /** The card hangs from the notch (cardHome "notch"): Apple's look, and it can't be dragged (it has one place). */
+  notch?: boolean;
 }) {
   // A request to the coding AI with its own explanation: the card says it short (the explanation is in Learn more).
   const shortRequest = card?.owner === "codingAi" && !!card.explain;
@@ -1129,7 +1136,7 @@ export function CursorCard({
 
   return (
     <TermsCtx.Provider value={terms}>
-      <div ref={root} className="cc" data-done={done ? "" : undefined} style={{ width: cardWidth(card) }}>
+      <div ref={root} className="cc" data-done={done ? "" : undefined} data-home={notch ? "notch" : undefined} style={{ width: widthAt(card, notch) }}>
         <header
           className="cc-bar"
           data-grip={onGrip ? "" : undefined}
