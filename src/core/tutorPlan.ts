@@ -429,8 +429,9 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           expect: s.expect,
           want: linesWanted(s.code!, s.blanks),
           bubble: fresh
-            ? fit(`Make ${s.file}: hover your folder's name here, click New File, type ${s.file}. Then type the lines${fill} and press ⌘S`, `Make ${s.file} here with New File. Type the lines${fill} and press ⌘S`)
-            : fit(`In ${s.file}, at the end: type the lines${s.blanks ? " and fill in the ___" : ""}. Then press ⌘S`, `In ${s.file}: type the lines, then press ⌘S`),
+            ? // "Paste", as the card says over the lines and its Copy button (it said "type" above "Paste these lines").
+              fit(`Make ${s.file}: hover your folder's name here, click New File, type ${s.file}. Then paste the lines${fill} and press ⌘S`, `Make ${s.file} here with New File. Paste the lines${fill} and press ⌘S`)
+            : fit(`In ${s.file}, at the end: paste the lines${s.blanks ? " and fill in the ___" : ""}. Then press ⌘S`, `In ${s.file}: paste the lines, then press ⌘S`),
           minutes: Math.min(15, 2 + Math.ceil(s.code!.split("\n").length / 3)),
           search,
         });

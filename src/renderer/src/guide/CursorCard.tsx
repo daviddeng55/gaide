@@ -1,7 +1,9 @@
-// The cursor guide's card (PRD §5.9), in three parts so a beginner is never flooded:
-//   1. What to do: the step's title, the action strip (shared/strip.ts), the code and Copy, Done.
-//   2. What's happening: one status line (Claude writing or its part walked, what Gaide sees, Claude done, training).
-//   3. Learn more: closed at first; why, the guesses, Claude's changes, a picture, Stuck? as rows, one open at a time.
+// The cursor guide's card (PRD §5.9), in pages so a beginner is never flooded, one teaching thing on each:
+//   0. Before: how the last guess went, the last run, what this part of the project is for, a review question.
+//   1. The idea: why this step, then the guess ("predict, then check"): Next waits for a pick.
+//   2. What to do: the action strip (shared/strip.ts), the code a few lines at a time with a note under each line, Copy, Done.
+// Under the pages: one status line (Claude writing or its part walked, what Gaide sees, Claude done, training), and
+// Learn more, closed at first: what the lines do, Claude's changes, a picture, Stuck? as rows, one open at a time.
 // A thin leader line runs from the card to the exact spot (Overlay.tsx). When the step's check passes, the card shows
 // a green check; then the next card slides in.
 import {
@@ -231,14 +233,19 @@ function ChipView({ chip, boxed, at }: { chip: Chip; boxed?: string; at?: string
  * right here (the overlay takes clicks on them, as on the Copy button). After the pick: the pick, and when the answer
  * comes. `hot`: the choice the cursor is on (the overlay window can't see hover itself).
  */
-function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?: (i: number) => void }) {
+function GuessBlock({ g, hot, onGuess, said }: { g: CardGuess; hot?: number; onGuess?: (i: number) => void; said?: string }) {
   const open = g.picked === null;
+  // A course's guess leads in with the step's why (tutorPlan.ts guessFrom): already above it on the page, not twice.
+  const plain = (t: string) => t.replace(/\s+/g, " ").replace(/[.!?\s]+$/, "").trim().toLowerCase();
+  const shown = !!said && (plain(said).startsWith(plain(g.about)) || plain(g.about).startsWith(plain(said)));
   return (
     <div className="cc-guess">
       <span className="cc-label">{g.label ?? (open ? "Guess first" : "Your guess")}</span>
-      <p className="cc-guess-about">
-        <Termed text={g.about} />
-      </p>
+      {!shown && (
+        <p className="cc-guess-about">
+          <Termed text={g.about} />
+        </p>
+      )}
       <p className="cc-guess-q">
         <Termed text={g.question} />
       </p>
@@ -272,7 +279,7 @@ function GuessBlock({ g, hot, onGuess }: { g: CardGuess; hot?: number; onGuess?:
 function ResultBlock({ r }: { r: GuessResult }) {
   return (
     <div className="cc-result" data-right={r.right === true ? "" : undefined} data-wrong={r.right === false ? "" : undefined}>
-      <span className="cc-label">{r.title === REVIEW_LABEL ? r.title : `Your guess · ${r.title}`}</span>
+      <span className="cc-label">{REVIEW_LABELS.includes(r.title) ? r.title : `Your guess · ${r.title}`}</span>
       <p>
         <Termed text={r.text} />
       </p>
@@ -317,7 +324,7 @@ function RunningBlock({ r }: { r: { since: number; minutes: number } }) {
 }
 
 /** The name of a review question's block, and of its answer's (shared/ipc.ts CardGuess.label). */
-const REVIEW_LABEL = "From last time";
+const REVIEW_LABELS = ["From last time", "From earlier"];
 
 
 /** A button in the tutor block. Its click goes to the main process, like Done (the overlay takes clicks only on buttons). */
@@ -717,6 +724,10 @@ export function CursorCard({
     </button>
   );
   const stepId = card ? `${card.n}:${card.title}` : "";
+  /** The question picked on this card (step and question): Next opens at once (the main process's "picked" comes
+   * after). By question: a "From earlier" question answered doesn't open the way past the step's own guess after it. */
+  const [pickedOn, setPickedOn] = useState<string | null>(null);
+  const guessId = card?.guess ? `${stepId}:${card.guess.question}` : null;
   const [page, setPageState] = useState(() => partOf.get(stepId) ?? 0);
   const setPage = (f: number | ((p: number) => number)) =>
     setPageState((p) => {
@@ -732,8 +743,72 @@ export function CursorCard({
   // under the line it is about. What to do comes back when the learner is done with the parts.
   const following = walking || c?.state === "live";
 
-  // ---------- what to do: the step's own words, then its code a few lines at a time ----------
+  // ---------- before what to do: what happened, then the idea and the guess, each on its own page ----------
+  // These sat closed under Learn more (2026-11-30, to cut clutter): the guess and its answer were never seen, and the
+  // card taught nothing (tester, 2026-12-04). One teaching thing per page keeps each page small.
   const parts: { key: string; node: ReactNode }[] = [];
+  // A question from a review ("From earlier", "From last time": it has a label) is about what came before: on the
+  // first page, where its answer shows once it is picked. The step's own guess is on the idea page, with the why.
+  const review = card?.guess?.label ? card.guess : null;
+  const stepGuess = card?.guess && !card.guess.label ? card.guess : null;
+  // A new review question goes to the first page, where it is: the card keeps each step's page, and on a step paged
+  // through before (Gaide opened again after hours away), it sat unseen behind Back.
+  useEffect(() => {
+    if (review && review.picked === null && !all) setPage(0);
+  }, [guessId]);
+  const guessBlock = (g: CardGuess, said?: string) => (
+    <GuessBlock
+      g={g}
+      said={said}
+      hot={hotChoice}
+      onGuess={(i) => {
+        setPickedOn(guessId);
+        onGuess?.(i);
+      }}
+    />
+  );
+  if (card && (card.ran || card.result || card.intro || review))
+    parts.push({
+      key: "before",
+      node: (
+        <>
+          {card.result && <ResultBlock r={card.result} />}
+          {card.ran && (
+            <div className="cc-ran">
+              <span className="cc-label">What your run showed · {card.ran.title}</span>
+              <p>
+                <Termed text={card.ran.text} />
+              </p>
+            </div>
+          )}
+          {card.intro && <IntroBlock i={card.intro} />}
+          {review && guessBlock(review)}
+        </>
+      ),
+    });
+  // The idea (why this step) has its own page when there is something to do with it: a guess, or lines of code to
+  // write. A one-line command (a run, a link, one changed line) has it under its title: a page and a Next click for
+  // "Now the data is in your folder." was too much.
+  const ideaPage = !!card && !following && (!!stepGuess || (!!card.why && !!card.type && !card.gaideRuns && card.type.trim().includes("\n")));
+  if (ideaPage)
+    parts.push({
+      key: "idea",
+      node: (
+        <>
+          {card.why && (
+            <div className="cc-idea">
+              <span className="cc-label">Why this step</span>
+              <p>
+                <Words text={card.why} />
+              </p>
+            </div>
+          )}
+          {stepGuess && guessBlock(stepGuess, card.why)}
+        </>
+      ),
+    });
+
+  // ---------- what to do: the step's own words, then its code a few lines at a time ----------
   // Lines to paste are copied all at once: one part, not a few lines at a time (that is for typing).
   const pieces = card?.type && !card.gaideRuns && !card.owner ? codePieces(card.type.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "")) : null;
   // Each line's note (card.notes lines up with card.type, before its empty first lines were cut off).
@@ -777,6 +852,11 @@ export function CursorCard({
       key: `do-${i}`,
       node: (
         <>
+          {i === 0 && !ideaPage && card?.why && !following && (
+            <p className="cc-why">
+              <Words text={card.why} />
+            </p>
+          )}
           {i === 0 ? <div className="cc-do">{strip(topBlocks)}</div> : null}
           {i === 0 && card?.line && (
             <div className="cc-change">
@@ -814,7 +894,11 @@ export function CursorCard({
                   piece.lines.map((l, k) => (
                     <div key={k} className="cc-line">
                       <span>{l || " "}</span>
-                      {noteFor(piece, k) && <span className="cc-line-note">{noteFor(piece, k)}</span>}
+                      {noteFor(piece, k) && (
+                        <span className="cc-line-note">
+                          <Words text={noteFor(piece, k)} />
+                        </span>
+                      )}
                     </div>
                   ))
                 ) : own.length ? (
@@ -891,11 +975,7 @@ export function CursorCard({
   type Item = { key: string; label: string; node?: ReactNode; action?: TutorAction };
   const items: Item[] = [];
   const see = card ? conceptIn(card.title, card.why, card.explain, card.type) : null;
-  if (card?.why) items.push({ key: "why", label: "Why this step", node: <p className="cc-more-text"><Termed text={card.why} /></p> });
-  if (card?.intro) items.push({ key: "intro", label: `About this part: ${card.intro.part}`, node: <IntroBlock i={card.intro} /> });
-  if (card?.ran) items.push({ key: "ran", label: `Your run: ${card.ran.title}`, node: <p className="cc-more-text"><Termed text={card.ran.text} /></p> });
-  if (card?.result) items.push({ key: "result", label: "How your last guess went", node: <ResultBlock r={card.result} /> });
-  if (card?.guess) items.push({ key: "guess", label: card.guess.label ?? (card.guess.picked === null ? "Guess first" : "Your guess"), node: <GuessBlock g={card.guess} hot={hotChoice} onGuess={onGuess} /> });
+  // (The why, the guess, how the last one went, the run and the part's goal are pages of their own, above.)
   // A note is one line: shown as it is, not a row that opens to the same words again.
   if (card?.note) items.push({ key: "note", label: card.note });
   if (card?.explain) {
@@ -989,6 +1069,8 @@ export function CursorCard({
     onLayout(l);
   });
 
+  // A guess comes before doing: the page with it opens the next only once one is picked (no Next to skip it).
+  const waitsForGuess = !all && parts[shown]?.key === (review ? "before" : "idea") && !!card?.guess && card.guess.picked === null && pickedOn !== guessId;
   const go = (to: number) => {
     setPage(Math.max(0, Math.min(parts.length - 1, to)));
     window.api.overlayRelease();
@@ -1122,8 +1204,10 @@ export function CursorCard({
             )}
             <span className="cc-foot-end">
               {!all && !following && shown > 0 && pageButton(shown - 1, <ChevronLeft size={12} strokeWidth={2.4} aria-label="Back" />)}
+              {!onLast && !following && waitsForGuess && <span className="cc-page-wait">Pick an answer to go on</span>}
               {!onLast &&
                 !following &&
+                !waitsForGuess &&
                 pageButton(
                   shown + 1,
                   <>

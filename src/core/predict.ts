@@ -150,6 +150,12 @@ export function rightOption(p: Prediction, scores: { before?: number; after?: nu
 }
 
 /** What Gaide says after the step: the guess, what happened, and why. */
+/** `text` starts with `option` ("About 3.7: the average…" with "About 3.7"), case and a full stop aside. */
+function leadsWith(text: string, option: string): boolean {
+  const o = option.trim().replace(/[.\s]+$/, "").toLowerCase();
+  return !!o && text.trim().toLowerCase().startsWith(o) && !/^[\w%]/.test(text.trim().slice(o.length));
+}
+
 export function judge(p: Prediction, guess: number, scores: { before?: number; after?: number }): { right: boolean | null; text: string } {
   const right = rightOption(p, scores);
   const { before, after } = scores;
@@ -159,7 +165,10 @@ export function judge(p: Prediction, guess: number, scores: { before?: number; a
       : p.answer.kind === "change" && after !== undefined && before !== undefined
         ? `It went from ${pct(before)} to ${pct(after)}.${right === 1 ? ` ${p.same ?? "Less than half a point counts as about the same: two runs of the same code differ that much, because the pictures come in a new order each time."}` : ""}`
         : p.answer.kind === "fixed" && right !== guess
-          ? `The answer: ${p.options[p.answer.index]}.`
+          ? // An explanation that starts with the answer ("About 3.7: the average is…") follows on: not said twice.
+            leadsWith(p.explain, p.options[p.answer.index]!)
+            ? "The answer:"
+            : `The answer: ${p.options[p.answer.index]}.`
           : "";
   const verdict = right === null ? "" : right === guess ? "You were right. " : "Not this time. ";
   return { right: right === null ? null : right === guess, text: `${verdict}You guessed "${p.options[guess]}". ${happened} ${p.explain}`.replace(/\s+/g, " ").trim() };

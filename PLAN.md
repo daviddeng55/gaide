@@ -1202,3 +1202,15 @@ Why: David's friends would not use Gaide ("not proven"), and David would not eit
 **After these:** the flagship project "Real or AI? A photo detector" (CIFAKE, fine-tune, Gradio on Hugging Face Spaces, GitHub). Its speed test comes first: the CIFAR course was dropped for a 30-minute download. Then David builds it himself on video, and shows it to 10 people: 3 or more asking to try = keep going.
 
 **Open:** `fix/hide-ramen` (Ramen hidden, TESTING.md fixed, check:courses says why a script failed) is not merged; this branch is on top of it.
+
+## The card teaches (2026-12-09, `feat/teach-better`)
+
+David: "the teaching isn't that great since it's just cards on a screen" (and on 2026-12-04: "I'm not really learning anything"). Cause found: on 2026-11-30 the why, the guess before a run, its answer and the last run all moved under a closed "Learn more" to cut clutter. The learner saw only "paste these lines, Done". Fix: not the clutter back, but one teaching thing per page.
+
+- **Pages** (`CursorCard.tsx`): (0) how the last guess went, what the last run showed, the part's goal; (1) why this step (up to 3 sentences, `runner.ts cardWhy`) with the guess under it, and no Next until an answer is picked ("Pick an answer to go on"); (2) what to do. A one-line command (run, link, changed line) keeps its why under the title: no page of its own. Learn more keeps what the lines do, Claude's parts, See it and Stuck?.
+- **Line notes** (`shared/lineNotes.ts`): each sentence of a step's "what these lines do" goes under the line with its first code word, by plain code. Never under a line with a ___, and a sentence that names a blank's answer is left out. 177 of 261 course write steps get notes.
+- **What the run showed** (`guide.ts noteExpect`): after a run with no guess and no training metrics, the next card's first page has the step's "what you'll see", only when it is a tested course's checked text (`courses/index.ts checkedExpect`) or the starter's.
+- **From earlier** (`guide.ts partReview`): at the first step of each new part, one recall question about an earlier step (wrong ones first, `review.ts pickReview`). The review after 4 hours away came too seldom for a chapter done in one sitting.
+- Small: a wrong guess says the answer once ("The answer: About 3.7: the average is…", `predict.ts`); write steps say "paste the lines", as the card's label and Copy button do (`tutorPlan.ts`); a course guess's lead-in isn't shown twice (it is the step's why).
+- Checks: `GAIDE_SMOKE_LESSON=<dir>` saves pictures of the card's pages on real Spam Catcher steps (`lesson-smoke.ts`); the learner check answers a guess on whatever page it is (`learner-smoke.ts`). Ramen Rating learner check: all 35 steps tick in order.
+- **Not seen by David yet** on his own screen. Next, if this helps: more blanks as the chapters go on (help fades), and a "your turn" step at a part's end (the same idea on new data, only the goal shown).

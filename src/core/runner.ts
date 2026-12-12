@@ -19,12 +19,26 @@ const stepCommand = (step: Step) => step.copyText ?? commandToCopy(step);
 /** What to type: the step's own text, or, once the learner asked to be shown ("Show me"), its full answer (a step with blanks). */
 const typeText = (step: Step, revealed: boolean) => (revealed && step.solution ? step.solution : step.copyText);
 import { sameRect, type Point, type Rect } from "../shared/pointing.ts";
+import { notesFromExplain, sentences } from "../shared/lineNotes.ts";
 import type { CardClaude, CardGuess, CardIntro, CardTutor, GuessResult, RunnerView, StepCard } from "../shared/ipc.ts";
 import { targetFor } from "./targets.ts";
 
 /** The first sentence of `text` (10 to 160 characters), or all of it when it has no short first sentence. */
 export function firstSentence(text: string): string {
   return /^\s*(.{10,160}?[.!?])(?:\s|$)/.exec(text)?.[1] ?? text.trim();
+}
+
+/**
+ * The step's idea, for its own page on the card: whole sentences, up to about three short ones (the first one alone
+ * often only set it up: "A model believes every message you give it." without "First you look: …").
+ */
+export function cardWhy(text: string): string {
+  let out = "";
+  for (const s of sentences(text)) {
+    if (out && (out.length + s.length > 360 || sentences(out).length >= 3)) break;
+    out = out ? `${out} ${s}` : s;
+  }
+  return out || text.trim();
 }
 
 export type { RunnerView };
@@ -841,7 +855,7 @@ export class StepRunner {
     const vars = this.o.vars();
     const all = this.plan.milestones.flatMap((m) => m.steps);
     const help = this.help(step);
-    const why = firstSentence(fillText(step.whyItMatters, vars));
+    const why = cardWhy(fillText(step.whyItMatters, vars));
     const extra = help?.why ? fillText(help.why, vars) : undefined;
     const runs = help?.button === "do" ? help.command : undefined;
     const mine = this.o.requestFor?.(step.id);
@@ -852,6 +866,9 @@ export class StepRunner {
     const t = step.target;
     const browser = !!t && ("web" in t || ("name" in t && t.name.startsWith("chrome.")));
     const intro = this.intro(step);
+    // A note under each line it explains: the step's own, else its explanation cut up by plain code (lineNotes.ts).
+    const lineNotes = type && !runs && !step.owner ? (step.notes ?? (explain ? notesFromExplain(type, fillText(explain, vars), step.solution && fillText(step.solution, vars)) : null)) : null;
+    const notes = lineNotes && lineNotes.length === type!.split("\n").length ? lineNotes : null;
     return {
       title: step.title,
       n: all.findIndex((s) => s.id === step.id) + 1,
@@ -867,7 +884,7 @@ export class StepRunner {
       ...(own.length ? { own } : {}),
       ...(why ? { why } : {}),
       ...(explain && (type || step.owner === "codingAi") && !runs ? { explain: fillText(explain, vars) } : {}),
-      ...(step.notes && type && !runs && step.notes.length === type.split("\n").length ? { notes: step.notes } : {}),
+      ...(notes ? { notes } : {}),
       ...(help?.guess ? { guess: help.guess } : extra && extra !== why ? { note: extra } : {}),
       ...(help?.result ? { result: help.result } : {}),
       ...(help?.ran ? { ran: help.ran } : {}),

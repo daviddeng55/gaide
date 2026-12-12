@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Notch teacher: F · Liquid Glass</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0c0c;width:1440px;font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#ccc}
+.sheet-head{height:56px;display:flex;align-items:center;gap:16px;padding:0 32px;color:#e8e8e8;font:600 18px/1 -apple-system,sans-serif}
+.sheet-head small{font-weight:400;color:#9a9a9a;font-size:14px}
+.cap{height:44px;display:flex;align-items:flex-end;padding:0 32px 10px;color:#bdbdbd;font:500 14px/1 -apple-system,sans-serif}
+.cap b{color:#fff;margin-right:8px}
+.screen{position:relative;width:1440px;height:900px;overflow:hidden;background:#1f1f1f;font-family:-apple-system,sans-serif}
+.menubar{position:absolute;inset:0 0 auto 0;height:32px;background:#151515;display:flex;align-items:center;gap:18px;padding:0 20px;font-size:13px;color:#e6e6e6}
+.mb-app{font-weight:700}.mb-right{margin-left:auto}
+.notch{position:absolute;left:627px;top:0;width:186px;height:32px;background:#000;border-radius:0 0 12px 12px;z-index:10}
+.vs-title{position:absolute;top:32px;left:0;right:0;height:35px;background:#181818;border-bottom:1px solid #2b2b2b;text-align:center;line-height:35px;font-size:12.5px;color:#9d9d9d}
+.vs-activity{position:absolute;top:67px;left:0;bottom:22px;width:48px;background:#181818;border-right:1px solid #2b2b2b;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:14px}
+.vs-activity svg{width:22px;height:22px;fill:none;stroke:#858585;stroke-width:1.6}
+.vs-tabs{position:absolute;top:67px;left:48px;right:0;height:35px;background:#181818;display:flex;border-bottom:1px solid #2b2b2b}
+.tab{padding:0 18px;line-height:35px;font-size:13px;color:#8b8b8b;border-right:1px solid #2b2b2b}
+.tab.on{background:#1f1f1f;color:#fff;box-shadow:inset 0 1px 0 #0078d4}
+.vs-crumbs{position:absolute;top:102px;left:48px;height:22px;line-height:22px;padding-left:18px;font-size:12.5px;color:#a9a9a9}
+.vs-code{position:absolute;top:128px;left:48px;right:0;font:13px/20px Menlo,monospace;color:#ccc}
+.ln{height:20px;display:flex;white-space:pre}
+.ln i{font-style:normal;width:52px;text-align:right;padding-right:22px;color:#6e7681;flex:none}
+.ln span{padding-left:12px}
+ck{color:#569cd6}cv{color:#9cdcfe}cf{color:#dcdcaa}cs{color:#ce9178}cp{color:#9cdcfe;font-style:italic}
+cur{display:inline-block;width:2px;height:17px;background:#aeafad;vertical-align:-3px}
+.vs-panel{overflow:hidden;position:absolute;left:48px;right:0;top:560px;bottom:22px;background:#181818;border-top:1px solid #2b2b2b}
+.vs-panel-tabs{height:35px;display:flex;gap:22px;align-items:center;padding-left:20px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:#8b8b8b}
+.vs-panel-tabs .on{color:#e7e7e7;box-shadow:0 1px 0 #e7e7e7}
+.vs-panel pre{padding:6px 20px;font:12.5px/18px Menlo,monospace;color:#cccccc}
+.vs-panel pre b{color:#23d18b;font-weight:400}
+.vs-status{position:absolute;left:0;right:0;bottom:0;height:22px;background:#181818;border-top:1px solid #2b2b2b;display:flex;gap:18px;align-items:center;padding:0 12px;font-size:12px;color:#a0a0a0}
+.st-right{margin-left:auto}
+.ov{position:absolute;z-index:6}
+svg.wire{position:absolute;inset:0;width:1440px;height:900px;z-index:4;pointer-events:none;overflow:visible}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.screen{font-family:system-ui,-apple-system,sans-serif}
+.menubar{background:linear-gradient(90deg,#14233f 0%,#2b2a55 45%,#3b2f57 60%,#173548 100%);color:#fff;font-size:13px;gap:20px}
+.menubar span{text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.vs-title{border-radius:10px 10px 0 0}
+.tl{position:absolute;top:44px;left:16px;display:flex;gap:8px;z-index:3}
+.tl i{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.ap{font-family:system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;color:#fff;z-index:12;letter-spacing:-.01em}
+.sec{color:rgba(235,235,245,.6)}
+.ter{color:rgba(235,235,245,.38)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0}
+.appicon{width:18px;height:18px;flex:none}
+.sym{flex:none}
+.ln.mark{background:rgba(10,132,255,.13);box-shadow:inset 3px 0 0 #0a84ff}
+.ln.mark i{color:#fff}
+/* the notch shape: black, with curved shoulders where it meets the top edge */
+.isl{position:absolute;top:0;background:#000}
+.isl:before,.isl:after{content:"";position:absolute;top:0;width:12px;height:12px}
+.isl:before{left:-12px;background:radial-gradient(circle at 0 100%,transparent 11.5px,#000 12px)}
+.isl:after{right:-12px;background:radial-gradient(circle at 100% 100%,transparent 11.5px,#000 12px)}
+.compact{left:580px;width:280px;height:32px;border-radius:0 0 16px 16px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+.cols{display:flex;gap:3px;width:150px}
+.cols i{flex:1;height:14px;border-radius:3px;background:rgba(235,235,245,.3)}
+.cols i.x{background:transparent;box-shadow:inset 0 0 0 1.5px #ff453a}
+
+.glass{position:absolute;border-radius:26px;background:rgba(44,44,48,.55);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 .5px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18)}
+.glass:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(140deg,rgba(255,255,255,.5),rgba(255,255,255,.08) 30%,rgba(255,255,255,.03) 65%,rgba(255,255,255,.28));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.f-ask{left:480px;top:44px;width:480px;padding:18px 20px 16px}
+.f-head{display:flex;align-items:center;gap:10px}
+.f-head b{font-size:13px;font-weight:600}
+.f-head .ter{margin-left:auto;font-size:12px;font-weight:500}
+.f-ask h2{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:14px 0 3px;line-height:1.2}
+.f-ask p{font-size:13px;line-height:1.4}
+.f-opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.f-opt{position:relative;height:34px;border-radius:17px;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 .5px rgba(255,255,255,.12);display:grid;place-items:center;font-size:13px;font-weight:500}
+.f-foot{margin-top:14px;padding-top:12px;border-top:.5px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;font-size:12.5px}
+.f-foot .why{display:flex;align-items:center;gap:6px;color:#4ca2ff;font-weight:500}
+.f-done{left:500px;top:44px;width:440px;padding:14px 16px 14px 14px;border-radius:22px}
+.f-row{display:flex;gap:12px;align-items:flex-start}
+.f-row .txt{flex:1;font-size:13px;line-height:1.38}
+.f-row .txt b{font-weight:600;display:flex;justify-content:space-between}
+.f-row .txt b .ter{font-weight:400}
+.f-row .txt .mono{font-size:12.5px}
+.gbtn{flex:none;align-self:center;height:28px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:13px;font-weight:600;display:grid;place-items:center}
+.f-viz{display:flex;align-items:center;gap:12px;margin:10px 0 0 50px;font-size:11.5px}
+</style></head>
+<body><div class="sheet-head">F · Liquid Glass<small>macOS 26: the notch only shows a sign; the card is a glass panel under it, like a notification</small></div><div class="cap"><b>1. Idle</b>the notch grows a little: Gaide on the left, an orange question mark on the right when a question waits</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ python clean.py
+    mpg  cylinders  horsepower  weight  ...  model_year  origin                       name
+0  18.0          8       130.0    3504  ...          70       1  chevrolet chevelle malibu
+1  15.0          8       165.0    3693  ...          70       1          buick skylark 320
+2  18.0          8       150.0    3436  ...          70       1         plymouth satellite
+3  16.0          8       150.0    3433  ...          70       1              amc rebel sst
+4  17.0          8       140.0    3449  ...          70       1                ford torino
+
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><svg class="sym" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#ff9f0a"/><text x="10" y="14.6" text-anchor="middle" font-family="system-ui" font-weight="700" font-size="13" fill="#000">?</text></svg></div>
+</div><div class="cap"><b>2. Asks</b>at an ML decision the card opens; one question, four choices, and “Why it matters” for the long text</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln"><i>7</i><span><cur></cur></span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ python clean.py
+    mpg  cylinders  horsepower  weight  ...  model_year  origin                       name
+0  18.0          8       130.0    3504  ...          70       1  chevrolet chevelle malibu
+1  15.0          8       165.0    3693  ...          70       1          buick skylark 320
+2  18.0          8       150.0    3436  ...          70       1         plymouth satellite
+3  16.0          8       150.0    3433  ...          70       1              amc rebel sst
+4  17.0          8       140.0    3449  ...          70       1                ford torino
+
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><svg class="sym" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#ff9f0a"/><text x="10" y="14.6" text-anchor="middle" font-family="system-ui" font-weight="700" font-size="13" fill="#000">?</text></svg></div><div class="ov ap glass f-ask">
+  <div class="f-head"><svg class="appicon" style="width:30px;height:30px" viewBox="0 0 64 64"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><b>Gaide</b><span class="sec" style="font-size:13px">Clean the data</span><span class="ter">Step 3 of 7</span></div>
+  <h2>Which column would you drop?</h2>
+  <p class="sec">Claude loaded raw_cars.csv: 398 cars, 9 columns. The model will predict mpg from the rest.</p>
+  <div class="f-opts"><div class="f-opt mono">name</div><div class="f-opt mono">horsepower</div><div class="f-opt mono">weight</div><div class="f-opt mono">mpg</div></div>
+  <div class="f-foot"><span class="why">Why it matters <svg class="sym" width="7" height="11" viewBox="0 0 7 11"><path d="M1.2 1l4.5 4.5L1.2 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ter">Answer to go on</span></div></div>
+</div><div class="cap"><b>3. Shows</b>Claude wrote lines 7–8; the VS Code extension tints them; “Show” jumps there. No lines drawn across the screen</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln mark"><i>7</i><span><cv>df</cv> = <cv>df</cv>.<cf>dropna</cf>(<cp>subset</cp>=[<cs>"horsepower"</cs>])</span></div><div class="ln mark"><i>8</i><span><cv>df</cv> = <cv>df</cv>.<cf>drop</cf>(<cp>columns</cp>=[<cs>"name"</cs>])</span></div><div class="ln"><i>9</i><span><cf>print</cf>(<cs>f"Cars left: </cs>{<cf>len</cf>(<cv>df</cv>)}<cs>"</cs>)</span></div><div class="ln"><i>10</i><span><cv>df</cv>.<cf>to_csv</cf>(<cs>"clean_cars.csv"</cs>, <cp>index</cp>=<ck>False</ck>)</span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre>
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ python clean.py
+Cars left: 392
+<b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><svg class="sym" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#30d158"/><path d="M5.6 10.4l2.9 2.9 5.9-6.2" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="ov ap glass f-done">
+  <div class="f-row"><svg class="appicon" style="width:38px;height:38px" viewBox="0 0 64 64"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><div class="txt"><b>Gaide <span class="ter">now</span></b>Claude dropped <span class="mono">name</span> and 6 cars with no horsepower.</div><div class="gbtn">Show</div></div>
+  <div class="f-viz"><div class="cols"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i></div><span class="sec">9 → 8 columns · 392 of 398 cars</span></div></div>
+</div><div style="height:24px"></div></body></html>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DATASET_URLS, urlsIn } from "../datasets.ts";
 import { courseProblems, guessFrom, planProblems, recallFrom, toTutorMilestones } from "../tutorPlan.ts";
-import { COURSES, importsOf, missingNumbers } from "./index.ts";
+import { checkedExpect, COURSES, importsOf, missingNumbers } from "./index.ts";
 
 test("every tested course passes the plan checks, is a full course, and loads only listed data", () => {
   assert.ok(COURSES.length > 0);
@@ -111,4 +111,13 @@ test("no word is typed twice in a row in a tested course's words (\"missing miss
 
 test("every recall question in a tested course is one the guide asks (a long answer is dropped without a word)", () => {
   for (const c of COURSES) for (const s of c.milestones.flatMap((m) => m.steps).filter((x) => x.recall)) assert.ok(recallFrom(s), `${c.id}: ${s.title}`);
+});
+
+test("checkedExpect: a tested course's run text is checked; a write step's, or an AI plan's own, is not", () => {
+  const run = COURSES[0]!.milestones.flatMap((m) => m.steps).find((s) => s.type === "run" && s.expect)!;
+  assert.ok(checkedExpect(run.expect!));
+  assert.ok(checkedExpect(`  ${run.expect!}\n`));
+  const write = COURSES[0]!.milestones.flatMap((m) => m.steps).find((s) => s.type === "write" && s.expect)!;
+  assert.ok(!checkedExpect(write.expect!));
+  assert.ok(!checkedExpect("The accuracy, about 95%."));
 });
