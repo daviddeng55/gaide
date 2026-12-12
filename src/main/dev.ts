@@ -12,6 +12,7 @@ import type { GuideView } from "../shared/ipc.ts";
 import type { AiService } from "./ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
 import { smokeCard } from "./card-smoke.ts";
+import { smokeNotch } from "./notch-smoke.ts";
 import { smokeLesson } from "./lesson-smoke.ts";
 import { smokeSpeed } from "./speed-smoke.ts";
 import type { AskService } from "./ask.ts";
@@ -45,6 +46,7 @@ export const isDevRun = !!(
   env.GAIDE_SMOKE_CARDCLICK ||
   env.GAIDE_SMOKE_SPACE ||
   env.GAIDE_SMOKE_CARD ||
+  env.GAIDE_SMOKE_NOTCH ||
   env.GAIDE_SMOKE_LESSON ||
   env.GAIDE_SMOKE_SPEED ||
   env.GAIDE_SMOKE_PICTURES ||
@@ -140,6 +142,11 @@ export function runDevChecks(c: DevContext) {
   if (env.GAIDE_SMOKE_CARD && needs("CARD", !!projects, "set GAIDE_PROJECTS_DIR to a throwaway folder")) {
     mkdirSync(env.GAIDE_SMOKE_CARD, { recursive: true });
     done("CARD", smokeCard(c, env.GAIDE_SMOKE_CARD));
+  }
+  // GAIDE_SMOKE_NOTCH=<dir>: pictures of draft I in the real overlay (notch-smoke.ts).
+  if (env.GAIDE_SMOKE_NOTCH) {
+    mkdirSync(env.GAIDE_SMOKE_NOTCH, { recursive: true });
+    done("NOTCH", smokeNotch(c, env.GAIDE_SMOKE_NOTCH));
   }
   // GAIDE_SMOKE_SPEED=<trials>: how soon the next arrow and card show after a step passes (speed-smoke.ts).
   if (env.GAIDE_SMOKE_SPEED) done("SPEED", smokeSpeed(c.overlay, Number(env.GAIDE_SMOKE_SPEED) || 10));
