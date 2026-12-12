@@ -321,7 +321,8 @@ STYLES["d-highlighter"] = dict(
   <div class="ov hl hl-note"><b>9 → 8 columns</b><div class="hl-cols"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i></div>name is gone: it names a car, it does not predict mpg.</div>""",
 )
 
-for slug, st in STYLES.items():
-    html = page(st["title"], st["note"], st["css"], st["pill"], st["ask"], st["done_card"], st["done_marks"])
-    (HERE / f"{slug}.html").write_text(html)
-    print("wrote", slug)
+if __name__ == "__main__":
+    for slug, st in STYLES.items():
+        html = page(st["title"], st["note"], st["css"], st["pill"], st["ask"], st["done_card"], st["done_marks"])
+        (HERE / f"{slug}.html").write_text(html)
+        print("wrote", slug)
