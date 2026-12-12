@@ -2658,6 +2658,297 @@ select:focus {
   color: var(--label-2);
 }
 
+/* ---------- the card from the notch: G "Intelligence" (draft I, 2026-12-12; mockups/apple.py, intel.py) ----------
+   Black like the notch, it hangs from the top of the screen with curved shoulders, in Apple's font and dark colours,
+   and a slow rainbow glow (the Apple Intelligence colours) runs round its edge. It sits on top of look A: only the
+   colours, font, corners and buttons change. Code stays in the code font. */
+@property --glow-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes glow-turn {
+  to {
+    --glow-a: 360deg;
+  }
+}
+:root {
+  --glow: #bc82f3, #f5b9ea, #8d9fff, #aa6eee, #ff6778, #ffba71, #c686ff, #bc82f3;
+}
+.cc[data-home="notch"] {
+  --bubble: #000;
+  --bubble-ink: rgb(255 255 255 / 0.92);
+  --bubble-edge: rgb(255 255 255 / 0.12);
+  --accent: #c686ff;
+  --accent-soft: rgb(198 134 255 / 0.14);
+  --green: #30d158;
+  --orange: #ff9f0a;
+  /* Under the menu bar (and the camera), where the words start. */
+  padding: 46px 22px 20px;
+  border-radius: 0 0 34px 34px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+  animation: cc-notch-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes cc-notch-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6, 0.3);
+    transform-origin: 50% 0;
+  }
+}
+/* The shoulders: where the card meets the top of the screen, its sides curve out, like the notch's own. */
+.cc[data-home="notch"]::before,
+.cc[data-home="notch"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 12px;
+}
+.cc[data-home="notch"]::before {
+  left: -12px;
+  background: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px);
+}
+.cc[data-home="notch"]::after {
+  right: -12px;
+  background: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px);
+}
+.cc[data-home="notch"][data-done] {
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+.cc[data-home="notch"] .cc-bar {
+  margin: 0 0 12px;
+  padding: 0;
+  border-bottom: 0;
+  font: 600 12.5px/1 var(--font-sans);
+  color: rgb(235 235 245 / 0.5);
+}
+.cc[data-home="notch"] .cc-track,
+.cc[data-home="notch"] .cc-progress {
+  height: 4px;
+  border-radius: 99px;
+}
+.cc[data-home="notch"] .cc-progress {
+  background: linear-gradient(90deg, #8d9fff, #bc82f3, #ff6778);
+}
+.cc[data-home="notch"][data-done] .cc-progress {
+  background: var(--green);
+}
+.cc[data-home="notch"] .cc-check {
+  border-radius: 50%;
+}
+.cc[data-home="notch"] .cc-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.cc[data-home="notch"] .cc-title::before {
+  content: none;
+}
+.cc[data-home="notch"] .cc-label,
+.cc[data-home="notch"] .cc-done-btn,
+.cc[data-home="notch"] .cc-page-btn,
+.cc[data-home="notch"] .guide-copy,
+.cc[data-home="notch"] .cc-tutor-btn,
+.cc[data-home="notch"] .cc-bar {
+  font-family: var(--font-sans);
+}
+.cc[data-home="notch"] .cc-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgb(235 235 245 / 0.55);
+}
+/* Apple's buttons: round ends, a soft grey fill; the one to press next is filled. */
+.cc[data-home="notch"] .cc-choice,
+.cc[data-home="notch"] .cc-done-btn,
+.cc[data-home="notch"] .cc-page-btn,
+.cc[data-home="notch"] .cc-tutor-btn,
+.cc[data-home="notch"] .guide-copy,
+.cc[data-home="notch"] .cc-chip {
+  border: 0;
+  border-radius: 99px;
+  background: rgb(120 120 128 / 0.32);
+  box-shadow: none;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+}
+.cc[data-home="notch"] .cc-chip[data-kind="app"] {
+  background: none;
+  color: var(--accent);
+}
+.cc[data-home="notch"] .cc-done-btn,
+.cc[data-home="notch"] .cc-page-btn[data-primary] {
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+}
+.cc[data-home="notch"] .cc-done-btn[data-hot] {
+  background: rgb(255 255 255 / 0.85);
+}
+.cc[data-home="notch"] .cc-code {
+  border-radius: 12px;
+  background: rgb(120 120 128 / 0.24);
+  box-shadow: none;
+}
+.cc[data-home="notch"] .cc-guess,
+.cc[data-home="notch"] .cc-claude,
+.cc[data-home="notch"] .cc-hint,
+.cc[data-home="notch"] .cc-ran,
+.cc[data-home="notch"] .cc-tutor,
+.cc[data-home="notch"] .cc-result,
+.cc[data-home="notch"] .cc-alert {
+  border-radius: 16px;
+}
+.cc[data-home="notch"] .cc-status,
+.cc[data-home="notch"] .cc-more {
+  border-top-color: rgb(255 255 255 / 0.1);
+}
+/* The glow, behind the card: a sharp rim and a soft haze, turning slowly. Brighter while a question waits. */
+.cc-pop[data-home="notch"] {
+  position: relative;
+}
+.cc-glow {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -1.5px -1.5px;
+  border-radius: 0 0 36px 36px;
+  background: conic-gradient(from var(--glow-a), var(--glow));
+  animation: glow-turn 6s linear infinite;
+}
+.cc-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0 -6px -10px;
+  border-radius: 0 0 44px 44px;
+  background: inherit;
+  filter: blur(18px);
+  opacity: 0.55;
+}
+.cc-glow[data-asks]::after {
+  opacity: 0.95;
+}
+/* A question waits: the edge of the screen glows once, like Siri. */
+.screen-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  filter: blur(16px);
+  animation: screen-glow 2.4s ease-out both;
+}
+.screen-glow i {
+  position: absolute;
+  inset: -6px;
+  padding: 16px;
+  background: conic-gradient(from var(--glow-a), var(--glow));
+  animation: glow-turn 3s linear infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+@keyframes screen-glow {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* At rest (the terminal card is out, or on a web page): the notch only grows a little, with Gaide's mark and the step. */
+.notch-rest {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 0 0 16px 16px;
+  background: #000;
+  color: rgb(235 235 245 / 0.6);
+  font: 600 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  animation: cc-notch-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.notch-rest::before,
+.notch-rest::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
+.notch-rest::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
+}
+.notch-rest::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
+}
+.notch-rest .cc-glow {
+  border-radius: 0 0 18px 18px;
+}
+.notch-rest .cc-glow::after {
+  inset: 0 -2px -4px;
+  filter: blur(10px);
+  opacity: 0.6;
+}
+.notch-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(160deg, #8d9fff, #bc82f3 55%, #ff6778);
+}
+/* The arrow's spot, outside a web page: a glowing ring. */
+.guide-ring {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #c686ff,
+    0 0 16px 4px rgb(188 130 243 / 0.55);
+  animation: cc-lead-in 180ms ease-out 360ms both;
+}
+/* On a web page, the arrow guides alone: one short label beside it. */
+.guide-label {
+  position: absolute;
+  padding: 7px 13px;
+  border-radius: 15px;
+  background: rgb(22 22 26 / 0.88);
+  color: #fff;
+  font: 600 13px/1 var(--font-sans);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px rgb(198 134 255 / 0.65),
+    0 0 18px rgb(188 130 243 / 0.5),
+    0 8px 24px rgb(0 0 0 / 0.35);
+  animation: cc-lead-in 180ms ease-out 360ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-glow,
+  .screen-glow i {
+    animation: none;
+  }
+  .screen-glow {
+    display: none;
+  }
+}
+
 /* ---------- the course shelf (Shelf.tsx) ----------
  * The tested courses as video cards: a 16:9 picture with its length in a corner, a red-coral bar for how far you got,
  * a play button on hover. The last card, "Make your own project", is dashed and blue, so it reads as a different
