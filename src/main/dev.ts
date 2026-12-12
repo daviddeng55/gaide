@@ -498,7 +498,8 @@ async function smokeCardClick(c: DevContext, dir: string) {
         of: 37,
         say: "In VS Code's terminal, type this and press Return.",
         app: "VS Code",
-        type: ".venv/bin/python look.py",
+        // GAIDE_CARDCLICK_NOTCH: no code on the card, so it hangs from the notch (cardHome.ts) and is clicked there.
+        ...(env.GAIDE_CARDCLICK_NOTCH ? {} : { type: ".venv/bin/python look.py" }),
         guess: { about: "It counts each digit.", question: "What will the count show?", options: ["About the same", "Many more 1s", "Only some"], picked: null },
       },
     });
@@ -550,7 +551,11 @@ async function smokeCardClick(c: DevContext, dir: string) {
     }
     console.log(`CARDCLICK guesses reached the guide: ${JSON.stringify(guesses)} | Done clicks: ${dones}`);
     console.log(`CARDCLICK ${guesses.length === 1 && dones === 1 ? "PASS" : "FAIL"}`);
-    execFileSync("/usr/sbin/screencapture", ["-x", join(dir, "card.png")]);
+    // A picture of the overlay alone in notch mode (never the whole screen); the older check keeps its own.
+    if (env.GAIDE_CARDCLICK_NOTCH) {
+      const png = await c.overlay.picture();
+      if (png) writeFileSync(join(dir, "card.png"), png);
+    } else execFileSync("/usr/sbin/screencapture", ["-x", join(dir, "card.png")]);
   } finally {
     c.overlay.hide();
     await mouse("move", home);
