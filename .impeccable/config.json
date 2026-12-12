@@ -11,6 +11,69 @@
         ],
         "createdAt": "2026-11-24T06:55:47.768Z",
         "reason": "Claude decided: .holo-panel::before is a 3px band along the top edge of Home's panels (the incumbent look), not a bar down one side"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/i-split.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.048Z",
+        "reason": "Claude: design-draft picture, not shipped UI; the dim text copies VS Code line numbers, terminal output and Apple's tertiary labels on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/h-typing.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.069Z",
+        "reason": "Claude: design-draft picture, not shipped UI; the dim text copies VS Code line numbers, terminal output and Apple's tertiary labels on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/h-claude.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.089Z",
+        "reason": "Claude: design-draft picture, not shipped UI; the dim text copies VS Code line numbers, terminal output and Apple's tertiary labels on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/h-both.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.108Z",
+        "reason": "Claude: design-draft picture, not shipped UI; the dim text copies VS Code line numbers, terminal output and Apple's tertiary labels on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/g-glow.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.126Z",
+        "reason": "Claude: design-draft picture, not shipped UI; the dim text copies VS Code line numbers, terminal output and Apple's tertiary labels on purpose"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "mockups/i-split.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.145Z",
+        "reason": "Claude: design-draft picture; the gradient label is part of the G Apple-Intelligence look David picked in this session; the shipped app CSS has no gradient text"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "mockups/g-glow.html"
+        ],
+        "createdAt": "2026-12-12T07:48:38.163Z",
+        "reason": "Claude: design-draft picture; the gradient label is part of the G Apple-Intelligence look David picked in this session; the shipped app CSS has no gradient text"
       }
     ]
   }
