@@ -4,25 +4,26 @@ Each page shows the same three steps: type a command in the terminal, Claude's t
 from build import HERE, BASE_CSS, screen, CODE_FULL, TERM_BEFORE
 from apple import APPLE_CSS, G_CSS, TL, CHEVRON, check, gwrap, G_ICON
 
-# ---- today's card, drawn as the app draws it (index.css .cc): white, a progress bar, chips, code, Copy ----
+# ---- today's card, as the app draws it: index.css "look A: terminal" (near-black, code font, sharp corners) ----
 OLD_CSS = """
-.cc{position:absolute;z-index:8;width:372px;padding:0 20px 18px;border-radius:18px;background:rgba(255,255,255,.97);color:rgba(0,0,0,.86);
-  font:14px/20px system-ui,-apple-system,sans-serif;letter-spacing:-.003em;-webkit-font-smoothing:antialiased;
-  box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 2px 6px -1px rgba(0,0,0,.1),0 18px 44px -14px rgba(0,0,0,.4)}
-.cc-bar{display:flex;align-items:center;gap:10px;padding:18px 0 0;margin-bottom:14px;font-size:12.5px;color:rgba(0,0,0,.42)}
-.cc-track{flex:1;height:6px;border-radius:99px;background:rgba(0,0,0,.06);overflow:hidden}
-.cc-track i{display:block;height:100%;border-radius:99px;background:#007aff}
-.cc-title{font-size:20px;font-weight:700;line-height:24px;letter-spacing:-.02em;margin-bottom:6px}
+.cc{position:absolute;z-index:8;width:372px;padding:0 14px 14px;border-radius:6px;background:rgba(13,17,23,.97);color:#c9d1d9;
+  font:12.5px/18px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0;-webkit-font-smoothing:antialiased;
+  box-shadow:0 0 0 1px #30363d,0 16px 40px -8px rgba(0,0,0,.6)}
+.cc-bar{display:flex;align-items:center;gap:10px;padding:12px 0 9px;margin-bottom:10px;border-bottom:1px solid #21262d;font-size:12px;color:#6e7681}
+.cc-track{flex:1;height:2px;background:rgba(201,209,217,.08);overflow:hidden}
+.cc-track i{display:block;height:100%;background:#3fb950}
+.cc-title{font-size:14px;font-weight:500;line-height:19px;color:#f0f6fc;margin-bottom:6px}
+.cc-title:before{content:"$ ";color:#3fb950}
 .cc-chips{display:flex;gap:4px;align-items:center;margin:8px 0 10px}
-.cc-chip{display:inline-flex;align-items:center;min-height:26px;padding:3px 9px;border-radius:8px;background:rgba(0,0,0,.05);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13);font-size:13px}
-.cc-chip.app{background:none;box-shadow:none;color:#007aff;padding-left:0}
-.cc-code{padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.045);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.11);font:13px/16.5px ui-monospace,Menlo,monospace}
-.cc-copy{margin-top:7px;padding:4px 9px;border-radius:8px;background:rgba(0,122,255,.13);color:#007aff;font-weight:600;font-size:13px}
-.cc-say{color:rgba(0,0,0,.75)}
-.cc-label{display:block;margin:10px 0 3px;font-weight:600;font-size:13px;color:rgba(0,0,0,.5)}
+.cc-chip{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:4px;background:rgba(201,209,217,.05);box-shadow:inset 0 0 0 .5px rgba(201,209,217,.13);font-size:12px}
+.cc-chip.app{background:none;box-shadow:none;color:#3fb950;padding-left:0}
+.cc-code{padding:8px 10px;border-radius:4px;background:#161b22;box-shadow:inset 0 0 0 1px #21262d;font-size:12.5px;color:#f0f6fc}
+.cc-copy{margin-top:7px;padding:3px 9px;border-radius:4px;background:rgba(63,185,80,.1);color:#3fb950;font-size:12px;font-weight:600}
+.cc-say{color:#c9d1d9}
+.cc-label{display:block;margin:10px 0 3px;font-weight:500;font-size:11px;color:#8b949e}
 svg.lead{position:absolute;inset:0;width:1440px;height:900px;z-index:7;overflow:visible}
-svg.lead line{stroke:#007aff;stroke-width:1;stroke-dasharray:3 2}
-svg.lead circle{fill:none;stroke:#007aff;stroke-width:1.5}
+svg.lead line{stroke:#3fb950;stroke-width:1;stroke-dasharray:3 2}
+svg.lead circle{fill:none;stroke:#3fb950;stroke-width:1.5}
 """
 
 # ---- the notch card's parts for these steps ----
@@ -64,7 +65,7 @@ def old_card(x, y, title, body, n=4, lead=None, w=372):
     if lead:
         (x1, y1), (x2, y2) = lead
         line = f'<svg class="lead"><line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/><circle cx="{x2}" cy="{y2}" r="7"/></svg>'
-    return line + f"""<div class="cc ap" style="left:{x}px;top:{y}px;width:{w}px;color:rgba(0,0,0,.86)">
+    return line + f"""<div class="cc ap" style="left:{x}px;top:{y}px;width:{w}px">
   <div class="cc-bar"><span>Step {n} of 7</span><span class="cc-track"><i style="width:{n / 7 * 100:.0f}%"></i></span></div>
   <div class="cc-title">{title}</div>{body}</div>"""
 

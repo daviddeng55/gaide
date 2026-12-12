@@ -94,23 +94,24 @@ svg.wire{position:absolute;inset:0;width:1440px;height:900px;z-index:4;pointer-e
 .btn{flex:none;height:28px;padding:0 14px;border-radius:14px;background:#0a84ff;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
 .e-viz{display:flex;align-items:center;gap:12px;margin:12px 0 0 34px;font-size:12px}
 
-.cc{position:absolute;z-index:8;width:372px;padding:0 20px 18px;border-radius:18px;background:rgba(255,255,255,.97);color:rgba(0,0,0,.86);
-  font:14px/20px system-ui,-apple-system,sans-serif;letter-spacing:-.003em;-webkit-font-smoothing:antialiased;
-  box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 2px 6px -1px rgba(0,0,0,.1),0 18px 44px -14px rgba(0,0,0,.4)}
-.cc-bar{display:flex;align-items:center;gap:10px;padding:18px 0 0;margin-bottom:14px;font-size:12.5px;color:rgba(0,0,0,.42)}
-.cc-track{flex:1;height:6px;border-radius:99px;background:rgba(0,0,0,.06);overflow:hidden}
-.cc-track i{display:block;height:100%;border-radius:99px;background:#007aff}
-.cc-title{font-size:20px;font-weight:700;line-height:24px;letter-spacing:-.02em;margin-bottom:6px}
+.cc{position:absolute;z-index:8;width:372px;padding:0 14px 14px;border-radius:6px;background:rgba(13,17,23,.97);color:#c9d1d9;
+  font:12.5px/18px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0;-webkit-font-smoothing:antialiased;
+  box-shadow:0 0 0 1px #30363d,0 16px 40px -8px rgba(0,0,0,.6)}
+.cc-bar{display:flex;align-items:center;gap:10px;padding:12px 0 9px;margin-bottom:10px;border-bottom:1px solid #21262d;font-size:12px;color:#6e7681}
+.cc-track{flex:1;height:2px;background:rgba(201,209,217,.08);overflow:hidden}
+.cc-track i{display:block;height:100%;background:#3fb950}
+.cc-title{font-size:14px;font-weight:500;line-height:19px;color:#f0f6fc;margin-bottom:6px}
+.cc-title:before{content:"$ ";color:#3fb950}
 .cc-chips{display:flex;gap:4px;align-items:center;margin:8px 0 10px}
-.cc-chip{display:inline-flex;align-items:center;min-height:26px;padding:3px 9px;border-radius:8px;background:rgba(0,0,0,.05);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13);font-size:13px}
-.cc-chip.app{background:none;box-shadow:none;color:#007aff;padding-left:0}
-.cc-code{padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.045);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.11);font:13px/16.5px ui-monospace,Menlo,monospace}
-.cc-copy{margin-top:7px;padding:4px 9px;border-radius:8px;background:rgba(0,122,255,.13);color:#007aff;font-weight:600;font-size:13px}
-.cc-say{color:rgba(0,0,0,.75)}
-.cc-label{display:block;margin:10px 0 3px;font-weight:600;font-size:13px;color:rgba(0,0,0,.5)}
+.cc-chip{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:4px;background:rgba(201,209,217,.05);box-shadow:inset 0 0 0 .5px rgba(201,209,217,.13);font-size:12px}
+.cc-chip.app{background:none;box-shadow:none;color:#3fb950;padding-left:0}
+.cc-code{padding:8px 10px;border-radius:4px;background:#161b22;box-shadow:inset 0 0 0 1px #21262d;font-size:12.5px;color:#f0f6fc}
+.cc-copy{margin-top:7px;padding:3px 9px;border-radius:4px;background:rgba(63,185,80,.1);color:#3fb950;font-size:12px;font-weight:600}
+.cc-say{color:#c9d1d9}
+.cc-label{display:block;margin:10px 0 3px;font-weight:500;font-size:11px;color:#8b949e}
 svg.lead{position:absolute;inset:0;width:1440px;height:900px;z-index:7;overflow:visible}
-svg.lead line{stroke:#007aff;stroke-width:1;stroke-dasharray:3 2}
-svg.lead circle{fill:none;stroke:#007aff;stroke-width:1.5}
+svg.lead line{stroke:#3fb950;stroke-width:1;stroke-dasharray:3 2}
+svg.lead circle{fill:none;stroke:#3fb950;stroke-width:1.5}
 
 .arrow{position:absolute;z-index:9;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .ring{position:absolute;z-index:8;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
@@ -153,7 +154,7 @@ horsepower      6
 name            0
 <b>~/car-mpg</b> $ <cur></cur></pre></div>
   <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
-  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap gw soft" style="left:580px;--r:16px"><div class="glow"></div><div class="rim"></div><div class="isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag2)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><span class="sec" style="font-size:12px;font-weight:600">4/7</span></div></div><svg class="lead"><line x1="560" y1="700" x2="184" y2="818"/><circle cx="184" cy="818" r="7"/></svg><div class="cc ap" style="left:560px;top:560px;width:372px;color:rgba(0,0,0,.86)">
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap gw soft" style="left:580px;--r:16px"><div class="glow"></div><div class="rim"></div><div class="isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag2)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><span class="sec" style="font-size:12px;font-weight:600">4/7</span></div></div><svg class="lead"><line x1="560" y1="700" x2="184" y2="818"/><circle cx="184" cy="818" r="7"/></svg><div class="cc ap" style="left:560px;top:560px;width:372px">
   <div class="cc-bar"><span>Step 4 of 7</span><span class="cc-track"><i style="width:57%"></i></span></div>
   <div class="cc-title">Run the cleaning script</div><div class="cc-chips"><span class="cc-chip app">VS Code</span><span class="cc-chip">Terminal</span></div><div class="cc-code">python clean.py</div><div class="cc-copy">Copy</div></div><svg class="arrow" style="left:174px;top:810px" width="22" height="22" viewBox="0 0 22 22"><path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="#2f6fed" stroke="white" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </div><div class="cap"><b>2. Claude's turn</b>the notch says what Claude is doing; Claude's lines glow in the editor</div>
