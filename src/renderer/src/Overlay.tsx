@@ -12,7 +12,7 @@ import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { cornered, leader, offLine, parked, place, stage, travel, underLine, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
 import { CursorCard, widthAt, type CardLayout } from "./guide/CursorCard.tsx";
-import { cardHome, type CardHome } from "../../shared/cardHome.ts";
+import { cardHome, pageHome, type CardHome } from "../../shared/cardHome.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
 
@@ -286,6 +286,8 @@ export default function Overlay() {
   // The cursor guide's card, drawn hidden first to know its height (and where its Copy button is).
   // ⌥G answers only with an AI: without one, the card doesn't offer it (the starter needs none).
   const askable = !!useAi()?.ready;
+  // The page open on the card shown ("before", "idea", "do-0"…), as it says (CursorCard onPage).
+  const [cardPage, setCardPage] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState<{ card: StepCard | null; text: string; copy: BubbleCopy | null; notch: boolean } | null>(null);
   const cardMeasure = useRef<HTMLDivElement>(null);
   const cardShown = useRef(false); // the cursor guide's card is the one on screen
@@ -582,15 +584,20 @@ export default function Overlay() {
   // Tell the main process where the bubble, its Copy button and the character's body are, whenever that changes.
   // The card is placed by its measured height, but it can grow after that (a "Gaide sees" box, the next part): kept on
   // the screen by its real height, so its buttons never hang off the bottom (it was placed above the Dock).
+  // The page open on a code step's card decides too: what came before and the idea show from the notch, the lines to
+  // type by the arrow (shared/cardHome.ts pageHome). The card keeps its place in the tree, so its page is kept.
+  const home: CardHome = bubble.cursor ? pageHome(bubble.home, cardPage) : bubble.home;
+  const cardW = bubble.cursor ? widthAt(bubble.card, home === "notch") : bubble.w;
+  const atNotch = bubble.cursor && home === "notch";
   const bubbleAt = {
-    x: Math.round(bubble.at.x),
-    y: Math.round(bubble.cursor && bubble.home !== "notch" ? Math.max(8, Math.min(window.innerHeight - bubble.h - 8, bubble.at.y)) : bubble.at.y),
+    x: atNotch ? Math.round((window.innerWidth - cardW) / 2) : Math.round(bubble.at.x),
+    y: atNotch ? 0 : Math.round(bubble.cursor ? Math.max(8, Math.min(window.innerHeight - bubble.h - 8, bubble.at.y)) : bubble.at.y),
   };
   // On a web page with only a click, no card is shown (the arrow guides alone): nothing to click.
-  const cardOn = bubble.shown && !(bubble.cursor && bubble.home === "arrow");
+  const cardOn = bubble.shown && !(bubble.cursor && home === "arrow");
   const cb = cardOn && bubble.copy ? bubble.copyBox : null;
   const zones = JSON.stringify({
-    bubble: cardOn ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
+    bubble: cardOn ? { ...bubbleAt, w: cardW, h: bubble.h } : null,
     guy: guy.visible ? { x: Math.round(guy.at.x + fig.size.w / 2 - fig.bodyR), y: Math.round(guy.at.y + fig.top), w: fig.bodyR * 2, h: figH } : null,
     copy: cb ? { x: bubbleAt.x + cb.x, y: bubbleAt.y + cb.y, w: cb.w, h: cb.h } : null,
     // The guess choices take clicks only until one is picked.
@@ -651,15 +658,15 @@ export default function Overlay() {
 
   const shown = arrow.visible || guy.visible || (bubble.cursor && bubble.shown);
   // The cursor guide's leader line, from the card's edge to the spot (drawn once the arrow is there).
-  const lead = bubble.cursor && bubble.shown && arrow.visible && bubble.home === "terminal" ? leader(arrow.at, { x: bubbleAt.x, y: bubbleAt.y, w: bubble.w, h: bubble.h }) : null;
+  const lead = bubble.cursor && bubble.shown && arrow.visible && home === "terminal" ? leader(arrow.at, { x: bubbleAt.x, y: bubbleAt.y, w: cardW, h: bubble.h }) : null;
   const View = C.View;
   // Draft I: the notch card marks the spot with a glowing ring (no line across the screen); on a web page the arrow
   // carries one short label; while the terminal card is out, or on a web page, the notch only shows the step.
   const cursorOn = bubble.cursor && bubble.shown;
-  const ring = cursorOn && arrow.visible && bubble.home === "notch";
-  const label = cursorOn && arrow.visible && bubble.home === "arrow" ? shortSay(bubble.card?.say ?? bubble.text) : null;
-  const rest = cursorOn && !!bubble.card && bubble.home !== "notch" ? bubble.card : null;
-  const asks = cursorOn && bubble.home === "notch" && asksNow(bubble.card);
+  const ring = cursorOn && arrow.visible && home === "notch";
+  const label = cursorOn && arrow.visible && home === "arrow" ? shortSay(bubble.card?.say ?? bubble.text) : null;
+  const rest = cursorOn && !!bubble.card && home !== "notch" ? bubble.card : null;
+  const asks = cursorOn && home === "notch" && asksNow(bubble.card);
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" data-shown={shown ? "" : undefined}>
@@ -732,9 +739,9 @@ export default function Overlay() {
       {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
-          <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={bubble.home}>
-            {bubble.home === "notch" && <div key={stepKey(bubble.card, bubble.text)} className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
-            {bubble.home !== "arrow" && (
+          <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={home}>
+            {home === "notch" && <div key={stepKey(bubble.card, bubble.text)} className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
+            {home !== "arrow" && (
             <CursorCard
               key={stepKey(bubble.card, bubble.text)}
               card={bubble.card}
@@ -746,9 +753,10 @@ export default function Overlay() {
               hotDone={peek.done}
               onDone={() => void window.api.overlayDone()}
               onLayout={onCardLayout}
-              onGrip={bubble.home === "notch" ? undefined : startDrag}
+              onGrip={home === "notch" ? undefined : startDrag}
               onUngrip={unplace}
-              notch={bubble.home === "notch"}
+              notch={home === "notch"}
+              onPage={setCardPage}
             >
               {bubble.copy && (
                 <CopyRow
