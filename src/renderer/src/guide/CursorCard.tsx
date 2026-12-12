@@ -682,6 +682,7 @@ export function CursorCard({
   onGrip,
   onUngrip,
   notch = false,
+  onPage,
 }: {
   card: StepCard | null;
   text: string;
@@ -703,6 +704,8 @@ export function CursorCard({
   onUngrip?: () => void;
   /** The card hangs from the notch (cardHome "notch"): Apple's look, and it can't be dragged (it has one place). */
   notch?: boolean;
+  /** Told which page is open ("before", "idea", "do-0"…): the overlay shows some pages from the notch (cardHome.ts). */
+  onPage?: (key: string | null) => void;
 }) {
   // A request to the coding AI with its own explanation: the card says it short (the explanation is in Learn more).
   const shortRequest = card?.owner === "codingAi" && !!card.explain;
@@ -1046,6 +1049,8 @@ export function CursorCard({
 
   const shown = all ? -1 : Math.min(page, parts.length - 1);
   const onLast = all || shown === parts.length - 1;
+  const pageKey = all ? null : (parts[shown]?.key ?? null);
+  useLayoutEffect(() => onPage?.(pageKey), [pageKey]);
   // A hard word's meaning stays open until clicked again, or the learner moves to another part or step.
   const [meaning, setMeaning] = useState<Meaning | null>(null);
   useEffect(() => setMeaning(null), [stepId, shown, itemOpen]);
