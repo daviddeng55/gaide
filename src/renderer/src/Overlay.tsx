@@ -660,7 +660,16 @@ export default function Overlay() {
           className="guide-arrow"
           style={{ transform: FLIP[arrow.facing], transformOrigin: `${TIP}px ${TIP}px` }}
         >
-          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="var(--brand)" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
+          {/* Filled with the Apple Intelligence colours (draft I), with a white edge; the glow is in index.css. */}
+          <defs>
+            <linearGradient id="guide-arrow-fill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#8d9fff" />
+              <stop offset="0.4" stopColor="#bc82f3" />
+              <stop offset="0.75" stopColor="#ff6778" />
+              <stop offset="1" stopColor="#ffba71" />
+            </linearGradient>
+          </defs>
+          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="url(#guide-arrow-fill)" stroke="white" strokeWidth="1.4" strokeLinejoin="round" />
         </svg>
       </div>
       <div
