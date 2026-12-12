@@ -2236,12 +2236,12 @@ select:focus {
   font-size: 12.5px;
 }
 .cc-boxed {
-  border-color: #6d9bff;
-  background: rgb(109 155 255 / 0.15);
-  color: #9dbcff;
+  border-color: #ff6778;
+  background: rgb(255 103 120 / 0.15);
+  color: #ff9aa5;
 }
 
-/* Claude's parts, one at a time: a thin blue edge (VS Code's box colour), where, the part, one sentence, then the
+/* Claude's parts, one at a time: a thin purple edge (VS Code's line colour), where, the part, one sentence, then the
    dots and round ‹ ›. */
 .cc-walk {
   margin: 6px -14px 0;
@@ -2286,7 +2286,7 @@ select:focus {
   background: rgb(255 255 255 / 0.22);
 }
 .cc-walk-dots i[data-on] {
-  background: #6d9bff;
+  background: #c686ff;
 }
 .cc-walk-btns {
   display: inline-flex;
