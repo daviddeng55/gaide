@@ -6,7 +6,7 @@
 // small card beside it (guide/CursorCard.tsx), joined by a thin leader line. Both looks get the same events.
 // A step with a command has a Copy button in its bubble: the one place the window takes a click (src/main/overlay.ts).
 import { Check, Copy, Eye, Play } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
@@ -667,6 +667,19 @@ export default function Overlay() {
   const label = cursorOn && arrow.visible && home === "arrow" ? shortSay(bubble.card?.say ?? bubble.text) : null;
   const rest = cursorOn && !!bubble.card && home !== "notch" ? bubble.card : null;
   const asks = cursorOn && home === "notch" && asksNow(bubble.card);
+  // The card's glow is always there, on only from the notch: mounted and unmounted as the card moved between the
+  // notch and the terminal card, old glows were left behind and piled up (a haze round the terminal card). A new
+  // step from the notch grows its glow again with the card.
+  const glowRef = useRef<HTMLDivElement>(null);
+  const glowStep = stepKey(bubble.card, bubble.text);
+  useLayoutEffect(() => {
+    if (home !== "notch") return;
+    for (const a of glowRef.current?.getAnimations() ?? []) {
+      if ((a as CSSAnimation).animationName !== "cc-notch-in") continue;
+      a.cancel();
+      a.play();
+    }
+  }, [glowStep, home]);
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" data-shown={shown ? "" : undefined}>
@@ -740,7 +753,7 @@ export default function Overlay() {
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
           <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={home}>
-            {home === "notch" && <div key={stepKey(bubble.card, bubble.text)} className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
+            <div ref={glowRef} className="cc-glow" data-on={home === "notch" ? "" : undefined} data-asks={asks ? "" : undefined} aria-hidden />
             {home !== "arrow" && (
             <CursorCard
               key={stepKey(bubble.card, bubble.text)}
