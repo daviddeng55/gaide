@@ -160,7 +160,7 @@ function masked(code: string): string {
 export type KeyWords = { from: number; to: number; text: string };
 
 /**
- * The words on a code line that make it this part, for the blue box in VS Code and the card: what the rule matched,
+ * The words on a code line that make it this part, for the pink box in VS Code and the card: what the rule matched,
  * without brackets or spaces round it, and with the name before a dot (`.backward(` is `loss.backward`).
  */
 export function keyWordsIn(re: RegExp, code: string): KeyWords | null {

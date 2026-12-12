@@ -30,30 +30,31 @@ function guiding() {
 }
 
 /**
- * The line Claude is writing: a soft yellow background over the whole line, a bar on its left edge, and a mark in the
- * scroll bar, so the eye finds it among Claude's other new lines. One line at a time.
+ * The line Claude is writing: a soft purple background over the whole line, a bar on its left edge, and a mark in the
+ * scroll bar, so the eye finds it among Claude's other new lines. One line at a time. Purple and pink are the glow's
+ * colours on Gaide's card (the Apple Intelligence look, 2026-12-12), so the line and the card look like one thing.
  */
 function makeMark() {
   return vscode.window.createTextEditorDecorationType({
     isWholeLine: true,
-    backgroundColor: "rgba(255, 196, 0, 0.16)",
-    borderColor: "rgba(255, 196, 0, 0.9)",
+    backgroundColor: "rgba(188, 130, 243, 0.16)",
+    borderColor: "rgba(198, 134, 255, 0.95)",
     borderStyle: "solid",
     borderWidth: "0 0 0 3px",
-    overviewRulerColor: "rgba(255, 196, 0, 0.9)",
+    overviewRulerColor: "rgba(198, 134, 255, 0.95)",
     overviewRulerLane: vscode.OverviewRulerLane.Full,
   });
 }
 
 /**
- * The words on that line that make it the part Gaide's card is about (`train_test_split`, `loss.backward`): a blue
- * box round them, the same blue as the card's edge, so the eye goes from the card to the words.
+ * The words on that line that make it the part Gaide's card is about (`train_test_split`, `loss.backward`): a pink
+ * box round them, from the glow's colours, so the eye goes from the card to the words.
  */
 function makeBox() {
   return vscode.window.createTextEditorDecorationType({
-    border: "2px solid rgba(47, 111, 237, 0.95)",
+    border: "2px solid rgba(255, 103, 120, 0.95)",
     borderRadius: "4px",
-    backgroundColor: "rgba(47, 111, 237, 0.14)",
+    backgroundColor: "rgba(255, 103, 120, 0.14)",
   });
 }
 

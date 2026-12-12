@@ -488,7 +488,7 @@ export default function Overlay() {
      * step waits for the last one's green check, then slides in; the same step only moves or changes its words.
      */
     function pointCursor(given: Extract<OverlayEvent, { type: "point" }>, n: number) {
-      // The card is about words Claude is writing, boxed in blue in VS Code: that box is the link, so no arrow.
+      // The card is about words Claude is writing, boxed in pink in VS Code: that box is the link, so no arrow.
       const cl = given.card?.claude;
       const boxed = (cl?.state === "live" || cl?.state === "walk") && !!cl.words;
       const ev = boxed ? { ...given, arrow: false } : given;

@@ -147,7 +147,7 @@ export class TeachService {
       this.state.live = { part: c.id, what: c.what, text: c.text, file: c.file, ...(c.line ? { line: c.line } : {}), ...(c.words ? { words: c.words.text } : {}), ...(was ? { spot: was } : {}), ...(this.state.live?.hidden ? { hidden: true } : {}) };
       this.push();
       // Follow along: the helper in VS Code opens the file beside the terminal, and the keyboard stays where it is.
-      // It marks the line, and draws a blue box round the words the card names.
+      // It marks the line, and draws a pink box round the words the card names.
       this.followTo(c, "live");
     }, o.liveMs, { readMs: o.readMs });
     o.guide.setListener({

@@ -2,7 +2,7 @@
   "name": "gaide-terminal",
   "displayName": "Gaide Terminal Helper",
   "description": "While Gaide guides a project, tells Gaide when a command in this editor's terminal ends, so the guide can help with an error. If you turn on Follow Along in Gaide, it also opens each file Claude writes and marks the line Claude is writing, without taking the keyboard. Nothing is recorded when Gaide is not guiding. Nothing leaves this Mac from here.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "gaide",
   "engines": {
     "vscode": "^1.93.0"
