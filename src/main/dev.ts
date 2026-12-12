@@ -514,7 +514,8 @@ async function smokeCardClick(c: DevContext, dir: string) {
     })`);
     console.log("CARDCLICK zones:", JSON.stringify({ choices: z.choices, done: z.done }));
     console.log("CARDCLICK drawn:", real);
-    if (!z.choices.length || !z.done) throw new Error("no choice or Done zones");
+    // The card teaches in pages (feat/teach-better): Done is on the last one, after Next. A choice must be there.
+    if (!z.choices.length) throw new Error("no choice zones");
     const mid = (r: { x: number; y: number; w: number; h: number }) => ({ x: d.x + r.x + r.w / 2, y: d.y + r.y + r.h / 2 });
     const drawn = JSON.parse(real ?? "{}") as { choices: number[][]; done: number[] | null };
     const drawnMid = (r: number[]) => ({ x: d.x + r[0] + r[2] / 2, y: d.y + r[1] + r[3] / 2 });
@@ -541,13 +542,32 @@ async function smokeCardClick(c: DevContext, dir: string) {
       return;
     }
     // Click where the button is drawn: that's where a learner clicks.
-    for (const [name, at] of [["choice 0", drawn.choices[0] ? drawnMid(drawn.choices[0]) : mid(z.choices[0])], ["done", drawn.done ? drawnMid(drawn.done) : mid(z.done)]] as const) {
+    const press = async (name: string, at: { x: number; y: number }) => {
       await mouse("move", at);
       await wait(400);
       console.log(`CARDCLICK cursor now ${JSON.stringify(screen.getCursorScreenPoint())}, aimed at ${JSON.stringify(at)}; display ${JSON.stringify(d)}; bubble zone ${JSON.stringify(c.overlay.peeking.zones.bubble)}; read every ${c.overlay.peeking.every} ms`);
       console.log(`CARDCLICK on ${name}: overlay takes clicks: ${c.overlay.peeking.clickable} | peek: choice ${c.overlay.peeking.choice}, done ${c.overlay.peeking.done}`);
       await mouse("click", at);
       await wait(600);
+    };
+    /** The first button drawn for `sel` on the card now, in screen points (null: none). */
+    const drawnAt = async (sel: string) => {
+      const r = (await page?.executeJavaScript(
+        `(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })()`,
+      )) as number[] | null;
+      return r ? drawnMid(r) : null;
+    };
+    await press("choice 0", drawn.choices[0] ? drawnMid(drawn.choices[0]) : mid(z.choices[0]));
+    // Next (the filled page button) until Done shows, then Done.
+    for (let i = 0; i < 5; i++) {
+      const done = await drawnAt(".cc-pop .cc-done-btn");
+      if (done) {
+        await press("done", done);
+        break;
+      }
+      const next = await drawnAt(".cc-pop .cc-page-btn[data-primary]");
+      if (!next) break;
+      await press("next", next);
     }
     console.log(`CARDCLICK guesses reached the guide: ${JSON.stringify(guesses)} | Done clicks: ${dones}`);
     console.log(`CARDCLICK ${guesses.length === 1 && dones === 1 ? "PASS" : "FAIL"}`);
