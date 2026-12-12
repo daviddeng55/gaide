@@ -91,7 +91,7 @@ export async function smokeNotch(c: DevContext, dir: string) {
   // 7. Claude's turn: Claude is at work; the notch says what it is doing.
   await c.overlay.point(at(SPOT.line7), "Claude is changing clean.py", {
     arrow: false,
-    card: { title: "Claude's turn", n: 3, of: 7, say: "Watch Claude change clean.py.", claude: { state: "live", text: "Claude is changing clean.py: it drops the rows with no horsepower.", file: "clean.py", line: 7, follow: false } },
+    card: { title: "Claude's turn", n: 3, of: 7, say: "Watch Claude change clean.py.", claude: { state: "live", text: "Claude is changing clean.py: it drops the rows with no horsepower.", file: "clean.py", line: 7, part: "drop the rows with no horsepower", words: "dropna", follow: false } },
   });
   await wait(1500);
   await shot("7-claude.png");
