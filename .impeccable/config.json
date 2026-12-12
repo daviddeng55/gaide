@@ -74,6 +74,114 @@
         ],
         "createdAt": "2026-12-12T07:48:38.163Z",
         "reason": "Claude: design-draft picture; the gradient label is part of the G Apple-Intelligence look David picked in this session; the shipped app CSS has no gradient text"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/a-blueprint.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.427Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/a-blueprint.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.451Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/b-island.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.475Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/b-island.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.500Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/c-transit.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.522Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/c-transit.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.544Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/d-highlighter.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.565Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/d-highlighter.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.588Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/e-notch.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.608Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/e-notch.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.627Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "mockups/f-glass.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.646Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "mockups/f-glass.html"
+        ],
+        "createdAt": "2026-12-12T07:51:59.666Z",
+        "reason": "Claude: design-draft picture, not shipped UI; dim text copies VS Code/terminal/Apple grey labels and 1.2 leading is on short headings, on purpose"
       }
     ]
   }
