@@ -11,7 +11,8 @@ import { flushSync } from "react-dom";
 import type { OverlayEvent, StepCard, TutorAction } from "../../shared/ipc.ts";
 import { bubbleParts, copyNote, type Copyable } from "../../shared/bubble.ts";
 import { cornered, leader, offLine, parked, place, stage, travel, underLine, type Facing, type Point, type Rect } from "../../shared/pointing.ts";
-import { cardWidth, CursorCard, type CardLayout } from "./guide/CursorCard.tsx";
+import { CursorCard, widthAt, type CardLayout } from "./guide/CursorCard.tsx";
+import { cardHome, type CardHome } from "../../shared/cardHome.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
 import { useAi, useSystemAccent } from "./hooks.ts";
 
@@ -78,11 +79,13 @@ type BubbleState = {
   card: StepCard | null;
   /** The step's check passed: the card shows a green check. */
   done: boolean;
+  /** Where the card goes (shared/cardHome.ts): beside the arrow (terminal), from the notch, or none (the arrow alone). */
+  home: CardHome;
 };
 type Words = Omit<BubbleState, "shown">;
 
 /** A speech bubble, not the cursor guide's card. */
-const SPEECH = { cursor: false, card: null, done: false } as const;
+const SPEECH = { cursor: false, card: null, done: false, home: "terminal" as CardHome } as const;
 
 /** Which step a card is for: a new step slides in, new words for the same step only change in place. */
 /** The macOS menu bar's height: a target this high up, and this small, is in it. */
@@ -239,6 +242,7 @@ export default function Overlay() {
     cursor: false,
     card: null,
     done: false,
+    home: "terminal",
   });
   const [guy, setGuy] = useState<GuyState>({
     at: { x: -200, y: -200 },
@@ -282,7 +286,7 @@ export default function Overlay() {
   // The cursor guide's card, drawn hidden first to know its height (and where its Copy button is).
   // ⌥G answers only with an AI: without one, the card doesn't offer it (the starter needs none).
   const askable = !!useAi()?.ready;
-  const [measuring, setMeasuring] = useState<{ card: StepCard | null; text: string; copy: BubbleCopy | null } | null>(null);
+  const [measuring, setMeasuring] = useState<{ card: StepCard | null; text: string; copy: BubbleCopy | null; notch: boolean } | null>(null);
   const cardMeasure = useRef<HTMLDivElement>(null);
   const cardShown = useRef(false); // the cursor guide's card is the one on screen
   const seq = useRef(0);
@@ -493,10 +497,14 @@ export default function Overlay() {
       busy.current = false;
       const card = ev.card ?? null;
       const copy = ev.copy ? { ...ev.copy, there: ev.arrow } : null;
-      flushSync(() => setMeasuring({ card, text: ev.text, copy }));
+      // Code to type or explained: the terminal card by the arrow. Else the card hangs from the notch; on a web page
+      // with only a click, the arrow guides alone (draft I).
+      const home = cardHome(card, !!copy);
+      const notch = home === "notch";
+      flushSync(() => setMeasuring({ card, text: ev.text, copy, notch }));
       const m = cardMeasure.current!;
       const btn = m.querySelector<HTMLElement>(".guide-copy");
-      const size = { w: cardWidth(card), h: m.offsetHeight };
+      const size = { w: widthAt(card, notch), h: m.offsetHeight };
       const copyBox = btn ? { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight } : null;
       // The guess choices (their offset parent is the card, like the Copy button's).
       const choiceBoxes = [...m.querySelectorAll<HTMLElement>(".cc-choice")].map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
@@ -520,18 +528,21 @@ export default function Overlay() {
           : card?.browser || inMenuBar
             ? cornered(aim, ev.display, size, ev.area)
             : place(aim, ev.display, size, ev.area);
-      // Put somewhere by the learner: there (kept on screen), whatever the step.
-      const mine = spot ? null : placedAt.current;
-      const p = mine
-        ? { ...auto, bubble: { x: Math.max(8, Math.min(ev.display.w - size.w - 8, mine.x)), y: Math.max(8, Math.min(ev.display.h - size.h - 8, mine.y)) } }
-        : auto;
+      // Put somewhere by the learner: there (kept on screen), whatever the step. The notch card has one place: the
+      // top of the screen, in the middle, under the notch.
+      const mine = spot || notch ? null : placedAt.current;
+      const p = notch
+        ? { ...auto, bubble: { x: Math.round((ev.display.w - size.w) / 2), y: 0 } }
+        : mine
+          ? { ...auto, bubble: { x: Math.max(8, Math.min(ev.display.w - size.w - 8, mine.x)), y: Math.max(8, Math.min(ev.display.h - size.h - 8, mine.y)) } }
+          : auto;
       // The tutor's buttons sit inside a block: add up the offsets to the card's own corner.
       const tutorBoxes = [...m.querySelectorAll<HTMLElement>(".cc-tutor-btn")].map((b) => {
         let [x, y] = [0, 0];
         for (let e: HTMLElement | null = b; e && !e.classList.contains("cc"); e = e.offsetParent as HTMLElement | null) [x, y] = [x + e.offsetLeft, y + e.offsetTop];
         return { x, y, w: b.offsetWidth, h: b.offsetHeight, action: b.dataset.action as TutorAction };
       });
-      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, doneBox, tutorBoxes, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false };
+      const words: Words = { text: ev.text, copy, copyBox, choiceBoxes, doneBox, tutorBoxes, at: p.bubble, ...size, tail: "none", tailY: 18, tailOn: false, cursor: true, card, done: false, home };
       pointing.current = ev.arrow;
       const key = stepKey(card, ev.text);
       if (cardShown.current && said.current === key) {
@@ -573,23 +584,25 @@ export default function Overlay() {
   // the screen by its real height, so its buttons never hang off the bottom (it was placed above the Dock).
   const bubbleAt = {
     x: Math.round(bubble.at.x),
-    y: Math.round(bubble.cursor ? Math.max(8, Math.min(window.innerHeight - bubble.h - 8, bubble.at.y)) : bubble.at.y),
+    y: Math.round(bubble.cursor && bubble.home !== "notch" ? Math.max(8, Math.min(window.innerHeight - bubble.h - 8, bubble.at.y)) : bubble.at.y),
   };
-  const cb = bubble.shown && bubble.copy ? bubble.copyBox : null;
+  // On a web page with only a click, no card is shown (the arrow guides alone): nothing to click.
+  const cardOn = bubble.shown && !(bubble.cursor && bubble.home === "arrow");
+  const cb = cardOn && bubble.copy ? bubble.copyBox : null;
   const zones = JSON.stringify({
-    bubble: bubble.shown ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
+    bubble: cardOn ? { ...bubbleAt, w: bubble.w, h: bubble.h } : null,
     guy: guy.visible ? { x: Math.round(guy.at.x + fig.size.w / 2 - fig.bodyR), y: Math.round(guy.at.y + fig.top), w: fig.bodyR * 2, h: figH } : null,
     copy: cb ? { x: bubbleAt.x + cb.x, y: bubbleAt.y + cb.y, w: cb.w, h: cb.h } : null,
     // The guess choices take clicks only until one is picked.
     choices:
-      bubble.shown && bubble.cursor && bubble.card?.guess?.picked === null
+      cardOn && bubble.cursor && bubble.card?.guess?.picked === null
         ? (bubble.choiceBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h }))
         : [],
-    done: bubble.shown && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
-    tutor: bubble.shown && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
-    pages: bubble.shown && bubble.cursor && !bubble.done ? (bubble.pageBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
-    terms: bubble.shown && bubble.cursor ? (bubble.termBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
-    grip: bubble.shown && bubble.cursor && bubble.gripBox ? { x: bubbleAt.x + bubble.gripBox.x, y: bubbleAt.y + bubble.gripBox.y, w: bubble.gripBox.w, h: bubble.gripBox.h } : null,
+    done: cardOn && bubble.cursor && !bubble.done && bubble.doneBox ? { x: bubbleAt.x + bubble.doneBox.x, y: bubbleAt.y + bubble.doneBox.y, w: bubble.doneBox.w, h: bubble.doneBox.h } : null,
+    tutor: cardOn && bubble.cursor && !bubble.done ? (bubble.tutorBoxes ?? []).map((b) => ({ ...b, x: bubbleAt.x + b.x, y: bubbleAt.y + b.y })) : [],
+    pages: cardOn && bubble.cursor && !bubble.done ? (bubble.pageBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
+    terms: cardOn && bubble.cursor ? (bubble.termBoxes ?? []).map((b) => ({ x: bubbleAt.x + b.x, y: bubbleAt.y + b.y, w: b.w, h: b.h })) : [],
+    grip: cardOn && bubble.cursor && bubble.gripBox ? { x: bubbleAt.x + bubble.gripBox.x, y: bubbleAt.y + bubble.gripBox.y, w: bubble.gripBox.w, h: bubble.gripBox.h } : null,
   });
   useEffect(() => window.api.overlayZones(JSON.parse(zones)), [zones]);
 
@@ -638,8 +651,15 @@ export default function Overlay() {
 
   const shown = arrow.visible || guy.visible || (bubble.cursor && bubble.shown);
   // The cursor guide's leader line, from the card's edge to the spot (drawn once the arrow is there).
-  const lead = bubble.cursor && bubble.shown && arrow.visible ? leader(arrow.at, { x: bubbleAt.x, y: bubbleAt.y, w: bubble.w, h: bubble.h }) : null;
+  const lead = bubble.cursor && bubble.shown && arrow.visible && bubble.home === "terminal" ? leader(arrow.at, { x: bubbleAt.x, y: bubbleAt.y, w: bubble.w, h: bubble.h }) : null;
   const View = C.View;
+  // Draft I: the notch card marks the spot with a glowing ring (no line across the screen); on a web page the arrow
+  // carries one short label; while the terminal card is out, or on a web page, the notch only shows the step.
+  const cursorOn = bubble.cursor && bubble.shown;
+  const ring = cursorOn && arrow.visible && bubble.home === "notch";
+  const label = cursorOn && arrow.visible && bubble.home === "arrow" ? shortSay(bubble.card?.say ?? bubble.text) : null;
+  const rest = cursorOn && !!bubble.card && bubble.home !== "notch" ? bubble.card : null;
+  const asks = cursorOn && bubble.home === "notch" && asksNow(bubble.card);
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" data-shown={shown ? "" : undefined}>
@@ -689,10 +709,30 @@ export default function Overlay() {
           <circle cx={lead.to.x} cy={lead.to.y} r="7" />
         </svg>
       )}
+      {ring && <div className="guide-ring" style={{ left: arrow.at.x, top: arrow.at.y }} aria-hidden />}
+      {label && (
+        <div className="guide-label" style={{ left: arrow.at.x + 26, top: arrow.at.y + 18 }}>
+          <BubbleWords text={label} />
+        </div>
+      )}
+      {rest && (
+        <div className="notch-rest" style={{ left: Math.round((window.innerWidth - NOTCH_REST_W) / 2), width: NOTCH_REST_W }} aria-hidden>
+          <div className="cc-glow" />
+          <span className="notch-mark" />
+          <span>{rest.of > 0 ? `${rest.n}/${rest.of}` : ""}</span>
+        </div>
+      )}
+      {asks && (
+        <div key={stepKey(bubble.card, bubble.text)} className="screen-glow" aria-hidden>
+          <i />
+        </div>
+      )}
       {/* The outer box only places the bubble (whole px, so the text stays sharp); the inner one pops in and out. */}
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
-          <div className="cc-pop" data-shown={bubble.shown ? "" : undefined}>
+          <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={bubble.home}>
+            {bubble.home === "notch" && <div className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
+            {bubble.home !== "arrow" && (
             <CursorCard
               key={stepKey(bubble.card, bubble.text)}
               card={bubble.card}
@@ -704,8 +744,9 @@ export default function Overlay() {
               hotDone={peek.done}
               onDone={() => void window.api.overlayDone()}
               onLayout={onCardLayout}
-              onGrip={startDrag}
+              onGrip={bubble.home === "notch" ? undefined : startDrag}
               onUngrip={unplace}
+              notch={bubble.home === "notch"}
             >
               {bubble.copy && (
                 <CopyRow
@@ -717,6 +758,7 @@ export default function Overlay() {
                 />
               )}
             </CursorCard>
+            )}
           </div>
         ) : (
         <div
@@ -743,13 +785,29 @@ export default function Overlay() {
       <div ref={measure} className="guide-bubble absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden />
       <div ref={cardMeasure} className="absolute left-0 top-0" style={{ visibility: "hidden" }} aria-hidden>
         {measuring && (
-          <CursorCard card={measuring.card} text={measuring.text} done={false} askable={askable} onDone={() => {}} all>
+          <CursorCard card={measuring.card} text={measuring.text} done={false} askable={askable} onDone={() => {}} all notch={measuring.notch}>
             {measuring.copy && <CopyRow copy={measuring.copy} note={measuring.card?.type ? null : copyNote(measuring.text, measuring.copy.text)} copied={false} hot={false} onCopy={() => {}} />}
           </CursorCard>
         )}
       </div>
     </div>
   );
+}
+
+/** The notch at rest (the terminal card is out, or on a web page): a little wider than the notch itself. */
+const NOTCH_REST_W = 240;
+
+/** A question waits on the notch card (the screen edge glows once for it). */
+function asksNow(card: StepCard | null): boolean {
+  if (!card) return false;
+  const cl = card.claude;
+  return (!!card.guess && card.guess.picked === null) || (cl?.state === "guess" && cl.picked === null) || cl?.state === "decide";
+}
+
+/** The arrow's label on a web page: the first sentence of what to do, kept short. */
+function shortSay(say: string): string {
+  const first = say.split(/(?<=[.!?:])\s/)[0].replace(/[.:]$/, "");
+  return first.length <= 48 ? first : `${first.slice(0, 46).replace(/\s+\S*$/, "")}…`;
 }
 
 /** Where the learner put the card, kept in this Mac's browser storage for the overlay page (null: Gaide places it). */
