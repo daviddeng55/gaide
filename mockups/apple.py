@@ -67,9 +67,9 @@ CAPS = [
 ]
 
 
-def page(title, note, css, states):
+def page(title, note, css, states, caps=None):
     body = "".join(f'<div class="cap"><b>{i}. {n}</b>{d}</div>{s}'
-                   for i, ((n, d), s) in enumerate(zip(CAPS, states), 1))
+                   for i, ((n, d), s) in enumerate(zip(caps or CAPS, states), 1))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Notch teacher: {title}</title>
 <style>{BASE_CSS}{APPLE_CSS}{css}</style></head>
@@ -145,12 +145,66 @@ F_STATES = [
   <div class="f-viz">{COLS}<span class="sec">9 → 8 columns · 392 of 398 cars</span></div></div>""", marked=(7, 8)),
 ]
 
+# ------------------------------------------------------ G Intelligence glow
+# The Siri / Apple Intelligence look: a moving rainbow glow (pink, orange, purple, blue).
+GLOW = "#bc82f3,#f5b9ea,#8d9fff,#aa6eee,#ff6778,#ffba71,#c686ff,#bc82f3"
+G_CSS = """
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes gSpin{to{--a:360deg}}
+.gw{position:absolute;top:0;z-index:12}
+.gw .isl{position:relative;left:0;border-radius:0 0 var(--r) var(--r)}
+.gw .glow,.gw .rim{position:absolute;background:conic-gradient(from var(--a),GLOW);animation:gSpin 5s linear infinite;z-index:-1}
+.gw .rim{inset:0 -1.5px -1.5px -1.5px;border-radius:0 0 calc(var(--r) + 1.5px) calc(var(--r) + 1.5px)}
+.gw .glow{inset:0 -6px -10px -6px;border-radius:0 0 calc(var(--r) + 8px) calc(var(--r) + 8px);filter:blur(22px)}
+.gw.soft .glow{inset:0 -2px -4px -2px;filter:blur(12px);opacity:.8}
+.edge{position:absolute;inset:0;z-index:5;pointer-events:none;filter:blur(16px);opacity:.95}
+.edge i{position:absolute;inset:-6px;padding:18px;background:conic-gradient(from var(--a),GLOW);animation:gSpin 6s linear infinite;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.spark{width:12px;height:12px;border-radius:50%;background:conic-gradient(from var(--a),GLOW);animation:gSpin 3s linear infinite;box-shadow:0 0 10px 2px rgba(188,130,243,.7)}
+.gtxt{background:linear-gradient(90deg,#c686ff,#f5b9ea 45%,#ffba71);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ln.mark{background:linear-gradient(90deg,rgba(188,130,243,.24),rgba(141,159,255,.16) 35%,rgba(255,103,120,.08) 70%,transparent);box-shadow:inset 3px 0 0 #c686ff}
+.g-ask{width:584px;border-radius:0 0 38px 38px;padding:44px 26px 22px}
+.g-done{width:460px;border-radius:0 0 32px 32px;padding:44px 22px 18px}
+.g-why{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500;color:#d7b4ff}
+.g-show{flex:none;height:28px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:13px;font-weight:600;display:grid;place-items:center}
+""".replace("GLOW", GLOW) + E_CSS
+
+G_ICON = (icon(18).replace('id="ag"', 'id="ag2"').replace("url(#ag)", "url(#ag2)")
+          .replace('<stop offset="0" stop-color="#7a95ff"/><stop offset="1" stop-color="#3b4fd6"/>',
+                   '<stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/>'))
+
+
+def gwrap(left, radius, inner_cls, inner, soft=False):
+    return (f'<div class="ov ap gw{" soft" if soft else ""}" style="left:{left}px;--r:{radius}px"><div class="glow"></div><div class="rim"></div>'
+            f'<div class="isl {inner_cls}">{inner}</div></div>')
+
+
+G_COMPACT = gwrap(580, 16, "compact", f'{G_ICON}<span class="spark"></span>', soft=True)
+G_CAPS = [
+    ("Idle", "a soft rainbow glow under the notch, and a glowing dot on the right, when a question waits"),
+    ("Asks", "the screen edge glows once, like Siri; the card grows out of the notch with a glowing rim"),
+    ("Shows", "Claude's new lines 7–8 get the same glow colours; “Show” jumps there"),
+]
+G_STATES = [
+    screen(CODE_FULL[:6], TERM_BEFORE, TL + G_COMPACT),
+    screen(CODE_BEFORE, TERM_BEFORE, TL + '<div class="edge"><i></i></div>' + gwrap(428, 38, "g-ask", f"""
+  <div class="e-head">{G_ICON}<span class="gtxt">Clean the data</span><span class="ter">Step 3 of 7</span></div>
+  <h2 style="font-size:22px;font-weight:600;letter-spacing:-.022em;margin:14px 0 4px;line-height:1.2">{Q}</h2>
+  <p class="sec" style="font-size:14px;line-height:1.4">Claude loaded raw_cars.csv: 398 cars, 9 columns. The model will predict mpg from the rest.</p>
+  <div class="e-opts">{''.join(f'<div class="e-opt mono">{c}</div>' for c in CHOICES)}</div>
+  <div class="g-why">Why it matters {CHEVRON}</div>""")),
+    screen(CODE_FULL, TERM_AFTER, TL + gwrap(490, 32, "g-done", f"""
+  <div class="e-row">{check(22)}<div class="txt">{DONE_LINE}</div><div class="g-show">Show</div></div>
+  <div class="e-viz">{COLS}<span class="sec">9 → 8 columns · 392 of 398 cars</span></div>""", soft=True), marked=(7, 8)),
+]
+
 PAGES = {
     "e-notch": ("E · Notch", "Apple's Dynamic Island, on the Mac: pure black, grows out of the notch with curved shoulders, shrinks back", E_CSS, E_STATES),
     "f-glass": ("F · Liquid Glass", "macOS 26: the notch only shows a sign; the card is a glass panel under it, like a notification", F_CSS, F_STATES),
+    "g-glow": ("G · Intelligence", "the Siri glow: a moving rainbow rim around the notch card, the screen edge glows when Gaide asks", G_CSS, G_STATES, G_CAPS),
 }
 
 if __name__ == "__main__":
-    for slug, (title, note, css, states) in PAGES.items():
-        (HERE / f"{slug}.html").write_text(page(title, note, css, states))
+    for slug, (title, note, css, states, *caps) in PAGES.items():
+        (HERE / f"{slug}.html").write_text(page(title, note, css, states, *caps))
         print("wrote", slug)
