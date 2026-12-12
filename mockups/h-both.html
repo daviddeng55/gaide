@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Notch split: H1 · Both terminal cards stay</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0c0c;width:1440px;font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#ccc}
+.sheet-head{height:56px;display:flex;align-items:center;gap:16px;padding:0 32px;color:#e8e8e8;font:600 18px/1 -apple-system,sans-serif}
+.sheet-head small{font-weight:400;color:#9a9a9a;font-size:14px}
+.cap{height:44px;display:flex;align-items:flex-end;padding:0 32px 10px;color:#bdbdbd;font:500 14px/1 -apple-system,sans-serif}
+.cap b{color:#fff;margin-right:8px}
+.screen{position:relative;width:1440px;height:900px;overflow:hidden;background:#1f1f1f;font-family:-apple-system,sans-serif}
+.menubar{position:absolute;inset:0 0 auto 0;height:32px;background:#151515;display:flex;align-items:center;gap:18px;padding:0 20px;font-size:13px;color:#e6e6e6}
+.mb-app{font-weight:700}.mb-right{margin-left:auto}
+.notch{position:absolute;left:627px;top:0;width:186px;height:32px;background:#000;border-radius:0 0 12px 12px;z-index:10}
+.vs-title{position:absolute;top:32px;left:0;right:0;height:35px;background:#181818;border-bottom:1px solid #2b2b2b;text-align:center;line-height:35px;font-size:12.5px;color:#9d9d9d}
+.vs-activity{position:absolute;top:67px;left:0;bottom:22px;width:48px;background:#181818;border-right:1px solid #2b2b2b;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:14px}
+.vs-activity svg{width:22px;height:22px;fill:none;stroke:#858585;stroke-width:1.6}
+.vs-tabs{position:absolute;top:67px;left:48px;right:0;height:35px;background:#181818;display:flex;border-bottom:1px solid #2b2b2b}
+.tab{padding:0 18px;line-height:35px;font-size:13px;color:#8b8b8b;border-right:1px solid #2b2b2b}
+.tab.on{background:#1f1f1f;color:#fff;box-shadow:inset 0 1px 0 #0078d4}
+.vs-crumbs{position:absolute;top:102px;left:48px;height:22px;line-height:22px;padding-left:18px;font-size:12.5px;color:#a9a9a9}
+.vs-code{position:absolute;top:128px;left:48px;right:0;font:13px/20px Menlo,monospace;color:#ccc}
+.ln{height:20px;display:flex;white-space:pre}
+.ln i{font-style:normal;width:52px;text-align:right;padding-right:22px;color:#6e7681;flex:none}
+.ln span{padding-left:12px}
+ck{color:#569cd6}cv{color:#9cdcfe}cf{color:#dcdcaa}cs{color:#ce9178}cp{color:#9cdcfe;font-style:italic}
+cur{display:inline-block;width:2px;height:17px;background:#aeafad;vertical-align:-3px}
+.vs-panel{overflow:hidden;position:absolute;left:48px;right:0;top:560px;bottom:22px;background:#181818;border-top:1px solid #2b2b2b}
+.vs-panel-tabs{height:35px;display:flex;gap:22px;align-items:center;padding-left:20px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:#8b8b8b}
+.vs-panel-tabs .on{color:#e7e7e7;box-shadow:0 1px 0 #e7e7e7}
+.vs-panel pre{padding:6px 20px;font:12.5px/18px Menlo,monospace;color:#cccccc}
+.vs-panel pre b{color:#23d18b;font-weight:400}
+.vs-status{position:absolute;left:0;right:0;bottom:0;height:22px;background:#181818;border-top:1px solid #2b2b2b;display:flex;gap:18px;align-items:center;padding:0 12px;font-size:12px;color:#a0a0a0}
+.st-right{margin-left:auto}
+.ov{position:absolute;z-index:6}
+svg.wire{position:absolute;inset:0;width:1440px;height:900px;z-index:4;pointer-events:none;overflow:visible}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.screen{font-family:system-ui,-apple-system,sans-serif}
+.menubar{background:linear-gradient(90deg,#14233f 0%,#2b2a55 45%,#3b2f57 60%,#173548 100%);color:#fff;font-size:13px;gap:20px}
+.menubar span{text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.vs-title{border-radius:10px 10px 0 0}
+.tl{position:absolute;top:44px;left:16px;display:flex;gap:8px;z-index:3}
+.tl i{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.ap{font-family:system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;color:#fff;z-index:12;letter-spacing:-.01em}
+.sec{color:rgba(235,235,245,.6)}
+.ter{color:rgba(235,235,245,.38)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0}
+.appicon{width:18px;height:18px;flex:none}
+.sym{flex:none}
+.ln.mark{background:rgba(10,132,255,.13);box-shadow:inset 3px 0 0 #0a84ff}
+.ln.mark i{color:#fff}
+/* the notch shape: black, with curved shoulders where it meets the top edge */
+.isl{position:absolute;top:0;background:#000}
+.isl:before,.isl:after{content:"";position:absolute;top:0;width:12px;height:12px}
+.isl:before{left:-12px;background:radial-gradient(circle at 0 100%,transparent 11.5px,#000 12px)}
+.isl:after{right:-12px;background:radial-gradient(circle at 100% 100%,transparent 11.5px,#000 12px)}
+.compact{left:580px;width:280px;height:32px;border-radius:0 0 16px 16px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+.cols{display:flex;gap:3px;width:150px}
+.cols i{flex:1;height:14px;border-radius:3px;background:rgba(235,235,245,.3)}
+.cols i.x{background:transparent;box-shadow:inset 0 0 0 1.5px #ff453a}
+
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes gSpin{to{--a:360deg}}
+.gw{position:absolute;top:0;z-index:12}
+.gw .isl{position:relative;left:0;border-radius:0 0 var(--r) var(--r)}
+.gw .glow,.gw .rim{position:absolute;background:conic-gradient(from var(--a),#bc82f3,#f5b9ea,#8d9fff,#aa6eee,#ff6778,#ffba71,#c686ff,#bc82f3);animation:gSpin 5s linear infinite;z-index:-1}
+.gw .rim{inset:0 -1.5px -1.5px -1.5px;border-radius:0 0 calc(var(--r) + 1.5px) calc(var(--r) + 1.5px)}
+.gw .glow{inset:0 -6px -10px -6px;border-radius:0 0 calc(var(--r) + 8px) calc(var(--r) + 8px);filter:blur(22px)}
+.gw.soft .glow{inset:0 -2px -4px -2px;filter:blur(12px);opacity:.8}
+.edge{position:absolute;inset:0;z-index:5;pointer-events:none;filter:blur(16px);opacity:.95}
+.edge i{position:absolute;inset:-6px;padding:18px;background:conic-gradient(from var(--a),#bc82f3,#f5b9ea,#8d9fff,#aa6eee,#ff6778,#ffba71,#c686ff,#bc82f3);animation:gSpin 6s linear infinite;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.spark{width:12px;height:12px;border-radius:50%;background:conic-gradient(from var(--a),#bc82f3,#f5b9ea,#8d9fff,#aa6eee,#ff6778,#ffba71,#c686ff,#bc82f3);animation:gSpin 3s linear infinite;box-shadow:0 0 10px 2px rgba(188,130,243,.7)}
+.gtxt{background:linear-gradient(90deg,#c686ff,#f5b9ea 45%,#ffba71);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ln.mark{background:linear-gradient(90deg,rgba(188,130,243,.24),rgba(141,159,255,.16) 35%,rgba(255,103,120,.08) 70%,transparent);box-shadow:inset 3px 0 0 #c686ff}
+.g-ask{width:584px;border-radius:0 0 38px 38px;padding:44px 26px 22px}
+.g-done{width:460px;border-radius:0 0 32px 32px;padding:44px 22px 18px}
+.g-why{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500;color:#d7b4ff}
+.g-show{flex:none;height:28px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:13px;font-weight:600;display:grid;place-items:center}
+
+.e-ask{left:428px;width:584px;border-radius:0 0 38px 38px;padding:44px 26px 22px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.e-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.e-head .ter{margin-left:auto;font-weight:500}
+.e-ask h2{font-size:22px;font-weight:600;letter-spacing:-.022em;margin:14px 0 4px;line-height:1.2}
+.e-ask p{font-size:14px;line-height:1.4}
+.e-opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.e-opt{height:40px;border-radius:20px;background:rgba(120,120,128,.32);display:grid;place-items:center;font-size:14px;font-weight:500}
+.e-why{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500;color:#0a84ff}
+.e-done{left:490px;width:460px;border-radius:0 0 32px 32px;padding:44px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.e-row{display:flex;gap:12px;align-items:flex-start}
+.e-row .txt{flex:1;font-size:15px;font-weight:500;line-height:1.35}
+.e-row .txt .mono{font-size:14px}
+.btn{flex:none;height:28px;padding:0 14px;border-radius:14px;background:#0a84ff;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+.e-viz{display:flex;align-items:center;gap:12px;margin:12px 0 0 34px;font-size:12px}
+
+.cc{position:absolute;z-index:8;width:372px;padding:0 20px 18px;border-radius:18px;background:rgba(255,255,255,.97);color:rgba(0,0,0,.86);
+  font:14px/20px system-ui,-apple-system,sans-serif;letter-spacing:-.003em;-webkit-font-smoothing:antialiased;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 2px 6px -1px rgba(0,0,0,.1),0 18px 44px -14px rgba(0,0,0,.4)}
+.cc-bar{display:flex;align-items:center;gap:10px;padding:18px 0 0;margin-bottom:14px;font-size:12.5px;color:rgba(0,0,0,.42)}
+.cc-track{flex:1;height:6px;border-radius:99px;background:rgba(0,0,0,.06);overflow:hidden}
+.cc-track i{display:block;height:100%;border-radius:99px;background:#007aff}
+.cc-title{font-size:20px;font-weight:700;line-height:24px;letter-spacing:-.02em;margin-bottom:6px}
+.cc-chips{display:flex;gap:4px;align-items:center;margin:8px 0 10px}
+.cc-chip{display:inline-flex;align-items:center;min-height:26px;padding:3px 9px;border-radius:8px;background:rgba(0,0,0,.05);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13);font-size:13px}
+.cc-chip.app{background:none;box-shadow:none;color:#007aff;padding-left:0}
+.cc-code{padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.045);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.11);font:13px/16.5px ui-monospace,Menlo,monospace}
+.cc-copy{margin-top:7px;padding:4px 9px;border-radius:8px;background:rgba(0,122,255,.13);color:#007aff;font-weight:600;font-size:13px}
+.cc-say{color:rgba(0,0,0,.75)}
+.cc-label{display:block;margin:10px 0 3px;font-weight:600;font-size:13px;color:rgba(0,0,0,.5)}
+svg.lead{position:absolute;inset:0;width:1440px;height:900px;z-index:7;overflow:visible}
+svg.lead line{stroke:#007aff;stroke-width:1;stroke-dasharray:3 2}
+svg.lead circle{fill:none;stroke:#007aff;stroke-width:1.5}
+
+.arrow{position:absolute;z-index:9;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.ring{position:absolute;z-index:8;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+  box-shadow:0 0 0 2px #c686ff,0 0 16px 4px rgba(188,130,243,.6)}
+.g-step{width:584px;border-radius:0 0 34px 34px;padding:44px 24px 20px}
+.g-step h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:12px 0 4px;line-height:1.2}
+.g-step p{font-size:14px;line-height:1.4}
+.g-code{margin-top:14px;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:rgba(120,120,128,.24)}
+.g-code .mono{flex:1;font-size:14px}
+.g-copy{flex:none;height:28px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:13px;font-weight:600;display:grid;place-items:center}
+.g-where{margin-top:12px;font-size:12.5px;display:flex;justify-content:space-between}
+.g-cl{width:584px;border-radius:0 0 34px 34px;padding:44px 24px 20px}
+.dots{display:inline-flex;gap:4px;margin-left:6px}.dots i{width:5px;height:5px;border-radius:50%;background:#d7b4ff;opacity:.5}.dots i:first-child{opacity:1}
+.cl-live{background:rgba(10,132,255,.16);box-shadow:inset 0 0 0 1px rgba(10,132,255,.7);border-radius:3px}
+.tag{position:absolute;z-index:9;top:0;right:-118px;font:600 12px/1 system-ui;padding:6px 10px;border-radius:12px}
+.legend{display:flex;gap:28px;padding:0 32px 8px;font:13px/1.4 system-ui;color:#bdbdbd}
+.legend b{color:#fff}
+</style></head>
+<body><div class="sheet-head">H1 · Both terminal cards stay<small>typing a command and Claude's turn keep today's card; everything else uses the notch</small></div><div class="cap"><b>1. Type a command</b>today's card stays next to the arrow, at the terminal; the notch shows only the step number</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln"><i>7</i><span><cv>df</cv> = <cv>df</cv>.<cf>dropna</cf>(<cp>subset</cp>=[<cs>"horsepower"</cs>])</span></div><div class="ln"><i>8</i><span><cv>df</cv> = <cv>df</cv>.<cf>drop</cf>(<cp>columns</cp>=[<cs>"name"</cs>])</span></div><div class="ln"><i>9</i><span><cf>print</cf>(<cs>f"Cars left: </cs>{<cf>len</cf>(<cv>df</cv>)}<cs>"</cs>)</span></div><div class="ln"><i>10</i><span><cv>df</cv>.<cf>to_csv</cf>(<cs>"clean_cars.csv"</cs>, <cp>index</cp>=<ck>False</ck>)</span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ python clean.py
+    mpg  cylinders  horsepower  weight  ...  model_year  origin                       name
+0  18.0          8       130.0    3504  ...          70       1  chevrolet chevelle malibu
+1  15.0          8       165.0    3693  ...          70       1          buick skylark 320
+2  18.0          8       150.0    3436  ...          70       1         plymouth satellite
+3  16.0          8       150.0    3433  ...          70       1              amc rebel sst
+4  17.0          8       140.0    3449  ...          70       1                ford torino
+
+[5 rows x 9 columns]
+mpg             0
+horsepower      6
+name            0
+<b>~/car-mpg</b> $ <cur></cur></pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap gw soft" style="left:580px;--r:16px"><div class="glow"></div><div class="rim"></div><div class="isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag2)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><span class="sec" style="font-size:12px;font-weight:600">4/7</span></div></div><svg class="lead"><line x1="560" y1="700" x2="184" y2="818"/><circle cx="184" cy="818" r="7"/></svg><div class="cc ap" style="left:560px;top:560px;width:372px;color:rgba(0,0,0,.86)">
+  <div class="cc-bar"><span>Step 4 of 7</span><span class="cc-track"><i style="width:57%"></i></span></div>
+  <div class="cc-title">Run the cleaning script</div><div class="cc-chips"><span class="cc-chip app">VS Code</span><span class="cc-chip">Terminal</span></div><div class="cc-code">python clean.py</div><div class="cc-copy">Copy</div></div><svg class="arrow" style="left:174px;top:810px" width="22" height="22" viewBox="0 0 22 22"><path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="#2f6fed" stroke="white" stroke-width="1.6" stroke-linejoin="round"/></svg>
+</div><div class="cap"><b>2. Claude's turn</b>today's card sits right under Claude's line in the terminal</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln mark"><i>7</i><span><cv>df</cv> = <cv>df</cv>.<cf>dropna</cf>(<cp>subset</cp>=[<cs>"horsepower"</cs>])</span></div><div class="ln mark"><i>8</i><span><cv>df</cv> = <cv>df</cv>.<cf>drop</cf>(<cp>columns</cp>=[<cs>"name"</cs>])</span></div><div class="ln mark"><i>9</i><span><cf>print</cf>(<cs>f"Cars left: </cs>{<cf>len</cf>(<cv>df</cv>)}<cs>"</cs>)</span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ claude
+<span style="color:#9a9a9a">&gt; Drop the rows with no horsepower, and the name column. Print how many cars are left.</span>
+<span style="color:#d97757">⏺</span> Update(clean.py)
+  ⎿  <span class="cl-live">Added 3 lines: dropna(subset=["horsepower"]), drop(columns=["name"]), print</span>
+
+<span style="color:#d97757">✻</span> Writing… <span style="color:#7a7a7a">(esc to interrupt)</span></pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap gw soft" style="left:580px;--r:16px"><div class="glow"></div><div class="rim"></div><div class="isl compact"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag2)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><span class="sec" style="font-size:12px;font-weight:600">3/7</span></div></div><div class="cc ap" style="left:110px;top:686px;width:440px;color:rgba(0,0,0,.86)">
+  <div class="cc-bar"><span>Step 3 of 7</span><span class="cc-track"><i style="width:43%"></i></span></div>
+  <div class="cc-title">Claude's turn</div><p class="cc-say">Claude is changing clean.py. Watch lines 7–9 come in.</p><span class="cc-label">Look for</span><p class="cc-say"><span class="mono">dropna</span> removes a row when its horsepower is empty.</p></div>
+</div><div class="cap"><b>3. A click outside the terminal</b>always the notch card (the same in every draft)</div>
+<div class="screen">
+  <div class="menubar"><span class="mb-app">Code</span><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Window</span><span>Help</span>
+    <span class="mb-right">Wed 9 Dec&nbsp;&nbsp;14:32</span></div>
+  <div class="notch"></div>
+  <div class="vs-title">clean.py — car-mpg</div>
+  <div class="vs-activity"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4" /></svg><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/></svg></div>
+  <div class="vs-tabs"><div class="tab on">clean.py</div><div class="tab">train.py</div><div class="tab">raw_cars.csv</div></div>
+  <div class="vs-crumbs">car-mpg › clean.py</div>
+  <div class="vs-code"><div class="ln"><i>1</i><span><ck>import</ck> <cv>pandas</cv> <ck>as</ck> <cv>pd</cv></span></div><div class="ln"><i>2</i><span></span></div><div class="ln"><i>3</i><span><cv>df</cv> = <cv>pd</cv>.<cf>read_csv</cf>(<cs>"raw_cars.csv"</cs>)</span></div><div class="ln"><i>4</i><span><cf>print</cf>(<cv>df</cv>.<cf>head</cf>())</span></div><div class="ln"><i>5</i><span><cf>print</cf>(<cv>df</cv>.<cf>isna</cf>().<cf>sum</cf>())</span></div><div class="ln"><i>6</i><span></span></div><div class="ln"><i>7</i><span><cv>df</cv> = <cv>df</cv>.<cf>dropna</cf>(<cp>subset</cp>=[<cs>"horsepower"</cs>])</span></div><div class="ln"><i>8</i><span><cv>df</cv> = <cv>df</cv>.<cf>drop</cf>(<cp>columns</cp>=[<cs>"name"</cs>])</span></div><div class="ln"><i>9</i><span><cf>print</cf>(<cs>f"Cars left: </cs>{<cf>len</cf>(<cv>df</cv>)}<cs>"</cs>)</span></div><div class="ln"><i>10</i><span><cv>df</cv>.<cf>to_csv</cf>(<cs>"clean_cars.csv"</cs>, <cp>index</cp>=<ck>False</ck>)</span></div></div>
+  <div class="vs-panel"><div class="vs-panel-tabs"><span>Problems</span><span>Output</span><span class="on">Terminal</span></div><pre><b>~/car-mpg</b> $ </pre></div>
+  <div class="vs-status"><span>main</span><span>Python 3.12 (.venv)</span><span class="st-right">Ln 7, Col 1&nbsp;&nbsp;&nbsp;Spaces: 4&nbsp;&nbsp;&nbsp;UTF-8</span></div>
+  <div class="tl"><i></i><i></i><i></i></div><div class="ov ap gw" style="left:428px;--r:34px"><div class="glow"></div><div class="rim"></div><div class="isl g-step">
+  <div class="e-head"><svg class="appicon" style="width:18px;height:18px" viewBox="0 0 64 64"><defs><linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9fff"/><stop offset=".55" stop-color="#bc82f3"/><stop offset="1" stop-color="#ff6778"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ag2)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32 18 L37.5 32 L32 46 L26.5 32Z" fill="#fff"/></svg><span class="gtxt">Train the model</span><span class="ter">Step 5 of 7</span></div>
+  <h2>Open train.py</h2>
+  <p class="sec">Click its tab, where the arrow points. This file trains the model on clean_cars.csv.</p></div></div><svg class="arrow" style="left:234px;top:82px" width="22" height="22" viewBox="0 0 22 22"><path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="#2f6fed" stroke="white" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="ring" style="left:236px;top:84px"></div>
+</div><div style="height:24px"></div></body></html>
