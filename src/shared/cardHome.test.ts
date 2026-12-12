@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardHome } from "./cardHome.ts";
+import { cardHome, pageHome } from "./cardHome.ts";
 import type { StepCard } from "./ipc.ts";
 
 const card = (more: Partial<StepCard> = {}): StepCard => ({ title: "A step", n: 2, of: 7, say: "Click Open", ...more });
@@ -37,4 +37,17 @@ test("on a web page, a guess, a hint or a link to copy still opens the notch", (
 
 test("words that are not a step (no card) use the notch", () => {
   assert.equal(cardHome(null, false), "notch");
+});
+
+test("a code step's pages: what came before and the idea from the notch, the lines to type by the arrow", () => {
+  assert.equal(pageHome("terminal", "before"), "notch");
+  assert.equal(pageHome("terminal", "idea"), "notch");
+  assert.equal(pageHome("terminal", "do-0"), "terminal");
+  assert.equal(pageHome("terminal", "do-2"), "terminal");
+  assert.equal(pageHome("terminal", null), "terminal");
+});
+
+test("a page never moves a notch card or the arrow alone", () => {
+  assert.equal(pageHome("notch", "do-0"), "notch");
+  assert.equal(pageHome("arrow", "idea"), "arrow");
 });

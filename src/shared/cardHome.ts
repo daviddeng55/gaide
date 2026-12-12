@@ -22,3 +22,14 @@ export function cardHome(card: StepCard | null, copy: boolean): CardHome {
   if (card.browser && !open) return "arrow";
   return "notch";
 }
+
+/**
+ * The card's page decides too (it teaches in pages): what came before (the last run, a guess's answer, a question
+ * from earlier, the part's goal) and the idea (why, and the guess) are not code, so a terminal card shows them from
+ * the notch; the pages with the lines to type ("do-0", "do-1"…) stay by the arrow.
+ */
+const NOTCH_PAGES = new Set(["before", "idea"]);
+
+export function pageHome(home: CardHome, page: string | null): CardHome {
+  return home === "terminal" && page && NOTCH_PAGES.has(page) ? "notch" : home;
+}
