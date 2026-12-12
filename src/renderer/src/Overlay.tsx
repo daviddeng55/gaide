@@ -718,8 +718,10 @@ export default function Overlay() {
       {rest && (
         <div className="notch-rest" style={{ left: Math.round((window.innerWidth - NOTCH_REST_W) / 2), width: NOTCH_REST_W }} aria-hidden>
           <div className="cc-glow" />
-          <span className="notch-mark" />
-          <span>{rest.of > 0 ? `${rest.n}/${rest.of}` : ""}</span>
+          <div className="notch-rest-body">
+            <span className="notch-mark" />
+            <span>{rest.of > 0 ? `${rest.n}/${rest.of}` : ""}</span>
+          </div>
         </div>
       )}
       {asks && (
@@ -731,7 +733,7 @@ export default function Overlay() {
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
           <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={bubble.home}>
-            {bubble.home === "notch" && <div className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
+            {bubble.home === "notch" && <div key={stepKey(bubble.card, bubble.text)} className="cc-glow" data-asks={asks ? "" : undefined} aria-hidden />}
             {bubble.home !== "arrow" && (
             <CursorCard
               key={stepKey(bubble.card, bubble.text)}

@@ -2691,13 +2691,14 @@ select:focus {
   line-height: 20px;
   letter-spacing: -0.01em;
   box-shadow: none;
+  transform-origin: 50% 0;
   animation: cc-notch-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* It grows out of the notch: from the top, in the middle. */
 @keyframes cc-notch-in {
   from {
     opacity: 0;
     transform: scale(0.6, 0.3);
-    transform-origin: 50% 0;
   }
 }
 /* The shoulders: where the card meets the top of the screen, its sides curve out, like the notch's own. */
@@ -2820,7 +2821,11 @@ select:focus {
   inset: 0 -1.5px -1.5px;
   border-radius: 0 0 36px 36px;
   background: conic-gradient(from var(--glow-a), var(--glow));
-  animation: glow-turn 6s linear infinite;
+  transform-origin: 50% 0;
+  /* It grows out of the notch with the card (the same keyframes), so it never shows as a block of colour. */
+  animation:
+    cc-notch-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    glow-turn 6s linear infinite;
 }
 .cc-glow::after {
   content: "";
@@ -2865,10 +2870,18 @@ select:focus {
     opacity: 0;
   }
 }
-/* At rest (the terminal card is out, or on a web page): the notch only grows a little, with Gaide's mark and the step. */
+/* At rest (the terminal card is out, or on a web page): the notch only grows a little, with Gaide's mark and the step.
+   Its own layer (isolation), so the glow sits under the black body, not on it. */
 .notch-rest {
   position: absolute;
   top: 0;
+  height: 32px;
+  isolation: isolate;
+  transform-origin: 50% 0;
+  animation: cc-notch-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.notch-rest-body {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2879,26 +2892,26 @@ select:focus {
   color: rgb(235 235 245 / 0.6);
   font: 600 12px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
-  animation: cc-notch-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.notch-rest::before,
-.notch-rest::after {
+.notch-rest-body::before,
+.notch-rest-body::after {
   content: "";
   position: absolute;
   top: 0;
   width: 10px;
   height: 10px;
 }
-.notch-rest::before {
+.notch-rest-body::before {
   left: -10px;
   background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
 }
-.notch-rest::after {
+.notch-rest-body::after {
   right: -10px;
   background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
 }
 .notch-rest .cc-glow {
   border-radius: 0 0 18px 18px;
+  animation: glow-turn 6s linear infinite;
 }
 .notch-rest .cc-glow::after {
   inset: 0 -2px -4px;

@@ -53,7 +53,7 @@ export async function smokeNotch(c: DevContext, dir: string) {
 
   // 4. A click on a web page: no card; the arrow carries a short label.
   await c.overlay.point({ x: d.x + d.width - 340, y: d.y + 300 }, "Click Download", {
-    card: { title: "Get the data", n: 1, of: 7, browser: true, say: "Click **Download**. It saves auto-mpg.csv to your Downloads folder." },
+    card: { title: "Get the data", n: 1, of: 7, browser: true, say: "Click Download. It saves auto-mpg.csv to your Downloads folder." },
   });
   await wait(1500);
   await shot("4-browser.png");
