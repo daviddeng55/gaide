@@ -8,45 +8,80 @@
 your guess with the result. (Only Gaide's own cards are recorded, not the apps behind them, and some moments are held longer
 so you can read them.)*
 
-Gaide is a **working prototype**. I built it with [Claude Code](https://claude.com/claude-code). I tested it with automated
-runs, not with users.
+Most tutorials let you copy, paste and nod. Gaide sits on top of your real VS Code and your real terminal, asks what you
+think will happen, and then lets the data tell you if you were right.
+
+> **Honest label:** this is a **working prototype**. I built it with [Claude Code](https://claude.com/claude-code). It was
+> tested with automated runs, not with users.
+
+## Quick, guess
+
+Gaide makes you guess before you run things. Your turn. These are real questions from the courses:
+
+<details>
+<summary><b>You climb Everest in spring. With bottled oxygen, the model gives you an 81% chance of the top. And without it?</b></summary>
+<br>
+11%. The air up there has a third of the oxygen you get at sea level.
+</details>
+
+<details>
+<summary><b>A model that sorts fast food by its nutrition makes one tiny group, all by itself. What is in it?</b></summary>
+<br>
+Giant sharing meals, like 40 McNuggets. Seven items, 1,577 calories on average. Nobody told it what a sharing meal is.
+</details>
+
+<details>
+<summary><b>You predict Premier League results from each team's form. Who wins, you or the bookmakers?</b></summary>
+<br>
+The bookmakers: 58.6% right, against your 48.5%. Sorry. You do find out why.
+</details>
+
+<details>
+<summary><b>You train a small AI to write Netflix plots, then tell it to always play it safe. What does it write?</b></summary>
+<br>
+"the couple and the couple and the world". It gets stuck in a loop, and you learn what "temperature" does.
+</details>
 
 ## Why I built it
 
-When you start with machine learning, it is easy to get stuck on the setup: Python, packages, an editor. After that, it is
-easy to copy code from a video or an AI and not know what it does. I wanted one place that takes you through a real
-project from start to finish, in the real tools, and explains the lines on the way.
+When you start with machine learning, the first boss fight is not the maths. It is Python, packages and an editor. If you
+win that, the next trap is easier to miss: you copy code from a video or an AI, it runs, and you have no idea why.
+
+I wanted one place that takes you through a real project from start to finish, in the real tools, and explains the lines on
+the way.
 
 ## How it works
 
 ![Gaide shows a step, watches your files, checks them with plain code, then shows the next step](docs/images/how-it-works.svg)
 
-**1. Pick a project.** There are 12 courses, each on real, public data. The start page also lets you make a project about
-something you like (this one needs a Gemini API key).
+**1. Pick something you care about.** Spam, Pokémon, Taylor Swift eras, satellite pictures, who wins the match: 12 courses,
+all on real, public data. You can also make a project about your own thing (this one needs a Gemini API key).
 
 ![The start page, with the courses as cards](docs/images/pick.png)
 
-**2. Follow the card.** A small card on your screen shows the next step: what to type, where, and why. The hard lines
-are explained under the code.
+**2. Follow the card.** It says what to type, where, and why. The hard lines are explained right under the code, not in
+another tab.
 
 ![A card that explains a line of code](docs/images/line.png)
 
-**3. Guess first.** Before a run, Gaide asks what you think will happen. After it, Gaide compares your guess with the
-real result.
+**3. Guess, then run it.** Being wrong is the good part: the next card shows your guess next to the real result.
 
 ![A card with a guess question](docs/images/guess.png)
 
-**4. See how far you are.** Gaide keeps your place, so you can stop at any step and come back later.
+**4. Stop when you like.** Gaide keeps your place, so you can close it in the middle and come back later.
 
 ![A project page with its progress](docs/images/progress.png)
 
-Each step is checked with plain code, not AI: is the line in the file, did the script run, did it make its result. So the
+**No AI marks your work.** Plain code does: is the line in the file, did the script run, did it make its result? So the
 courses work with no AI key. With a key, Gaide can also give hints, and **⌥G** (Option-G) answers questions about what is on
 your screen.
 
-There are two looks, Glow and Terminal. You choose one in Settings, and the app, the card and the notch all change.
+## Two looks
 
-![The same card in the Glow look and in the Terminal look](docs/images/looks.png)
+The one at the top is **Glow**. This one is **Terminal**, for people who think everything should be green on black. Pick one
+in Settings, and the app, the card and the notch all change.
+
+![The same step in the Terminal look](docs/images/terminal.gif)
 
 ## Run it
 
