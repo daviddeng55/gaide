@@ -2103,6 +2103,11 @@ select:focus {
 .cc-line-note::before {
   content: "↳ ";
 }
+/* The hanging indent is for the note's own first line: a hard word is a button (a box), took the indent too, and slid
+   over the word before it. */
+.cc-line-note > * {
+  text-indent: 0;
+}
 /* The step's idea, on its own page before what to do: read as the lesson, not as small print. */
 .cc-idea {
   margin: 6px 0 4px;

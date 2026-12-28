@@ -828,8 +828,16 @@ export function CursorCard({
   // step adds to a file that has lines already.
   const appendTo = /^In ([\w.-]+\.py), at the end\b/.exec(card?.say ?? "")?.[1];
   const request = card?.owner === "codingAi";
-  const pieceLabel = (i: number) =>
-    i > 0 ? "Then, right under those, paste:" : appendTo ? `At the end of ${appendTo}, under what's there, paste:` : pieces && pieces.length > 1 ? "Paste these lines:" : null;
+  // Copy takes every line at once, and is on the last page: each page says so. ("Then, right under those, paste:" over a
+  // Copy of all the lines had a learner who typed the first page paste those lines twice.) No Copy: the lines are typed.
+  const pieceLabel = (i: number) => {
+    const many = !!pieces && pieces.length > 1;
+    const end = appendTo ? `at the end of ${appendTo}, under what's there` : null;
+    if (!children) return i > 0 ? "Then, right under those, type:" : end ? `Type ${end}:` : many ? "Type these lines:" : null;
+    if (!many) return end ? `Paste ${end}:` : null;
+    if (i === 0) return `${end ? `To paste ${end}` : "The lines to paste"} (Copy is on the last page):`;
+    return i === pieces.length - 1 ? "The last lines. Copy takes every page's lines at once:" : "The next lines:";
+  };
   const thinkAt = pieces ? Math.max(0, pieces.findIndex((p) => p.lines.some((l) => l.includes("___")))) : 0;
   const doCount = pieces?.length ?? 1;
   // What to type comes right under the row that says to type or paste it: the words after that row (what happens
