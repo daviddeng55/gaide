@@ -132,12 +132,13 @@ function Termed({ text }: { text: string }) {
 }
 
 /** The card's width: 320 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
-const CHAR_PX = 7.0; // one character of the 11.5 px code font
+const CHAR_PX = 7.25; // one character of the 12 px code font (.cc-code)
+const CODE_SIDES = 50; // the card's and the code box's padding, both sides
 export function cardWidth(card: StepCard | null): number {
   if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
   if (!card?.type || card.gaideRuns || card.claude?.state === "walk" || card.claude?.state === "live") return 320;
   const longest = Math.max(...card.type.split("\n").map((l) => l.length));
-  return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + 40)));
+  return Math.round(Math.min(500, Math.max(320, longest * CHAR_PX + CODE_SIDES)));
 }
 
 /** The card hanging from the notch (draft I) is wider: it reads like a sheet at the top of the screen, not a tag. */
@@ -736,7 +737,7 @@ export function CursorCard({
   const stepId = card ? `${card.n}:${card.title}` : "";
   /** The question picked on this card (step and question): Next opens at once (the main process's "picked" comes
    * after). By question: a "From earlier" question answered doesn't open the way past the step's own guess after it. */
-  const [pickedOn, setPickedOn] = useState<string | null>(null);
+  const [pickedOn, setPickedOn] = useState<{ id: string | null; choice: number } | null>(null);
   const guessId = card?.guess ? `${stepId}:${card.guess.question}` : null;
   const [page, setPageState] = useState(() => partOf.get(stepId) ?? 0);
   const setPage = (f: number | ((p: number) => number)) =>
@@ -768,11 +769,12 @@ export function CursorCard({
   }, [guessId]);
   const guessBlock = (g: CardGuess, said?: string) => (
     <GuessBlock
-      g={g}
+      // The answer is marked at once: the main process sends the card again later (it looks for the arrow's place first).
+      g={g.picked === null && pickedOn && pickedOn.id === guessId ? { ...g, picked: pickedOn.choice } : g}
       said={said}
       hot={hotChoice}
       onGuess={(i) => {
-        setPickedOn(guessId);
+        setPickedOn({ id: guessId, choice: i });
         onGuess?.(i);
       }}
     />
@@ -911,7 +913,7 @@ export function CursorCard({
                   // Line by line: the code, then what it does, in another font and colour (never mistaken for code).
                   piece.lines.map((l, k) => (
                     <div key={k} className="cc-line">
-                      <span>{l || " "}</span>
+                      <span className="cc-line-code">{l || " "}</span>
                       {noteFor(piece, k) && (
                         <span className="cc-line-note">
                           <Words text={noteFor(piece, k)} />
@@ -1090,7 +1092,7 @@ export function CursorCard({
   });
 
   // A guess comes before doing: the page with it opens the next only once one is picked (no Next to skip it).
-  const waitsForGuess = !all && parts[shown]?.key === (review ? "before" : "idea") && !!card?.guess && card.guess.picked === null && pickedOn !== guessId;
+  const waitsForGuess = !all && parts[shown]?.key === (review ? "before" : "idea") && !!card?.guess && card.guess.picked === null && pickedOn?.id !== guessId;
   const go = (to: number) => {
     setPage(Math.max(0, Math.min(parts.length - 1, to)));
     window.api.overlayRelease();
@@ -1201,8 +1203,8 @@ export function CursorCard({
             <p>{meaning.means}</p>
           </div>
         )}
-        {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. */}
-        {card?.noPermission && (
+        {/* macOS doesn't let Gaide point (never given, or lost after an update): say so, where they look. Only on the pages with something to do: the others never had an arrow. */}
+        {card?.noPermission && (all || !pageKey || pageKey.startsWith("do-")) && (
           <div className="cc-hint" role="alert">
             <span className="cc-label">Gaide can’t point</span>
             <p>Your Mac turned off Gaide’s Accessibility switch, so there is no arrow. The steps and checks still work.</p>

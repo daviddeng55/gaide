@@ -2084,7 +2084,9 @@ select:focus {
 /* A line of code with its note under it. The note is in the text font, bold and in the accent colour, with an arrow:
    plainly not code, so nobody types it. */
 /* A code line that wraps: its rest is indented by 2 characters, so it reads as one line. */
-.cc-cline {
+.cc-cline,
+.cc-line-code {
+  display: block;
   padding-left: 2ch;
   text-indent: -2ch;
 }
