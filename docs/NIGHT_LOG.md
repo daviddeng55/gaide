@@ -56,7 +56,7 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 It plays the learner in the real app (`src/main/starter-smoke.ts`): it types each file one line at a time and saves after each line, stands in for Python's output (digits.csv, metrics.json, with the real numbers), guesses before each question, commits, and times each step.
 `GAIDE_STARTER_LINE_MS` sets the pause between saves (default 300 ms).
 
-Options (all in README.md): `GAIDE_STARTER_PYTHON=<python>` runs the learner's files for real; `GAIDE_STARTER_DO_TOOLS=1` says yes at the install step so Gaide runs the real line (launch with `HOME=<throwaway folder>`); `GAIDE_STARTER_SHOTS=1` takes a picture of the card at every step; `GAIDE_STARTER_LOOK=character`; `GAIDE_STARTER_STOP_AT=<step>` with `GAIDE_DB` to quit halfway and go on.
+Options (all in DEVELOPMENT.md): `GAIDE_STARTER_PYTHON=<python>` runs the learner's files for real; `GAIDE_STARTER_DO_TOOLS=1` says yes at the install step so Gaide runs the real line (launch with `HOME=<throwaway folder>`); `GAIDE_STARTER_SHOTS=1` takes a picture of the card at every step; `GAIDE_STARTER_LOOK=character`; `GAIDE_STARTER_STOP_AT=<step>` with `GAIDE_DB` to quit halfway and go on.
 
 What it can't do on this Mac, so those steps are skipped:
 - **Install Python and the ML tools** in your real home folder (it puts uv in `~/.local/bin`): only with a throwaway `HOME`, as above.

@@ -22,6 +22,8 @@ bin/
 *.db-shm
 *.png
 !resources/*.png
+# The README's pictures (docs/images/): Gaide's own windows with test data, never the screen.
+!docs/images/*.png
 *.mov
 *.mp4
 
