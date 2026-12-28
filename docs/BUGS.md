@@ -1,3 +1,19 @@
+# Before going public (27 Dec 2026, branch polish/public)
+
+Every course on the start page (12) was checked again: `check:courses` with real data, and a full learner run in the app,
+first step to last (`GAIDE_SMOKE_LEARNER`, By Hand).
+
+**Fixed:**
+
+1. **The card didn't move when grabbed between its progress bar and its title.** The overlay took the press, but nothing on the card did.
+2. **The first card could get lost on a busy Mac.** Gaide sent it when the overlay had loaded, sometimes just before the overlay listened.
+3. **Words inside file names were underlined as hard words** (`features.py`, `raw_cars.csv`).
+4. **No space** under the card's title and under a guess's answers.
+5. Car Fuel: "the worst five" named four cars. Clothes Pictures: a number no run prints (3.7). Spam Catcher: fine-tuning takes 2 to 5 minutes, not one and a half.
+
+**Not checked by these runs:** the arrow on real buttons (Terminal has no Accessibility), the web pages of the "find it
+yourself" steps in a real browser, and With Claude mode.
+
 # Bug sweep: every course and step (3 Dec 2026, branch fix/bug-sweep)
 
 ## How it was checked

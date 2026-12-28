@@ -189,10 +189,12 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     const seen: { own: string[]; other: string[] } | undefined = await page()?.executeJavaScript(`window.__drag.stop()`);
     const after = o.overlay.peeking.zones.bubble;
     const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
-    const wrong = !moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4;
+    // A tall card stops at the screen's edge (8 points from it): it never leaves the screen.
+    const stopY = Math.max(8, Math.min(d.height - before.h - 8, before.y + dy)) - before.y;
+    const wrong = !moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - stopY) > 4;
     if (seen?.other.length) log(`  the Mac's own pointer sent ${seen.other.length} event(s) during the drag, left out: ${seen.other.slice(0, 3).join("; ")}`);
     if (wrong) log(`  the drag's events: pressed on ${under}; ${seen?.own.join("; ")}`);
-    if (wrong) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
+    if (wrong) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${stopY})`);
     if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
     log(`  dragged the card by ${JSON.stringify(moved)}`);
     fake = null;
