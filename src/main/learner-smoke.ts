@@ -157,6 +157,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     fake = { x: d.x + from.x, y: d.y + from.y };
     await wait(300);
     if (!o.overlay.peeking.clickable) fail(`${tag}: the card's top bar didn't take the press`);
+    const under = await page()?.executeJavaScript(`(() => {
+      const box = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r ? q + " " + [r.x, r.y, r.right, r.bottom].map(Math.round).join(",") : q + " none"; };
+      const e = document.elementFromPoint(${from.x}, ${from.y});
+      return (e ? e.tagName + "." + e.className : "nothing") + " (" + box(".cc") + "; " + box(".cc-bar") + "; " + box(".cc-title") + ")";
+    })()`);
     // The overlay takes the mouse during a drag, so the Mac's own pointer (somewhere else: someone using the Mac) sends
     // its events to the page too, and would end the drag. Only this drag's own events go on; the others are counted.
     const points = [0, 1, 2, 3, 4, 5].map((k) => `${from.x - 30 * k},${from.y + (dy / 5) * k}`);
@@ -186,7 +191,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
     const wrong = !moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4;
     if (seen?.other.length) log(`  the Mac's own pointer sent ${seen.other.length} event(s) during the drag, left out: ${seen.other.slice(0, 3).join("; ")}`);
-    if (wrong) log(`  the drag's events: ${seen?.own.join("; ")}`);
+    if (wrong) log(`  the drag's events: pressed on ${under}; ${seen?.own.join("; ")}`);
     if (wrong) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
     if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
     log(`  dragged the card by ${JSON.stringify(moved)}`);
@@ -241,7 +246,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     // Claude Code's changes are seen in a Git repository (the setup's own step makes it).
     if (mode === "claude") await sh("git init -q", project, 10_000);
     const setup = plan.milestones.filter((m) => m.kind === "setup").flatMap((m) => m.steps);
-    for (const s of setup) if (s.title !== "Install Python and the ML tools") o.db.setStepStatus(s.id, "done");
+    for (const s of setup) if (process.env.GAIDE_SMOKE_VENV || s.title !== "Install Python and the ML tools") o.db.setStepStatus(s.id, "done");
     // Every course installs the same tools: GAIDE_SMOKE_VENV uses a .venv an earlier run installed (macOS scans a new
     // one for a minute or two at its first import).
     const ready = process.env.GAIDE_SMOKE_VENV;
@@ -321,6 +326,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         const main = webContents.getAllWebContents().find((w) => !w.getURL().includes("#/overlay") && /index\.html|localhost/.test(w.getURL()));
         await main?.executeJavaScript(`location.hash = "#/project/${planId}"`);
         await wait(2000);
+        if (process.env.GAIDE_SMOKE_README) await main?.insertCSS(`[role="alert"].bg-orange-soft { display: none }`), await wait(300);
         if (main) writeFileSync(join(o.dir, "zz-now-page.png"), (await main.capturePage()).toPNG());
         break;
       }

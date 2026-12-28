@@ -2142,6 +2142,10 @@ select:focus {
 }
 
 /* The card's top bar and the step's title: grab them to move the card (they take the press, like a button). */
+/* The card takes it too: the gap between the two is part of the handle (CursorCard.tsx press). */
+.cc:has(> [data-grip]) {
+  pointer-events: auto;
+}
 .cc-bar[data-grip],
 .cc-title[data-grip] {
   pointer-events: auto;

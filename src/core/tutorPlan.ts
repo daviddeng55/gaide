@@ -639,7 +639,7 @@ function given(s: TutorStep, fresh: boolean, search: string): NewStep {
   const where = fresh ? `In VS Code's file list on the left, move the pointer over your folder's name and click the **New File** icon (a page with a +). Type \`${s.file}\` and press Return: the empty file opens.` : `In VS Code, click **${s.file}** in the file list and click at the end of its last line. Press Return twice.`;
   return {
     ...base,
-    instructions: `${where} The AI wrote these lines for you: they do the work around the ML (${s.explain!.replace(/[.\s]+$/, "")}). Copy them, paste them into the file and press ⌘S.`,
+    instructions: `${where} The AI wrote these lines for you: they do the work around the ML. ${s.explain!.replace(/[.\s]+$/, "")}. Copy the lines, paste them into the file and press ⌘S.`,
     bubble: fresh ? fit(`Make ${s.file} here with New File. Paste the AI's lines and press ⌘S`) : fit(`In ${s.file}, at the end: paste the AI's lines. Then press ⌘S`),
     owner: "ai",
   };
