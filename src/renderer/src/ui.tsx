@@ -16,7 +16,7 @@ import {
 export const cx = (...c: (string | false | null | undefined)[]) =>
   c.filter(Boolean).join(" ");
 
-/** Gaide's mark: the arrow, white on its own blue. */
+/** Gaide's mark: the arrow, white on the look's own colour. */
 export function Logo({ size = 20 }: { size?: number }) {
   return (
     <svg
@@ -72,6 +72,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      data-btn={variant}
       className={cx(
         "inline-flex shrink-0 items-center justify-center whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-45",
         VARIANT[variant],
@@ -125,7 +126,7 @@ export function Toolbar({
   return (
     <header className="drag sticky top-0 z-30 grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-sep bg-bg/80 px-5 backdrop-blur-xl">
       <div className="min-w-0">
-        <h1 className="truncate text-[13px] leading-tight font-semibold">
+        <h1 className="page-name truncate text-[13px] leading-tight font-semibold">
           {title}
         </h1>
         {meta && (
@@ -1045,7 +1046,7 @@ export function Confirm({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/15"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55"
       onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div

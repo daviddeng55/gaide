@@ -167,7 +167,7 @@ function FitLine() {
   return (
     <div>
       <p className="text-[13px] leading-snug text-label-2">
-        Each dot is a real car: its weight, and how far it goes on a gallon. The blue line is a guess for every weight; each orange line is how far one guess is off. The error is the average of those distances. Height moves the line up and down; tilt turns it. Try to make the error small.
+        Each dot is a real car: its weight, and how far it goes on a gallon. The long line is a guess for every weight; each short orange line is how far one guess is off. The error is the average of those distances. Height moves the line up and down; tilt turns it. Try to make the error small.
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-[520px]" role="img" aria-label="Real cars, weight against mpg, with a line through them">
         <text x={PAD + 8} y={12} className="fill-current text-label-2" fontSize={13}>
@@ -489,7 +489,7 @@ function Filter() {
             )}
             <rect x={c * PX} y={r * PX} width={PX} height={PX} fill="none" stroke="currentColor" strokeWidth={2} className="text-label" />
           </svg>
-          <figcaption className="mt-1 text-center text-[12px] text-label-2">The output (blue +, orange −)</figcaption>
+          <figcaption className="mt-1 text-center text-[12px] text-label-2">The output (orange is minus)</figcaption>
         </figure>
       </div>
       <p className="mt-2 text-[13px] leading-snug tabular-nums">

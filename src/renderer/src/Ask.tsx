@@ -32,7 +32,8 @@ export default function Ask() {
   const s = view?.screen;
 
   return (
-    <div className="flex h-screen flex-col bg-panel text-label">
+    <div className="ask relative flex h-screen flex-col bg-panel text-label">
+      <div className="app-rim" aria-hidden />
       <form
         className="flex items-center gap-2.5 border-b border-sep px-3.5 py-3"
         onSubmit={(e) => {

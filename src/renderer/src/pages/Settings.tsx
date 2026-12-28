@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import AccessibilityHelp from "../AccessibilityHelp.tsx";
 import { KEY_PAGE, KeyForm } from "../KeyForm.tsx";
-import type { Dial } from "../../../shared/ipc.ts";
+import type { AppLook, Dial } from "../../../shared/ipc.ts";
 import { useAi, useGuide, useStatus, useTeach } from "../hooks.ts";
+import { useLook } from "../look.ts";
 import { Button, Dot, FormRow, Group, Input, Kbd, Lead, Logo, Page, Row, Segmented, Toolbar } from "../ui.tsx";
 
 const DIALS: { value: Dial; label: string; about: string }[] = [
@@ -103,6 +104,10 @@ export default function Settings() {
             </FormRow>
           </Group>
 
+          <Group title="Look" footer="The app, the card on your screen and the notch change together.">
+            <LookPicker />
+          </Group>
+
           <Group
             title="Guide"
             footer={
@@ -190,5 +195,38 @@ export default function Settings() {
         </div>
       </Page>
     </>
+  );
+}
+
+const LOOKS: { value: AppLook; name: string; about: string }[] = [
+  { value: "glow", name: "Glow", about: "Black, with a rainbow edge" },
+  { value: "terminal", name: "Terminal", about: "Green on black, in pixels" },
+];
+
+/** Two small pictures of Gaide, one in each look (drawn in looks.css): the app window, the notch and a card. */
+function LookPicker() {
+  const look = useLook();
+  return (
+    <div className="look-picker" role="radiogroup" aria-label="Look">
+      {LOOKS.map((l) => (
+        <button key={l.value} type="button" role="radio" aria-checked={look === l.value} className="look-choice" onClick={() => void window.api.look.set(l.value)}>
+          <span className="look-mini" data-mini={l.value} aria-hidden>
+            <i className="mini-win">
+              <b />
+              <u />
+              <u />
+            </i>
+            <i className="mini-notch" />
+            <i className="mini-card">
+              <b />
+              <u />
+              <em />
+            </i>
+          </span>
+          <b>{l.name}</b>
+          <span>{l.about}</span>
+        </button>
+      ))}
+    </div>
   );
 }

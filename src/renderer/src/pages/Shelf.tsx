@@ -6,6 +6,8 @@ import { Check, Play, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CourseCard, ProjectSummary } from "../../../shared/ipc.ts";
 import type { Route } from "../hooks.ts";
+import { useLook } from "../look.ts";
+import { Pixels } from "../Pixels.tsx";
 import { cx } from "../ui.tsx";
 
 type Go = (r: Route | string) => void;
@@ -163,6 +165,12 @@ export function CourseShelf({
 
 /** Each course's picture: what its data looks like. Decoration only; the title says the same in words. */
 export function Art({ id }: { id: string }) {
+  const look = useLook();
+  const art = artOf(id);
+  return art && look === "terminal" ? <Pixels>{art}</Pixels> : art;
+}
+
+function artOf(id: string): ReactNode {
   if (id === "car-mpg") return <CarArt />;
   if (id === "clothes-images") return <ClothesArt />;
   if (id === "spotify-genres") return <SongArt />;

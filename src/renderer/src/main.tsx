@@ -5,7 +5,10 @@ import Ask from "./Ask.tsx";
 import Overlay from "./Overlay.tsx";
 import { Button, EmptyState } from "./ui.tsx";
 import "@fontsource/syne/latin-700.css";
+import "@fontsource/pixelify-sans/latin-400.css";
 import "./index.css";
+import "./looks.css";
+import "./look.ts";
 
 // Three kinds of window share this page, picked by the hash: #/overlay (the arrow and bubble on screen),
 // #/ask (the ⌥G panel), and everything else is the app window (#/home, #/new, #/project/…, #/settings).

@@ -34,9 +34,9 @@ export default function Skills({ go }: { go: (r: Route | string) => void }) {
         {skills && (
           <Group>
             {skills.map((s) => (
-              <div key={s.id} className={cx("flex items-start gap-3 px-4 py-3", !s.first && "opacity-55")}>
+              <div key={s.id} className={cx("flex items-start gap-3 px-4 py-3", !s.first && "text-label-2")}>
                 <span
-                  className={cx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", s.first ? "bg-green text-white" : "border-[1.5px] border-field-border")}
+                  className={cx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", s.first ? "bg-green text-black" : "border-[1.5px] border-field-border")}
                   aria-label={s.first ? "Done" : "Not yet"}
                 >
                   {s.first && <Check size={12} strokeWidth={3} />}

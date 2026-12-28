@@ -22,7 +22,8 @@ own commit, and typecheck and tests (548) pass after each one.
 
 ## 2–4. Done (2026-12-27, branch polish/public)
 
-- **One blue:** `#2f6fed` in every window. The Mac's own accent colour is no longer read, and the code that fed it is
+- **One accent per look** (2026-12-27: the white look with one blue became two looks, Glow and Terminal;
+  `src/renderer/src/looks.css`). Before that: one blue, `#2f6fed`, in every window. The Mac's own accent colour is no longer read, and the code that fed it is
   gone. Group titles are grey, not violet. (The dark card on screen keeps its chosen look: green in the terminal card,
   purple from the notch.)
 - **Progress counts:** the card's bar and label agree with the project page (step 5 of 50 = 4 done). Two counts were

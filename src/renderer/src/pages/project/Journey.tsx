@@ -5,8 +5,8 @@ import { AppWindow, Download, FileCode2, GitBranch, Globe, Monitor, MousePointer
 import type { RunnerView } from "../../../../shared/ipc.ts";
 import type { Check, Step } from "../../../../shared/plan.ts";
 
-/** Calm hues, one per part, in order. Each holds 3:1 against white for icons and the path. */
-const HUES = ["#7a6ae6", "#2f6fed", "#0f8f84", "#d4573c", "#b87500", "#b8458a", "#2f8f4a"];
+/** One hue per part, in order, from the look (looks.css). Each holds 3:1 against the page for icons and the path. */
+const HUES = [1, 2, 3, 4, 5, 6, 7].map((n) => `var(--hue-${n})`);
 
 type Part = { title: string; steps: RunnerView["steps"]; hue: string };
 

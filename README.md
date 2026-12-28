@@ -54,7 +54,7 @@ a temporary database) and never touches the Keychain.
 | `GAIDE_SMOKE_RESUME=1` | Resume-at-launch |
 | `GAIDE_BENCH_POINTING=<dir>` | Pointing accuracy in VS Code, Terminal and Chrome (switches apps for ~1 min) |
 | `GAIDE_AI=mock` | A pretend AI with canned answers (only with `GAIDE_DB`) |
-| `GAIDE_THEME=light\|dark` | Force the theme for screenshots |
+| `GAIDE_LOOK=glow\|terminal` | Use this look for screenshots (the saved one stays) |
 
 ## Where things are
 

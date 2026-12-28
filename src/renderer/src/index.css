@@ -1,11 +1,9 @@
 @import "tailwindcss";
 
 /*
- * One look: white and quiet. Black ink, grey for what matters less, hairlines in place of boxes, and one blue for the
- * thing to do next.
- * - The app window (`.app`, further down) sets its own tokens: the same white, with Gaide's blue as the accent.
- * - The guide on screen and the ⌥G panel use the colours below, light even in the Mac's dark mode, with the same blue.
- * The dark card on screen has its own (`.cc`): green in the terminal look, purple from the notch.
+ * The shapes of every part of Gaide: sizes, spacing, motion. Two looks sit on top (looks.css, Settings → Look): Glow and
+ * Terminal. They set the colours, the letters, the corners and the edges, and they cover every window, so the app, the
+ * card, the notch and the ⌥G panel always match. The light colours below are the ground they replace.
  *
  * `@theme inline`: a class such as `bg-accent` reads `--accent` at the element that uses it, so `.app` can change it.
  */
@@ -495,7 +493,7 @@ select:focus {
   height: 18px;
   border-radius: 50%;
   background: var(--green);
-  color: #fff;
+  color: var(--on-accent);
   opacity: 0;
   transform: scale(0.5);
   transition:
@@ -644,7 +642,7 @@ select:focus {
   margin-bottom: 3px;
   font: 600 13px/15px var(--font-sans);
   letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+  color: color-mix(in srgb, var(--bubble-ink) 64%, transparent);
 }
 /* What to type: the lines as they go in the file, with their indents. */
 /* 20 lines: the longest file the starter has you type (model.py: 15 lines, one wraps) fits whole. The overlay can't
@@ -749,7 +747,7 @@ select:focus {
 .cc-choice[data-picked] {
   background: var(--accent);
   box-shadow: none;
-  color: #fff;
+  color: var(--on-accent);
 }
 .cc-choice[data-other] {
   opacity: 0.45;
@@ -775,7 +773,7 @@ select:focus {
   line-height: 17.5px;
 }
 .cc-result {
-  margin-top: 0;
+  margin-top: 6px;
 }
 .cc-result[data-right] {
   background: color-mix(in srgb, var(--green) 10%, transparent);
@@ -1043,13 +1041,8 @@ select:focus {
   min-height: 22px;
 }
 
-/* ---------- the app window: white, with hairlines ----------
- * The whole app window (the sidebar and every page) has one set of colours: a dark blue ground, cool white ink, cyan
- * for the hologram (lines, panels, headings) and one acid green for the thing to do next. It is dark in light mode
- * too. The colours are set on `.app` (App.tsx), so the two other windows, the guide on screen and the ⌥G panel, keep
- * the system's colours. Home draws the full hologram (below); the other pages get the ground, a faint cyan grid and
- * glass panels (`.glass`), so that forms and long text stay easy to read.
- */
+/* ---------- the app window ----------
+ * Its own shadows and sizes. The colours here are replaced by the look (looks.css). */
 .app {
   --ink: #1d1d1f;
   --holo: #8b7ff0; /* violet, the second colour: labels, the orb, steps still to come (the Home figure reads it) */
@@ -1104,8 +1097,7 @@ select:focus {
 .app-main {
   background: var(--bg);
 }
-/* The page you're on, in the sidebar: a white card on the grey (App.tsx). */
-/* A panel: Settings' and New Project's groups, and other boxes on the pages. White, with a hairline. */
+/* A panel: Settings' and New Project's groups, and other boxes on the pages, with a hairline. */
 .glass {
   border: 1px solid var(--sep);
   background: var(--glass);
@@ -1276,7 +1268,7 @@ select:focus {
   padding: 18px 20px 20px;
   border: 1px solid color-mix(in srgb, var(--violet) 18%, transparent);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--glass);
   box-shadow: 0 16px 40px -24px color-mix(in srgb, var(--violet) 55%, transparent);
   overflow: hidden;
   transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -1809,7 +1801,7 @@ select:focus {
   border-radius: 99px;
   background: var(--accent);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: 500 14px/1.2 var(--font-sans);
   cursor: default;
   transition: background 120ms ease-out;
@@ -1956,7 +1948,7 @@ select:focus {
 }
 .cc-tutor-btn[data-primary] {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 .cc-tutor-btn:hover {
   filter: brightness(1.08);
@@ -2024,7 +2016,7 @@ select:focus {
 .cc-page-btn[data-primary] {
   border-color: transparent;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 /* Where the lines on the card go, in words ("At the end of look.py, under what's there, type:"). */
@@ -2127,7 +2119,7 @@ select:focus {
 .cc-page-wait {
   font-size: 12.5px;
   line-height: 30px;
-  color: color-mix(in srgb, var(--bubble-ink) 55%, transparent);
+  color: color-mix(in srgb, var(--bubble-ink) 66%, transparent);
 }
 /* A code word in a note: the note's colour, in the code font, so it reads as the word on the line above. */
 .cc-line-note .guide-code {
@@ -2335,7 +2327,7 @@ select:focus {
 }
 .cc-tutor-btn[data-round][data-primary] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* What's happening, in one line under what to do: a coloured dot, then the words. */
@@ -2386,7 +2378,7 @@ select:focus {
   gap: 4px;
   padding: 3px 0;
   font-size: 12.5px;
-  color: color-mix(in srgb, var(--bubble-ink) 60%, transparent);
+  color: color-mix(in srgb, var(--bubble-ink) 68%, transparent);
 }
 .cc-more-n {
   margin-left: 4px;
@@ -2694,7 +2686,8 @@ select:focus {
 /* ---------- the card from the notch: G "Intelligence" (draft I, 2026-12-12; mockups/apple.py, intel.py) ----------
    Black like the notch, it hangs from the top of the screen with curved shoulders, in Apple's font and dark colours,
    and a slow rainbow glow (the Apple Intelligence colours) runs round its edge. It sits on top of look A: only the
-   colours, font, corners and buttons change. Code stays in the code font. */
+   colours, font, corners and buttons change. Code stays in the code font. `data-skin` is the look picked in Settings
+   (looks.css): in Glow, the card with code looks like this too. */
 @property --glow-a {
   syntax: "<angle>";
   inherits: false;
@@ -2708,7 +2701,7 @@ select:focus {
 :root {
   --glow: #bc82f3, #f5b9ea, #8d9fff, #aa6eee, #ff6778, #ffba71, #c686ff, #bc82f3;
 }
-.cc[data-home="notch"] {
+.cc[data-skin="glow"] {
   --bubble: #000;
   --bubble-ink: rgb(255 255 255 / 0.92);
   --bubble-edge: rgb(255 255 255 / 0.12);
@@ -2716,16 +2709,24 @@ select:focus {
   --accent-soft: rgb(198 134 255 / 0.14);
   --green: #30d158;
   --orange: #ff9f0a;
-  /* Under the menu bar (and the camera), where the words start. */
-  padding: 46px 22px 20px;
-  border-radius: 0 0 34px 34px;
+  padding: 18px 22px 20px;
+  border-radius: 28px;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 20px;
   letter-spacing: -0.01em;
   box-shadow: none;
+}
+/* At the notch, in both looks: it hangs from the top of the screen. */
+.cc[data-home="notch"] {
+  /* Under the menu bar (and the camera), where the words start. */
+  padding: 34px 14px 14px;
   transform-origin: 50% 0;
   animation: cc-notch-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cc[data-skin="glow"][data-home="notch"] {
+  padding: 46px 22px 20px;
+  border-radius: 0 0 34px 34px;
 }
 /* It grows out of the notch: from the top, in the middle. */
 @keyframes cc-notch-in {
@@ -2735,76 +2736,76 @@ select:focus {
   }
 }
 /* The shoulders: where the card meets the top of the screen, its sides curve out, like the notch's own. */
-.cc[data-home="notch"]::before,
-.cc[data-home="notch"]::after {
+.cc[data-skin="glow"][data-home="notch"]::before,
+.cc[data-skin="glow"][data-home="notch"]::after {
   content: "";
   position: absolute;
   top: 0;
   width: 12px;
   height: 12px;
 }
-.cc[data-home="notch"]::before {
+.cc[data-skin="glow"][data-home="notch"]::before {
   left: -12px;
   background: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px);
 }
-.cc[data-home="notch"]::after {
+.cc[data-skin="glow"][data-home="notch"]::after {
   right: -12px;
   background: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px);
 }
-.cc[data-home="notch"][data-done] {
+.cc[data-skin="glow"][data-done] {
   box-shadow: inset 0 0 0 1.5px var(--green);
 }
-.cc[data-home="notch"] .cc-bar {
+.cc[data-skin="glow"] .cc-bar {
   margin: 0 0 12px;
   padding: 0;
   border-bottom: 0;
   font: 600 12.5px/1 var(--font-sans);
   color: rgb(235 235 245 / 0.5);
 }
-.cc[data-home="notch"] .cc-track,
-.cc[data-home="notch"] .cc-progress {
+.cc[data-skin="glow"] .cc-track,
+.cc[data-skin="glow"] .cc-progress {
   height: 4px;
   border-radius: 99px;
 }
-.cc[data-home="notch"] .cc-progress {
+.cc[data-skin="glow"] .cc-progress {
   background: linear-gradient(90deg, #8d9fff, #bc82f3, #ff6778);
 }
-.cc[data-home="notch"][data-done] .cc-progress {
+.cc[data-skin="glow"][data-done] .cc-progress {
   background: var(--green);
 }
-.cc[data-home="notch"] .cc-check {
+.cc[data-skin="glow"] .cc-check {
   border-radius: 50%;
 }
-.cc[data-home="notch"] .cc-title {
+.cc[data-skin="glow"] .cc-title {
   font-size: 20px;
   font-weight: 600;
   line-height: 24px;
   letter-spacing: -0.02em;
   color: #fff;
 }
-.cc[data-home="notch"] .cc-title::before {
+.cc[data-skin="glow"] .cc-title::before {
   content: none;
 }
-.cc[data-home="notch"] .cc-label,
-.cc[data-home="notch"] .cc-done-btn,
-.cc[data-home="notch"] .cc-page-btn,
-.cc[data-home="notch"] .guide-copy,
-.cc[data-home="notch"] .cc-tutor-btn,
-.cc[data-home="notch"] .cc-bar {
+.cc[data-skin="glow"] .cc-label,
+.cc[data-skin="glow"] .cc-done-btn,
+.cc[data-skin="glow"] .cc-page-btn,
+.cc[data-skin="glow"] .guide-copy,
+.cc[data-skin="glow"] .cc-tutor-btn,
+.cc[data-skin="glow"] .cc-bar {
   font-family: var(--font-sans);
 }
-.cc[data-home="notch"] .cc-label {
+.cc[data-skin="glow"] .cc-label {
   font-size: 12.5px;
   font-weight: 600;
   color: rgb(235 235 245 / 0.55);
 }
 /* Apple's buttons: round ends, a soft grey fill; the one to press next is filled. */
-.cc[data-home="notch"] .cc-choice,
-.cc[data-home="notch"] .cc-done-btn,
-.cc[data-home="notch"] .cc-page-btn,
-.cc[data-home="notch"] .cc-tutor-btn,
-.cc[data-home="notch"] .guide-copy,
-.cc[data-home="notch"] .cc-chip {
+.cc[data-skin="glow"] .cc-choice,
+.cc[data-skin="glow"] .cc-done-btn,
+.cc[data-skin="glow"] .cc-page-btn,
+.cc[data-skin="glow"] .cc-tutor-btn,
+.cc[data-skin="glow"] .guide-copy,
+.cc[data-skin="glow"] .cc-chip {
   border: 0;
   border-radius: 99px;
   background: rgb(120 120 128 / 0.32);
@@ -2813,35 +2814,35 @@ select:focus {
   font-size: 13px;
   font-weight: 500;
 }
-.cc[data-home="notch"] .cc-chip[data-kind="app"] {
+.cc[data-skin="glow"] .cc-chip[data-kind="app"] {
   background: none;
   color: var(--accent);
 }
-.cc[data-home="notch"] .cc-done-btn,
-.cc[data-home="notch"] .cc-page-btn[data-primary] {
+.cc[data-skin="glow"] .cc-done-btn,
+.cc[data-skin="glow"] .cc-page-btn[data-primary] {
   background: #fff;
   color: #000;
   font-weight: 600;
 }
-.cc[data-home="notch"] .cc-done-btn[data-hot] {
+.cc[data-skin="glow"] .cc-done-btn[data-hot] {
   background: rgb(255 255 255 / 0.85);
 }
-.cc[data-home="notch"] .cc-code {
+.cc[data-skin="glow"] .cc-code {
   border-radius: 12px;
   background: rgb(120 120 128 / 0.24);
   box-shadow: none;
 }
-.cc[data-home="notch"] .cc-guess,
-.cc[data-home="notch"] .cc-claude,
-.cc[data-home="notch"] .cc-hint,
-.cc[data-home="notch"] .cc-ran,
-.cc[data-home="notch"] .cc-tutor,
-.cc[data-home="notch"] .cc-result,
-.cc[data-home="notch"] .cc-alert {
+.cc[data-skin="glow"] .cc-guess,
+.cc[data-skin="glow"] .cc-claude,
+.cc[data-skin="glow"] .cc-hint,
+.cc[data-skin="glow"] .cc-ran,
+.cc[data-skin="glow"] .cc-tutor,
+.cc[data-skin="glow"] .cc-result,
+.cc[data-skin="glow"] .cc-alert {
   border-radius: 16px;
 }
 /* Claude at work: a rounded block inside the notch card, not a strip to its edges. */
-.cc[data-home="notch"] .cc-walk {
+.cc[data-skin="glow"] .cc-walk {
   margin: 10px 0 0;
   padding: 10px 14px 12px;
   border-top: 0;
@@ -2849,12 +2850,12 @@ select:focus {
   background: rgb(120 120 128 / 0.18);
   box-shadow: none;
 }
-.cc[data-home="notch"] .cc-status,
-.cc[data-home="notch"] .cc-more {
+.cc[data-skin="glow"] .cc-status,
+.cc[data-skin="glow"] .cc-more {
   border-top-color: rgb(255 255 255 / 0.1);
 }
 /* The glow, behind the card: a sharp rim and a soft haze, turning slowly. Brighter while a question waits. */
-.cc-pop[data-home="notch"] {
+.cc-pop {
   position: relative;
 }
 .cc-glow {
@@ -3176,7 +3177,7 @@ select:focus {
   place-items: center;
   padding-left: 3px;
   border-radius: 999px;
-  color: var(--ink);
+  color: #101014;
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.5);
   opacity: 0;
@@ -3681,7 +3682,7 @@ button.flow-back:hover {
   padding: 8px 18px;
   border-radius: 999px;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 .shelf-card-big:hover:not(:disabled) .shelf-action {
   text-decoration: none;
@@ -3738,7 +3739,7 @@ button.flow-back:hover {
   height: 40px;
   border-radius: 12px;
   color: var(--part);
-  background: color-mix(in srgb, var(--part) 12%, white);
+  background: color-mix(in srgb, var(--part) 18%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--part) 34%, transparent);
 }
 /* The code to copy, on the step's sheet: a hairline in the part's colour, so it reads as its own block. */
@@ -3779,7 +3780,7 @@ button.flow-back:hover {
   height: 12px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: white;
+  background: var(--bg);
   box-shadow:
     inset 0 0 0 3px var(--part),
     0 1px 3px rgb(0 0 0 / 0.18);
@@ -3807,7 +3808,7 @@ button.flow-back:hover {
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--part) 10%, white);
+  background: color-mix(in srgb, var(--part) 14%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--part) 36%, transparent);
   animation: win-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -3818,7 +3819,7 @@ button.flow-back:hover {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  color: white;
+  color: var(--on-accent);
   background: var(--part);
   box-shadow: 0 6px 14px -6px var(--part);
   animation: win-pop 640ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
@@ -4016,6 +4017,8 @@ button.flow-back:hover {
   color: #1b1d2a;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.5);
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -4031,18 +4034,15 @@ button.flow-back:hover {
   flex-direction: column;
   gap: 2px;
   margin-top: 18px;
-  padding: 14px 16px 14px 18px;
+  padding: 14px 16px;
   border: 1.5px solid var(--color-field-border, rgb(0 0 0 / 0.1));
-  border-left: 4px solid var(--part);
   border-radius: 12px;
   background: var(--color-elevated, white);
   font-size: 15px;
 }
 .now-first-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--part);
 }
 .now-path {
@@ -4084,7 +4084,7 @@ button.flow-back:hover {
 .now-path li[data-first] .now-stop {
   border-color: var(--part);
   background: var(--part);
-  color: white;
+  color: var(--on-accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--part) 22%, transparent);
 }
 .now-stop-name {

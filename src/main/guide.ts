@@ -880,6 +880,11 @@ export class GuideService {
     await this.runner?.reshow(); // the step on screen, in the new look
   }
 
+  /** Draws the step on screen again (the look of the whole app changed). */
+  async reshow() {
+    await this.runner?.reshow();
+  }
+
   stopAutoSetup() {
     this.db.setState(AUTO_SETUP, null);
     this.push();

@@ -8,7 +8,7 @@ import { AxHelper } from "../core/ax.ts";
 import { GuideDb } from "../core/db.ts";
 import { TARGETS, type TargetName } from "../core/targets.ts";
 import { APP_NAME, DEFAULT_MODEL_ID } from "../shared/config.ts";
-import type { AppStatus, Dial, GuideView, HintLevel, PlanEdit } from "../shared/ipc.ts";
+import { DEFAULT_APP_LOOK, isAppLook, type AppLook, type AppStatus, type Dial, type GuideView, type HintLevel, type PlanEdit } from "../shared/ipc.ts";
 import { anchorPoint } from "../shared/pointing.ts";
 import { AiService } from "./ai.ts";
 import { AskService } from "./ask.ts";
@@ -77,6 +77,13 @@ function savedBounds(): Electron.Rectangle | null {
   } catch {
     return null;
   }
+}
+
+const APP_LOOK = "app.look";
+/** The look picked in Settings (Glow at first). */
+function appLook(): AppLook {
+  const v = process.env.GAIDE_LOOK ?? db.getState(APP_LOOK);
+  return isAppLook(v) ? v : DEFAULT_APP_LOOK;
 }
 
 function createMainWindow() {
@@ -332,6 +339,14 @@ function registerIpc() {
   ipcMain.handle("guide:guess", (_e, choice: unknown) => typeof choice === "number" && guide.guess(choice));
   ipcMain.handle("guide:do-setup", (_e, always: unknown) => guide.doSetup(always === true));
   ipcMain.handle("guide:stop-auto-setup", () => guide.stopAutoSetup());
+  // How all of Gaide looks. GAIDE_LOOK: the look for a development run's pictures.
+  ipcMain.on("look:get", (e) => (e.returnValue = appLook()));
+  ipcMain.handle("look:set", async (_e, look: unknown) => {
+    if (!isAppLook(look)) return;
+    db.setState(APP_LOOK, look);
+    broadcast("look:change", look);
+    await guide.reshow(); // the card on screen is measured again: its letters and edges changed
+  });
   ipcMain.handle("guide:set-look", (_e, look: unknown) => guide.setLook(look));
   ipcMain.handle("guide:check-accessibility", () => guide.checkAccessibility());
   ipcMain.handle("guide:accessibility-settings", () => openAccessibilityPane());
@@ -404,7 +419,7 @@ else {
     }
   });
   void app.whenReady().then(() => {
-    if (process.env.GAIDE_THEME === "light" || process.env.GAIDE_THEME === "dark") nativeTheme.themeSource = process.env.GAIDE_THEME;
+    nativeTheme.themeSource = "dark"; // both looks are dark: the Mac's own parts (menus, scroll bars, the frost) too
     const dataDir = app.getPath("userData");
     mkdirSync(dataDir, { recursive: true });
     db = new GuideDb(throwawayDb ?? join(dataDir, "guide.db"));

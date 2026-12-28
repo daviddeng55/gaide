@@ -1,7 +1,7 @@
 // The only bridge between the windows and the main process. Windows get `window.api` and nothing else:
 // no file system or Node access.
 import { contextBridge, ipcRenderer } from "electron";
-import type { AiView, Api, AskView, GuideView, HomeView, OverlayEvent, PlanView, TeachView } from "../shared/ipc.ts";
+import type { AiView, Api, AppLook, AskView, GuideView, HomeView, OverlayEvent, PlanView, TeachView } from "../shared/ipc.ts";
 
 /** Subscribes to a main-process channel; returns the unsubscribe function. */
 function on<T>(channel: string, callback: (v: T) => void) {
@@ -14,6 +14,11 @@ function on<T>(channel: string, callback: (v: T) => void) {
 
 const api: Api = {
   getStatus: () => ipcRenderer.invoke("status:get"),
+  look: {
+    first: ipcRenderer.sendSync("look:get") as AppLook,
+    set: (look) => ipcRenderer.invoke("look:set", look),
+    onChange: (callback) => on<AppLook>("look:change", callback),
+  },
   onNavigate: (callback) => on<string>("app:navigate", callback),
   onOverlay: (callback) => on<OverlayEvent>("overlay:event", callback),
   overlayZones: (zones) => ipcRenderer.send("overlay:zones", zones),

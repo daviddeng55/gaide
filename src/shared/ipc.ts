@@ -14,6 +14,12 @@ export type AppStatus = {
 
 /** Main → overlay window. Coordinates are relative to the overlay (= the display it covers). */
 /** Settings → Guide: how the guide looks on screen. Both show the same steps, checks and words (PRD §5.9). */
+/** How all of Gaide looks (Settings → Look): the app, the card and the notch together (renderer/src/looks.css). */
+export const APP_LOOKS = ["glow", "terminal"] as const;
+export type AppLook = (typeof APP_LOOKS)[number];
+export const DEFAULT_APP_LOOK: AppLook = "glow";
+export const isAppLook = (v: unknown): v is AppLook => (APP_LOOKS as readonly unknown[]).includes(v);
+
 export const GUIDE_LOOKS = ["cursor", "character"] as const;
 export type GuideLook = (typeof GUIDE_LOOKS)[number];
 export const DEFAULT_GUIDE_LOOK: GuideLook = "cursor";
@@ -463,6 +469,12 @@ export type HomeView = {
 
 export type Api = {
   getStatus: () => Promise<AppStatus>;
+  look: {
+    /** The look when this window opened (known before the first draw, so no window flashes in the other one). */
+    first: AppLook;
+    set: (look: AppLook) => Promise<void>;
+    onChange: (callback: (look: AppLook) => void) => () => void;
+  };
   /** The app menu asks the window to show a page (e.g. "#/new"). */
   onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;

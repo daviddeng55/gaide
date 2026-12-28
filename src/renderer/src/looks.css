@@ -1,0 +1,489 @@
+/*
+ * The two looks of Gaide (Settings → Look; drafts: mockups/looks). `data-look` on <html> (look.ts) picks one, and it
+ * covers the app window, the card, the notch and the ⌥G panel, so everything on screen matches.
+ *   glow      black, Apple's font, round ends, and the Apple Intelligence colours round every edge
+ *   terminal  green on near-black, the code font, square corners cut in steps, pixel titles and pixel pictures
+ * index.css holds the shapes. This file holds what a look changes: colours, letters, corners, edges.
+ */
+
+/* ---------- glow ---------- */
+:root[data-look="glow"],
+:root[data-look="glow"] .app {
+  --bg: #000000;
+  --sidebar: #0c0c0e;
+  --panel: rgb(14 14 16 / 0.92);
+  --elevated: #1c1c1f;
+  --glass: #131315;
+  --fill: rgb(120 120 128 / 0.2);
+  --fill-2: rgb(120 120 128 / 0.3);
+  --fill-3: rgb(120 120 128 / 0.42);
+  --ink: rgb(255 255 255 / 0.93);
+  --label: rgb(255 255 255 / 0.93);
+  --label-2: rgb(235 235 245 / 0.64);
+  --label-3: rgb(235 235 245 / 0.5);
+  --sep: rgb(255 255 255 / 0.11);
+  --field: #1c1c1f;
+  --field-border: rgb(255 255 255 / 0.17);
+  --accent: #c99bff;
+  --accent-hover: #d9b8ff;
+  --accent-soft: rgb(201 155 255 / 0.16);
+  --on-accent: #000000;
+  --cta: #ffffff;
+  --cta-hover: #dedee3;
+  --brand: #8a5cf0;
+  --holo: #8d9fff;
+  --violet: #bc82f3;
+  --warm: #ff8b98;
+  --coral: #ff8b98;
+  --green: #30d158;
+  --green-soft: rgb(48 209 88 / 0.16);
+  --orange: #ffb340;
+  --orange-soft: rgb(255 159 10 / 0.16);
+  --red: #ff6961;
+  --red-soft: rgb(255 69 58 / 0.18);
+  --bubble: rgb(0 0 0 / 0.94);
+  --bubble-ink: rgb(255 255 255 / 0.92);
+  --bubble-edge: rgb(255 255 255 / 0.16);
+  --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 16px 40px -8px rgb(0 0 0 / 0.8);
+  --shadow-control: 0 0 0 0.5px rgb(255 255 255 / 0.14);
+  --hue-1: #8d9fff;
+  --hue-2: #bc82f3;
+  --hue-3: #f0a3dd;
+  --hue-4: #ff7a88;
+  --hue-5: #ffba71;
+  --hue-6: #c686ff;
+  --hue-7: #7fb4ff;
+  --progress: linear-gradient(90deg, #8d9fff, #bc82f3, #ff6778);
+  color-scheme: dark;
+}
+/* Round ends on the buttons, as on the card. */
+[data-look="glow"] .app [data-btn],
+[data-look="glow"] .app .flow-act button {
+  border-radius: 99px;
+}
+/* The rainbow edge of the app window. macOS draws nothing outside a window, so the haze runs inward. It stands still:
+   the window is open for hours. */
+[data-look="glow"] .app-rim,
+[data-look="glow"] .app-rim::after {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  padding: 2px;
+  border-radius: 16px;
+  pointer-events: none;
+  background: conic-gradient(from 200deg, var(--glow));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+[data-look="glow"] .app-rim::after {
+  content: "";
+  padding: 7px;
+  filter: blur(9px);
+  opacity: 0.5;
+}
+/* The card with code is not at the notch: the same edge, all the way round. */
+[data-look="glow"] .cc-pop:not([data-home="notch"]) > .cc-glow {
+  inset: -1.5px;
+  border-radius: 29.5px;
+  animation: cc-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-look="glow"] .cc-pop:not([data-home="notch"]) > .cc-glow::after {
+  inset: -4px -6px -9px;
+  border-radius: 36px;
+}
+[data-look="glow"] .arrow-pixels,
+[data-look="terminal"] .arrow-glow {
+  display: none;
+}
+
+/* ---------- terminal ---------- */
+:root[data-look="terminal"],
+:root[data-look="terminal"] .app {
+  --font-sans: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-pixel: "Pixelify Sans", ui-monospace, "SF Mono", Menlo, monospace;
+  --bg: #0d1117;
+  --sidebar: #0a0d12;
+  --panel: rgb(13 17 23 / 0.95);
+  --elevated: #161b22;
+  --glass: #11161d;
+  --fill: #161b22;
+  --fill-2: #222a33;
+  --fill-3: #323c47;
+  --ink: #e6edf3;
+  --label: #e6edf3;
+  --label-2: #9aa4ae;
+  --label-3: #7d8792;
+  --sep: #21262d;
+  --field: #0a0d12;
+  --field-border: #3a434d;
+  --accent: #3fb950;
+  --accent-hover: #56d364;
+  --accent-soft: rgb(63 185 80 / 0.15);
+  --on-accent: #04140a;
+  --cta: #3fb950;
+  --cta-hover: #56d364;
+  --brand: #238636;
+  --holo: #56d364;
+  --violet: #56d364;
+  --warm: #d29922;
+  --coral: #d29922;
+  --green: #3fb950;
+  --green-soft: rgb(63 185 80 / 0.15);
+  --orange: #d9a62e;
+  --orange-soft: rgb(210 153 34 / 0.15);
+  --red: #ff7b72;
+  --red-soft: rgb(248 81 73 / 0.15);
+  --bubble: rgb(13 17 23 / 0.97);
+  --bubble-ink: #c9d1d9;
+  --bubble-edge: #2f8f46;
+  --shadow-pop: 0 0 0 1px #2f8f46, 0 16px 40px -8px rgb(0 0 0 / 0.7);
+  --shadow-control: 0 0 0 1px #30363d;
+  --hue-1: #3fb950;
+  --hue-2: #7ee787;
+  --hue-3: #56d3a0;
+  --hue-4: #d9a62e;
+  --hue-5: #a5d64c;
+  --hue-6: #4fc3c3;
+  --hue-7: #2ea043;
+  --edge: #2f8f46;
+  /* Corners cut in 3 square steps of 4 px: all four, and the bottom two (what hangs from the notch). */
+  --steps: polygon(0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px, 100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px));
+  --steps-low: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px));
+  color-scheme: dark;
+}
+/* The code font is wide: drawn a little smaller, so the words take the room Apple's font took. */
+[data-look="terminal"] body {
+  font-size-adjust: ex-height 0.5;
+}
+/* No round corners anywhere (a spinner must be round to turn; the small picture of Glow in Settings stays Glow). */
+[data-look="terminal"] :is(.app, .cc, .ask) *:not(.cc-spin, .animate-spin, .look-mini *),
+[data-look="terminal"] :is(.app, .cc, .ask) *::before,
+[data-look="terminal"] :is(.app, .cc, .ask) *::after {
+  border-radius: 0 !important;
+}
+[data-look="terminal"] .slider::-webkit-slider-thumb {
+  width: 12px;
+  border-radius: 0;
+  background: var(--accent);
+}
+/* Titles in pixel letters. The font has one weight: no made-up bold. */
+[data-look="terminal"] .app :is(h1, .flow-title, .now-banner-text h2, .shelf-card-big .shelf-text b),
+[data-look="terminal"] .cc-title {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-synthesis: none;
+  font-size-adjust: none;
+  letter-spacing: 0;
+}
+[data-look="terminal"] .app .flow-title {
+  font-size: 36px;
+}
+[data-look="terminal"] .app .page-name {
+  font-size: 18px;
+  line-height: 18px;
+}
+[data-look="terminal"] .app .shelf-card-big .shelf-text b,
+[data-look="terminal"] .app .now-banner-text h2 {
+  font-size: 30px;
+  line-height: 1.1;
+}
+/* Pictures and icons with hard edges. */
+.pixels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+[data-look="terminal"] .lucide {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+/* Progress in blocks. */
+[data-look="terminal"] :is(.flow-bar, .flow-bar i, .cc-track, .cc-progress) {
+  height: 10px;
+  background: repeating-linear-gradient(90deg, var(--block, var(--fill-3)) 0 8px, transparent 8px 11px);
+}
+[data-look="terminal"] :is(.flow-bar i, .cc-progress) {
+  --block: var(--accent);
+}
+/* The green edge, cut in steps. */
+[data-look="terminal"] .app-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: var(--edge);
+  clip-path: polygon(evenodd, 0px 16px, 4px 16px, 4px 12px, 8px 12px, 8px 8px, 12px 8px, 12px 4px, 16px 4px, 16px 0px, calc(100% - 16px) 0px, calc(100% - 16px) 4px, calc(100% - 12px) 4px, calc(100% - 12px) 8px, calc(100% - 8px) 8px, calc(100% - 8px) 12px, calc(100% - 4px) 12px, calc(100% - 4px) 16px, calc(100% - 0px) 16px, calc(100% - 0px) calc(100% - 16px), calc(100% - 4px) calc(100% - 16px), calc(100% - 4px) calc(100% - 12px), calc(100% - 8px) calc(100% - 12px), calc(100% - 8px) calc(100% - 8px), calc(100% - 12px) calc(100% - 8px), calc(100% - 12px) calc(100% - 4px), calc(100% - 16px) calc(100% - 4px), calc(100% - 16px) calc(100% - 0px), 16px calc(100% - 0px), 16px calc(100% - 4px), 12px calc(100% - 4px), 12px calc(100% - 8px), 8px calc(100% - 8px), 8px calc(100% - 12px), 4px calc(100% - 12px), 4px calc(100% - 16px), 0px calc(100% - 16px), 0px 16px, 2px 18px, 2px calc(100% - 18px), 6px calc(100% - 18px), 6px calc(100% - 14px), 10px calc(100% - 14px), 10px calc(100% - 10px), 14px calc(100% - 10px), 14px calc(100% - 6px), 18px calc(100% - 6px), 18px calc(100% - 2px), calc(100% - 18px) calc(100% - 2px), calc(100% - 18px) calc(100% - 6px), calc(100% - 14px) calc(100% - 6px), calc(100% - 14px) calc(100% - 10px), calc(100% - 10px) calc(100% - 10px), calc(100% - 10px) calc(100% - 14px), calc(100% - 6px) calc(100% - 14px), calc(100% - 6px) calc(100% - 18px), calc(100% - 2px) calc(100% - 18px), calc(100% - 2px) 18px, calc(100% - 6px) 18px, calc(100% - 6px) 14px, calc(100% - 10px) 14px, calc(100% - 10px) 10px, calc(100% - 14px) 10px, calc(100% - 14px) 6px, calc(100% - 18px) 6px, calc(100% - 18px) 2px, 18px 2px, 18px 6px, 14px 6px, 14px 10px, 10px 10px, 10px 14px, 6px 14px, 6px 18px, 2px 18px, 0px 16px);
+}
+[data-look="terminal"] .cc,
+[data-look="terminal"] .notch-rest {
+  isolation: isolate;
+  background: var(--edge);
+  clip-path: var(--steps);
+  box-shadow: none;
+}
+[data-look="terminal"] .cc::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  background: #0d1117;
+  clip-path: var(--steps);
+}
+[data-look="terminal"] .cc[data-home="notch"],
+[data-look="terminal"] .notch-rest {
+  clip-path: var(--steps-low);
+}
+[data-look="terminal"] .cc[data-home="notch"]::before {
+  inset: 0 2px 2px;
+  clip-path: var(--steps-low);
+}
+[data-look="terminal"] .cc[data-done] {
+  background: #7ee787;
+}
+[data-look="terminal"] .cc-pop {
+  filter: drop-shadow(0 12px 20px rgb(0 0 0 / 0.5));
+}
+/* One colour: green. The parts of the card are boxes with a fill, not lines from edge to edge. */
+[data-look="terminal"] .cc {
+  --holo: #7ee787;
+  --violet: #7ee787;
+}
+[data-look="terminal"] .cc-bar {
+  margin-bottom: 4px;
+  border-bottom: 0;
+  color: #8b949e;
+}
+[data-look="terminal"] .cc .cc-walk {
+  margin-inline: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--fill);
+  box-shadow: none;
+}
+[data-look="terminal"] .cc-more {
+  margin-inline: 0;
+  padding-inline: 0;
+  border-top-color: #30363d;
+}
+[data-look="terminal"] .cc-guess {
+  background: var(--fill);
+}
+[data-look="terminal"] .cc-choice {
+  background: var(--fill-2);
+}
+[data-look="terminal"] .cc :is(.cc-label, .cc-walk-top) {
+  color: #8b949e;
+}
+[data-look="terminal"] .cc-title {
+  font-size: 21px;
+  line-height: 24px;
+  text-wrap: balance;
+}
+[data-look="terminal"] .cc-title::before {
+  content: "> ";
+}
+/* The one to press next is filled, as in the app. */
+[data-look="terminal"] :is(.cc-done-btn, .cc-page-btn[data-primary]) {
+  background: var(--accent);
+  color: #04140a;
+}
+[data-look="terminal"] .cc-done-btn[data-hot] {
+  background: #56d364;
+}
+[data-look="terminal"] .cc-choice[data-picked] {
+  background: #12391c;
+  color: #7ee787;
+}
+/* A line's note stays in Apple's font: words, never taken for code. */
+[data-look="terminal"] .cc-line-note {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size-adjust: none;
+}
+[data-look="terminal"] :is(.cc-code, pre, code, .guide-code) {
+  font-size-adjust: none;
+}
+/* The notch at rest: no glow, a green edge, and the mark as a pixel arrow. */
+[data-look="terminal"] .cc-glow {
+  display: none;
+}
+[data-look="terminal"] .notch-rest-body {
+  height: 30px;
+  margin: 0 2px;
+  border-radius: 0;
+  clip-path: var(--steps-low);
+}
+[data-look="terminal"] .notch-rest-body::before,
+[data-look="terminal"] .notch-rest-body::after {
+  content: none;
+}
+[data-look="terminal"] .notch-mark {
+  border-radius: 0;
+  background: var(--accent);
+  clip-path: polygon(0 0, 25% 0, 25% 12.5%, 50% 12.5%, 50% 25%, 75% 25%, 75% 37.5%, 100% 37.5%, 100% 62.5%, 75% 62.5%, 75% 75%, 50% 75%, 50% 87.5%, 25% 87.5%, 25% 100%, 0 100%);
+}
+/* The arrow, its ring and its label. */
+[data-look="terminal"] .guide-arrow {
+  filter: drop-shadow(0 0 1px #04140a) drop-shadow(0 0 1px #04140a) drop-shadow(0 0 6px rgb(63 185 80 / 0.7));
+  animation-timing-function: steps(2);
+}
+.arrow-pixels {
+  fill: #56d364;
+  shape-rendering: crispEdges;
+}
+[data-look="terminal"] .guide-ring {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 2px #3fb950,
+    0 0 12px 2px rgb(63 185 80 / 0.45);
+}
+[data-look="terminal"] .guide-label {
+  border-radius: 0;
+  background: #0d1117;
+  color: #e6edf3;
+  box-shadow:
+    0 0 0 2px var(--edge),
+    0 8px 24px rgb(0 0 0 / 0.4);
+}
+/* A question waits: the edge of the screen blinks green, in steps, not a rainbow. */
+[data-look="terminal"] .screen-glow {
+  filter: none;
+  animation-timing-function: steps(4);
+}
+[data-look="terminal"] .screen-glow i {
+  inset: 0;
+  padding: 4px;
+  background: #3fb950;
+  animation: none;
+}
+
+/* ---------- the start page and a project's banner ---------- */
+/* The one button to press is the same colour everywhere. */
+.app .shelf-card-big .shelf-action:not(.shelf-action-mine) {
+  background: var(--cta);
+  color: var(--on-accent);
+}
+[data-look="glow"] .flow-bar i {
+  background: var(--progress);
+}
+[data-look="terminal"] :is(.now-banner, .shelf-thumb) {
+  box-shadow: none;
+}
+[data-look="terminal"] .now-banner-go {
+  background: var(--accent);
+  color: #04140a;
+}
+/* The words on the banner sit on its pixels: a dark ground under them. */
+[data-look="terminal"] .now-banner-text {
+  background: linear-gradient(90deg, rgb(4 8 12 / 0.55) 70%, transparent);
+}
+
+/* ---------- Settings → Look: each choice is a small picture of itself, in its own colours ---------- */
+.look-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+}
+.look-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--label-2);
+  box-shadow: inset 0 0 0 1px var(--sep);
+}
+.look-choice:hover {
+  background: var(--fill);
+}
+.look-choice[aria-checked="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.look-choice > b {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--label);
+}
+.look-mini {
+  position: relative;
+  display: block;
+  height: 118px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #34343b;
+}
+.look-mini i {
+  position: absolute;
+  display: block;
+}
+.mini-win {
+  inset: 26px 34% 14px 14px;
+  padding: 10px 12px;
+}
+.mini-notch {
+  top: 0;
+  left: calc(50% - 26px);
+  width: 52px;
+  height: 9px;
+}
+.mini-card {
+  top: 40px;
+  right: 14px;
+  width: 27%;
+  height: 58px;
+  padding: 9px 10px;
+}
+.look-mini :is(b, u, em) {
+  display: block;
+  height: 4px;
+  margin-bottom: 5px;
+  background: #75757e;
+}
+.look-mini b {
+  width: 60%;
+  height: 6px;
+}
+.look-mini em {
+  width: 45%;
+  height: 8px;
+  margin: 8px 0 0 auto;
+}
+.look-mini[data-mini="glow"] i {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#000 0 0) padding-box,
+    conic-gradient(from 200deg, var(--glow)) border-box;
+}
+.look-mini[data-mini="glow"] .mini-win {
+  border-radius: 9px;
+}
+.look-mini[data-mini="glow"] .mini-card {
+  border-radius: 11px;
+}
+.look-mini[data-mini="glow"] .mini-notch {
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+.look-mini[data-mini="glow"] :is(b, u, em) {
+  border-radius: 9px;
+}
+.look-mini[data-mini="glow"] :is(b, em) {
+  background: #fff;
+}
+.look-mini[data-mini="terminal"] i {
+  border: 2px solid #2f8f46;
+  background: #0d1117;
+}
+.look-mini[data-mini="terminal"] .mini-notch {
+  border-top: 0;
+}
+.look-mini[data-mini="terminal"] :is(b, em) {
+  background: #3fb950;
+}

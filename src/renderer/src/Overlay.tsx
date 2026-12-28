@@ -708,7 +708,9 @@ export default function Overlay() {
               <stop offset="1" stopColor="#ffba71" />
             </linearGradient>
           </defs>
-          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" fill="url(#guide-arrow-fill)" stroke="white" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M2 2 L20 9.2 L12.2 11.9 L9.4 19.8 Z" className="arrow-glow" fill="url(#guide-arrow-fill)" stroke="white" strokeWidth="1.4" strokeLinejoin="round" />
+          {/* The Terminal look's arrow: the same tip, in square pixels (looks.css shows one of the two). */}
+          <path className="arrow-pixels" d={PIXEL_ARROW} />
         </svg>
       </div>
       <div
@@ -752,7 +754,7 @@ export default function Overlay() {
       <div className="guide-peek absolute left-0 top-0" data-peek={peek.bubble ? "" : undefined} style={{ transform: `translate(${bubbleAt.x}px, ${bubbleAt.y}px)` }}>
         {bubble.cursor ? (
           <div className="cc-pop" data-shown={bubble.shown ? "" : undefined} data-home={home}>
-            <div ref={glowRef} className="cc-glow" data-on={home === "notch" ? "" : undefined} data-asks={asks ? "" : undefined} aria-hidden />
+            <div ref={glowRef} className="cc-glow" data-on={home === "arrow" ? undefined : ""} data-asks={asks ? "" : undefined} aria-hidden />
             {home !== "arrow" && (
             <CursorCard
               key={stepKey(bubble.card, bubble.text)}
@@ -815,6 +817,9 @@ export default function Overlay() {
     </div>
   );
 }
+
+/** An old cursor, row by row: how many 2 px squares from the left edge, [from, to]. Its first square is the tip. */
+const PIXEL_ARROW = ([[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [0, 4], [2, 4], [2, 4]] as const).map(([a, b], y) => `M${2 + a * 2} ${2 + y * 2}H${2 + b * 2}v2H${2 + a * 2}z`).join("");
 
 /** The notch at rest (the terminal card is out, or on a web page): a little wider than the notch itself. */
 const NOTCH_REST_W = 240;

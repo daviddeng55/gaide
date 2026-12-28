@@ -32,6 +32,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { bubbleParts } from "../../../shared/bubble.ts";
 import type { CardClaude, CardGuess, CardIntro, CardTutor, GuessResult, StepCard, TutorAction } from "../../../shared/ipc.ts";
 import { codePieces, lineChangeWords } from "../../../shared/pieces.ts";
+import { useLook } from "../look.ts";
 import { actionStrip, type Chip } from "../../../shared/strip.ts";
 import { termParts } from "../../../shared/terms.ts";
 import { conceptIn } from "../../../shared/concepts.ts";
@@ -133,7 +134,7 @@ function Termed({ text }: { text: string }) {
 
 /** The card's width: 320 px, wider (up to 500) when a line of code to type is long, so lines don't wrap (Python's indents must stay clear). */
 const CHAR_PX = 7.25; // one character of the 12 px code font (.cc-code)
-const CODE_SIDES = 50; // the card's and the code box's padding, both sides
+const CODE_SIDES = 68; // the card's and the code box's padding, both sides (Glow's, the wider of the two looks)
 export function cardWidth(card: StepCard | null): number {
   if (card?.claude?.state === "picture") return 540; // the picture opens the card wider (step 6)
   if (!card?.type || card.gaideRuns || card.claude?.state === "walk" || card.claude?.state === "live") return 320;
@@ -1092,6 +1093,7 @@ export function CursorCard({
   });
 
   // A guess comes before doing: the page with it opens the next only once one is picked (no Next to skip it).
+  const look = useLook();
   const waitsForGuess = !all && parts[shown]?.key === (review ? "before" : "idea") && !!card?.guess && card.guess.picked === null && pickedOn?.id !== guessId;
   const go = (to: number) => {
     setPage(Math.max(0, Math.min(parts.length - 1, to)));
@@ -1151,7 +1153,7 @@ export function CursorCard({
 
   return (
     <TermsCtx.Provider value={terms}>
-      <div ref={root} className="cc" data-done={done ? "" : undefined} data-home={notch ? "notch" : undefined} style={{ width: widthAt(card, notch) }}>
+      <div ref={root} className="cc" data-done={done ? "" : undefined} data-home={notch ? "notch" : undefined} data-skin={look} style={{ width: widthAt(card, notch) }}>
         <header
           className="cc-bar"
           data-grip={onGrip ? "" : undefined}
