@@ -249,7 +249,7 @@
      "why": "The hard part, seeing, is borrowed. What is left is easy: a logistic regression that learns which features mean forest, river or highway.",
      "expect": "Nine more lines in colour, with words in place of the ___. The tab shows no white dot.",
      "code": "from sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.fit(train_f, train_y.numpy())\nguesses = classifier.predict(test_f)\nright = accuracy_score(test_y.numpy(), guesses) * 100\nprint(f\"Pretrained features: {right:.1f}% right on the test pictures\")\njson.dump({\"transfer_accuracy\": round(right, 1)}, open(\"transfer.json\", \"w\"))",
-     "explain": "The same LogisticRegression as for the rain, if you did it, on 512 numbers per picture.",
+     "explain": "`LogisticRegression` gives each of the 512 numbers a weight for each kind of land. `max_iter=3000` gives it time to finish.",
      "blanks": "from sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nclassifier = LogisticRegression(max_iter=3000)\nclassifier.___(train_f, train_y.numpy())\nguesses = classifier.predict(test_f)\nright = ___(test_y.numpy(), guesses) * 100\nprint(f\"Pretrained features: {right:.1f}% right on the test pictures\")\njson.dump({\"transfer_accuracy\": round(right, 1)}, open(\"transfer.json\", \"w\"))",
      "think": "Which method trains? And which function gives the share of right guesses?",
      "search": "transfer learning"
@@ -291,9 +291,9 @@
      "title": "Count the mix-ups",
      "file": "transfer.py",
      "why": "A confusion matrix: each real kind (a row) and how its test pictures were guessed (the columns).",
-     "expect": "Six more lines in colour. The tab shows no white dot.",
-     "code": "import pandas as pd\nfrom sklearn.metrics import confusion_matrix\n\npd.set_option(\"display.max_columns\", 12, \"display.width\", 250)\nnames = [name[:8] for name in data.classes]\nprint(pd.DataFrame(confusion_matrix(test_y.numpy(), guesses), index=names, columns=names))",
-     "explain": "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal."
+     "expect": "Eight more lines in colour. The tab shows no white dot.",
+     "code": "import pandas as pd\nfrom sklearn.metrics import confusion_matrix\n\npd.set_option(\"display.max_columns\", 12, \"display.width\", 250)\nnames = [name[:8] for name in data.classes]\ntable = pd.DataFrame(confusion_matrix(test_y.numpy(), guesses), index=names, columns=names)\nprint(table)\ntable.to_csv(\"mixups.csv\")",
+     "explain": "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal. The last line keeps the table as a file."
     },
     {
      "type": "run",
@@ -301,7 +301,7 @@
      "file": "transfer.py",
      "why": "Which pairs get mixed up?",
      "expect": "The table: most counts are on the diagonal (Residential 131, Forest 115). The biggest mix-ups: 8 highways guessed as River, 7 rivers as Highway.",
-     "makes": "transfer.json",
+     "makes": "mixups.csv",
      "guess": {
       "question": "Which two kinds do you think it mixes up the most?",
       "choices": [
@@ -370,7 +370,7 @@
      "file": "transfer.py",
      "why": "Compare with 3,000.",
      "expect": "300 pictures to learn from, 1000 to test on … Pretrained features: 85.0% right on the test pictures.",
-     "makes": "transfer.json",
+     "makes": "mixups.csv",
      "guess": {
       "question": "With only 300 pictures to learn from, what happens to the borrowed eye?",
       "choices": [
@@ -445,7 +445,7 @@
   },
   {
    "title": "Do it again on new data: clothes",
-   "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: the clothes of the Clothes course, in 3,000 pictures.",
+   "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: 3,000 small photos of clothes.",
    "steps": [
     {
      "type": "write",
@@ -454,7 +454,7 @@
      "why": "New pictures: small grey photos of clothes, made 64 × 64 and in 3 colour channels, so ResNet18 can read them.",
      "expect": "Fourteen lines in colour, with numbers in place of the ___. The tab of clothes.py shows no white dot.",
      "code": "import torch\nfrom torch import nn\nfrom torchvision import datasets, transforms, models\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nlook = transforms.Compose([transforms.Resize(64), transforms.Grayscale(3), transforms.ToTensor()])\ntrain = datasets.FashionMNIST(\"data\", train=True, download=True, transform=look)\ntest = datasets.FashionMNIST(\"data\", train=False, download=True, transform=look)\ntrain_x = torch.stack([train[i][0] for i in range(3000)])\ntrain_y = torch.tensor([train[i][1] for i in range(3000)])\ntest_x = torch.stack([test[i][0] for i in range(1000)])\ntest_y = torch.tensor([test[i][1] for i in range(1000)])\nprint(f\"{len(train_x)} clothes pictures to learn from, made 64 by 64 and in 3 colours\")",
-     "explain": "Fashion-MNIST, the same pictures as in the Clothes course. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
+     "explain": "Fashion-MNIST: small grey photos of ten kinds of clothes. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
      "blanks": "import torch\nfrom torch import nn\nfrom torchvision import datasets, transforms, models\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score\n\nlook = transforms.Compose([transforms.Resize(___), transforms.Grayscale(___), transforms.ToTensor()])\ntrain = datasets.FashionMNIST(\"data\", train=True, download=True, transform=look)\ntest = datasets.FashionMNIST(\"data\", train=False, download=True, transform=look)\ntrain_x = torch.stack([train[i][0] for i in range(3000)])\ntrain_y = torch.tensor([train[i][1] for i in range(3000)])\ntest_x = torch.stack([test[i][0] for i in range(1000)])\ntest_y = torch.tensor([test[i][1] for i in range(1000)])\nprint(f\"{len(train_x)} clothes pictures to learn from, made 64 by 64 and in 3 colours\")",
      "think": "How many pixels wide were the satellite pictures? And how many colour channels does ResNet18 expect?"
     },

@@ -4,18 +4,20 @@ I read all 17 courses as a beginner would and ran every step. I used the app's p
 Severity: **High** = the learner is misled or sees text that does not match the output. **Medium** = a wrong fact or number. **Low** = wording or a weak point.
 **FIXED** = fixed on this branch (`fix/course-audit`), one commit per course. **OPEN** = not fixed yet.
 
+**Update 2026-12-27 (`polish/public`):** Spotify Genres is hidden from the start page: its two High items need parts 2 and 7 written again. Spam Catcher's chapters 6 and 7 (no steps) are gone. The small wording items marked FIXED below on that date are done; the rest is still open.
+
 ## Across all courses
 
 - **Medium, OPEN:** Most courses pick settings (depth, k, threshold, ratio columns) by looking at the test score. Only car-mpg (step 42) and spam-filter (chapter 2) teach a validation set.
 - **Medium, OPEN:** The checker only checks decimals and percents. It missed spam-filter step 21 ("40 mistakes…") and the clothes-images line counts. Whole numbers and "N lines" claims are not checked.
 - **Low, OPEN:** Many baselines use the mean, scored with MAE (the median is the best constant for MAE). Many baselines are also computed on all rows, not on the training rows.
-- **Low, OPEN:** Some courses name other courses ("as for Pokémon", "Spam Catcher's data"), which a learner may not have done.
+- **Low, FIXED 2026-12-27:** Some courses named other courses ("as for Pokémon", "Spam Catcher's data"), which a learner may not have done. Two are left that say "if you did it".
 - **Low, partly FIXED:** Some steps say "words" when the blank is one word, or "a word" when there are two blanks.
 - All dataset downloads worked. Every run step exited without error.
 
 ## spam-filter (Spam Catcher)
 - **High, FIXED:** Step 21 showed step 90's output ("40 mistakes on 3876…"). Chapter 4 reused the expects key `mistakes`. Step 90 now uses `cv_mistakes`, and step 21's text is back (checked against the real output).
-- **Medium, OPEN:** Chapters 6 (Ship it) and 7 (Write-up) have no steps. Chapter 2 part 4 says "Chapter 7 puts it in your project's write-up". The idea says 4 hours; the chapters add up to 23.
+- **Medium, FIXED 2026-12-27 (chapters taken out):** Chapters 6 (Ship it) and 7 (Write-up) have no steps. Chapter 2 part 4 says "Chapter 7 puts it in your project's write-up". The idea says 4 hours; the chapters add up to 23.
 - **Low, FIXED:** Step 103 said "a word" for two blanks. Step 6 made the label counts read like the first 5 messages.
 - **Low, OPEN:** Step 58 says the 0.4-point gap "isn't luck" on 4 of 5 folds. Step 113 says the model "knows what subscribe to my channel means" (too strong). The frozen model's YouTube score (51.7%) is below the word filter's (59.8%), and the course never says so.
 
@@ -28,7 +30,7 @@ Severity: **High** = the learner is misled or sees text that does not match the 
 
 ## watch-next
 - **High, FIXED:** The step 8 guess asked for the lowest weight, with answer "the". "the" has the highest weight (0.63). The question now asks for the highest weight.
-- **Low, FIXED/OPEN:** Fixed: step 33's blank wording. Open: steps 27 and 31 name Spam Catcher.
+- **Low, FIXED/OPEN:** Fixed: step 33's blank wording. Fixed 2026-12-27: steps 27 and 31 named other courses.
 
 ## olympic-sport
 - **Medium, FIXED:** The step 12 guess said "Better, about 66%". The run gives 53.6%.

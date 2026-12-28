@@ -287,7 +287,7 @@ m45 = {"title": "Temperature: careful or bold", "goal": "By the end of this part
 ]}
 
 m5 = {"title": "Do it again on new data: fake spam", "goal": "By the end of this part you will have used the same network on new text, with less help: it learns from 653 real spam texts and writes spam of its own.", "steps": [
-    W("Load the spam texts", "spamgen.py", "New text: the spam messages from Spam Catcher's data. Can your network learn to write like a spammer?",
+    W("Load the spam texts", "spamgen.py", "New text: real spam text messages. Can your network learn to write like a spammer?",
       "Some lines in colour, with words in place of the ___. The tab of spamgen.py shows no white dot.", SPAM1,
       "Only the spam messages, each once, in small letters. This time digits and ! are kept: spam is full of prices and phone numbers.",
       blanks=blank(SPAM1, ('spam = df[df["label"] == "spam"]["message"].drop_duplicates().str.lower()', 'spam = df[df["label"] == "___"]["message"].drop_duplicates().str.___()')),

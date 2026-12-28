@@ -1055,7 +1055,7 @@
     },
     {
      "title": "Your honest score card",
-     "goal": "By the end of this part you will have score_card.md: every honest score of this chapter in one table, read from the files your scripts saved. Chapter 7 puts it in your project's write-up.",
+     "goal": "By the end of this part you will have score_card.md: every honest score of this chapter in one table, read from the files your scripts saved.",
      "steps": [
       {
        "type": "write",
@@ -1586,12 +1586,12 @@
        "type": "find",
        "title": "Read the docs for class_weight",
        "file": "balanced.py",
-       "why": "The mistakes say the filter is too strict about spam, the rare kind. LogisticRegression has a setting for that. Go back to its docs page and read class_weight: what \"balanced\" does.",
-       "expect": "Under Parameters, class_weight: the \"balanced\" mode uses the values of y to automatically adjust weights, so each kind counts in inverse proportion to how often it appears.",
-       "page": "scikit-learn\\.org/.*generated/sklearn\\.linear_model\\.LogisticRegression",
+       "why": "The mistakes say the filter is too strict about spam, the rare kind. LogisticRegression has a setting for that, class_weight. scikit-learn explains how \"balanced\" is worked out on the page of its own tool for it, compute_class_weight. Find it, and read class_weight under Parameters.",
+       "expect": "The page for compute_class_weight. Under Parameters, class_weight: if \"balanced\", the weights are n_samples / (n_classes * np.bincount(y)): all the messages, divided by 2 kinds times how many there are of each. The rarer the kind, the bigger its weight.",
+       "page": "scikit-learn\\.org/.*generated/sklearn\\.utils\\.class_weight\\.compute_class_weight",
        "open": "https://scikit-learn.org/stable/",
-       "link": "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html",
-       "search": "sklearn class_weight balanced",
+       "link": "https://scikit-learn.org/stable/modules/generated/sklearn.utils.class_weight.compute_class_weight.html",
+       "search": "sklearn compute_class_weight balanced",
        "recall": "Spam is 13% of the messages. With class_weight=\"balanced\", how much does one spam message count?",
        "recallChoices": [
         "The same as a normal one",
@@ -1907,7 +1907,7 @@
          "Better: about 67%"
         ],
         "answer": 2,
-        "explain": "Better: 67.4%, from your filter's 59.8%, with no YouTube comment in its training. It catches 154 spam texts on the test too. It knows what \"subscribe to my channel\" means, not only which pieces spam texts use."
+        "explain": "Better: 67.4%, from your filter's 59.8%, with no YouTube comment in its training. It catches 154 spam texts on the test too. It read a lot of English before your messages, so it goes by more than which pieces spam texts use."
        }
       }
      ]
@@ -2023,18 +2023,6 @@
    "packages": [
     "transformers==5.24.1"
    ]
-  },
-  {
-   "title": "Ship it",
-   "goal": "Your filter as a small web page anyone can try, with tests.",
-   "hours": 5,
-   "milestones": []
-  },
-  {
-   "title": "Write-up",
-   "goal": "A README with your results, charts and a model card: a project you can show.",
-   "hours": 3,
-   "milestones": []
   }
  ]
 }

@@ -9,11 +9,12 @@ import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
 import { Art, CourseShelf } from "./Shelf.tsx";
 
 /** The start page's order: easy first picks, then the rest by kind (numbers, words, pictures, groups). A course not listed comes at the end. */
-const ORDER = ["car-mpg", "football-match", "spam-filter", "plot-writer", "hero-villain", "everest", "olympic-sport", "watch-next", "spotify-genres", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups"];
+const ORDER = ["car-mpg", "football-match", "spam-filter", "plot-writer", "hero-villain", "everest", "olympic-sport", "watch-next", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups"];
 // Tested courses kept off the start page: their topics speak to few people (David, 2026-11-26), or, for Ramen, too
-// little of it is ML (sorting averages; the model barely beats one guess). They still work, and a project already
-// started from one stays in the sidebar.
-const HIDDEN = new Set(["diamonds", "rain-tomorrow", "space-rocks", "ramen-rating"]);
+// little of it is ML (sorting averages; the model barely beats one guess). Spotify: two of its parts need writing again
+// (docs/COURSE_AUDIT.md: it says a setting fixes overfitting, and its own run shows none). They still work, and a
+// project already started from one stays in the sidebar.
+const HIDDEN = new Set(["diamonds", "rain-tomorrow", "space-rocks", "ramen-rating", "spotify-genres"]);
 const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 
 /** A picked course's pages, after the start page: what it is, what you learn, its plan, then who writes the code. */

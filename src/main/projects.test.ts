@@ -373,25 +373,25 @@ test("a skipped step isn't counted as done, and Do This Step brings it back as t
 
 test("a course in chapters starts with chapter 1; the next is added only when every step before it is done", async () => {
   const { svc, db } = setup();
-  // Spam Catcher: chapters 1 to 5 written, 6 and 7 still coming.
+  // Spam Catcher: 5 chapters, all written.
   const spam = courseById("spam-filter")!;
   const id = (await svc.pickCourse("spam-filter", "hand"))!;
   const ch1 = spam.chapters[0]!.milestones.length;
   assert.equal(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").length, ch1);
   const view = svc.view().chapters!;
-  assert.equal(view.length, 7);
-  assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], [false, true], [false, true], [false, true], [false, true], ...Array(2).fill([false, false])]);
+  assert.equal(view.length, 5);
+  assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], [false, true], [false, true], [false, true], [false, true]]);
   assert.equal(view[0]!.milestoneIds.length, ch1);
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 7, title: "A working filter" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 5, title: "A working filter" });
   const card = svc.view().courses.find((c) => c.id === "spam-filter")!;
-  assert.equal(card.chapters!.length, 7);
-  assert.equal(card.hours, 23, "the hours of all 7 chapters");
+  assert.equal(card.chapters!.length, 5);
+  assert.equal(card.hours, 15, "the hours of all 5 chapters");
   // Chapter 1 done: Start Chapter adds chapter 2's parts after it.
   for (const m of db.getPlan(id)!.milestones) for (const s of m.steps) db.setStepStatus(s.id, "done");
   svc.startChapter();
   const ch2 = spam.chapters[1]!.milestones;
   assert.deepEqual(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").slice(ch1).map((m) => m.title), ch2.map((m) => m.title));
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test" });
 
   // A course whose chapter 2 is written: it is added after the last part, once chapter 1 is done.
   const parts = spam.chapters[0]!.milestones;
@@ -457,7 +457,7 @@ test("a deleted write step doesn't stop the next chapter or a mode switch, when 
   svc.setMode("hand");
   for (const s of steps()) db.setStepStatus(s.id, "done");
   svc.startChapter();
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 7, title: "A fair test" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test" });
 });
 
 test("a course whose chapter 1 needs packages starts with their install step", async () => {

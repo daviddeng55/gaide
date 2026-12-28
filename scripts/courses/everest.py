@@ -284,7 +284,7 @@ m5 = {"title": "The column that cheats", "goal": "By the end of this part you wi
 
 m6 = {"title": "A forest, and what really matters", "goal": "By the end of this part you will have trained 100 trees that vote, about as good as the best single tree without having to find its depth, and a picture of what decides who reaches the top.", "steps": [
     W("Train a forest of 100 trees", "forest.py",
-      "One tree makes mistakes of its own. A forest trains 100 trees, each on a different random part of the climbers, and they vote. Their mistakes cancel out.",
+      "One tree makes mistakes of its own. A forest trains 100 trees, each on a different random part of the climbers, and they vote. Many of their mistakes cancel out.",
       "Seventeen lines in colour, with words in place of the ___. The tab of forest.py shows no white dot.",
       FOREST,
       "`RandomForestClassifier(n_estimators=100)` is 100 trees. `min_samples_leaf=20` stops each tree from making a rule for fewer than 20 climbers, so no tree learns them by heart. `random_state=0` makes it the same every time.",

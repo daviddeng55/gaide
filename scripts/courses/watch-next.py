@@ -207,7 +207,7 @@ m6 = {"title": "Do it again on new data: songs that sound alike", "goal": "By th
       blanks=blank(SONG1, ('df = df.dropna(subset=sound).drop_duplicates(["performer", "song"]).reset_index(drop=True)', 'df = df.___(subset=sound).___(["performer", "song"]).reset_index(drop=True)')),
       think="Which method drops rows with a gap? And which one keeps a row in twice only once?"),
     R("Load the songs", "songs.py", "How many songs have their sound?", ex("songs_load"), "clean_songs.csv"),
-    W("Find songs that sound alike", "songs.py", "Sound is numbers, not words: so scale them, as for the Pokémon or the cars, then find the nearest songs.",
+    W("Find songs that sound alike", "songs.py", "Sound is numbers, not words: so put them all on one scale, then find the nearest songs.",
       "Some more lines in colour, with a word and a number in place of the ___. The tab shows no white dot.", SONG2,
       "`StandardScaler` puts every measure on the same scale: tempo in beats a minute would drown out the rest. `NearestNeighbors(n_neighbors=6)` finds the 6 nearest songs: the song itself, and 5 more. `kneighbors` gives their distances and their row numbers.",
       blanks=blank(SONG2, ('scaled = StandardScaler().fit_transform(df[sound])', 'scaled = ___().fit_transform(df[sound])'), ('neighbours = NearestNeighbors(n_neighbors=6)', 'neighbours = NearestNeighbors(n_neighbors=___)')),
@@ -222,9 +222,9 @@ m6 = {"title": "Do it again on new data: songs that sound alike", "goal": "By th
 
 
 m55 = {"title": "Film or show? A classifier on the same words", "goal": "By the end of this part you will have used the same word weights to predict if a title is a film or a show, and caught a column that gives the answer away.", "steps": [
-    W("Predict film or show from the description", "classify.py", "Word weights aren't only for finding alike titles. A model can learn from them too, as the spam filter did from word counts.",
+    W("Predict film or show from the description", "classify.py", "Word weights aren't only for finding alike titles. A model can learn from them too.",
       "Some lines in colour, with words in place of the ___. The tab of classify.py shows no white dot.", CLASSIFY,
-      "The same split, baseline and score as in Spam Catcher, with TF-IDF weights in place of counts. `stratify=df[\"type\"]` keeps the same share of shows in both parts.",
+      "A quarter of the titles is kept back for the test, and the baseline always says Movie. The TF-IDF weights are the model's inputs. `stratify=df[\"type\"]` keeps the same share of shows in both parts.",
       blanks=blank(CLASSIFY, ('model.fit(vec.fit_transform(train_x), train_y)', 'model.___(vec.___(train_x), train_y)')),
       think="Which method trains the model? And which vectorizer method learns the words and weighs them in one go?"),
     R("Predict film or show", "classify.py", "Compare with always saying Movie.", ex("type1"), "type_score.csv",

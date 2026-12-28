@@ -108,7 +108,9 @@ from sklearn.metrics import confusion_matrix
 
 pd.set_option("display.max_columns", 12, "display.width", 250)
 names = [name[:8] for name in data.classes]
-print(pd.DataFrame(confusion_matrix(test_y.numpy(), guesses), index=names, columns=names))
+table = pd.DataFrame(confusion_matrix(test_y.numpy(), guesses), index=names, columns=names)
+print(table)
+table.to_csv("mixups.csv")
 '''
 SHOW = '''
 import matplotlib.pyplot as plt
@@ -230,7 +232,7 @@ m3 = {"title": "Borrow a trained eye", "goal": "By the end of this part you will
       think="Which torch function joins a list of tensors into one?"),
     W("Train a simple model on the features", "transfer.py", "The hard part, seeing, is borrowed. What is left is easy: a logistic regression that learns which features mean forest, river or highway.",
       "Some more lines in colour, with words in place of the ___. The tab shows no white dot.", CLASSIFY,
-      "The same LogisticRegression as for the rain, if you did it, on 512 numbers per picture.",
+      "`LogisticRegression` gives each of the 512 numbers a weight for each kind of land. `max_iter=3000` gives it time to finish.",
       blanks=blank(CLASSIFY, ('classifier.fit(train_f, train_y.numpy())', 'classifier.___(train_f, train_y.numpy())'), ('right = accuracy_score(test_y.numpy(), guesses) * 100', 'right = ___(test_y.numpy(), guesses) * 100')),
       think="Which method trains? And which function gives the share of right guesses?", search="transfer learning"),
     R("Borrow the trained eye", "transfer.py", "Compare with your network from scratch. It takes about a minute.", ex("transfer"), "transfer.json",
@@ -241,8 +243,8 @@ m3 = {"title": "Borrow a trained eye", "goal": "By the end of this part you will
 m4 = {"title": "What it sees, and what it mixes up", "goal": "By the end of this part you will have read which kinds of land it mixes up, seen its guesses on real pictures, and looked at the first filters ResNet18 learned.", "steps": [
     W("Count the mix-ups", "transfer.py", "A confusion matrix: each real kind (a row) and how its test pictures were guessed (the columns).",
       "Some more lines in colour. The tab shows no white dot.", MIX,
-      "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal."),
-    R("Read the mix-ups", "transfer.py", "Which pairs get mixed up?", ex("mix"), "transfer.json",
+      "The names are cut to 8 letters so the table fits. Right guesses are on the diagonal. The last line keeps the table as a file."),
+    R("Read the mix-ups", "transfer.py", "Which pairs get mixed up?", ex("mix"), "mixups.csv",
       guess=("Which two kinds do you think it mixes up the most?", ["Forest and SeaLake", "Highway and River", "Residential and Industrial"], 1, ex("mix_guess", ""))),
     W("Draw its guesses", "transfer.py", "12 test pictures with the guess on top; a wrong guess in red, with the real kind under it.",
       "Some more lines in colour. The tab shows no white dot.", SHOW,
@@ -259,7 +261,7 @@ m4 = {"title": "What it sees, and what it mixes up", "goal": "By the end of this
 m5 = {"title": "When you have only a few pictures", "goal": "By the end of this part you will have trained both ways on only 300 pictures, and seen why borrowing a trained eye matters most when you have little data.", "steps": [
     C("Learn from 300 pictures, borrowing", "transfer.py", "An experiment: one tenth of the pictures to learn from.",
       "The TRAIN line now says 300. The tab shows no white dot.", "TRAIN = 3000", "TRAIN = 300"),
-    R("Borrow with 300 pictures", "transfer.py", "Compare with 3,000.", ex("transfer300"), "transfer.json",
+    R("Borrow with 300 pictures", "transfer.py", "Compare with 3,000.", ex("transfer300"), "mixups.csv",
       guess=("With only 300 pictures to learn from, what happens to the borrowed eye?", ["It falls to about 30%", "It stays high, about 85%"], 1, ex("transfer300_guess", ""))),
     C("Learn from 300 pictures, from scratch", "net.py", "The same experiment for your own network.",
       "The TRAIN line now says 300. The tab shows no white dot.", "TRAIN = 3000", "TRAIN = 300"),
@@ -273,10 +275,10 @@ m5 = {"title": "When you have only a few pictures", "goal": "By the end of this 
     R("Train 20 rounds", "net.py", "Does it catch up with the borrowed eye? It takes about 2 minutes.", ex("scratch20"), "scratch.json"),
 ]}
 
-m6 = {"title": "Do it again on new data: clothes", "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: the clothes of the Clothes course, in 3,000 pictures.", "steps": [
+m6 = {"title": "Do it again on new data: clothes", "goal": "By the end of this part you will have used a borrowed eye on new pictures, with less help: 3,000 small photos of clothes.", "steps": [
     W("Load the clothes pictures", "clothes.py", "New pictures: small grey photos of clothes, made 64 × 64 and in 3 colour channels, so ResNet18 can read them.",
       "Some lines in colour, with numbers in place of the ___. The tab of clothes.py shows no white dot.", CLOTHES1,
-      "Fashion-MNIST, the same pictures as in the Clothes course. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
+      "Fashion-MNIST: small grey photos of ten kinds of clothes. `Resize(64)` makes them bigger, `Grayscale(3)` copies the grey into red, green and blue.",
       blanks=blank(CLOTHES1, ('look = transforms.Compose([transforms.Resize(64), transforms.Grayscale(3), transforms.ToTensor()])', 'look = transforms.Compose([transforms.Resize(___), transforms.Grayscale(___), transforms.ToTensor()])')),
       think="How many pixels wide were the satellite pictures? And how many colour channels does ResNet18 expect?"),
     W("Borrow the eye for clothes", "clothes.py", "The same steps as for the satellites: ResNet18 without its last layer, features, a logistic regression.",

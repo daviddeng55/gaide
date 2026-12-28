@@ -17,7 +17,7 @@ import { AxLocator } from "../core/locator.ts";
 import { DOUBLE_CLICK_MS, StepRunner, type First, type Pointer, type StepHelp } from "../core/runner.ts";
 import { after, coachFor, doable, levelOf, lowerFirst, readSkills, skillOf, type Coaching, type Doable, type SkillBook } from "../core/coach.ts";
 import { accuracyIn, judge, predictionFor, type Prediction } from "../core/predict.ts";
-import { guessFrom, TutorStepSchema } from "../core/tutorPlan.ts";
+import { guessFrom, ownNumbers, TutorStepSchema } from "../core/tutorPlan.ts";
 import { SetupAgent } from "../core/setupAgent.ts";
 import { explainRun, fileRun, lossStory, readMetrics, RunDoctor, tryRun } from "../core/runs.ts";
 import { newScores, readScores, scoresIn, scoresKey, seenKey } from "../core/scores.ts";
@@ -303,7 +303,9 @@ export class GuideService {
     if (!step.tutor) return null;
     try {
       const t = TutorStepSchema.safeParse(JSON.parse(step.tutor));
-      return t.success ? guessFrom(t.data) : null;
+      const p = t.success ? guessFrom(t.data) : null;
+      // Claude's own code may print other numbers than the course's: the answer says whose they are.
+      return p && plan && this.db.getState(`mode:${plan.id}`) === "claude" ? { ...p, explain: ownNumbers(p.explain, CODING_AIS[plan.codingAi].name, Infinity) } : p;
     } catch {
       return null;
     }

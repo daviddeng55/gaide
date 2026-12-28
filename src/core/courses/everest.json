@@ -347,7 +347,7 @@
      "type": "write",
      "title": "Train a forest of 100 trees",
      "file": "forest.py",
-     "why": "One tree makes mistakes of its own. A forest trains 100 trees, each on a different random part of the climbers, and they vote. Their mistakes cancel out.",
+     "why": "One tree makes mistakes of its own. A forest trains 100 trees, each on a different random part of the climbers, and they vote. Many of their mistakes cancel out.",
      "expect": "Sixteen lines in colour, with words in place of the ___. The tab of forest.py shows no white dot.",
      "code": "import json\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.metrics import accuracy_score\n\ndf = pd.read_csv(\"clean_climbers.csv\")\nx = pd.get_dummies(df[[\"year\", \"age\", \"male\", \"oxygen_used\", \"hired\", \"solo\", \"season\", \"peak\"]], columns=[\"season\", \"peak\"]).astype(int)\ny = df[\"success\"].astype(int)\ntrain_x, test_x, train_y, test_y = train_test_split(x, y, test_size=0.25, random_state=42)\nforest = RandomForestClassifier(n_estimators=100, min_samples_leaf=20, random_state=0)\nforest.fit(train_x, train_y)\nright = accuracy_score(test_y, forest.predict(test_x)) * 100\nprint(f\"Forest of 100 trees: {right:.1f}% right\")\njson.dump({\"forest_accuracy\": round(right, 1)}, open(\"forest.json\", \"w\"))",
      "explain": "`RandomForestClassifier(n_estimators=100)` is 100 trees. `min_samples_leaf=20` stops each tree from making a rule for fewer than 20 climbers, so no tree learns them by heart. `random_state=0` makes it the same every time.",

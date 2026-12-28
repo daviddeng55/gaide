@@ -180,7 +180,7 @@ m2 = {"title": "Bodies by sport", "goal": "By the end of this part you will have
 m3 = {"title": "The nearest athletes", "goal": "By the end of this part you will have guessed each athlete's sport from the athletes most like them, and found how many neighbours to ask.", "steps": [
     W("Ask the nearest athlete", "knn.py", "k nearest neighbours is the simplest model: to guess your sport, find the athletes most like you in height, weight and sex, and take their sport.",
       "Some lines in colour, with words in place of the ___. The tab of knn.py shows no white dot.", KNN,
-      "The baseline always says the most common sport (`mode()`). Height in cm and weight in kg are on different scales, so the scaler comes first, as for Pokémon. `KNeighborsClassifier(n_neighbors=1)` takes the sport of the one nearest training athlete.",
+      "The baseline always says the most common sport (`mode()`). Height in cm and weight in kg are on different scales, so the scaler comes first: it puts each input at an average of 0 and a spread of 1. `KNeighborsClassifier(n_neighbors=1)` takes the sport of the one nearest training athlete.",
       blanks=blank(KNN, ('knn.fit(scaler.transform(train_x), train_y)', 'knn.___(scaler.___(train_x), train_y)')),
       think="Which method trains? And which scaler method uses what it learned to scale new numbers?", search="KNeighborsClassifier"),
     R("Ask one neighbour", "knn.py", "Compare with the baseline.", ex("knn1"), "knn.json",

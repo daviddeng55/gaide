@@ -429,7 +429,7 @@
      "type": "write",
      "title": "Load the spam texts",
      "file": "spamgen.py",
-     "why": "New text: the spam messages from Spam Catcher's data. Can your network learn to write like a spammer?",
+     "why": "New text: real spam text messages. Can your network learn to write like a spammer?",
      "expect": "Ten lines in colour, with words in place of the ___. The tab of spamgen.py shows no white dot.",
      "code": "import pandas as pd\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(0)\ndf = pd.read_csv(\"https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv\", sep=\"\\t\", header=None, names=[\"label\", \"message\"])\nspam = df[df[\"label\"] == \"spam\"][\"message\"].drop_duplicates().str.lower()\nkeep = set(\"abcdefghijklmnopqrstuvwxyz0123456789 ,.!'-\")\nlines = [\"\".join(ch for ch in text if ch in keep) for text in spam]\nprint(f\"{len(lines)} spam texts to learn from\")",
      "explain": "Only the spam messages, each once, in small letters. This time digits and ! are kept: spam is full of prices and phone numbers.",

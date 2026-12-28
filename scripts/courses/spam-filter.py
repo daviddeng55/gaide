@@ -952,7 +952,7 @@ with open("score_card.md", "w") as f:
 print(open("score_card.md").read())
 '''
 
-m13 = {"title": "Your honest score card", "goal": "By the end of this part you will have score_card.md: every honest score of this chapter in one table, read from the files your scripts saved. Chapter 7 puts it in your project's write-up.", "steps": [
+m13 = {"title": "Your honest score card", "goal": "By the end of this part you will have score_card.md: every honest score of this chapter in one table, read from the files your scripts saved.", "steps": [
     W("Write the score card", "score_card.py",
       "Each script saved its scores in a .json file. One table puts them side by side, with what each number means. It is written in Markdown, the format of README files on GitHub.",
       "Twenty-one lines in colour, with a word in place of the ___. The tab of score_card.py shows no white dot.",
@@ -1405,10 +1405,11 @@ json.dump({"balanced_test_accuracy": round(accuracy, 1)}, open("balanced.json", 
 
 m23 = {"title": "Fix the real problem: too strict", "goal": "By the end of this part you will have fixed what the mistakes really said: the filter is too strict. Counting each spam more: 99.2% instead of 99.0%, and on the test, 155 of 163 spam caught instead of 149.", "steps": [
     F("Read the docs for class_weight", "balanced.py",
-      "The mistakes say the filter is too strict about spam, the rare kind. LogisticRegression has a setting for that. Go back to its docs page and read class_weight: what \"balanced\" does.",
-      "Under Parameters, class_weight: the \"balanced\" mode uses the values of y to automatically adjust weights, so each kind counts in inverse proportion to how often it appears.",
-      r"scikit-learn\.org/.*generated/sklearn\.linear_model\.LogisticRegression", open="https://scikit-learn.org/stable/", link="https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html",
-      search="sklearn class_weight balanced",
+      "The mistakes say the filter is too strict about spam, the rare kind. LogisticRegression has a setting for that, class_weight. scikit-learn explains how \"balanced\" is worked out on the page of its own tool for it, compute_class_weight. Find it, and read class_weight under Parameters.",
+      "The page for compute_class_weight. Under Parameters, class_weight: if \"balanced\", the weights are n_samples / (n_classes * np.bincount(y)): all the messages, divided by 2 kinds times how many there are of each. The rarer the kind, the bigger its weight.",
+      # Its own page, not LogisticRegression's: that tab may still be open from chapter 3, and would tick this off at once.
+      r"scikit-learn\.org/.*generated/sklearn\.utils\.class_weight\.compute_class_weight", open="https://scikit-learn.org/stable/", link="https://scikit-learn.org/stable/modules/generated/sklearn.utils.class_weight.compute_class_weight.html",
+      search="sklearn compute_class_weight balanced",
       recall=("Spam is 13% of the messages. With class_weight=\"balanced\", how much does one spam message count?", ["The same as a normal one", "About 7 times a normal one: rare kinds count more", "Half a normal one"], 1, "Balanced weights each kind by how rare it is: 87% normal against 13% spam is about 7 to 1, so each spam counts about 7 times.")),
     W("Make each spam count more", "balanced.py",
       "37 of the 40 mistakes are spam it missed, and most have no link or number to mark. The real problem is on one side: spam is only 13% of the messages, so the model learns that \"normal\" is the safe guess. `class_weight=\"balanced\"` makes each spam message count as much in training as about 7 normal ones.",
@@ -1788,15 +1789,13 @@ course = {
         ]},
         "stack": "ml",
     },
-    # Chapter 1 is written. Chapters 2 to 7 are planned: they show as "coming" until their parts are written.
+    # Every chapter here is written. A chapter with no parts would show as "coming": don't add one before it is written.
     "chapters": [
         {"title": "A working filter", "goal": "A spam filter that catches 149 of 163 spam texts, and you know where it goes wrong.", "hours": 5, "milestones": [m1, m2, m3, m4, m5, m6, m7, m8, m9]},
         {"title": "A fair test", "goal": "A score you can trust: a line chosen without the test, cross-validation, spam from a new place, and one honest score card.", "hours": 3, "milestones": [m10, m11, m12, m13, m14]},
         {"title": "Better models", "goal": "Logistic regression, TF-IDF, a tuned setting and a linear SVM against Naive Bayes, 12 filters in one fair table, and the best one tested once.", "hours": 2, "milestones": [m15, m16, m17, m18, m19]},
         {"title": "Error analysis", "goal": "The best filter's mistakes found without the test, sorted into kinds and counted, an obvious fix that fails, and the real fix: 155 of 163 spam caught.", "hours": 2, "milestones": [m20, m21, m22, m23, m24]},
         {"title": "A language model", "goal": "A small pretrained language model from Hugging Face, used as is and fine-tuned, against your filter: its score at home and on a new place, its size and its speed.", "hours": 3, "milestones": [m25, m26, m27, m28, m29], "packages": ["transformers==5.24.1"]},
-        {"title": "Ship it", "goal": "Your filter as a small web page anyone can try, with tests.", "hours": 5, "milestones": []},
-        {"title": "Write-up", "goal": "A README with your results, charts and a model card: a project you can show.", "hours": 3, "milestones": []},
     ],
 }
 json.dump(course, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)

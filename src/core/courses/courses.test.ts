@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DATASET_URLS, urlsIn } from "../datasets.ts";
-import { courseProblems, guessFrom, planProblems, recallFrom, toTutorMilestones } from "../tutorPlan.ts";
+import { courseProblems, guessFrom, ownNumbers, planProblems, recallFrom, toTutorMilestones } from "../tutorPlan.ts";
 import { checkedExpect, COURSES, importsOf, missingNumbers } from "./index.ts";
 
 test("every tested course passes the plan checks, is a full course, and loads only listed data", () => {
@@ -120,4 +120,22 @@ test("checkedExpect: a tested course's run text is checked; a write step's, or a
   const write = COURSES[0]!.milestones.flatMap((m) => m.steps).find((s) => s.type === "write" && s.expect)!;
   assert.ok(!checkedExpect(write.expect!));
   assert.ok(!checkedExpect("The accuracy, about 95%."));
+});
+
+test("no tested course shows an empty chapter, and no two of its find steps end on the same page (an open tab would tick the later one off at once)", () => {
+  for (const c of COURSES) {
+    for (const ch of c.chapters) assert.ok(ch.milestones.length > 0, `${c.id}: ${ch.title}`);
+    const finds = c.milestones.flatMap((m) => m.steps).filter((s) => s.type === "find");
+    for (const a of finds) for (const b of finds) if (a !== b && b.link) assert.doesNotMatch(b.link, new RegExp(a.page!, "i"), `${c.id}: "${b.title}" ends on the page of "${a.title}"`);
+  }
+});
+
+test("With Claude, a run's text says its numbers are the course's; By Hand it stays the checked text", () => {
+  const runs = (mode: "hand" | "claude") => COURSES.flatMap((c) => toTutorMilestones(c.milestones, new Map(), mode, "claude", importsOf(c)).flatMap((m) => m.steps)).filter((s) => s.copyText?.startsWith(".venv/bin/python "));
+  const hand = runs("hand");
+  assert.ok(hand.length > 100);
+  for (const s of hand) assert.ok(checkedExpect(s.expect!), s.title);
+  const said = runs("claude").filter((s) => /the course's numbers: Claude Code's code may print others\.$/.test(s.expect!));
+  assert.ok(said.length >= hand.length - 1, "all but a text too long to add to");
+  assert.equal(ownNumbers("x".repeat(390), "Claude Code"), "x".repeat(390), "too long: left as it is");
 });

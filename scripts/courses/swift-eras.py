@@ -241,7 +241,7 @@ m7 = {"title": "Two more experiments: albums, and one measure less", "goal": "By
 m8 = {"title": "Do it again on new data: Halloween candy", "goal": "By the end of this part you will have used cross-validation on new data, with less help: 83 candies, and what makes people pick one over another.", "steps": [
     W("Load the candy", "candy.py", "New data, even smaller: 85 candies, and how often people picked each in a face-off with another. Two are coins, as a joke: they go.",
       "Some lines in colour, with a word in place of the ___. The tab of candy.py shows no white dot.", CANDY1,
-      "The candy ranking is from FiveThirtyEight. winpercent is how often people picked it, from 0 to 100. The other columns are 1 if the candy has it (chocolate, caramel…). `~` means not.",
+      "The candy ranking is from FiveThirtyEight. winpercent is how often people picked it, from 0 to 100. Most columns are 1 if the candy has it (chocolate, caramel…); sugarpercent and pricepercent go from 0 to 1. `~` means not.",
       blanks=blank(CANDY1, ('df = df[~df["competitorname"].isin(["One dime", "One quarter"])]', 'df = df[~df["competitorname"].___(["One dime", "One quarter"])]')),
       think="Which method checks if each value is in a list?"),
     R("Load the candy", "candy.py", "Which candy wins?", ex("candy_load"), "candy.csv"),

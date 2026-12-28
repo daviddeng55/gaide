@@ -443,7 +443,7 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
           title: s.title,
           file: s.file,
           why: s.why,
-          expect: s.expect,
+          expect: mode === "claude" ? ownNumbers(s.expect, CODING_AIS[codingAi].name) : s.expect,
           done: { kind: "file", path: `{project}/${s.makes}`, newerThan: `{project}/${s.file}`, hint: hintFit(`No new ${s.makes} yet. ${RUN_ERROR}`, `No new ${s.makes} yet. If it stopped with an error, read its last lines.`) },
           doneWhen: `${s.makes} is in your project, from your last run of ${s.file}.`,
           ...(png ? { instructions: `${TYPE_IN_VSCODE} Then click **${s.makes}** in the file list: VS Code shows the picture.`, ...(s.look ? { look: s.look } : {}) } : {}),
@@ -471,6 +471,15 @@ export function toTutorMilestones(ms: TutorMilestone[], start: Files = new Map()
     }),
   }));
 }
+
+/**
+ * In "claude" mode the text of a run ("what you'll see", a guess's answer) has the numbers of the course's own code.
+ * Claude writes its own, which may print others: said after the text, where it fits (400 characters, plan.ts).
+ */
+export const ownNumbers = (text: string, ai: string, max = 400): string => {
+  const said = `${text} These are the course's numbers: ${ai}'s code may print others.`;
+  return said.length <= max ? said : text;
+};
 
 /**
  * A find step on the card: where to start (Copy puts it on the clipboard for the address bar), what to look for, and,
