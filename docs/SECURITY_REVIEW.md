@@ -3,6 +3,10 @@
 Scope: API key storage, Electron settings and IPC, the Accessibility helper, every shell/exec call, and what goes to Gemini.
 `.env` was not read. Ranked most severe first. No critical findings.
 
+**Checked again on 2026-12-27** (branch polish/public), each item against the code: the three High items are fixed. M1 to M5
+and L1 to L4 are still open. L5 is done. Open items are known limits of a prototype: read them before you give Gaide
+Accessibility or a key you care about.
+
 | # | Severity | Finding | Status |
 |---|----------|---------|--------|
 | H1 | High | AI-written command checks could run programs or write files through git options | **Fixed** (b3002b4) |
@@ -17,7 +21,7 @@ Scope: API key storage, Electron settings and IPC, the Accessibility helper, eve
 | L2 | Low | `will-navigate` allows any `file:` URL | Open |
 | L3 | Low | Keychain save error text is shown in Settings unfiltered | Open |
 | L4 | Low | `GrantFileProtocolExtraPrivileges` fuse still on | Open |
-| L5 | Low | Gemini free tier lets Google use prompts | Open (product decision) |
+| L5 | Low | Gemini free tier lets Google use prompts | **Done**: Settings says so, above the key box |
 
 ## High (fixed)
 
@@ -39,13 +43,13 @@ Fix: `scripts/package.ts` turns off RunAsNode, NODE_OPTIONS and `--inspect`, tur
 - **M4.** Only the overlay handlers check `e.sender`. `plan:edit` passes an unchecked object to the DB (zod re-checks it). Low risk while the renderer CSP is strict and nothing renders untrusted HTML outside the sandboxed preview. Suggest: check the sender is the main window, and validate `PlanEdit` with zod.
 - **M5.** AI code rules block `subprocess`, `eval`, web fetches and non-listed imports, but not `open(...,'w')` on outside paths, `pathlib` writes, `__import__` or `torch.hub.load`. A manipulated plan could make the learner run code that edits `~/.zshrc`.
 
-## Low (open)
+## Low (L1 to L4 open)
 
 - **L1.** An AI-written `page` pattern is compiled with `new RegExp` and tested often; a slow pattern could freeze the main process. Suggest a length/shape limit or escaping.
 - **L2.** `will-navigate` allows any `file:` URL; restrict to the app's own `index.html`.
 - **L3.** `saveApiKey` puts `security`'s stderr in the Settings note; strip the key from it to be safe.
 - **L4.** `GrantFileProtocolExtraPrivileges` is still on; turning it off needs a custom `app://` protocol first.
-- **L5.** The free Gemini tier lets Google use what it's sent; say so in Settings.
+- **L5 (done).** The free Gemini tier lets Google use what it's sent. Settings says so (`src/renderer/src/pages/Settings.tsx`).
 
 ## Checked and fine
 

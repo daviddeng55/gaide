@@ -1,4 +1,4 @@
-// Deeper live cards (PLAN.md "You lead, Claude types", step 4): the real values Claude wrote (lr=, epochs, batch_size,
+// Deeper live cards (docs/PLAN.md "You lead, Claude types", step 4): the real values Claude wrote (lr=, epochs, batch_size,
 // test_size, layer sizes, dropout), what each does, and what a much bigger or smaller one does. A fixed table, no AI.
 // Only a number written in the code counts (not a name like LR), and only on the card of its own part: lr on the
 // optimizer's card, epochs on the training loop's, so the note is about what the card shows.

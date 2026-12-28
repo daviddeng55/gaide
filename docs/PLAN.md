@@ -1,6 +1,6 @@
 # PLAN (Gaide)
 
-How v1 (see [PRD.md](PRD.md)) gets built: what is reused, where things live, and the build order.
+How v1 (see [PRD.md](../PRD.md)) gets built: what is reused, where things live, and the build order.
 
 ## Decisions (2026-11-12)
 
@@ -835,7 +835,7 @@ character is optional.
 
 ## The core flow, fast and checked (night of 2026-11-19, `feat/predict-check`)
 
-Details and open questions: NIGHT_LOG.md.
+Details and open questions: [NIGHT_LOG.md](NIGHT_LOG.md).
 
 - **The starter, played in the real app** (`GAIDE_SMOKE_STARTER`, `src/main/starter-smoke.ts`): typed line by line,
   run (with `GAIDE_STARTER_PYTHON`, for real), guessed, committed. Every step passes 20–110 ms after the learner's

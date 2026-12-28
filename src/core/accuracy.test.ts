@@ -1,4 +1,4 @@
-// The accuracy test (PLAN.md "You lead, Claude types", step 0). 30 ML programs written by the real Claude Code
+// The accuracy test (docs/PLAN.md "You lead, Claude types", step 0). 30 ML programs written by the real Claude Code
 // (scripts/accuracy/make.ts), 13 copies with a planted bug (scripts/accuracy/plant.ts), labelled by hand in
 // accuracy/labels.json. Every plain-code rule that reads Claude's code runs on them. A wrong card fails the test;
 // a miss is fine, and is only counted.

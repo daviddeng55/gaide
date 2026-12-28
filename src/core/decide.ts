@@ -1,4 +1,4 @@
-// Decide (PLAN.md "You lead, Claude types", step 5): the learner makes the request to Claude Code, with less help each
+// Decide (docs/PLAN.md "You lead, Claude types", step 5): the learner makes the request to Claude Code, with less help each
 // time. Level 1, "choices": Gaide's request, with each setting picked from 3 (each with why). Level 2, "gaps": Gaide's
 // request with the parts a later step needs taken out. Level 3, "write": they write it all. A plain-code checklist,
 // read from Gaide's own request, says what it must have; Copy stays locked until it passes. No AI.

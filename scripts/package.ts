@@ -3,7 +3,7 @@
 // Run: npm run package
 //
 // Without an Apple Developer ID it's ad-hoc signed: enough for this Mac or another account on it. On another Mac,
-// macOS blocks it until the tester allows it once (TESTING.md says how).
+// macOS blocks it until the tester allows it once (docs/TESTING.md says how).
 // Each ad-hoc build has a new signature, so macOS may drop Accessibility after an update. A self-signed certificate
 // keeps the same signature from build to build (made 2026-11-25 on David's Mac, in the login keychain):
 //   GAIDE_SIGN_IDENTITY="Gaide Signing" npm run package
@@ -82,11 +82,11 @@ const [appDir] = await packager({
   ...(identity && notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
   // Only the built app goes in: compiled code (out/), icons, package.json and runtime dependencies.
   ignore: [
-    /^\/(src|scripts|helper|release|bin|docs|design|worktrees)(\/|$)/,
+    /^\/(src|scripts|helper|release|bin|docs|design|worktrees|mockups|demo)(\/|$)/,
     /^\/node_modules\/\.(vite|vitest-cache)(\/|$)/,
     /^\/[^/]+\.(md|ts)$/,
     /^\/tsconfig[^/]*\.json$/,
-    /^\/\.(git|gitignore|env.*)(\/|$)/,
+    /^\/\.(git|gitignore|env.*|impeccable|claude)(\/|$)/,
   ],
 });
 
@@ -110,5 +110,5 @@ const zip = join(outDir, `Gaide-${version}-${arch}.zip`);
 rmSync(zip, { force: true });
 run("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
 
-const how = notaryProfile ? "signed and notarized: opens on any Mac" : selfSigned ? "self-signed: Accessibility stays after updates; other Macs still block it once" : identity ? "signed, not notarized: other Macs still block it" : "ad-hoc signed: on another Mac, see TESTING.md to open it";
+const how = notaryProfile ? "signed and notarized: opens on any Mac" : selfSigned ? "self-signed: Accessibility stays after updates; other Macs still block it once" : identity ? "signed, not notarized: other Macs still block it" : "ad-hoc signed: on another Mac, see docs/TESTING.md to open it";
 console.log(`\nBuilt ${app}\nZip for testers: ${zip} (${how})`);

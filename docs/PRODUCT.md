@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Product facts for design work. Written from [PRD.md](PRD.md) (version 1, Nov 11, 2026). The PRD is the source: if the two do not agree, the PRD is correct.
+Product facts for design work. Written from [PRD.md](../PRD.md) (version 1, Nov 11, 2026). The PRD is the source: if the two do not agree, the PRD is correct.
 
 ## Platform
 

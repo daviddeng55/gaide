@@ -461,7 +461,7 @@ async function cpu(ms: number) {
   return out;
 }
 
-/** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (PLAN.md step 2). */
+/** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (docs/PLAN.md step 2). */
 async function bench(c: DevContext, dir: string) {
   const helper = c.ax();
   if (!helper || !(await helper.hasPermission())) {

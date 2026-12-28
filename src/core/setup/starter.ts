@@ -4,7 +4,7 @@
 // network, then Git to save it. Each step says what to type, what shows after, and has a check of the code in plain code.
 //
 // Setup is one approval: one line installs Python 3.12 and the ML tools in the project's .venv, with uv (no password,
-// no admin rights). The numbers in the steps come from real runs of this exact code (PLAN.md, "The starter project").
+// no admin rights). The numbers in the steps come from real runs of this exact code (docs/PLAN.md, "The starter project").
 import type { CodingAiId } from "../../shared/codingAi.ts";
 import type { Check, Plan, ProjectIdea, Profile, Step } from "../../shared/plan.ts";
 import type { NewMilestone, NewStep } from "../db.ts";

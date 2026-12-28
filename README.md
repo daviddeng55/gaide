@@ -3,7 +3,7 @@
 A Mac app that takes a beginner from "I'm into X" to a finished, deployed project. It sits on screen beside
 them: a small arrow and one short bubble show the next step, plain-code checks notice the moment it's done, and it
 explains what Claude Code changed so they understand their own project. Spec: [PRD.md](PRD.md). Build log and
-measurements: [PLAN.md](PLAN.md).
+measurements: [PLAN.md](docs/PLAN.md).
 
 ## Run it
 

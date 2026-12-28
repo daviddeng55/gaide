@@ -1,7 +1,7 @@
 // Named things the guide can point at, in the apps the project types use (PRD §7).
 // Plan steps refer to these by name (or carry their own query, or name any app to point at its window). Labels of
 // the VS Code, Terminal and Chrome targets were checked against the live accessibility trees with `ax-helper dump`;
-// see PLAN.md for how well each one points. Other apps' targets are best guesses that fall back to the app's window.
+// see docs/PLAN.md for how well each one points. Other apps' targets are best guesses that fall back to the app's window.
 import type { AxQuery, AppRef } from "./ax.ts";
 import type { Anchor } from "../shared/pointing.ts";
 import type { TargetRef } from "../shared/plan.ts";

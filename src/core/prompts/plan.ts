@@ -1,5 +1,5 @@
 // The plan after setup: milestones that each end in something visible, steps with a machine-runnable check
-// and an arrow target (PRD §5.2, PLAN.md decision 5). Adapted from Buildpath's lib/prompts/plan.ts.
+// and an arrow target (PRD §5.2, docs/PLAN.md decision 5). Adapted from Buildpath's lib/prompts/plan.ts.
 import type { Milestone, Plan, Profile, ProjectIdea } from "../../shared/plan.ts";
 import type { StackId } from "../../shared/stacks.ts";
 import { startedState } from "../setup/start.ts";
