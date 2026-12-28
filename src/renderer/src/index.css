@@ -2694,7 +2694,7 @@ select:focus {
   color: var(--label-2);
 }
 
-/* ---------- the card from the notch: G "Intelligence" (draft I, 2026-12-12; mockups/apple.py, intel.py) ----------
+/* ---------- the card from the notch: G "Intelligence" (draft I, 2026-12-12; docs/mockups/apple.py, intel.py) ----------
    Black like the notch, it hangs from the top of the screen with curved shoulders, in Apple's font and dark colours,
    and a slow rainbow glow (the Apple Intelligence colours) runs round its edge. It sits on top of look A: only the
    colours, font, corners and buttons change. Code stays in the code font. `data-skin` is the look picked in Settings

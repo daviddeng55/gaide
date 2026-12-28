@@ -7,7 +7,7 @@ import { deleteApiKey, looksLikeApiKey, readApiKey, saveApiKey } from "../core/k
 import { DEFAULT_CODING_AI } from "../shared/codingAi.ts";
 import { cleanModelId, DEFAULT_MODEL_ID } from "../shared/config.ts";
 import type { AiView } from "../shared/ipc.ts";
-import { mockAi } from "./mock-ai.ts";
+import { mockAi } from "./dev/mock-ai.ts";
 
 /** The Gemini model picked in Settings (not set = the default). */
 const GEMINI_MODEL = "ai.geminiModel";

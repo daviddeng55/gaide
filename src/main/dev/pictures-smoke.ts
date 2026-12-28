@@ -5,9 +5,9 @@
 import { BrowserWindow } from "electron";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { GuideDb } from "../core/db.ts";
-import { pictureFiles } from "../core/pictures.ts";
-import type { ProjectService } from "./projects.ts";
+import type { GuideDb } from "../../core/db.ts";
+import { pictureFiles } from "../../core/pictures.ts";
+import type { ProjectService } from "../projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -54,7 +54,7 @@ async function png(svg: string, win: BrowserWindow): Promise<Buffer> {
 }
 
 const curve = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
-/** What each picture step's run draws (the shapes docs/PLAN.md's real runs gave). */
+/** What each picture step's run draws (the shapes docs/log/PLAN.md's real runs gave). */
 const DRAWN: Record<string, () => string> = {
   "See one digit": () => digitsSvg(["label: 0"]),
   "See the loss curve": () => lossSvg(curve(100, (i) => 0.07 + 2.23 * Math.exp(-i / 12)), 2.5),

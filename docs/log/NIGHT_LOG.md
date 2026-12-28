@@ -53,7 +53,7 @@ Goal: make the core flow fast and reliable (setup, step player, code checks, cur
 ## How I run the starter project
 
 `GAIDE_PROJECTS_DIR=<tmp> GAIDE_SMOKE_STARTER=<out dir> npx electron-vite preview` (after `npm run build`).
-It plays the learner in the real app (`src/main/starter-smoke.ts`): it types each file one line at a time and saves after each line, stands in for Python's output (digits.csv, metrics.json, with the real numbers), guesses before each question, commits, and times each step.
+It plays the learner in the real app (`src/main/dev/starter-smoke.ts`): it types each file one line at a time and saves after each line, stands in for Python's output (digits.csv, metrics.json, with the real numbers), guesses before each question, commits, and times each step.
 `GAIDE_STARTER_LINE_MS` sets the pause between saves (default 300 ms).
 
 Options (all in DEVELOPMENT.md): `GAIDE_STARTER_PYTHON=<python>` runs the learner's files for real; `GAIDE_STARTER_DO_TOOLS=1` says yes at the install step so Gaide runs the real line (launch with `HOME=<throwaway folder>`); `GAIDE_STARTER_SHOTS=1` takes a picture of the card at every step; `GAIDE_STARTER_LOOK=character`; `GAIDE_STARTER_STOP_AT=<step>` with `GAIDE_DB` to quit halfway and go on.
@@ -66,7 +66,7 @@ What it can't do on this Mac, so those steps are skipped:
 
 ## Changes
 
-1. **Starter smoke** (`src/main/starter-smoke.ts`, `src/main/dev.ts`): the run above. First run: every step that it plays passes within about 100 ms of the save; all 4 guesses are judged right (the network's 96.4% → 96.1% counts as "about the same").
+1. **Starter smoke** (`src/main/dev/starter-smoke.ts`, `src/main/dev/dev.ts`): the run above. First run: every step that it plays passes within about 100 ms of the save; all 4 guesses are judged right (the network's 96.4% → 96.1% counts as "about the same").
 2. **Fix: "Write the training loop" ticked off 2 lines early** (`src/core/setup/starter.ts`). The check didn't want `if epoch % 20 == 0:` and the `print` under it. A learner saw the tick, stopped, and the next step then promised "Five loss lines" that never print. Now the check wants both lines. New test (`starter.test.ts`): for each typed step, no first part of the code (1 line, 2 lines, …) passes; only the whole code does.
 3. **Tests 6× faster: 55 s → about 9 s.** runner.test.ts (45 tests that wait on real timers) took 54 of the 55 s.
    - First try: all 45 at once in one process (9 s). It was flaky: 4 of 25 runs failed, and one run hung. When 45 tests share one event loop, a test's timing is off by up to 350 ms.

@@ -9,9 +9,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
-import type { GuideView } from "../shared/ipc.ts";
-import type { GuideService } from "./guide.ts";
-import type { ProjectService } from "./projects.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { GuideService } from "../guide.ts";
+import type { ProjectService } from "../projects.ts";
 
 /** train.py as the coding AI should write it for the ML project: everything but the two marked places. */
 const ML_SCAFFOLD = `import json

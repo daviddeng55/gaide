@@ -9,7 +9,7 @@ import { TUTOR_PLAN_SYSTEM } from "./prompts/tutorPlan.ts";
 import { DIGIT_PY, DIGIT_PY_BLANKS, LOOK_PY, NET_LOOP } from "./setup/starter.ts";
 import { twice, writeCourse } from "./planner.ts";
 import { courseProblems, cutPoints, linePattern, linesWanted, type Outline, OutlineSchema, outlineProblems, TutorPartSchema, planProblems, readsIn, writes, recallFrom, settleTutorPlan, toTutorMilestones, type TutorMilestone, TutorPlanSchema, type TutorStep, withoutComment } from "./tutorPlan.ts";
-import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/mock-ai.ts";
+import { TUTOR_OUTLINE, TUTOR_PLAN } from "../main/dev/mock-ai.ts";
 import { CheckSchema } from "../shared/plan.ts";
 import { spotsIn } from "../shared/strip.ts";
 

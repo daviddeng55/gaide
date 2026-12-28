@@ -7,10 +7,10 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
-import type { AxHelper } from "../core/ax.ts";
-import type { GuideView } from "../shared/ipc.ts";
-import type { GuideService } from "./guide.ts";
-import type { ProjectService } from "./projects.ts";
+import type { AxHelper } from "../../core/ax.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { GuideService } from "../guide.ts";
+import type { ProjectService } from "../projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

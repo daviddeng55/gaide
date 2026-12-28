@@ -1,6 +1,6 @@
 """Screenshots of the built notch teacher: the real overlay's pictures (GAIDE_SMOKE_NOTCH=<dir>) laid over the fake
 VS Code and browser screens of the mockups, at the Mac's 1470 × 956 points.
-python3 mockups/showcase.py <dir with the overlay pictures>  →  <dir>/scene-*.html (render each with headless Chrome)."""
+python3 docs/mockups/showcase.py <dir with the overlay pictures>  →  <dir>/scene-*.html (render each with headless Chrome)."""
 import sys
 from pathlib import Path
 

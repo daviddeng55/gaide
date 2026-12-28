@@ -3,12 +3,12 @@
 // one-approval setup step (which it doesn't run: it would install Python). Saves pictures of the overlay alone.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { codingAiSteps, GIT_IDENTITY } from "../core/setup/milestone0.ts";
-import { OPEN_IN_EDITOR } from "../core/setup/start.ts";
-import { predictionFor } from "../core/predict.ts";
-import { LOOK_PY, ML_TOOLS, NET_MODEL_BLANKS } from "../core/setup/starter.ts";
-import { markCode } from "../shared/bubble.ts";
-import { fillText, ownValuesIn } from "../shared/plan.ts";
+import { codingAiSteps, GIT_IDENTITY } from "../../core/setup/milestone0.ts";
+import { OPEN_IN_EDITOR } from "../../core/setup/start.ts";
+import { predictionFor } from "../../core/predict.ts";
+import { LOOK_PY, ML_TOOLS, NET_MODEL_BLANKS } from "../../core/setup/starter.ts";
+import { markCode } from "../../shared/bubble.ts";
+import { fillText, ownValuesIn } from "../../shared/plan.ts";
 import type { DevContext } from "./dev.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

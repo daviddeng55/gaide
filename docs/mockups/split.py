@@ -1,5 +1,5 @@
 """Drafts: which cards stay next to the arrow (today's card) and which move into the G notch card.
-python3 mockups/split.py writes h-both.html, h-typing.html, h-claude.html.
+python3 docs/mockups/split.py writes h-both.html, h-typing.html, h-claude.html.
 Each page shows the same three steps: type a command in the terminal, Claude's turn, and a click (always the notch)."""
 from build import HERE, BASE_CSS, screen, CODE_FULL, TERM_BEFORE
 from apple import APPLE_CSS, G_CSS, TL, CHEVRON, check, gwrap, G_ICON

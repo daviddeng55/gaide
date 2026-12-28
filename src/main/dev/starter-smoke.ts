@@ -9,10 +9,10 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
-import { LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE } from "../core/setup/starter.ts";
-import type { GuideView } from "../shared/ipc.ts";
-import type { GuideService } from "./guide.ts";
-import type { ProjectService } from "./projects.ts";
+import { LOOK_PY, MODEL_PY, NET_DATA, NET_LOOP, NET_MODEL, NET_SCORE } from "../../core/setup/starter.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { GuideService } from "../guide.ts";
+import type { ProjectService } from "../projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -169,7 +169,7 @@ export async function smokeStarter(o: {
       log(`  ran ${RUNS[step]} in ${Math.round(performance.now() - t1)} ms: ${out.trim().split("\n").slice(-2).join(" | ")}`);
       return true;
     }
-    // Python's output, as real runs of the starter's code make it (docs/PLAN.md, "The starter project").
+    // Python's output, as real runs of the starter's code make it (docs/log/PLAN.md, "The starter project").
     if (step === "Look at the data") return write("digits.csv", `${Array.from({ length: 64 }, (_, i) => i).join(",")},label\n0,0,5,13,9,1\n`), true;
     if (step === "Train your first model") return write("metrics.json", JSON.stringify({ model: "logistic regression", accuracy: 0.9638888888888889 })), true;
     if (step === "Train your neural network") return write("metrics.json", JSON.stringify({ model: "neural network", accuracy: 0.9611111111111111 })), true;

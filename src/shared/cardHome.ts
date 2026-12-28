@@ -1,4 +1,4 @@
-// Where the cursor guide's card goes (draft I, 2026-12-12, mockups/intel.py):
+// Where the cursor guide's card goes (draft I, 2026-12-12, docs/mockups/intel.py):
 //   "terminal": the card that looks like a terminal, beside the arrow. Code the learner types or pastes (a command,
 //               lines for a file), and Gaide explaining code (Claude's parts one at a time, a review of a line,
 //               the explanation of Claude's changes).

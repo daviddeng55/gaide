@@ -8,7 +8,7 @@ import { AiError, MockProvider, type ChatRequest } from "../core/ai/provider.ts"
 import { GuideDb } from "../core/db.ts";
 import { plansCodingAi } from "../shared/codingAi.ts";
 import type { HomeView, PlanView } from "../shared/ipc.ts";
-import { TUTOR_OUTLINE, TUTOR_PLAN } from "./mock-ai.ts";
+import { TUTOR_OUTLINE, TUTOR_PLAN } from "./dev/mock-ai.ts";
 import { ProjectService } from "./projects.ts";
 import { COURSES, courseById } from "../core/courses/index.ts";
 import { toTutorMilestones, type TutorMilestone } from "../core/tutorPlan.ts";

@@ -1,4 +1,4 @@
-"""Builds the Apple-style notch-teacher mockups: python3 mockups/apple.py
+"""Builds the Apple-style notch-teacher mockups: python3 docs/mockups/apple.py
 E · Notch: black, grows out of the notch like the Dynamic Island.
 F · Liquid Glass: the notch shows a small sign; the card is macOS 26 glass under it.
 Same fake VS Code screen and words as build.py; only the look changes."""

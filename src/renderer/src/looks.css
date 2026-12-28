@@ -1,5 +1,5 @@
 /*
- * The two looks of Gaide (Settings → Look; drafts: mockups/looks). `data-look` on <html> (look.ts) picks one, and it
+ * The two looks of Gaide (Settings → Look; drafts: docs/mockups/looks). `data-look` on <html> (look.ts) picks one, and it
  * covers the app window, the card, the notch and the ⌥G panel, so everything on screen matches.
  *   glow      black, Apple's font, round ends, and the Apple Intelligence colours round every edge
  *   terminal  green on near-black, the code font, square corners cut in steps, pixel titles and pixel pictures

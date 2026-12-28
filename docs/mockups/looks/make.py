@@ -1,4 +1,4 @@
-"""Six drafts for Gaide's two looks (Glow and Terminal), one page each: python3 mockups/looks/make.py <icons.json> <out dir>
+"""Six drafts for Gaide's two looks (Glow and Terminal), one page each: python3 docs/mockups/looks/make.py <icons.json> <out dir>
 The same app page, notch and cards in each; only the style changes. Render each page with headless Chrome at 1800x1060."""
 import json, sys
 from pathlib import Path

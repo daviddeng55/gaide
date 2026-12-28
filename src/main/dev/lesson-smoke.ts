@@ -3,10 +3,10 @@
 import { webContents, type WebContents } from "electron";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { courseById } from "../core/courses/index.ts";
-import { toTutorMilestones } from "../core/tutorPlan.ts";
-import { notesFromExplain } from "../shared/lineNotes.ts";
-import type { StepCard } from "../shared/ipc.ts";
+import { courseById } from "../../core/courses/index.ts";
+import { toTutorMilestones } from "../../core/tutorPlan.ts";
+import { notesFromExplain } from "../../shared/lineNotes.ts";
+import type { StepCard } from "../../shared/ipc.ts";
 import type { DevContext } from "./dev.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

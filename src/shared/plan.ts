@@ -368,7 +368,7 @@ export const StepSchema = z.object({
   expect: z.string().max(400).optional(),
   estimatedMinutes: z.number().positive().max(600),
   searchTerms: z.array(z.string().min(1).max(80)).max(3),
-  /** Plain-code test that the step happened. Required on every step (docs/PLAN.md decision 5). */
+  /** Plain-code test that the step happened. Required on every step (docs/log/PLAN.md decision 5). */
   check: CheckSchema,
   /** Where the arrow points while this step is current. None = no arrow, bubble near the cursor. */
   target: TargetRefSchema.optional(),
@@ -391,7 +391,7 @@ export const StepSchema = z.object({
   notes: z.array(z.string().max(160)).max(40).optional(),
   /**
    * "ai": the AI wrote these lines (plumbing: loading data, plots, saving), and the learner pastes them. Without it, a
-   * step's lines are the learner's own to type. The line between what they learn and what the AI does (docs/PLAN.md).
+   * step's lines are the learner's own to type. The line between what they learn and what the AI does (docs/log/PLAN.md).
    * "codingAi": the coding AI writes this piece in the project (a "With Claude" plan); the learner pastes the request,
    * after the card says what it will write.
    */

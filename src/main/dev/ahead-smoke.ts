@@ -3,10 +3,10 @@
 // and the ML tools ahead (beside the step on screen), only once (not again when the learner reaches that step), and
 // the step must tick off by itself. Really installs them into the throwaway project (1 to 3 minutes the first time).
 // Prints PASS or FAIL.
-import type { GuideDb } from "../core/db.ts";
-import type { GuideView } from "../shared/ipc.ts";
-import type { GuideService } from "./guide.ts";
-import type { ProjectService } from "./projects.ts";
+import type { GuideDb } from "../../core/db.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { GuideService } from "../guide.ts";
+import type { ProjectService } from "../projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const TOOLS = "Install Python and the ML tools";

@@ -1,6 +1,6 @@
 // Development check of draft I (GAIDE_SMOKE_NOTCH=<dir>): the real overlay with each kind of step, a picture of the
-// overlay alone for each (never the screen). The arrow's spots match the fake screens in mockups/ (a 1470 × 956 VS
-// Code and browser), so the pictures can be laid over them (mockups/showcase.py).
+// overlay alone for each (never the screen). The arrow's spots match the fake screens in docs/mockups/ (a 1470 × 956 VS
+// Code and browser), so the pictures can be laid over them (docs/mockups/showcase.py).
 //   1. a guess: the card from the notch, the screen edge glowing   2. a command: the terminal card, the small notch
 //   3. a click: the notch card and the ring                         4. a web page: the arrow and its label
 //   5. a code step's guess page: from the notch                     6. its lines (Next): the terminal card

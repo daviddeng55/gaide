@@ -6,24 +6,24 @@ import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { AxHelper } from "../core/ax.ts";
-import type { GuideDb } from "../core/db.ts";
-import type { GuideView } from "../shared/ipc.ts";
-import type { AiService } from "./ai.ts";
+import type { AxHelper } from "../../core/ax.ts";
+import type { GuideDb } from "../../core/db.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { AiService } from "../ai.ts";
 import { smokeAsk } from "./ask-smoke.ts";
 import { smokeCard } from "./card-smoke.ts";
 import { smokeNotch } from "./notch-smoke.ts";
 import { smokeLesson } from "./lesson-smoke.ts";
 import { smokeSpeed } from "./speed-smoke.ts";
-import type { AskService } from "./ask.ts";
-import { AxLocator } from "../core/locator.ts";
-import type { GuideService } from "./guide.ts";
-import type { Overlay } from "./overlay.ts";
+import type { AskService } from "../ask.ts";
+import { AxLocator } from "../../core/locator.ts";
+import type { GuideService } from "../guide.ts";
+import type { Overlay } from "../overlay.ts";
 import { smokeE2E } from "./e2e-smoke.ts";
 import { smokePlan } from "./plan-smoke.ts";
-import type { ProjectService } from "./projects.ts";
+import type { ProjectService } from "../projects.ts";
 import { runPointingBench } from "./pointing-bench.ts";
-import type { TeachService } from "./teach.ts";
+import type { TeachService } from "../teach.ts";
 import { smokeSetup } from "./setup-smoke.ts";
 import { smokePictures } from "./pictures-smoke.ts";
 import { smokeStarter } from "./starter-smoke.ts";
@@ -461,7 +461,7 @@ async function cpu(ms: number) {
   return out;
 }
 
-/** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (docs/PLAN.md step 2). */
+/** GAIDE_BENCH_POINTING=<dir> [GAIDE_BENCH_ONLY=vscode,chrome.back]: pointing accuracy (docs/log/PLAN.md step 2). */
 async function bench(c: DevContext, dir: string) {
   const helper = c.ax();
   if (!helper || !(await helper.hasPermission())) {

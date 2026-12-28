@@ -8,12 +8,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, watch } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runCheck } from "../core/checks/run.ts";
-import { GuideDb } from "../core/db.ts";
-import { step } from "../core/fixtures.ts";
-import { ProjectWatcher } from "../core/observe/watch.ts";
-import { StepRunner } from "../core/runner.ts";
-import type { Overlay } from "./overlay.ts";
+import { runCheck } from "../../core/checks/run.ts";
+import { GuideDb } from "../../core/db.ts";
+import { step } from "../../core/fixtures.ts";
+import { ProjectWatcher } from "../../core/observe/watch.ts";
+import { StepRunner } from "../../core/runner.ts";
+import type { Overlay } from "../overlay.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

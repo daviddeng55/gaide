@@ -1,14 +1,14 @@
-// Pointing benchmark (docs/PLAN.md step 2): for every named target in VS Code, Terminal and Chrome, find it in the
+// Pointing benchmark (docs/log/PLAN.md step 2): for every named target in VS Code, Terminal and Chrome, find it in the
 // accessibility tree, check what's really at the arrow's tip, show the arrow there and screenshot it.
 // Run: GAIDE_BENCH_POINTING=<dir> npx electron-vite preview   (the apps must be open with a window each)
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { AxHelper, AxElement } from "../core/ax.ts";
-import { TARGETS, type TargetName } from "../core/targets.ts";
-import { anchorPoint, type Point } from "../shared/pointing.ts";
-import type { Overlay } from "./overlay.ts";
+import type { AxHelper, AxElement } from "../../core/ax.ts";
+import { TARGETS, type TargetName } from "../../core/targets.ts";
+import { anchorPoint, type Point } from "../../shared/pointing.ts";
+import type { Overlay } from "../overlay.ts";
 
 const run = promisify(execFile);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -1,13 +1,18 @@
 {
   "name": "gaide",
   "version": "0.1.0",
-  "description": "An on-screen guide that takes a beginner from an idea to a deployed project",
+  "description": "A tutor on your Mac's screen that takes you from zero to real machine learning projects",
   "productName": "Gaide",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
   "author": "David Deng",
   "license": "MIT",
+  "homepage": "https://github.com/daviddeng55/gaide",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daviddeng55/gaide.git"
+  },
   "scripts": {
     "build:helper": "mkdir -p bin && swiftc -O -swift-version 5 helper/ax-helper.swift -o bin/ax-helper",
     "icons": "swift scripts/make-tray-icons.swift",

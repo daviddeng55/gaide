@@ -1,4 +1,4 @@
-// The live loss chart (docs/PLAN.md "You lead, Claude types", step 3). Claude's request asks its training loop to add one
+// The live loss chart (docs/log/PLAN.md "You lead, Claude types", step 3). Claude's request asks its training loop to add one
 // line per epoch to metrics.jsonl; Gaide reads the file while it grows and draws train and test loss on the card.
 // Plain code only: the overfitting alert is a fixed rule, not an AI's opinion.
 

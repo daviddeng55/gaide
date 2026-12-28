@@ -115,7 +115,7 @@ A course installs Python, pandas, scikit-learn and PyTorch into its own project 
 ## Known limits
 
 - **Mac only**, and only tried on Apple silicon.
-- **No tests with people yet.** Automated runs play every course from the first step to the last: they write the code,
+- **No real user tests yet.** A few friends tried early versions. This version is tested by automated runs. They play every course from the first step to the last: they write the code,
   run it, and compare each number a course promises with the real output. They write straight to the files, so they
   don't show how it feels to use, and they don't open the web pages in the "find it yourself" steps.
 - **The arrow can miss.** It depends on what each app tells macOS about its buttons.
@@ -130,6 +130,6 @@ A course installs Python, pandas, scikit-learn and PyTorch into its own project 
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): commands, automated runs, and a map of the code
 - [PRD.md](PRD.md): what Gaide should do, and for whom
-- [docs/PLAN.md](docs/PLAN.md): the build log
+- [docs/](docs/README.md): everything else, with the build log and the design drafts
 
 MIT license. See [LICENSE](LICENSE).

@@ -22,19 +22,19 @@ import { screen, webContents } from "electron";
 import { execFile } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { GuideDb } from "../core/db.ts";
-import { ML_TOOLS_LINE } from "../core/setup/starter.ts";
-import { linePattern } from "../core/tutorPlan.ts";
-import type { GuideView } from "../shared/ipc.ts";
-import type { Step } from "../shared/plan.ts";
-import type { Mode } from "../shared/mode.ts";
-import { READ_MS } from "../core/observe/liveParts.ts";
-import type { TeachService } from "./teach.ts";
-import type { GuideService } from "./guide.ts";
-import type { Overlay } from "./overlay.ts";
-import type { ProjectService } from "./projects.ts";
+import type { GuideDb } from "../../core/db.ts";
+import { ML_TOOLS_LINE } from "../../core/setup/starter.ts";
+import { linePattern } from "../../core/tutorPlan.ts";
+import type { GuideView } from "../../shared/ipc.ts";
+import type { Step } from "../../shared/plan.ts";
+import type { Mode } from "../../shared/mode.ts";
+import { READ_MS } from "../../core/observe/liveParts.ts";
+import type { TeachService } from "../teach.ts";
+import type { GuideService } from "../guide.ts";
+import type { Overlay } from "../overlay.ts";
+import type { ProjectService } from "../projects.ts";
 
-import { learnerStyle } from "./learnerStyle.ts";
+import { learnerStyle } from "../learnerStyle.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

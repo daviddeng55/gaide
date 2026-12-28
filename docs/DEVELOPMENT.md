@@ -66,7 +66,8 @@ src/core/                plain Node, tested with node --test
   teach.ts predict.ts      explanations, hints, guesses
   memory.ts review.ts      what it remembers, what to review
   wrapup.ts                session record → project README and resume bullet
-src/main/                Electron: the windows and menus; guide, projects, AI, teach, ask services; dev.ts checks
+src/main/                Electron: the windows and menus; guide, projects, AI, teach, ask services
+src/main/dev/            The checks that play the real app (GAIDE_SMOKE_…), never used in normal use
 src/renderer/src/        the app's pages, the ui.tsx kit, Overlay (card, notch, arrow), Ask (⌥G panel)
   look.ts looks.css        the two looks, Glow and Terminal
 src/shared/              types and schemas used everywhere (plan format, IPC)
@@ -78,8 +79,8 @@ migration pattern) and Buildpath (plan format, prompts, zod → Gemini schema). 
 
 ## Other notes
 
-- [PRD.md](../PRD.md): the spec. [PLAN.md](PLAN.md): the build log and measurements.
+- [PRD.md](../PRD.md): the spec. [PLAN.md](log/PLAN.md): the build log and measurements.
 - [TESTING.md](TESTING.md): how to run a test with a person, and how to update an installed Gaide.
 - [SECURITY_REVIEW.md](SECURITY_REVIEW.md): what is fixed and what is still open.
-- [COURSE_AUDIT.md](COURSE_AUDIT.md), [BUGS.md](BUGS.md), [POLISH.md](POLISH.md): known problems.
+- [COURSE_AUDIT.md](log/COURSE_AUDIT.md), [BUGS.md](log/BUGS.md), [POLISH.md](log/POLISH.md): known problems.
 - [scripts/courses/README.md](../scripts/courses/README.md): how a course is built and checked.

@@ -7,12 +7,12 @@
 import { screen, webContents } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { GuideDb } from "../core/db.ts";
-import { LOOK_PY } from "../core/setup/starter.ts";
-import type { GuideView, TutorAction } from "../shared/ipc.ts";
-import type { GuideService } from "./guide.ts";
-import type { Overlay } from "./overlay.ts";
-import type { ProjectService } from "./projects.ts";
+import type { GuideDb } from "../../core/db.ts";
+import { LOOK_PY } from "../../core/setup/starter.ts";
+import type { GuideView, TutorAction } from "../../shared/ipc.ts";
+import type { GuideService } from "../guide.ts";
+import type { Overlay } from "../overlay.ts";
+import type { ProjectService } from "../projects.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

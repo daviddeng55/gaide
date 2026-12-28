@@ -2,7 +2,7 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [
-      "mockups/**"
+      "docs/mockups/**"
     ],
     "ignoreValues": [
       {

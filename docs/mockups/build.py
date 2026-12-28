@@ -1,4 +1,4 @@
-"""Builds the four notch-teacher mockups: python3 mockups/build.py
+"""Builds the four notch-teacher mockups: python3 docs/mockups/build.py
 Each page shows one style in three states over the same fake VS Code screen."""
 from pathlib import Path
 

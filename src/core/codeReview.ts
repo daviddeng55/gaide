@@ -1,4 +1,4 @@
-// Review (docs/PLAN.md "You lead, Claude types", step 2): plain-code checks on the ML code Claude just wrote. No AI. Each
+// Review (docs/log/PLAN.md "You lead, Claude types", step 2): plain-code checks on the ML code Claude just wrote. No AI. Each
 // rule reads the whole file (a missing seed or eval() is only known from all of it) but names only a line Claude added
 // in this turn. A rule that isn't sure says nothing: the accuracy test (accuracy.test.ts) holds them to zero wrong.
 

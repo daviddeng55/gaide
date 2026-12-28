@@ -1,6 +1,6 @@
 # PLAN (Gaide)
 
-How v1 (see [PRD.md](../PRD.md)) gets built: what is reused, where things live, and the build order.
+How v1 (see [PRD.md](../../PRD.md)) gets built: what is reused, where things live, and the build order.
 
 ## Decisions (2026-11-12)
 
@@ -837,7 +837,7 @@ character is optional.
 
 Details and open questions: [NIGHT_LOG.md](NIGHT_LOG.md).
 
-- **The starter, played in the real app** (`GAIDE_SMOKE_STARTER`, `src/main/starter-smoke.ts`): typed line by line,
+- **The starter, played in the real app** (`GAIDE_SMOKE_STARTER`, `src/main/dev/starter-smoke.ts`): typed line by line,
   run (with `GAIDE_STARTER_PYTHON`, for real), guessed, committed. Every step passes 20–110 ms after the learner's
   save or run. The same in `npm test` without Electron (`starter.flow.test.ts`).
 - **Checked for real (was "Not checked" above):** the one-approval line, with `HOME` set to a throwaway folder: exit 0
@@ -913,7 +913,7 @@ The AI planner still wrote "Ask Claude Code to …" plans, even for ML. The main
 
 Polish item 1: one check that does a whole AI-made plan the way a learner does, and fails on any step that doesn't tick off.
 
-- `GAIDE_SMOKE_LEARNER=<dir> GAIDE_PROJECTS_DIR=<throwaway>` (`src/main/learner-smoke.ts`). With `GAIDE_AI=mock`: the pretend AI's plan. Without it: the AI set in Settings, so a real plan, and the AI's own code really runs.
+- `GAIDE_SMOKE_LEARNER=<dir> GAIDE_PROJECTS_DIR=<throwaway>` (`src/main/dev/learner-smoke.ts`). With `GAIDE_AI=mock`: the pretend AI's plan. Without it: the AI set in Settings, so a real plan, and the AI's own code really runs.
 - It really installs Python and the ML tools in the project. Each write step goes in twice: first with the ___ left in (Gaide must not pass it), then the answer typed the way a learner might (no spaces around `=`, single quotes). Each run step really runs (its output goes to `runs.txt`). A guess on the card is clicked through the overlay's own click path. Each step must tick off by itself, in order.
 - Not covered: typing through VS Code's keys (the file is written directly), and the setup steps before the ML tools (counted as done).
 - Found on its first runs: the starter's pre-written guess questions were matched by step title, so an AI plan's "Look at the data" (about flowers) asked about "the scanned digits". Now they are only used in the starter; AI plans get their own question from the AI.
@@ -1175,7 +1175,7 @@ David: "focus on things that many people would be interested in so any kind of u
 
 ## You lead, Claude types (plan, 2026-11-27, `docs/lead-engineer-plan`, not built yet)
 
-Why: David's friends would not use Gaide ("not proven"), and David would not either ("looks too easy, not cool"). The direction: build real ML projects with Claude Code and really understand them, with Gaide teaching on the learner's own screen while the AI works. The look waits; the product comes first.
+Why: early feedback said the projects were too easy and not proven. The direction: build real ML projects with Claude Code and really understand them, with Gaide teaching on the learner's own screen while the AI works. The look waits; the product comes first.
 
 **Rules for every step below**
 - **Every Claude turn has a learner action:** a decision before it, or a prediction or review after it. Watching is never a step on its own. Plain code checks this when a plan is built, like `courseProblems`.

@@ -3,8 +3,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
-import type { AxHelper } from "../core/ax.ts";
-import type { AskService } from "./ask.ts";
+import type { AxHelper } from "../../core/ax.ts";
+import type { AskService } from "../ask.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

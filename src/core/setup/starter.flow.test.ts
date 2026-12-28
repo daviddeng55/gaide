@@ -1,6 +1,6 @@
 // The starter project's build milestones, played start to finish through the real runner and the real checks (no
 // Electron, no AI, no Python): each file is typed one line at a time and saved, the runs leave the files real runs
-// leave, then a commit. Each step must tick off only with its last line, and quickly. (src/main/starter-smoke.ts plays
+// leave, then a commit. Each step must tick off only with its last line, and quickly. (src/main/dev/starter-smoke.ts plays
 // the same in the real app, with pictures.)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

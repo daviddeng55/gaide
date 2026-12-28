@@ -12,7 +12,7 @@ import { Art, CourseShelf } from "./Shelf.tsx";
 const ORDER = ["car-mpg", "football-match", "spam-filter", "plot-writer", "hero-villain", "everest", "olympic-sport", "watch-next", "swift-eras", "clothes-images", "earth-from-space", "pokemon-groups"];
 // Tested courses kept off the start page: their topics speak to few people (David, 2026-11-26), or, for Ramen, too
 // little of it is ML (sorting averages; the model barely beats one guess). Spotify: two of its parts need writing again
-// (docs/COURSE_AUDIT.md: it says a setting fixes overfitting, and its own run shows none). They still work, and a
+// (docs/log/COURSE_AUDIT.md: it says a setting fixes overfitting, and its own run shows none). They still work, and a
 // project already started from one stays in the sidebar.
 const HIDDEN = new Set(["diamonds", "rain-tomorrow", "space-rocks", "ramen-rating", "spotify-genres"]);
 const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);

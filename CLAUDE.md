@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Gaide**: an on-screen project guide for beginners (Mac app, Electron + TypeScript). Spec: [PRD.md](PRD.md). Build log: [PLAN.md](docs/PLAN.md). Repo: `daviddeng55/gaide` (public).
+**Gaide**: an on-screen project guide for beginners (Mac app, Electron + TypeScript). Spec: [PRD.md](PRD.md). Build log: [PLAN.md](docs/log/PLAN.md). Repo: `daviddeng55/gaide` (public).
 
 ## Rules
 

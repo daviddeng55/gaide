@@ -1,7 +1,7 @@
 // A pretend AI for development runs (GAIDE_AI=mock): canned ideas and a canned plan, so the picker and editor can be
 // tried and screenshotted without a key or a network. Never used otherwise.
-import { MockProvider, type ChatRequest } from "../core/ai/provider.ts";
-import type { Outline, TutorMilestone } from "../core/tutorPlan.ts";
+import { MockProvider, type ChatRequest } from "../../core/ai/provider.ts";
+import type { Outline, TutorMilestone } from "../../core/tutorPlan.ts";
 
 const step = (title: string, check: object, target: string, bubble: string, minutes = 20) => ({
   title,

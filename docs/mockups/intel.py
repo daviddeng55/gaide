@@ -1,6 +1,6 @@
 """Draft I: the terminal card only when Gaide explains code; the G notch for everything else; a glowing
 Apple-Intelligence arrow; in a browser a small notch and the arrow guides alone.
-python3 mockups/intel.py writes i-split.html."""
+python3 docs/mockups/intel.py writes i-split.html."""
 from build import HERE, BASE_CSS, screen, CODE_FULL
 from apple import APPLE_CSS, G_CSS, TL, gwrap, G_ICON, G_STATES
 from split import OLD_CSS, SPLIT_CSS, old_card, TERM_TYPE, TIP_TYPE, NOTCH_TYPE

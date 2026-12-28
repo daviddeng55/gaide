@@ -12,7 +12,7 @@ import { DEFAULT_APP_LOOK, isAppLook, type AppLook, type AppStatus, type Dial, t
 import { anchorPoint } from "../shared/pointing.ts";
 import { AiService } from "./ai.ts";
 import { AskService } from "./ask.ts";
-import { eventsFile, isDevRun, runDevChecks, throwawayDb } from "./dev.ts";
+import { eventsFile, isDevRun, runDevChecks, throwawayDb } from "./dev/dev.ts";
 import { guideAssets } from "./guide-assets.ts";
 import { GuideService } from "./guide.ts";
 import { Overlay } from "./overlay.ts";
