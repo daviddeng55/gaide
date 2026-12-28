@@ -23,6 +23,11 @@ test("no match inside another word", () => {
   assert.deepEqual(terms("lossless layered imports"), []);
 });
 
+test("no match inside a file name or code, but one at the end of a sentence", () => {
+  assert.deepEqual(terms("Make features.py, then read raw_cars.csv and print loss.item()."), []);
+  assert.deepEqual(terms("Look at the features. Save a CSV."), ["features", "CSV"]);
+});
+
 test("each meaning is marked once per card, across its blocks", () => {
   const seen = new Set<string>();
   assert.deepEqual(terms("One epoch, then another epoch.", seen), ["epoch"]);

@@ -198,11 +198,12 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MEANS = new Map<string, string>();
 for (const t of LIST) for (const f of t.forms) MEANS.set(f.toLowerCase(), t.means);
 // Longest first, so "loss function" wins over "loss". Letters on either side: part of another word, not a match.
+// Joined by a dot: part of a file name or of code (features.py, raw_cars.csv, loss.item), not a match either.
 const FIND = new RegExp(
-  `(?<![\\w-])(${[...MEANS.keys()]
+  `(?<![\\w-]|\\w\\.)(${[...MEANS.keys()]
     .sort((a, b) => b.length - a.length)
     .map(esc)
-    .join("|")})(?![\\w-])`,
+    .join("|")})(?![\\w-]|\\.\\w)`,
   "gi",
 );
 

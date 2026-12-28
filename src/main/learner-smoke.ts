@@ -8,6 +8,9 @@
 //   - run: really runs the command (the AI's code must run, and save the file its step waits for);
 //   - change: changes the line.
 // GAIDE_SMOKE_COURSE=<id>: tested course <id> (src/core/courses) in place of an AI idea; no AI key needed.
+// GAIDE_SMOKE_STEPS=<n>: only the first n steps. GAIDE_SMOKE_FILM=<n>: step n is typed a line at a time, and pictures of
+// the overlay are saved all through it and into the next step (<dir>/film/<ms>.png), to make a short film from.
+// GAIDE_SMOKE_VENV=<.venv>: use the ML tools an earlier run installed.
 // GAIDE_SMOKE_MODE=claude: the same plan With Claude Code. Each piece Claude writes is played as Claude Code's hooks
 // (its turn starts, it writes the step's code, it stops): the card must say what it will write before the request, the
 // step must not tick while Claude is still writing, a live card must come while it writes the ML, and a guess after
@@ -17,7 +20,7 @@
 // VS Code's keys). Prints PASS or FAIL and saves a picture of the card at each step.
 import { screen, webContents } from "electron";
 import { execFile } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GuideDb } from "../core/db.ts";
 import { ML_TOOLS_LINE } from "../core/setup/starter.ts";
@@ -65,6 +68,19 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   const real = screen.getCursorScreenPoint.bind(screen);
   let fake: { x: number; y: number } | null = null;
   (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = () => fake ?? real();
+  const stopAfter = Number(process.env.GAIDE_SMOKE_STEPS) || Infinity;
+  const filmStep = Number(process.env.GAIDE_SMOKE_FILM) || 0;
+  let filming = false;
+  const film = async () => {
+    const to = join(o.dir, "film");
+    mkdirSync(to, { recursive: true });
+    filming = true;
+    for (const t0 = Date.now(); filming; await wait(60)) {
+      const at = Date.now() - t0;
+      const png = await o.overlay.picture();
+      if (png) writeFileSync(join(to, `${String(at).padStart(6, "0")}.png`), png);
+    }
+  };
   const page = () => webContents.getAllWebContents().find((w) => w.getURL().includes("#/overlay"));
   const answerGuess = async (title: string) => {
     // The card must hold still before the click (as for Next below): it settles after it comes in.
@@ -130,8 +146,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
   };
 
   /** Drags the card by its top bar (through the overlay's own path), then double-clicks it to give placing back. */
-  const dragCard = async (tag: string, again = true): Promise<void> => {
-    const realStart = real();
+  const dragCard = async (tag: string): Promise<void> => {
     const g = o.overlay.peeking.zones.grip;
     const before = o.overlay.peeking.zones.bubble;
     if (!g || !before) return fail(`${tag}: the card has no top bar to drag by`);
@@ -142,6 +157,20 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     fake = { x: d.x + from.x, y: d.y + from.y };
     await wait(300);
     if (!o.overlay.peeking.clickable) fail(`${tag}: the card's top bar didn't take the press`);
+    // The overlay takes the mouse during a drag, so the Mac's own pointer (somewhere else: someone using the Mac) sends
+    // its events to the page too, and would end the drag. Only this drag's own events go on; the others are counted.
+    const points = [0, 1, 2, 3, 4, 5].map((k) => `${from.x - 30 * k},${from.y + (dy / 5) * k}`);
+    await page()?.executeJavaScript(`(() => {
+      const own = new Set(${JSON.stringify(points)}), kinds = ["mousedown", "mousemove", "mouseup", "mouseleave"];
+      const d = (window.__drag = { own: [], other: [] });
+      const see = (e) => {
+        const at = e.clientX + "," + e.clientY, mine = own.has(at);
+        (mine ? d.own : d.other).push(e.type + " " + at);
+        if (!mine) e.stopImmediatePropagation();
+      };
+      for (const k of kinds) window.addEventListener(k, see, true);
+      d.stop = () => { for (const k of kinds) window.removeEventListener(k, see, true); return { own: d.own, other: d.other }; };
+    })()`);
     page()?.sendInputEvent({ type: "mouseDown", x: from.x, y: from.y, button: "left", clickCount: 1 });
     for (let k = 1; k <= 5; k++) {
       const p = { x: from.x - 30 * k, y: from.y + (dy / 5) * k };
@@ -152,19 +181,12 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     page()?.sendInputEvent({ type: "mouseUp", x: from.x - 150, y: from.y + dy, button: "left", clickCount: 1 });
     fake = { x: d.x + 5, y: d.y + d.height - 5 }; // away from the card
     await wait(500);
+    const seen: { own: string[]; other: string[] } | undefined = await page()?.executeJavaScript(`window.__drag.stop()`);
     const after = o.overlay.peeking.zones.bubble;
     const moved = after ? { x: after.x - before.x, y: after.y - before.y } : null;
-    // Real mouse events reach the overlay too while it takes the mouse: if the Mac's own pointer moved during the drag
-    // (someone using the Mac), it can end the drag where that pointer was. Not the card's fault: put it back, try again.
-    const realEnd = real();
     const wrong = !moved || Math.abs(moved.x + 150) > 4 || Math.abs(moved.y - dy) > 4;
-    if (wrong && again && Math.hypot(realEnd.x - realStart.x, realEnd.y - realStart.y) > 2) {
-      log(`  the Mac's own pointer moved during the drag (the card moved by ${JSON.stringify(moved)}): trying again`);
-      fake = null;
-      await undrag();
-      await wait(500);
-      return dragCard(tag, false);
-    }
+    if (seen?.other.length) log(`  the Mac's own pointer sent ${seen.other.length} event(s) during the drag, left out: ${seen.other.slice(0, 3).join("; ")}`);
+    if (wrong) log(`  the drag's events: ${seen?.own.join("; ")}`);
     if (wrong) fail(`${tag}: the drag moved the card by ${JSON.stringify(moved)}, not (-150, ${dy})`);
     if (o.overlay.peeking.clickable) fail(`${tag}: after the drag the overlay still takes the mouse`);
     log(`  dragged the card by ${JSON.stringify(moved)}`);
@@ -220,11 +242,17 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     if (mode === "claude") await sh("git init -q", project, 10_000);
     const setup = plan.milestones.filter((m) => m.kind === "setup").flatMap((m) => m.steps);
     for (const s of setup) if (s.title !== "Install Python and the ML tools") o.db.setStepStatus(s.id, "done");
-    log("installing Python and the ML tools (1 to 3 minutes the first time)…");
-    const tools = await sh(ML_TOOLS_LINE, project, 15 * 60_000);
+    // Every course installs the same tools: GAIDE_SMOKE_VENV uses a .venv an earlier run installed (macOS scans a new
+    // one for a minute or two at its first import).
+    const ready = process.env.GAIDE_SMOKE_VENV;
+    if (ready) symlinkSync(ready, join(project, ".venv"));
+    log(ready ? `the ML tools from an earlier run: ${ready}` : "installing Python and the ML tools (1 to 3 minutes the first time)…");
+    const tools = ready ? await sh(`.venv/bin/python -c "import pandas, matplotlib, torch, sklearn"`, project, 60_000) : await sh(ML_TOOLS_LINE, project, 15 * 60_000);
     if (!tools.ok) return fail(`the ML tools didn't install:\n${tools.out.split("\n").slice(-8).join("\n")}`);
     o.projects.push();
     await o.guide.resume();
+    // GAIDE_SMOKE_README=1: pictures for the README, without the note that this terminal has no Accessibility.
+    if (process.env.GAIDE_SMOKE_README) await page()?.insertCSS(`.cc-hint[role="alert"] { display: none }`);
 
     // 3. Every build step, in order, as a learner. A course in chapters: at the end of each chapter, the Now page
     // must say so; then Start Chapter adds the next one, and its steps are done the same way.
@@ -239,6 +267,7 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         break;
       }
       log(tag);
+      if (i + 1 === filmStep) void film();
       await wait(1500); // the card has slid in (and a guess, if the step has one)
       await answerGuess(step.title);
       if (i === 0) {
@@ -283,8 +312,21 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         fail(`${tag}: didn't tick off. Gaide says: ${current()?.detail ?? "(nothing)"}`);
         break;
       }
+      if (i + 1 === filmStep) {
+        await wait(5000); // the green check, then the next card
+        filming = false;
+      }
+      if (i + 1 >= stopAfter) {
+        // Gaide's own window, partway through the course: its progress.
+        const main = webContents.getAllWebContents().find((w) => !w.getURL().includes("#/overlay") && /index\.html|localhost/.test(w.getURL()));
+        await main?.executeJavaScript(`location.hash = "#/project/${planId}"`);
+        await wait(2000);
+        if (main) writeFileSync(join(o.dir, "zz-now-page.png"), (await main.capturePage()).toPNG());
+        break;
+      }
     }
     todo = [];
+    if (stopAfter < Infinity) break;
     const next = o.projects.view().chapters?.[chapter];
     if (fails.length || !next?.written) break;
     // The chapter's end on the Now page, then its Start Chapter button (the same call the button makes).
@@ -309,9 +351,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
     // 4. Everything done, nothing skipped.
     const after = o.db.getPlan(id)!.milestones.filter((m) => m.kind === "build").flatMap((m) => m.steps);
     const notDone = after.filter((s) => s.status !== "done");
-    if (notDone.length && !fails.length) fail(`not done: ${notDone.map((s) => `${s.title} (${s.status})`).join(", ")}`);
+    if (stopAfter < Infinity) log(`stopped after step ${stopAfter} (GAIDE_SMOKE_STEPS)`);
+    else if (notDone.length && !fails.length) fail(`not done: ${notDone.map((s) => `${s.title} (${s.status})`).join(", ")}`);
     log(`done ${after.length - notDone.length} of ${after.length} build steps; project in ${project}`);
   } finally {
+    filming = false;
     (screen as unknown as { getCursorScreenPoint: () => { x: number; y: number } }).getCursorScreenPoint = real;
     o.guide.pause();
   }
@@ -352,7 +396,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
         else log(`  with the ___ left in, Gaide says: ${current()?.detail}`);
       }
       // The AI's lines are pasted as they are; the learner's own are typed their way.
-      writeFileSync(file, `${before}${sep}${step.owner === "ai" ? step.copyText! : learnerStyle(step.solution ?? step.copyText!)}\n`);
+      const lines = (step.owner === "ai" ? step.copyText! : learnerStyle(step.solution ?? step.copyText!)).split("\n");
+      for (let n = filming ? 1 : lines.length; n <= lines.length; n++) {
+        writeFileSync(file, `${before}${sep}${lines.slice(0, n).join("\n")}\n`);
+        if (filming) await wait(900);
+      }
       return true;
     }
     if (/ has the change, saved\.$/.test(step.doneWhen)) {

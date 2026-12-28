@@ -440,6 +440,13 @@ select:focus {
 .cc p {
   margin: 0;
 }
+/* These two are paragraphs too: named with .cc, so the line above doesn't take their space away. */
+.cc .cc-title {
+  margin-bottom: 6px;
+}
+.cc .cc-guess-after {
+  margin-top: 8px;
+}
 @keyframes cc-in {
   from {
     opacity: 0;

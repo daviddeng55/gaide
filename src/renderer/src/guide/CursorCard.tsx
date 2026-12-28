@@ -1151,19 +1151,29 @@ export function CursorCard({
     </div>
   );
 
+  // The top bar, the title and the gap between them drag the card: the same box the main process takes the press in
+  // (gripBox), so a press never lands on the card and does nothing.
+  const press = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = root.current;
+    const bar = el?.querySelector<HTMLElement>(".cc-bar");
+    if (!onGrip || !el || !bar) return;
+    const title = el.querySelector<HTMLElement>(".cc-title");
+    const g = gripBox(boxIn(el, bar), title ? boxIn(el, title) : null);
+    const at = el.getBoundingClientRect();
+    const [x, y] = [e.clientX - at.x, e.clientY - at.y];
+    if (x < g.x || x > g.x + g.w || y < g.y || y > g.y + g.h) return;
+    e.preventDefault();
+    if (e.detail >= 2) return onUngrip?.();
+    onGrip({ x: e.clientX, y: e.clientY });
+  };
+
   return (
     <TermsCtx.Provider value={terms}>
-      <div ref={root} className="cc" data-done={done ? "" : undefined} data-home={notch ? "notch" : undefined} data-skin={look} style={{ width: widthAt(card, notch) }}>
+      <div ref={root} className="cc" data-done={done ? "" : undefined} data-home={notch ? "notch" : undefined} data-skin={look} style={{ width: widthAt(card, notch) }} onMouseDown={press}>
         <header
           className="cc-bar"
           data-grip={onGrip ? "" : undefined}
           title={onGrip ? "Drag to move the card. Double-click: Gaide places it again." : undefined}
-          onMouseDown={(e) => {
-            if (!onGrip) return;
-            e.preventDefault();
-            if (e.detail >= 2) return onUngrip?.();
-            onGrip({ x: e.clientX, y: e.clientY });
-          }}
         >
           {/* How far through the plan: a round bar, as on the course pages, then the step's number. */}
           <span className="cc-track" aria-hidden>
@@ -1185,12 +1195,6 @@ export function CursorCard({
           <p
             className="cc-title"
             data-grip={onGrip ? "" : undefined}
-            onMouseDown={(e) => {
-              if (!onGrip) return;
-              e.preventDefault();
-              if (e.detail >= 2) return onUngrip?.();
-              onGrip({ x: e.clientX, y: e.clientY });
-            }}
           >
             {card.title}
           </p>

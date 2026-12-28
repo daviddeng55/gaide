@@ -1,5 +1,5 @@
 // Development checks: run the real app, do one thing, print what happened (lines starting with a tag such as SMOKE
-// or LEARNER), save screenshots, and quit. Each is switched on by an environment variable (see README.md). A
+// or LEARNER), save screenshots, and quit. Each is switched on by an environment variable (see docs/DEVELOPMENT.md). A
 // development run always uses a throwaway database (GAIDE_DB, or a temporary one) and never touches the Keychain.
 import { app, BrowserWindow, clipboard, ClipboardItem, screen, webContents } from "electron";
 import { execFile, execFileSync } from "node:child_process";

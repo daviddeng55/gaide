@@ -354,7 +354,7 @@
      "title": "Find the pattern in the errors",
      "file": "errors.py",
      "why": "This is where you find what the model can't do. The next parts fix it.",
-     "expect": "The worst five were all guessed too low: two light European cars (2,130 pounds: 44.0 real, 34.4 guessed) and two heavy US cars (15.0 real, 9.4 guessed). By country, the average error is small: europe 0.18, japan 0.88, usa -0.08.",
+     "expect": "The worst five were all guessed too low: three light European cars (the first: 44.0 real, 34.4 guessed) and two heavy US cars (the first: 15.0 real, 9.4 guessed). By country, the average error is small: europe 0.18, japan 0.88, usa -0.08.",
      "makes": "errors.png",
      "look": "Look at the two ends of the red line. The lightest and the heaviest cars sit under it: their guesses are too low. The real pattern curves, and a straight line can't bend.",
      "recall": "The model guesses too low for very light and for very heavy cars. What does that say?",
