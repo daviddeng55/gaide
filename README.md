@@ -60,18 +60,27 @@ projects (the app calls them courses), all on real, public data. You can also ma
 
 ![The start page, with the courses as cards](docs/images/pick.png)
 
-**2. Follow the card.** It says what to type, where, and why. The hard lines are explained right under the code, not in
-another tab.
+**2. Follow the card.** It points at the spot, says what to type and why, and explains the hard lines right under the code.
 
-![A card that explains a line of code](docs/images/line.png)
+![In VS Code: the arrow points at the line to write, and the card explains the code](docs/images/in-vscode.jpg)
 
 **3. Guess, then run it.** Being wrong is the good part: the next card shows your guess next to the real result.
 
-![A card with a guess question](docs/images/guess.png)
+![In VS Code's terminal: the card has the command to run](docs/images/in-terminal.jpg)
 
-**4. Stop when you like.** Gaide keeps your place, so you can close it in the middle and come back later.
+**4. Learn to find things yourself.** Real projects start on real websites, so the card goes there with you: to find a
+dataset, or to read the docs.
+
+| Finding a dataset | Reading the docs |
+| :---: | :---: |
+| ![On the UCI Machine Learning Repository: the arrow points at the search box](docs/images/in-browser.jpg) | ![On scikit-learn.org: the arrow points at the search button](docs/images/in-docs.jpg) |
+
+**5. Stop when you like.** Gaide keeps your place, so you can close it in the middle and come back later.
 
 ![A project page with its progress](docs/images/progress.png)
+
+<sub>In steps 2 to 4, the cards and arrows are recorded from the app and the web pages are real. The windows around them are
+drawn, and the card was placed for the picture.</sub>
 
 **No AI marks your work.** Plain code does: is the line in the file, did the script run, did it make its result? So the
 courses work with no AI key. With a key, Gaide can also give hints, and **⌥G** (Option-G) answers questions about what is on
