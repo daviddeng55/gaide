@@ -4,19 +4,20 @@
 
 ![A step in Gaide: a guess question, then the command to run, then Done, then the answer to the guess](docs/images/step.gif)
 
-*A real step from the Car Fuel course: you guess, you run the script, Gaide sees that it is done, and the next card compares
-your guess with the result. (Only Gaide's own cards are recorded, not the apps behind them, and some moments are held longer
-so you can read them.)*
+*Here you are teaching a computer to predict how much fuel a car uses, from data on 398 real cars. First you guess what is
+wrong with the data. Then you run your script, Gaide sees that it worked, and the next card tells you if you guessed right.
+(Only Gaide's own cards are recorded, not the apps behind them, and some moments are held longer so you can read them.)*
 
 Most tutorials let you copy, paste and nod. Gaide sits on top of your real VS Code and your real terminal, asks what you
-think will happen, and then lets the data tell you if you were right.
+think will happen, and then lets the data tell you if you were right. It comes with 12 projects to build, step by step:
+a spam filter, a Premier League predictor, a small AI that writes Netflix plots, and more.
 
 > **Honest label:** this is a **working prototype**. I built it with [Claude Code](https://claude.com/claude-code). It was
 > tested with automated runs, not with users.
 
 ## Quick, guess
 
-Gaide makes you guess before you run things. Your turn. These are real questions from the courses:
+Gaide makes you guess before you run things. Your turn. These are real questions from the projects:
 
 <details>
 <summary><b>You climb Everest in spring. With bottled oxygen, the model gives you an 81% chance of the top. And without it?</b></summary>
@@ -54,8 +55,8 @@ the way.
 
 ![Gaide shows a step, watches your files, checks them with plain code, then shows the next step](docs/images/how-it-works.svg)
 
-**1. Pick something you care about.** Spam, Pokémon, Taylor Swift eras, satellite pictures, who wins the match: 12 courses,
-all on real, public data. You can also make a project about your own thing (this one needs a Gemini API key).
+**1. Pick something you care about.** Spam, Pokémon, Taylor Swift eras, satellite pictures, who wins the match: 12 guided
+projects (the app calls them courses), all on real, public data. You can also make a project about your own thing (this one needs a Gemini API key).
 
 ![The start page, with the courses as cards](docs/images/pick.png)
 
