@@ -1,7 +1,7 @@
 // A project: what to do now (with the guide and the teaching layer), the plan, and the finish line.
 import { useEffect, useRef } from "react";
 import { useHome, usePlan, type Route } from "../hooks.ts";
-import { Button, EmptyState, Notice, Page, Pie, Segmented, Toolbar, Where } from "../ui.tsx";
+import { Button, EmptyState, Loading, Notice, Page, Pie, Segmented, Toolbar, Where } from "../ui.tsx";
 import Finish from "./project/Finish.tsx";
 import Now from "./project/Now.tsx";
 import PlanEditor from "./project/PlanEditor.tsx";
@@ -107,7 +107,13 @@ export default function Project({ id, tab, go }: { id: string; tab: Tab; go: (r:
       </>
     );
 
-  if (!ready) return toolbar;
+  if (!ready)
+    return (
+      <>
+        {toolbar}
+        <Loading>Opening your project…</Loading>
+      </>
+    );
   const writing = view.writing?.projectId === id ? view.writing : null;
 
   return (

@@ -409,10 +409,10 @@
       "question": "Your own network, with only 300 pictures. How will it do?",
       "choices": [
        "About 68%, as before",
-       "About 40%"
+       "Far worse"
       ],
       "answer": 1,
-      "explain": "About 40%: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard."
+      "explain": "Far worse: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard."
      }
     },
     {

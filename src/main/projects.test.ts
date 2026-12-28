@@ -382,7 +382,7 @@ test("a course in chapters starts with chapter 1; the next is added only when ev
   assert.equal(view.length, 5);
   assert.deepEqual(view.map((c) => [c.added, c.written]), [[true, true], [false, true], [false, true], [false, true], [false, true]]);
   assert.equal(view[0]!.milestoneIds.length, ch1);
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 5, title: "A working filter" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 1, of: 5, title: "A working filter", share: 0 });
   const card = svc.view().courses.find((c) => c.id === "spam-filter")!;
   assert.equal(card.chapters!.length, 5);
   assert.equal(card.hours, 15, "the hours of all 5 chapters");
@@ -391,7 +391,7 @@ test("a course in chapters starts with chapter 1; the next is added only when ev
   svc.startChapter();
   const ch2 = spam.chapters[1]!.milestones;
   assert.deepEqual(db.getPlan(id)!.milestones.filter((m) => m.kind === "build").slice(ch1).map((m) => m.title), ch2.map((m) => m.title));
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test", share: 0 }, "chapter 1's steps don't count for chapter 2");
 
   // A course whose chapter 2 is written: it is added after the last part, once chapter 1 is done.
   const parts = spam.chapters[0]!.milestones;
@@ -457,7 +457,7 @@ test("a deleted write step doesn't stop the next chapter or a mode switch, when 
   svc.setMode("hand");
   for (const s of steps()) db.setStepStatus(s.id, "done");
   svc.startChapter();
-  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test" });
+  assert.deepEqual(svc.home().projects.find((p) => p.id === id)!.chapter, { at: 2, of: 5, title: "A fair test", share: 0 });
 });
 
 test("a course whose chapter 1 needs packages starts with their install step", async () => {

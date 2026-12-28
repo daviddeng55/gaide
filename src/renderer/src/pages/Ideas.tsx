@@ -3,19 +3,16 @@ import { useEffect } from "react";
 // of these ideas show its picture too, under the step.
 import { CONCEPTS, LEARNING_ORDER } from "../../../shared/concepts.ts";
 import { Explore } from "../explore/Explore.tsx";
-import { useHome } from "../hooks.ts";
-import { Group, Lead, Page, Toolbar, Where } from "../ui.tsx";
+import { Group, Lead, Page, Toolbar } from "../ui.tsx";
 
 /** `idea`: the one to scroll to (the card's "Try It" opens the window here). */
 export default function Ideas({ idea }: { idea?: string }) {
-  const home = useHome();
   useEffect(() => {
     if (idea) document.getElementById(`idea-${idea}`)?.scrollIntoView({ block: "start" });
   }, [idea]);
   return (
     <>
       <Toolbar title="Ideas" />
-      <Where trail={[{ label: "Ideas" }]}>Play with the hard ideas of ML here, any time.{home?.projects.length ? " Your project waits where you left it." : ""}</Where>
       <Page className="max-w-[720px]">
         <Lead>Hard ideas in ML, as pictures you can play with. Move a slider or click, and watch the idea happen.</Lead>
         <div className="flex flex-col gap-6">

@@ -23,17 +23,6 @@ export const usePlan = () => useLive<PlanView>(window.api.plan.view, window.api.
 export const useTeach = () => useLive<TeachView>(window.api.teach.view, window.api.teach.onView);
 export const useAi = () => useLive<AiView>(window.api.ai.view, window.api.ai.onView);
 
-/** Controls take the accent colour chosen in System Settings, like every other Mac app. */
-export function useSystemAccent() {
-  useEffect(() => {
-    const set = (hex: string) => {
-      if (hex) document.documentElement.style.setProperty("--accent", hex);
-    };
-    void window.api.getAccent().then(set);
-    return window.api.onAccent(set);
-  }, []);
-}
-
 export function useStatus(): AppStatus | null {
   const [s, setS] = useState<AppStatus | null>(null);
   useEffect(() => void window.api.getStatus().then(setS), []);

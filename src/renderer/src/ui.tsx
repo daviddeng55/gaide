@@ -307,6 +307,15 @@ export function FormRow({
 
 // ---------- status ----------
 
+/** A page that is still getting its data. It shows after a moment: a quick load never flashes it. */
+export function Loading({ children = "Opening…" }: { children?: ReactNode }) {
+  return (
+    <p role="status" className="page-loading">
+      <Spinner size={12} /> {children}
+    </p>
+  );
+}
+
 export function Spinner({ size = 14 }: { size?: number }) {
   return (
     <span
@@ -525,7 +534,7 @@ export function Notice({
             ? "bg-red"
             : tone === "warn"
               ? "bg-orange"
-              : "bg-holo",
+              : "bg-accent",
         )}
       />
       <div className="min-w-0 flex-1">{children}</div>

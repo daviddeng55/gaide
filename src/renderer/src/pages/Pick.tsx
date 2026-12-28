@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import type { Mode } from "../../../shared/mode.ts";
 import { useHome, usePlan, type Route } from "../hooks.ts";
-import { Button } from "../ui.tsx";
+import { Button, Loading } from "../ui.tsx";
 import { ModeChoice, saveMode, savedMode, StepFrame } from "./Flow.tsx";
 import { Art, CourseShelf } from "./Shelf.tsx";
 
@@ -27,7 +27,7 @@ export default function Pick({ go, course: picked }: { go: (r: Route | string) =
   const [at, setAt] = useState(0);
   const [mode, setMode] = useState<Mode>(savedMode);
   const [starting, setStarting] = useState(false);
-  if (!plan || !home) return null;
+  if (!plan || !home) return <Loading />;
 
   const card = course ? plan.courses.find((c) => c.id === course) : undefined;
   if (card) {

@@ -4,9 +4,8 @@
  * One look: white and quiet. Black ink, grey for what matters less, hairlines in place of boxes, and one blue for the
  * thing to do next.
  * - The app window (`.app`, further down) sets its own tokens: the same white, with Gaide's blue as the accent.
- * - The guide on screen and the ⌥G panel use the colours below, light even in the Mac's dark mode, with the accent
- *   colour the person chose in System Settings (set at runtime from the main process; system blue until then).
- * Gaide's own blue (the arrow and the logo) is "brand" and is used for nothing else.
+ * - The guide on screen and the ⌥G panel use the colours below, light even in the Mac's dark mode, with the same blue.
+ * The dark card on screen has its own (`.cc`): green in the terminal look, purple from the notch.
  *
  * `@theme inline`: a class such as `bg-accent` reads `--accent` at the element that uses it, so `.app` can change it.
  */
@@ -60,7 +59,7 @@
   --sep: rgb(0 0 0 / 0.09);
   --field: #ffffff;
   --field-border: rgb(0 0 0 / 0.16);
-  --accent: #007aff;
+  --accent: #2f6fed; /* Gaide's blue, in every window */
   --cta: var(--accent); /* the main button: the one place the accent colour shows */
   --cta-hover: color-mix(in srgb, var(--cta) 86%, black);
   --on-accent: #ffffff; /* text on the accent colour */
@@ -1112,10 +1111,36 @@ select:focus {
   background: var(--glass);
   box-shadow: 0 8px 24px -18px rgb(0 0 0 / 0.25);
 }
-/* A panel's title: small capitals in the hologram's colour, like a heads-up display. */
+/* A page still getting its data (ui.tsx Loading): hidden for its first moment, so a quick load doesn't flash it. */
+.page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 96px 24px;
+  color: var(--label-2);
+  animation: page-loading-in 200ms ease-out 500ms backwards;
+}
+@keyframes page-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+/* What went wrong with the last click, over the page (App.tsx). */
+.app-error {
+  position: absolute;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  max-width: 440px;
+  border-radius: 8px;
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+}
+/* A panel's title: small and grey, as over the course shelf. Blue stays for the thing to do next. */
 .glass-title {
   font: 600 13px/1.3 var(--font-sans);
-  color: var(--holo);
+  color: var(--label-2);
 }
 
 /* ---------- the home page (Home.tsx) ----------
@@ -3884,7 +3909,8 @@ button.flow-back:hover {
 .intro-plan + .intro-chapter {
   margin-top: 18px;
 }
-.intro-chapter + .intro-plan:has(.intro-plan-row) {
+/* With chapters the page scrolls anyway: chapter 1's parts show in full, not in a small box that scrolls by itself. */
+.intro-chapter + .intro-plan {
   max-height: none;
 }
 .intro-plan-row {

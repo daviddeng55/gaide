@@ -1,6 +1,6 @@
 // Main process: the app window, the menus, and the services behind them.
 // (Electron's "main process" is the hidden Node program; windows are separate "renderer" processes.)
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, systemPreferences, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, type MenuItemConstructorOptions } from "electron";
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -279,18 +279,6 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ---------- the accent colour ----------
-
-/** The accent colour from System Settings → Appearance, as #rrggbb (system blue if it can't be read). */
-function accent(): string {
-  try {
-    const hex = systemPreferences.getAccentColor(); // "rrggbbaa", already right for light or dark mode
-    return /^[0-9a-f]{6}/i.test(hex) ? `#${hex.slice(0, 6)}` : "";
-  } catch {
-    return "";
-  }
-}
-
 // ---------- IPC ----------
 
 function status(): AppStatus {
@@ -301,7 +289,6 @@ function status(): AppStatus {
 function registerIpc() {
   const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
   ipcMain.handle("status:get", () => status());
-  ipcMain.handle("app:accent", () => accent());
   ipcMain.handle("guide:assets", () => guideAssets());
   ipcMain.on("overlay:zones", (e, zones: unknown) => overlay.setZones(e.sender, zones));
   ipcMain.handle("overlay:copy", (e) => overlay.copy(e.sender));
@@ -514,10 +501,6 @@ else {
 
     buildMenu();
     createMainWindow();
-    // Follow the person's accent colour (and light/dark mode, which changes its shade) while Gaide is open.
-    const sendAccent = () => broadcast("app:accent", accent());
-    systemPreferences.on("accent-color-changed", sendAccent);
-    nativeTheme.on("updated", sendAccent);
     // At launch the guide stays idle: guiding starts only when the person clicks Start or Continue.
     if (isDevRun) {
       runDevChecks({

@@ -14,7 +14,7 @@ import { cornered, leader, offLine, parked, place, stage, travel, underLine, typ
 import { CursorCard, widthAt, type CardLayout } from "./guide/CursorCard.tsx";
 import { cardHome, pageHome, type CardHome } from "../../shared/cardHome.ts";
 import { character, type Move, type Pose } from "./guide/index.ts";
-import { useAi, useSystemAccent } from "./hooks.ts";
+import { useAi } from "./hooks.ts";
 
 /** Arrow glide time. Short enough to feel instant, long enough that the eye follows it. */
 const GLIDE_MS = 380;
@@ -261,7 +261,6 @@ export default function Overlay() {
   const [copied, setCopied] = useState<{ text: string; at: number } | null>(null);
   const bubbleText = useRef("");
   bubbleText.current = bubble.text;
-  useSystemAccent();
 
   // macOS can leave this window on another Space (a full-screen app's, say), and then nothing of the guide is seen.
   // The page notices (it goes "hidden"), and the main process shows the window again where you are. A Space switch

@@ -16,7 +16,7 @@
  "transfer300": "300 pictures to learn from, 1000 to test on … Pretrained features: 85.0% right on the test pictures.",
  "transfer300_guess": "It stays high: 85.0% with 300 pictures, against 88.4% with 3,000. It only has to learn which of its features mean what.",
  "scratch300": "300 pictures to learn from. Epoch 1: 23.4% … Epoch 10: 38.5% right on the test pictures.",
- "scratch300_guess": "About 40%: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard.",
+ "scratch300_guess": "Far worse: 38.5%, against 85.0% for the borrowed eye on the same 300 pictures. Learning to see from 300 pictures is too hard.",
  "scratch20": "3000 pictures again, 20 rounds: Epoch 10: 67.8% … Epoch 20: 71.5%. Better, and still far from 88.4%.",
  "clothes": "3000 clothes pictures to learn from, made 64 by 64 and in 3 colours. Clothes with pretrained features: 83.5% right.",
  "clothes_guess": "Well: 83.5%, from photos of dogs and cars to small grey clothes, with no training of the network itself. A borrowed eye works far from what it learned on."

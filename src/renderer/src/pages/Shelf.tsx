@@ -63,7 +63,7 @@ export function CourseShelf({
       const done = mine ? Math.max(0, mine.done - mine.skipped) : 0;
       // In a course in chapters, the bar is for the whole course: the chapters before, and this one's share.
       const ch = mine?.chapter;
-      const share = mine && mine.total ? done / mine.total : 0;
+      const share = ch ? ch.share : mine && mine.total ? done / mine.total : 0;
       const pct = Math.round((ch ? (ch.at - 1 + share) / ch.of : share) * 100);
       const finished = !!mine && !mine.currentStep;
       return (

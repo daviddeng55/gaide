@@ -20,15 +20,18 @@ own commit, and typecheck and tests (548) pass after each one.
   7–21 s, and that time is on Google's side. A cold connection costs only 40–120 ms more than a warm one, so I left the
   network code as it is.
 
-## 2–4. Not done (I ran out of usage)
+## 2–4. Done (2026-12-27, branch polish/public)
 
-- **One blue accent (found, not changed):** the app window uses Gaide's blue (`#2f6fed`). The on-screen card and the
-  ⌥G panel use the Mac's system accent instead (`#007aff` by default, or any colour picked in System Settings). That
-  colour sits next to the arrow, which is `#2f6fed`. The fix: use `#2f6fed` in `:root` in `index.css`, then remove
-  `useSystemAccent` and the code that feeds it. The second step is also dead-code work.
-- **Progress counts (found, not checked):** the card's bar fills to `(n − 1) / of` and its label says `n of of`
-  (`CursorCard.tsx` ~1003). Check this against the course pages' counts.
-- **Spacing and fonts, error messages and loading states, dead code:** not started.
+- **One blue:** `#2f6fed` in every window. The Mac's own accent colour is no longer read, and the code that fed it is
+  gone. Group titles are grey, not violet. (The dark card on screen keeps its chosen look: green in the terminal card,
+  purple from the notch.)
+- **Progress counts:** the card's bar and label agree with the project page (step 5 of 50 = 4 done). Two counts were
+  wrong and are fixed: the bar on a course with chapters counted earlier chapters' steps as this chapter's, and the
+  sidebar's pie counted skipped steps as done.
+- **Spacing:** Ideas and Skills said their title twice. Spam Catcher's plan page showed chapter 1's parts in a small box
+  that scrolled inside the page.
+- **Errors and loading:** a click that fails now says so (before, nothing happened). A page that can't be drawn says so,
+  with a way out (before: a white window). Pages that wait for data say so after half a second.
 
 ## Note
 

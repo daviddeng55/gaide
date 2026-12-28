@@ -440,8 +440,8 @@ export type ProjectSummary = {
   pitch: string;
   /** Steps behind the learner: done or skipped. */
   done: number;
-  /** A project from a course in chapters: the chapter it is in (1 = the first), of how many; else null. */
-  chapter: { at: number; of: number; title: string } | null;
+  /** A project from a course in chapters: the chapter it is in (1 = the first), of how many, and how much of that chapter's own steps are done (0 to 1; a skipped one isn't); else null. */
+  chapter: { at: number; of: number; title: string; share: number } | null;
   /** Of those, the ones skipped (not done: the Plan can bring each one back). */
   skipped: number;
   total: number;
@@ -463,9 +463,6 @@ export type HomeView = {
 
 export type Api = {
   getStatus: () => Promise<AppStatus>;
-  /** The accent colour chosen in System Settings → Appearance (#rrggbb), so controls match the rest of the Mac. */
-  getAccent: () => Promise<string>;
-  onAccent: (callback: (hex: string) => void) => () => void;
   /** The app menu asks the window to show a page (e.g. "#/new"). */
   onNavigate: (callback: (route: string) => void) => () => void;
   onOverlay: (callback: (ev: OverlayEvent) => void) => () => void;

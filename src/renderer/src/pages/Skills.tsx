@@ -4,22 +4,29 @@ import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SkillView } from "../../../core/skills.ts";
 import { useHome, type Route } from "../hooks.ts";
-import { cx, Group, Lead, Page, Toolbar, Where } from "../ui.tsx";
+import { cx, Group, Lead, Page, Toolbar } from "../ui.tsx";
 
 export default function Skills({ go }: { go: (r: Route | string) => void }) {
   const [skills, setSkills] = useState<SkillView[] | null>(null);
   // A step done in a project changes the home view: read the skills again then.
   const home = useHome();
-  useEffect(() => void window.api.projects.skills().then(setSkills), [home]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    window.api.projects
+      .skills()
+      .then((s) => (setSkills(s), setFailed(false)))
+      .catch(() => setFailed(true));
+  }, [home]);
   const have = skills?.filter((s) => s.first).length ?? 0;
   return (
     <>
       <Toolbar title="Skills" />
-      <Where trail={[{ label: "Skills" }]}>What you can do now, from the code you wrote.{home?.projects.length ? " Your project waits where you left it." : ""}</Where>
       <Page className="max-w-[720px]">
         <Lead>
           {skills === null
-            ? "Reading your projects…"
+            ? failed
+              ? "Gaide couldn’t read your projects. Open this page again to try once more."
+              : "Reading your projects…"
             : have === 0
               ? "Every ML project uses the same skills. Finish steps in a course and they show up here, with where you learned each one."
               : `You have ${have} of the ${skills.length} skills every ML project uses. Each one shows where you learned it: go back any time.`}

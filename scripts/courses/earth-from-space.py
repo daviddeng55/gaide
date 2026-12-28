@@ -266,7 +266,7 @@ m5 = {"title": "When you have only a few pictures", "goal": "By the end of this 
     C("Learn from 300 pictures, from scratch", "net.py", "The same experiment for your own network.",
       "The TRAIN line now says 300. The tab shows no white dot.", "TRAIN = 3000", "TRAIN = 300"),
     R("Train from scratch with 300 pictures", "net.py", "Compare with the borrowed eye on 300 pictures.", ex("scratch300"), "scratch.json",
-      guess=("Your own network, with only 300 pictures. How will it do?", ["About 68%, as before", "About 40%"], 1, ex("scratch300_guess", "")),
+      guess=("Your own network, with only 300 pictures. How will it do?", ["About 68%, as before", "Far worse"], 1, ex("scratch300_guess", "")),
       recall=("When does transfer learning help the most?", ["When you have millions of pictures", "When you have few pictures of your own: the borrowed network already knows how to see", "Never with satellites"], 1, "A network from scratch must learn to see from your few pictures. A borrowed one only learns what its features mean for your task.")),
     C("Back to 3,000 pictures", "net.py", "Put the training set back for the next experiment.",
       "The TRAIN line says 3000 again. The tab shows no white dot.", "TRAIN = 300", "TRAIN = 3000"),

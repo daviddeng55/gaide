@@ -481,7 +481,11 @@ export class ProjectService {
     const cs = this.chapterState(plan.id);
     if (!cs) return null;
     const at = cs.state.ids.length;
-    return { at, of: cs.course.chapters.length, title: cs.course.chapters[at - 1]?.title ?? "" };
+    // Setup's steps belong to chapter 1: they come before its first part.
+    const ids = new Set(cs.state.ids[at - 1] ?? []);
+    const steps = plan.milestones.filter((m) => ids.has(m.id) || (at === 1 && m.kind === "setup")).flatMap((m) => m.steps);
+    const share = steps.length ? steps.filter((s) => s.status === "done").length / steps.length : 0;
+    return { at, of: cs.course.chapters.length, title: cs.course.chapters[at - 1]?.title ?? "", share };
   }
 
   /** The active project's chapters for the plan page: each added one with its parts, then the ones still to come. */

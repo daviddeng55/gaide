@@ -33,6 +33,7 @@ import {
   Input,
   Notice,
   TagInput,
+  Loading,
 } from "../ui.tsx";
 
 /** The basics of ML to pick from (PRD v2: beginner ML projects only; shared/stacks.ts ML_STACKS). */
@@ -86,7 +87,7 @@ export default function NewProject({
     if (chosen !== null) void window.api.plan.preview(chosen);
   }, [chosen]);
 
-  if (!view) return null;
+  if (!view) return <Loading />;
 
   const pages: Q[] = [...(needsAi.current ? (["ai"] as const) : []), "likes", "skills", "time", "mode", "ideas"];
   const q = pages[Math.min(at, pages.length - 1)];
