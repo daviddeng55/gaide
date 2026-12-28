@@ -220,6 +220,11 @@ export async function smokeLearner(o: { dir: string; db: GuideDb; projects: Proj
       if (!o.aiReady()) return fail("no Gemini key pasted in Settings within 5 minutes");
       log("key pasted");
     }
+    // Gaide's window opens on the start page, and that page pauses the guide: wait until it has loaded, or its pause
+    // can come after the guide has started (a learner can't start before the page is there).
+    const shell = () => webContents.getAllWebContents().find((w) => !w.getURL().includes("#/overlay") && /index\.html|localhost/.test(w.getURL()));
+    if (!(await until(async () => !!(await shell()?.executeJavaScript(`document.body.innerText.length > 20`)), 20_000))) return fail("Gaide's window didn't load");
+    await wait(1000);
     // 1. Pick an ML idea (the plan comes from the AI), or start tested course `o.course` (GAIDE_SMOKE_COURSE).
     const t0 = Date.now();
     let id: string | null;

@@ -34,6 +34,8 @@ export class Overlay {
   private win: BrowserWindow | null = null;
   private display: Rect | null = null;
   private ready: Promise<void> = Promise.resolve();
+  /** The overlay's page listens for steps (it has sent its zones once). */
+  private heard: () => void = () => {};
   private visible = false;
   private readonly preload: string;
   private readonly load: Loader;
@@ -78,7 +80,12 @@ export class Overlay {
     });
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    this.ready = new Promise((resolve) => win.webContents.once("did-finish-load", () => resolve()));
+    // Ready when the page listens, not when it has loaded: on a busy Mac a step sent in between was lost, and the
+    // first card didn't show. (The page sends its zones right after it starts to listen. Never stuck: 5 s after the load.)
+    this.ready = new Promise((resolve) => {
+      this.heard = resolve;
+      win.webContents.once("did-finish-load", () => setTimeout(resolve, 5000));
+    });
     this.load(win, "overlay");
     this.win = win;
     this.display = { x: display.x, y: display.y, w: display.width, h: display.height };
@@ -166,6 +173,7 @@ export class Overlay {
   /** The overlay window reports where its bubble and character are (only that window is listened to). */
   setZones(from: WebContents, zones: unknown) {
     if (from !== this.live?.webContents) return;
+    this.heard();
     const z = (zones ?? {}) as Record<string, unknown>;
     const choices = Array.isArray(z.choices) ? z.choices.slice(0, 6).map(rect).filter((r): r is Rect => !!r) : [];
     const tutor = Array.isArray(z.tutor)

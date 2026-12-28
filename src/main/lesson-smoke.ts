@@ -30,9 +30,11 @@ export async function smokeLesson(c: DevContext, dir: string) {
     const page = overlayPage();
     if (!page) throw new Error("no overlay page");
     for (let i = 0; i < max; i++) {
+      // A busy Mac shows the first card late: wait for it (up to 10 s), then let it settle.
+      for (let k = 0; k < 50 && !(await page.executeJavaScript(`!!document.querySelector(".cc")`)); k++) await wait(200);
       await wait(700);
       const r = (await page.executeJavaScript(`(() => { const b = document.querySelector(".cc")?.getBoundingClientRect(); return b && { x: Math.max(0, Math.floor(b.x) - 12), y: Math.max(0, Math.floor(b.y) - 12), width: Math.ceil(b.width) + 24, height: Math.ceil(b.height) + 24 }; })()`)) as Electron.Rectangle | null;
-      if (!r) throw new Error("no card");
+      if (!r) throw new Error(`no card; the overlay page (${page.getURL()}, ${page.isLoading() ? "still loading" : "loaded"}) holds: ${String(await page.executeJavaScript(`document.body.innerHTML`)).slice(0, 600)}`);
       writeFileSync(join(dir, `${name}-${i + 1}.png`), (await page.capturePage(r)).toPNG());
       console.log("LESSON saved", `${name}-${i + 1}.png`);
       const next = await page.executeJavaScript(`(() => { const b = document.querySelector(".cc-page-btn[data-primary]"); if (!b) return false; b.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); return true; })()`);
